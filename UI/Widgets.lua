@@ -112,11 +112,13 @@ function Widgets.StyleGetter(...)
   end
 end
 
+-- Avisa con la parte del estilo que cambia (path[1]: "bar", "text", "layout", "auras"…): así cada
+-- módulo rehace solo lo suyo (las auras, por ejemplo, solo con "auras").
 function Widgets.StyleSetter(...)
   local path = { ... }
   return function(value)
     StyleTable(path, #path - 1)[path[#path]] = value
-    ns.Config:Changed("style")
+    ns.Config:Changed("style", path[1])
   end
 end
 
@@ -283,6 +285,8 @@ function Widgets.SidebarTab(parent, text, icon, width, onClick)
   return tab
 end
 
+Widgets.SLIDER_APPLY_DELAY = 0.15
+
 local function RoundToStep(value, step)
   return tonumber(string.format("%.2f", math.floor(value / step + 0.5) * step))
 end
@@ -320,24 +324,50 @@ function Widgets.Slider(parent, text, minimum, maximum, step, getValue, setValue
   slider:EnableMouseWheel(true)
   local updating = false
   local shownFormat = format or "%d"
+  -- Al arrastrar, el número cambia al momento, pero el valor se aplica como mucho una vez cada
+  -- SLIDER_APPLY_DELAY segundos (siempre el último) y al soltar: aplicarlo en cada paso recolocaba
+  -- todas las barras decenas de veces por segundo y hundía los FPS.
+  local pendingValue, appliedValue = nil, nil
+  local applyScheduled = false
+  local function ApplyPending()
+    applyScheduled = false
+    local value = pendingValue
+    pendingValue = nil
+    if value == nil or value == appliedValue then
+      return
+    end
+    appliedValue = value
+    setValue(value)
+  end
   slider:SetScript("OnValueChanged", function(_, value)
     if updating then
       return
     end
     local rounded = RoundToStep(value, step)
     valueText:SetText(string.format(shownFormat, rounded))
-    setValue(rounded)
+    pendingValue = rounded
+    if not applyScheduled then
+      applyScheduled = true
+      C_Timer.After(Widgets.SLIDER_APPLY_DELAY, ApplyPending)
+    end
   end)
+  slider:SetScript("OnMouseUp", ApplyPending)
   slider:SetScript("OnMouseWheel", function(self, delta)
     self:SetValue(self:GetValue() + delta * step)
   end)
   container.Refresh = function()
+    -- A medio arrastre manda la posición del tirador, no el valor guardado (aún sin aplicar).
+    if pendingValue ~= nil then
+      return
+    end
     updating = true
     local current = getValue()
+    appliedValue = current
     slider:SetValue(current)
     valueText:SetText(string.format(shownFormat, current))
     updating = false
   end
+  container.ApplyPending = ApplyPending
   container.slider = slider
   return container
 end

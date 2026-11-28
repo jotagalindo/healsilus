@@ -124,7 +124,7 @@ end
 function TabAppearance.TextSetter(key)
   return function(value)
     Style().text[TabAppearance.selected][key] = value
-    ns.Config:Changed("style")
+    ns.Config:Changed("style", "text")
   end
 end
 
@@ -133,15 +133,15 @@ end
 -- "role" o "aggro"; nil = el texto elegido en "Texto a editar".
 function TabAppearance.PointSetter(target)
   return function(point)
-    local element
+    local element, part
     if target == "role" or target == "aggro" then
-      element = Style()[target]
+      element, part = Style()[target], target
     else
-      element = Style().text[target or TabAppearance.selected]
+      element, part = Style().text[target or TabAppearance.selected], "text"
     end
     element.point = point
     element.x, element.y = ns.StyleData.DefaultOffset(point)
-    ns.Config:Changed("style")
+    ns.Config:Changed("style", part)
   end
 end
 
@@ -155,7 +155,7 @@ end
 function TabAppearance.AuraSetter(key)
   return function(value)
     Style().auras[TabAppearance.auraGroup][key] = value
-    ns.Config:Changed("style")
+    ns.Config:Changed("style", "auras")
   end
 end
 
@@ -164,7 +164,7 @@ function TabAppearance.AuraPositionSetter(value)
   local group = Style().auras[TabAppearance.auraGroup]
   group.position, group.x, group.y = value, 0, 0
   group.grow = ns.StyleData.DefaultGrow(value)
-  ns.Config:Changed("style")
+  ns.Config:Changed("style", "auras")
 end
 
 local function BarColorSetter(key)
@@ -175,7 +175,7 @@ local function BarColorSetter(key)
         color.a = Style().bar.background.a
       end
       Style().bar[key] = color
-      ns.Config:Changed("style")
+      ns.Config:Changed("style", "bar")
     end)
   end
 end

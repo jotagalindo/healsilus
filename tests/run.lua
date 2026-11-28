@@ -20,6 +20,7 @@ local TEST_FILES = {
   "tests/test_headers.lua",
   "tests/test_preview.lua",
   "tests/test_config.lua",
+  "tests/test_widgets.lua",
   "tests/test_tab_clicks.lua",
   "tests/test_tab_frames.lua",
   "tests/test_tab_lists.lua",

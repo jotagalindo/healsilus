@@ -52,11 +52,16 @@ local hiddenParent = CreateFrame("Frame")
 hiddenParent:Hide()
 local originalParents = {}
 
+-- Cada SetAttribute en una cabecera segura la reordena y reasigna sus botones: solo se escribe lo que
+-- cambia (mover un deslizador del tamaño no debe recolocar la banda entera por cada atributo).
 local function SetAttributes(header, attributes)
   for name, value in pairs(attributes) do
-    header:SetAttribute(name, value)
+    if header:GetAttribute(name) ~= value then
+      header:SetAttribute(name, value)
+    end
   end
 end
+Headers.SetAttributes = SetAttributes
 
 -- Las anclas se guardan por su esquina inferior izquierda respecto a UIParent (vale para el imán).
 local SNAP_GAP = 2
@@ -289,7 +294,10 @@ function Headers:ApplyHeaderLayout(header, layout, frames)
   local position = 1
   local child = header:GetAttribute("child1")
   while child do
-    child:SetSize(layout.width, layout.height)
+    if child.healsilusWidth ~= layout.width or child.healsilusHeight ~= layout.height then
+      child.healsilusWidth, child.healsilusHeight = layout.width, layout.height
+      child:SetSize(layout.width, layout.height)
+    end
     position = position + 1
     child = header:GetAttribute("child" .. position)
   end
@@ -326,7 +334,9 @@ function Headers:ApplyBlizzardVisibility(hide)
         if not originalParents[name] then
           originalParents[name] = frame:GetParent()
         end
-        frame:SetParent(hiddenParent)
+        if frame:GetParent() ~= hiddenParent then
+          frame:SetParent(hiddenParent)
+        end
       elseif originalParents[name] then
         frame:SetParent(originalParents[name])
         originalParents[name] = nil
@@ -374,7 +384,7 @@ function Headers:Create()
     self:ApplyHeaderLayout(header, layout, frames)
   end
   self.initialized = true
-  self:ApplyProfile(ns.Profiles.active)
+  self:ApplyProfile(ns.Profiles.active, true)
 end
 
 function Headers:Initialize()
@@ -411,10 +421,14 @@ function Headers:SetEnabled(enabled)
   ns.Events:Fire("ADDON_TOGGLED", enabled)
 end
 
-function Headers:ApplyProfile(profile)
+-- withClicks: además vuelve a escribir los clics en todos los botones (al cambiar de perfil o al
+-- crear las cabeceras). Los cambios de tamaño, de bloques o de la vista previa no tocan los clics.
+function Headers:ApplyProfile(profile, withClicks)
   if not self.initialized then
     return
   end
+  -- En combate la acción espera en la cola con una sola clave: no se pierde un aviso de clics pendiente.
+  self.clicksPending = self.clicksPending or withClicks == true
   ns.CombatQueue:Run("headers:apply", function()
     local frames = profile.frames
     local layout = ns.Styles.active.layout
@@ -430,24 +444,32 @@ function Headers:ApplyProfile(profile)
     for kind, button in pairs(Headers.singles) do
       button:SetSize(layout.width, layout.height)
       local wanted = (kind == "target" and frames.showTarget) or (kind == "focus" and frames.showFocus)
-      RegisterStateDriver(button, "visibility", (wanted and showBlocks) and button.healsilusVisibility or "hide")
+      local driver = (wanted and showBlocks) and button.healsilusVisibility or "hide"
+      if button.healsilusDriver ~= driver then
+        button.healsilusDriver = driver
+        RegisterStateDriver(button, "visibility", driver)
+      end
     end
     Headers:ApplyBlizzardVisibility(enabled and frames.hideBlizzard)
     Headers:SetLocked(frames.locked or not enabled)
-    ns.ClickCast:Apply(profile)
+    if Headers.clicksPending then
+      Headers.clicksPending = false
+      ns.ClickCast:Apply(profile)
+    end
   end)
 end
 
 ns.Events:Register("PROFILE_CHANGED", function(profile)
-  Headers:ApplyProfile(profile)
+  Headers:ApplyProfile(profile, true)
 end)
 
 ns.Events:Register("STYLE_CHANGED", function()
   Headers:ApplyProfile(ns.Profiles.active)
 end)
 
-ns.Events:Register("SETTINGS_CHANGED", function(section)
-  if section == "frames" or section == "style" then
+-- Del estilo, a las cabeceras solo les importa la disposición (tamaño, columnas, orden, crecimiento).
+ns.Events:Register("SETTINGS_CHANGED", function(section, part)
+  if section == "frames" or (section == "style" and (part == nil or part == "layout")) then
     Headers:ApplyProfile(ns.Profiles.active)
   end
 end)

@@ -148,3 +148,14 @@ Haz cada paso en un druida con Healsilus enlazado (`tools/link-addon.ps1`) y Hea
 - [ ] Coloca algo a tu gusto, "Guardar la disposición actual…", ponle nombre: sale en "Tus plantillas" (en todos tus personajes). Aplicar y Borrar funcionan.
 - [ ] Muerto o desconectado: el texto de estado sale donde iba la vida y sin iconos de auras encima.
 - [ ] Aspecto → Textos → "Ancho máximo del nombre": un nombre largo se corta con "…" antes de llegar a los iconos.
+
+## 25. Deslizadores fluidos
+- [ ] En banda (o con la vista previa de 40 abierta), arrastra rápido cualquier deslizador (ancho, alto, tamaño de texto, opacidad, tamaño de iconos): los FPS no caen; el número cambia al momento y las barras siguen el valor unas 6 veces por segundo y quedan con el último al soltar.
+- [ ] Mover la posición X/Y de HoTs o debuffs no hace parpadear los iconos; cambiar su tamaño los rehace una sola vez, un instante después de soltar.
+- [ ] Cambiar la textura, la fuente o un color no cambia los clics: el clic izquierdo sigue lanzando lo de siempre.
+- [ ] Tras varios minutos tocando opciones, la memoria del addon (/hs diag o el gestor de addons) no sube sin parar.
+
+## 26. Distancia de quien no está en tu grupo
+- [ ] Pon como objetivo a un jugador amistoso que no está en tu grupo, a tu lado: su barra de objetivo se ve entera (no atenuada).
+- [ ] Aléjate más allá del alcance de tu hechizo del clic izquierdo: la barra se atenúa en medio segundo como mucho; al volver, se ve entera.
+- [ ] Con alguien de tu grupo como objetivo, la barra de objetivo se atenúa igual que la suya en el grupo.

@@ -222,8 +222,10 @@ function Config:Refresh()
   end
 end
 
-function Config:Changed(section)
-  ns.Events:Fire("SETTINGS_CHANGED", section)
+-- part (opcional, para "style"): la parte del estilo que cambió ("bar", "text", "layout", "auras"…).
+-- Sin part, los receptores rehacen todo lo de esa sección.
+function Config:Changed(section, part)
+  ns.Events:Fire("SETTINGS_CHANGED", section, part)
   self:Refresh()
 end
 

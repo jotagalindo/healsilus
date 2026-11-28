@@ -220,8 +220,11 @@ function Preview:Show(count)
     return
   end
   self:HideFrames()
-  ns.Headers.previewActive = true
-  ns.Headers:ApplyProfile(ns.Profiles.active)
+  -- Al repintarla con la vista previa ya abierta (un ajuste cambiado), las cabeceras ya están ocultas.
+  if not ns.Headers.previewActive then
+    ns.Headers.previewActive = true
+    ns.Headers:ApplyProfile(ns.Profiles.active)
+  end
   local style = ns.Styles.active
   local used = 0
   self.byKind = {}
