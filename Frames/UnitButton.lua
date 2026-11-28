@@ -421,6 +421,10 @@ end
 
 function UnitButton:SetUnit(button, unit)
   button.unit = unit
+  if unit and button.healsilusStyleStale then
+    button.healsilusStyleStale = nil
+    self:ApplyStyle(button)
+  end
   local eventFrame = button.healsilusEvents
   eventFrame:UnregisterAllEvents()
   if unit then
@@ -643,14 +647,119 @@ function UnitButton:UpdateColor(button)
   UnitButton.PaintFill(visual, ns.Media.ClassColor(classToken))
 end
 
+-- ¿Está la unidad en tu grupo o banda (o es la mascota de alguien que lo está)? Las barras de las
+-- cabeceras (party1, raid12, raidpet3…) siempre lo están; objetivo y foco se preguntan al juego. Un
+-- valor secreto o una API que falte cuenta como "sí": entonces manda UnitInRange, como en el grupo.
+function UnitButton.IsGroupUnit(unit)
+  if string.find(unit, "^party") or string.find(unit, "^raid") then
+    return true
+  end
+  if not UnitPlayerOrPetInParty or not UnitPlayerOrPetInRaid then
+    return true
+  end
+  local inParty, inRaid = UnitPlayerOrPetInParty(unit), UnitPlayerOrPetInRaid(unit)
+  if ns.IsSecret(inParty) or ns.IsSecret(inRaid) then
+    return true
+  end
+  return inParty == true or inRaid == true
+end
+
+-- Hechizo para medir la distancia a quien no está en tu grupo: el del clic izquierdo (o el primer clic
+-- sin modificador que lance un hechizo). nil si no hay ninguno.
+function UnitButton.RangeSpell()
+  local bindings = ns.Profiles.active.bindings
+  for _, mouseButton in ipairs(ns.MOUSE_BUTTONS) do
+    local binding = bindings[mouseButton]
+    if binding and binding.kind == "spell" then
+      local name = ns.Spells and ns.Spells:GetName(binding.spellID)
+      if name then
+        return name
+      end
+    end
+  end
+  return nil
+end
+
+-- UnitInRange solo sabe de tu grupo: para un objetivo o un foco de fuera (otro jugador al que le das
+-- al botón de objetivo), el juego devuelve "fuera de alcance" aunque lo tengas al lado. A esos se les
+-- mide con el alcance de tu hechizo; si no se puede saber, la barra se ve entera.
+function UnitButton:UpdateOutsiderRange(button, fadedAlpha)
+  local spell = UnitButton.RangeSpell()
+  local inRange = spell and C_Spell and C_Spell.IsSpellInRange and C_Spell.IsSpellInRange(spell, button.unit)
+  if ns.IsSecret(inRange) then
+    if self.alphaFromBooleanWorks then
+      button:SetAlphaFromBoolean(inRange, 1, fadedAlpha)
+    else
+      button:SetAlpha(1)
+    end
+    return
+  end
+  if inRange == false or inRange == 0 then
+    button:SetAlpha(fadedAlpha)
+    return
+  end
+  button:SetAlpha(1)
+end
+
+-- Barras de fuera del grupo que se vuelven a medir cada RANGE_CHECK_SECONDS: el juego no avisa con
+-- UNIT_IN_RANGE_UPDATE para ellas.
+UnitButton.RANGE_CHECK_SECONDS = 0.5
+UnitButton.outsiders = {}
+
+local function WatchOutsidersTick(watcher, elapsed)
+  watcher.elapsed = watcher.elapsed + elapsed
+  if watcher.elapsed < UnitButton.RANGE_CHECK_SECONDS then
+    return
+  end
+  watcher.elapsed = 0
+  UnitButton:CheckOutsiders()
+end
+
+-- El reloj solo corre mientras haya alguna barra de fuera del grupo que vigilar.
+function UnitButton:WatchOutsider(button, watched)
+  if (self.outsiders[button] == true) == (watched == true) then
+    return
+  end
+  self.outsiders[button] = watched and true or nil
+  local frame = self.rangeFrame
+  if not frame then
+    frame = CreateFrame("Frame")
+    frame.elapsed = 0
+    self.rangeFrame = frame
+  end
+  local running = next(self.outsiders) ~= nil
+  if running ~= (frame.running == true) then
+    frame.running = running
+    frame.elapsed = 0
+    frame:SetScript("OnUpdate", running and WatchOutsidersTick or nil)
+  end
+end
+
+function UnitButton:CheckOutsiders()
+  for button in pairs(self.outsiders) do
+    if button.unit and UnitExists(button.unit) then
+      self:UpdateRange(button)
+    else
+      self:WatchOutsider(button, false)
+    end
+  end
+end
+
 function UnitButton:UpdateRange(button)
   local unit = button.unit
   local fadedAlpha = Style().bar.outOfRangeAlpha
   local isPlayer = UnitIsUnit(unit, "player")
   if not ns.IsSecret(isPlayer) and isPlayer then
+    self:WatchOutsider(button, false)
     button:SetAlpha(1)
     return
   end
+  if not UnitButton.IsGroupUnit(unit) then
+    self:WatchOutsider(button, true)
+    self:UpdateOutsiderRange(button, fadedAlpha)
+    return
+  end
+  self:WatchOutsider(button, false)
   local inRange, checked = UnitInRange(unit)
   if not ns.IsSecret(checked) and not checked then
     button:SetAlpha(1)
@@ -835,9 +944,48 @@ end
 function UnitButton:ApplyVisualSettings()
   for button in pairs(self.buttons) do
     button.healsilusTextMode = nil
+    button.healsilusStyleStale = nil
     self:ApplyStyle(button)
     self:ApplyClickRegistration(button)
     self:UpdateAll(button)
+  end
+end
+
+-- Lo que depende del estilo en una barra con unidad: colores, opacidades, textos, rol, aggro y maná.
+-- No relee auras ni toca atributos seguros.
+function UnitButton:RefreshLook(button)
+  local unit = button.unit
+  if not unit or not UnitExists(unit) then
+    return
+  end
+  self:UpdateFade(button)
+  self:UpdateHealthText(button)
+  self:UpdateColor(button)
+  self:UpdateRange(button)
+  self:UpdateThreat(button)
+  self:UpdateRole(button)
+  self:UpdatePower(button)
+end
+
+-- Un cambio del estilo activo desde la ventana: se repintan las barras con unidad y las demás (los
+-- botones de reserva de las cabeceras, ocultos) se repintan cuando reciban una.
+function UnitButton:ApplyStyleSettings()
+  for button in pairs(self.buttons) do
+    button.healsilusTextMode = nil
+    if button.unit then
+      button.healsilusStyleStale = nil
+      self:ApplyStyle(button)
+      self:RefreshLook(button)
+    else
+      button.healsilusStyleStale = true
+    end
+  end
+end
+
+-- "Lanzar al pulsar" es lo único de la sección frames que va en cada botón.
+function UnitButton:ApplyClickRegistrationAll()
+  for button in pairs(self.buttons) do
+    self:ApplyClickRegistration(button)
   end
 end
 
@@ -893,7 +1041,9 @@ ns.Events:Register("COMBAT_ENDED", function()
 end)
 
 ns.Events:Register("SETTINGS_CHANGED", function(section)
-  if section == "frames" or section == "style" then
-    UnitButton:ApplyVisualSettings()
+  if section == "frames" then
+    UnitButton:ApplyClickRegistrationAll()
+  elseif section == "style" then
+    UnitButton:ApplyStyleSettings()
   end
 end)

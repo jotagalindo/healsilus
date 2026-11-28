@@ -142,11 +142,43 @@ Containers.Anchor = ns.StyleData.AuraAnchor
 -- Anillo y tinte de dispel: un único elemento de 1 × 1 en la esquina (su textura cubre la barra).
 local TOPLEFT_GROUP = { position = "TOPLEFT", x = 0, y = 0, grow = "RIGHT" }
 
-local function BuildContainer(unitButton, spec)
+-- Colores de dispel como texto (los fija el inicializador de cada icono al crearlo).
+local function DispelColorKey()
+  local colors = ns.Styles.active.auras.dispelColors or {}
+  local parts = {}
+  for _, dispelType in ipairs(ns.Database.DISPEL_TYPES) do
+    local color = colors[dispelType]
+    if color then
+      parts[#parts + 1] = string.format("%s=%.3f,%.3f,%.3f", dispelType, color.r, color.g, color.b)
+    end
+  end
+  return table.concat(parts, ";")
+end
+
+-- Huella de lo que un contenedor ya creado no puede cambiar: grupo, filtro, cantidad, tamaño, orden,
+-- hechizos vigilados y colores de dispel. Con la misma huella se reutiliza y solo se recoloca; si
+-- cambia, hace falta uno nuevo (los marcos no se pueden destruir: crear de más los acumula).
+function Containers.Signature(spec)
+  local parts = { spec.key, spec.filter, tostring(spec.maxCount), tostring(spec.size), tostring(spec.sortMethod) }
+  local spellIDs = spec.candidateFilters and spec.candidateFilters.includeSpellIDs
+  if spellIDs then
+    local sorted = {}
+    for spellID in pairs(spellIDs) do
+      sorted[#sorted + 1] = spellID
+    end
+    table.sort(sorted)
+    parts[#parts + 1] = table.concat(sorted, ",")
+  end
+  if spec.dispelColors then
+    parts[#parts + 1] = spec.dispelColors
+  end
+  return table.concat(parts, "|")
+end
+
+-- Posición, sentido de crecimiento y nivel: se pueden cambiar en un contenedor ya creado.
+local function PlaceContainer(container, unitButton, spec)
   local anchor = Containers.Anchor(spec.group)
   local relativeFrame = anchor.relativeTo == "BUTTON" and unitButton or unitButton.healsilus.healthBar
-  local container = CreateFrame("AuraContainer", nil, unitButton, "CustomAuraContainerTemplate")
-  container:Hide()
   container:ClearAllPoints()
   container:SetPoint(anchor.point, relativeFrame, anchor.relativePoint, anchor.x, anchor.y)
   if container.SetFlowLayoutAnchorPoint then
@@ -160,6 +192,12 @@ local function BuildContainer(unitButton, spec)
     end
   end
   container:SetFrameLevel(unitButton:GetFrameLevel() + spec.levelOffset)
+end
+
+local function BuildContainer(unitButton, spec, signature)
+  local container = CreateFrame("AuraContainer", nil, unitButton, "CustomAuraContainerTemplate")
+  container:Hide()
+  PlaceContainer(container, unitButton, spec)
   DisableMouse(container)
   container:SetUnit(unitButton.unit)
   local options = {
@@ -171,7 +209,13 @@ local function BuildContainer(unitButton, spec)
   }
   container:AddAuraGroup(spec.key, spec.filter, options)
   container:SetEnabled(true)
+  container.healsilusSignature = signature
   return container
+end
+
+local function Retire(container)
+  container:Hide()
+  container:SetEnabled(false)
 end
 
 function Containers:IsSupported()
@@ -200,10 +244,51 @@ function Containers:Detach(button)
     return
   end
   for _, container in pairs(built) do
-    container:Hide()
-    container:SetEnabled(false)
+    Retire(container)
   end
   button.healsilusAuras = nil
+end
+
+-- Qué contenedores necesita la barra según el perfil (qué se vigila) y el estilo activo (tamaño,
+-- esquinas, colores y forma del aviso de dispel).
+function Containers:Specs(button)
+  local auras = ns.Profiles.active.auras
+  local look = ns.Styles.active.auras
+  local sortMethod = AuraContainerSortMethod and AuraContainerSortMethod.UnitFrameDebuff
+  local specs = {}
+  if auras.hotsEnabled and auras.hotsMax > 0 then
+    local spellIDs = ns.Spells:ExpandRanks(auras.hotSpellIDs)
+    if next(spellIDs) then
+      specs.hots = {
+        key = "healsilusHots", filter = "HELPFUL|PLAYER", maxCount = auras.hotsMax, size = look.hots.iconSize,
+        initializer = MakeIconInitializer(look.hots.iconSize, false), group = look.hots,
+        levelOffset = 8, candidateFilters = { includeSpellIDs = spellIDs },
+      }
+    end
+  end
+  if auras.debuffsEnabled and auras.debuffsMax > 0 then
+    local dispelColors = DispelColorKey()
+    specs.debuffs = {
+      key = "healsilusDebuffs", filter = auras.debuffsDispellableOnly and "HARMFUL|RAID" or "HARMFUL",
+      maxCount = auras.debuffsMax, size = look.debuffs.iconSize, initializer = MakeIconInitializer(look.debuffs.iconSize, true),
+      group = look.debuffs, levelOffset = 8, sortMethod = sortMethod, dispelColors = dispelColors,
+    }
+    if look.dispelMode ~= "BAR" then
+      specs.highlight = {
+        key = "healsilusDispel", filter = "HARMFUL|RAID", maxCount = 1, size = 1,
+        initializer = MakeHighlightInitializer(button), group = TOPLEFT_GROUP,
+        levelOffset = 1, sortMethod = sortMethod, dispelColors = dispelColors,
+      }
+    end
+    if look.dispelMode ~= "RING" then
+      specs.tint = {
+        key = "healsilusDispelTint", filter = "HARMFUL|RAID", maxCount = 1, size = 1,
+        initializer = MakeBarTintInitializer(button), group = TOPLEFT_GROUP,
+        levelOffset = 3, sortMethod = sortMethod, dispelColors = dispelColors,
+      }
+    end
+  end
+  return specs
 end
 
 function Containers:Attach(button)
@@ -218,48 +303,31 @@ function Containers:Attach(button)
   if not self:IsSupported() then
     return
   end
-  self:Detach(button)
-  -- Qué se vigila sale del perfil; tamaño, esquinas, colores y forma del aviso, del estilo activo.
-  local auras = ns.Profiles.active.auras
-  local look = ns.Styles.active.auras
-  local sortMethod = AuraContainerSortMethod and AuraContainerSortMethod.UnitFrameDebuff
+  -- Los que no cambian de huella se quedan (solo se recolocan); los demás se crean de nuevo y los
+  -- viejos se apagan.
+  local previous = button.healsilusAuras or {}
+  button.healsilusAuras = nil
   local built = {}
   local ok, failure = pcall(function()
-    if auras.hotsEnabled and auras.hotsMax > 0 then
-      local spellIDs = ns.Spells:ExpandRanks(auras.hotSpellIDs)
-      if next(spellIDs) then
-        built.hots = BuildContainer(button, {
-          key = "healsilusHots", filter = "HELPFUL|PLAYER", maxCount = auras.hotsMax, size = look.hots.iconSize,
-          initializer = MakeIconInitializer(look.hots.iconSize, false), group = look.hots,
-          levelOffset = 8, candidateFilters = { includeSpellIDs = spellIDs },
-        })
+    for name, spec in pairs(self:Specs(button)) do
+      local signature = Containers.Signature(spec)
+      local container = previous[name]
+      if container and container.healsilusSignature == signature then
+        previous[name] = nil
+        PlaceContainer(container, button, spec)
+        container:SetUnit(button.unit)
+      else
+        container = BuildContainer(button, spec, signature)
       end
-    end
-    if auras.debuffsEnabled and auras.debuffsMax > 0 then
-      built.debuffs = BuildContainer(button, {
-        key = "healsilusDebuffs", filter = auras.debuffsDispellableOnly and "HARMFUL|RAID" or "HARMFUL",
-        maxCount = auras.debuffsMax, size = look.debuffs.iconSize, initializer = MakeIconInitializer(look.debuffs.iconSize, true),
-        group = look.debuffs, levelOffset = 8, sortMethod = sortMethod,
-      })
-      if look.dispelMode ~= "BAR" then
-        built.highlight = BuildContainer(button, {
-          key = "healsilusDispel", filter = "HARMFUL|RAID", maxCount = 1, size = 1,
-          initializer = MakeHighlightInitializer(button), group = TOPLEFT_GROUP,
-          levelOffset = 1, sortMethod = sortMethod,
-        })
-      end
-      if look.dispelMode ~= "RING" then
-        built.tint = BuildContainer(button, {
-          key = "healsilusDispelTint", filter = "HARMFUL|RAID", maxCount = 1, size = 1,
-          initializer = MakeBarTintInitializer(button), group = TOPLEFT_GROUP,
-          levelOffset = 3, sortMethod = sortMethod,
-        })
-      end
+      built[name] = container
     end
   end)
+  for _, container in pairs(previous) do
+    Retire(container)
+  end
   if not ok then
     for _, container in pairs(built) do
-      container:Hide()
+      Retire(container)
     end
     ns.RecordError("Containers:Attach", failure)
     return
@@ -324,14 +392,30 @@ ns.Events:Register("COMBAT_ENDED", function()
   end
 end)
 
+-- Varios cambios seguidos (un deslizador, aplicar una plantilla) se juntan en una sola reconstrucción,
+-- REBUILD_DELAY segundos después del último.
+Containers.REBUILD_DELAY = 0.3
+Containers.rebuildRequest = 0
+
+function Containers:RebuildSoon()
+  self.rebuildRequest = self.rebuildRequest + 1
+  local request = self.rebuildRequest
+  C_Timer.After(Containers.REBUILD_DELAY, function()
+    if request == Containers.rebuildRequest then
+      Containers:RebuildAll()
+    end
+  end)
+end
+
 local function Rebuild()
-  Containers:RebuildAll()
+  Containers:RebuildSoon()
 end
 ns.Events:Register("PROFILE_CHANGED", Rebuild)
 ns.Events:Register("STYLE_CHANGED", Rebuild)
 ns.Events:Register("SPELLBOOK_UPDATED", Rebuild)
-ns.Events:Register("SETTINGS_CHANGED", function(section)
-  if section == "auras" or section == "style" then
+-- Del estilo solo importa la parte de auras; sin part (una plantilla entera) se rehace todo.
+ns.Events:Register("SETTINGS_CHANGED", function(section, part)
+  if section == "auras" or (section == "style" and (part == nil or part == "auras")) then
     Rebuild()
   end
 end)

@@ -143,3 +143,81 @@ describe("Headers and Blizzard frames", function()
     assertTrue(party.parent == original)
   end)
 end)
+
+describe("Headers cheap updates", function()
+  it("writes only the attributes that change", function()
+    local ns = LoadHeaders()
+    local layout = ns.StyleData.DefaultStyle().layout
+    local frames = ns.Database.DefaultProfile().frames
+    local header = FakeHeader("party")
+    ns.Headers:ApplyHeaderLayout(header, layout, frames)
+    local written = #header.history
+    ns.Headers:ApplyHeaderLayout(header, layout, frames)
+    assertEquals(#header.history, written)
+    layout.width = 120
+    ns.Headers:ApplyHeaderLayout(header, layout, frames)
+    assertEquals(#header.history, written + 1)
+    assertEquals(header.history[#header.history], "hs-width=120")
+  end)
+
+  local function LoadApplied()
+    local ns, environment = LoadHeaders()
+    environment.RegisterStateDriver = function(frame, _, value)
+      frame.drivers = (frame.drivers or 0) + 1
+      frame.visibility = value
+    end
+    ns.Profiles = { active = ns.Database.DefaultProfile() }
+    ns.Styles = { active = ns.StyleData.DefaultStyle() }
+    local applied = { count = 0 }
+    ns.ClickCast = {
+      Apply = function()
+        applied.count = applied.count + 1
+      end,
+    }
+    ns.Database.db = { disabledCharacters = {} }
+    ns.Headers.initialized = true
+    ns.Headers.singles.target = { healsilusVisibility = "[@target,help,exists] show; hide", SetSize = function() end }
+    return ns, environment, applied
+  end
+
+  it("rewrites the clicks only when asked, also when the call waited for combat to end", function()
+    local ns, environment, applied = LoadApplied()
+    ns.Headers:ApplyProfile(ns.Profiles.active)
+    assertEquals(applied.count, 0)
+    ns.Headers:ApplyProfile(ns.Profiles.active, true)
+    assertEquals(applied.count, 1)
+    environment.__state.inCombat = true
+    ns.Headers:ApplyProfile(ns.Profiles.active, true)
+    ns.Headers:ApplyProfile(ns.Profiles.active)
+    environment.__state.inCombat = false
+    environment.__fireEvent("PLAYER_REGEN_ENABLED")
+    assertEquals(applied.count, 2)
+  end)
+
+  it("registers the visibility driver of target and focus only when it changes", function()
+    local ns = LoadApplied()
+    local target = ns.Headers.singles.target
+    ns.Headers:ApplyProfile(ns.Profiles.active)
+    ns.Headers:ApplyProfile(ns.Profiles.active)
+    assertEquals(target.drivers, 1)
+    ns.Profiles.active.frames.showTarget = not ns.Profiles.active.frames.showTarget
+    ns.Headers:ApplyProfile(ns.Profiles.active)
+    assertEquals(target.drivers, 2)
+  end)
+
+  it("lays out the headers again only for frame settings and the layout part of the style", function()
+    local ns = LoadApplied()
+    local calls = 0
+    ns.Headers.ApplyProfile = function()
+      calls = calls + 1
+    end
+    for _, part in ipairs({ "bar", "text", "auras", "power" }) do
+      ns.Events:Fire("SETTINGS_CHANGED", "style", part)
+    end
+    assertEquals(calls, 0)
+    ns.Events:Fire("SETTINGS_CHANGED", "style", "layout")
+    ns.Events:Fire("SETTINGS_CHANGED", "frames")
+    ns.Events:Fire("SETTINGS_CHANGED", "style")
+    assertEquals(calls, 3)
+  end)
+end)

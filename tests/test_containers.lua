@@ -238,3 +238,91 @@ describe("Containers", function()
     assertEquals(ns.Diagnostics.errors[1].context, "AuraContainer")
   end)
 end)
+
+local function LastEnabled(container)
+  local enabled
+  for _, call in ipairs(container.calls) do
+    if call[1] == "SetEnabled" then
+      enabled = call[2]
+    end
+  end
+  return enabled
+end
+
+describe("Containers reuse", function()
+  it("keeps a container whose content is the same and only moves it", function()
+    local ns, _, containers = LoadContainers()
+    local button = FakeButton("party1")
+    ns.Containers:Attach(button)
+    local created = #containers
+    local hots = button.healsilusAuras.hots
+    ns.Styles.active.auras.hots.x = 4
+    ns.Styles.active.auras.hots.position = "BOTTOMLEFT"
+    ns.Containers:Attach(button)
+    assertEquals(#containers, created)
+    assertTrue(button.healsilusAuras.hots == hots)
+    assertEquals(LastEnabled(hots), true)
+    local lastPoint
+    for _, call in ipairs(hots.calls) do
+      if call[1] == "SetPoint" then
+        lastPoint = call[2]
+      end
+    end
+    assertEquals(lastPoint, "BOTTOMLEFT")
+  end)
+
+  it("builds a new container when the icon size changes and switches the old one off", function()
+    local ns, _, containers = LoadContainers()
+    local button = FakeButton("party1")
+    ns.Containers:Attach(button)
+    local created = #containers
+    local oldHots, oldDebuffs = button.healsilusAuras.hots, button.healsilusAuras.debuffs
+    ns.Styles.active.auras.hots.iconSize = 20
+    ns.Containers:Attach(button)
+    assertEquals(#containers, created + 1)
+    assertTrue(button.healsilusAuras.hots ~= oldHots)
+    assertEquals(LastEnabled(oldHots), false)
+    assertTrue(button.healsilusAuras.debuffs == oldDebuffs)
+  end)
+
+  it("builds new debuff containers when a dispel colour changes", function()
+    local ns = LoadContainers()
+    local button = FakeButton("party1")
+    ns.Containers:Attach(button)
+    local oldHots, oldDebuffs = button.healsilusAuras.hots, button.healsilusAuras.debuffs
+    ns.Styles.active.auras.dispelColors.Magic = { r = 1, g = 0, b = 1 }
+    ns.Containers:Attach(button)
+    assertTrue(button.healsilusAuras.hots == oldHots)
+    assertTrue(button.healsilusAuras.debuffs ~= oldDebuffs)
+  end)
+
+  it("joins quick changes into a single rebuild after the last one", function()
+    local ns, environment = LoadContainers()
+    local rebuilds = 0
+    ns.Containers.RebuildAll = function()
+      rebuilds = rebuilds + 1
+    end
+    ns.Events:Fire("SETTINGS_CHANGED", "style", "auras")
+    ns.Events:Fire("SETTINGS_CHANGED", "style", "auras")
+    ns.Events:Fire("SETTINGS_CHANGED", "auras")
+    assertEquals(rebuilds, 0)
+    assertEquals(environment.__state.timers[1].delay, ns.Containers.REBUILD_DELAY)
+    environment.__runTimers()
+    assertEquals(rebuilds, 1)
+  end)
+
+  it("leaves the auras alone when another part of the style changes", function()
+    local ns, environment = LoadContainers()
+    local rebuilds = 0
+    ns.Containers.RebuildAll = function()
+      rebuilds = rebuilds + 1
+    end
+    for _, part in ipairs({ "bar", "text", "layout", "power", "role", "aggro" }) do
+      ns.Events:Fire("SETTINGS_CHANGED", "style", part)
+    end
+    assertEquals(#environment.__state.timers, 0)
+    ns.Events:Fire("SETTINGS_CHANGED", "style")
+    environment.__runTimers()
+    assertEquals(rebuilds, 1)
+  end)
+end)

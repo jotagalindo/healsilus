@@ -748,3 +748,170 @@ describe("UnitButton aggro border blink", function()
     assertEquals(frame.alpha, 1)
   end)
 end)
+
+-- Objetivo o foco que no está en tu grupo: UnitInRange no sabe de él, se mide con el hechizo del clic.
+describe("UnitButton range outside the group", function()
+  local function LoadOutside()
+    local ns, environment, world = LoadUnitButton()
+    world.inParty, world.inRaid, world.spellRange = false, false, true
+    environment.UnitPlayerOrPetInParty = function()
+      return world.inParty
+    end
+    environment.UnitPlayerOrPetInRaid = function()
+      return world.inRaid
+    end
+    environment.UnitExists = function()
+      return true
+    end
+    environment.C_Spell = {
+      IsSpellInRange = function(spell, unit)
+        world.askedSpell, world.askedUnit = spell, unit
+        return world.spellRange
+      end,
+    }
+    ns.Spells = {
+      GetName = function(_, spellID)
+        return spellID == 5185 and "Healing Touch" or nil
+      end,
+    }
+    ns.Profiles.active.bindings = { ["1"] = { kind = "spell", spellID = 5185 }, ["2"] = { kind = "target" } }
+    -- UnitInRange diría "fuera" para cualquiera de fuera del grupo.
+    world.inRange, world.checked = false, true
+    return ns, environment, world
+  end
+
+  it("keeps a target outside the group fully visible while the spell reaches it", function()
+    local ns, _, world = LoadOutside()
+    local target = FakeButton("target")
+    ns.UnitButton:UpdateRange(target)
+    assertEquals(target.alpha, 1)
+    assertEquals(world.askedSpell, "Healing Touch")
+    assertEquals(world.askedUnit, "target")
+  end)
+
+  it("fades a target outside the group when the spell does not reach it", function()
+    local ns, _, world = LoadOutside()
+    local target = FakeButton("target")
+    world.spellRange = false
+    ns.UnitButton:UpdateRange(target)
+    assertEquals(target.alpha, 0.4)
+    world.spellRange = 0
+    target.alpha = nil
+    ns.UnitButton:UpdateRange(target)
+    assertEquals(target.alpha, 0.4)
+  end)
+
+  it("keeps it visible when the distance cannot be known", function()
+    local ns, _, world = LoadOutside()
+    local target = FakeButton("focus")
+    world.spellRange = nil
+    ns.UnitButton:UpdateRange(target)
+    assertEquals(target.alpha, 1)
+    ns.Profiles.active.bindings = {}
+    world.spellRange = false
+    ns.UnitButton:UpdateRange(target)
+    assertEquals(target.alpha, 1)
+  end)
+
+  it("hands a secret spell range to SetAlphaFromBoolean when it works", function()
+    local ns, _, world = LoadOutside()
+    local secret = Stubs.MakeSecret()
+    world.spellRange = secret
+    local target = FakeButton("target")
+    ns.UnitButton.alphaFromBooleanWorks = true
+    ns.UnitButton:UpdateRange(target)
+    assertTrue(rawequal(target.fromBoolean[1], secret))
+    ns.UnitButton.alphaFromBooleanWorks = false
+    ns.UnitButton:UpdateRange(target)
+    assertEquals(target.alpha, 1)
+  end)
+
+  it("uses the group range for a target that is in your group", function()
+    local ns, _, world = LoadOutside()
+    world.inParty = true
+    local target = FakeButton("target")
+    ns.UnitButton:UpdateRange(target)
+    assertEquals(target.alpha, 0.4)
+    assertNil(world.askedSpell)
+  end)
+
+  it("checks outsiders again on a clock that only runs while there is one", function()
+    local ns, _, world = LoadOutside()
+    local target = FakeButton("target")
+    ns.UnitButton:UpdateRange(target)
+    local clock = ns.UnitButton.rangeFrame
+    assertTrue(clock.scripts.OnUpdate ~= nil)
+    world.spellRange = false
+    clock.scripts.OnUpdate(clock, 0.2)
+    assertEquals(target.alpha, 1)
+    clock.scripts.OnUpdate(clock, 0.4)
+    assertEquals(target.alpha, 0.4)
+    world.inParty = true
+    ns.UnitButton:UpdateRange(target)
+    assertNil(clock.scripts.OnUpdate)
+    assertNil(ns.UnitButton.outsiders[target])
+  end)
+
+  it("treats party and raid tokens as group units without asking the game", function()
+    local ns = LoadOutside()
+    assertTrue(ns.UnitButton.IsGroupUnit("party2"))
+    assertTrue(ns.UnitButton.IsGroupUnit("raid17"))
+    assertTrue(ns.UnitButton.IsGroupUnit("raidpet3"))
+    assertFalse(ns.UnitButton.IsGroupUnit("target"))
+  end)
+end)
+
+-- Cambiar el estilo desde la ventana no relee auras ni toca clics: solo repinta.
+describe("UnitButton style changes", function()
+  local function SpyButtons(ns)
+    local log = {}
+    local unitButton = ns.UnitButton
+    unitButton.ApplyStyle = function(_, button)
+      log[#log + 1] = "style:" .. tostring(button.unit)
+    end
+    unitButton.RefreshLook = function(_, button)
+      log[#log + 1] = "look:" .. tostring(button.unit)
+    end
+    unitButton.ApplyClickRegistration = function(_, button)
+      log[#log + 1] = "clicks:" .. tostring(button.unit)
+    end
+    unitButton.UpdateAll = function(_, button)
+      log[#log + 1] = "all:" .. tostring(button.unit)
+    end
+    return log
+  end
+
+  it("repaints the bars with a unit and leaves the spare ones for later", function()
+    local ns = LoadUnitButton()
+    local log = SpyButtons(ns)
+    local withUnit, spare = { unit = "party1" }, { unit = nil }
+    ns.UnitButton.buttons = { [withUnit] = true, [spare] = true }
+    ns.Events:Fire("SETTINGS_CHANGED", "style", "bar")
+    table.sort(log)
+    assertEquals(log, { "look:party1", "style:party1" })
+    assertTrue(spare.healsilusStyleStale)
+    assertNil(withUnit.healsilusStyleStale)
+  end)
+
+  it("paints a spare bar with the current style when it gets a unit", function()
+    local ns = LoadUnitButton()
+    local log = SpyButtons(ns)
+    ns.Containers = { SetUnit = function() end }
+    ns.DispelOverride = { MarkDirty = function() end }
+    local spare = {
+      healsilusStyleStale = true,
+      healsilusEvents = { UnregisterAllEvents = function() end, RegisterUnitEvent = function() end },
+    }
+    ns.UnitButton:SetUnit(spare, "raid3")
+    assertEquals(log, { "style:raid3", "all:raid3" })
+    assertNil(spare.healsilusStyleStale)
+  end)
+
+  it("only registers clicks again for frame settings", function()
+    local ns = LoadUnitButton()
+    local log = SpyButtons(ns)
+    ns.UnitButton.buttons = { [{ unit = "party1" }] = true }
+    ns.Events:Fire("SETTINGS_CHANGED", "frames")
+    assertEquals(log, { "clicks:party1" })
+  end)
+end)

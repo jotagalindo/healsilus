@@ -83,12 +83,12 @@ end
 
 function TabDebuffs.SetColor(dispelType, red, green, blue)
   Look().dispelColors[dispelType] = { r = red, g = green, b = blue }
-  ns.Config:Changed("style")
+  ns.Config:Changed("style", "auras")
 end
 
 function TabDebuffs.ResetColors()
   Look().dispelColors = ns.Database.DefaultDispelColors()
-  ns.Config:Changed("style")
+  ns.Config:Changed("style", "auras")
 end
 
 -- El selector avisa en cada movimiento: se espera a que pare para no reconstruir las auras sin parar.
