@@ -33,11 +33,17 @@ local function Status(present)
   return present and L.DIAG_OK or L.DIAG_MISSING
 end
 
--- IDs usados por el perfil (y por el perfil de serie del druida) que el cliente no reconoce.
+-- IDs usados por el perfil (y por el perfil de serie del druida y la resurrección de tu clase) que el
+-- cliente no reconoce.
 function Diagnostics.UnresolvedSpells(profile)
   local spellIDs = {}
   for _, spellID in pairs(ns.DRUID_SPELLS) do
     spellIDs[spellID] = true
+  end
+  local _, classToken = UnitClass("player")
+  local resurrect = classToken and ns.DispelOverride.RESURRECT_SPELLS[classToken]
+  if resurrect then
+    spellIDs[resurrect] = true
   end
   for _, binding in pairs(profile.bindings) do
     if binding.kind == "spell" then

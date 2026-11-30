@@ -170,3 +170,16 @@ Haz cada paso en un druida con Healsilus enlazado (`tools/link-addon.ps1`) y Hea
 - [ ] Estilos → reglas: banda de 20 y de 40 usan "Compacto banda"; solo, grupo y banda de 10, "Healsilus". Una regla que hubieras cambiado a otro estilo se mantiene.
 - [ ] Se ven hasta 3 HoTs (antes 4) y nada se pisa. Un número de HoTs elegido por ti distinto de 4 se mantiene.
 - [ ] Estilos → "Nuevo desde uno de serie..." → Healsilus crea uno con la disposición "Sanador".
+
+## 29. Resucitar con un clic
+- [ ] Clics → "Fuera de combate, cualquier clic sobre alguien muerto lo resucita" viene marcada.
+- [ ] Fuera de combate, con alguien del grupo muerto: cualquier clic sobre su barra (izquierdo, derecho, con Mayús…) lanza tu resurrección (druida: Renacer; sacerdote: Resurrección; paladín: Redención; chamán: Espíritu ancestral). Al revivir, sus clics vuelven a ser los de siempre.
+- [ ] Si además tenía un debuff o le faltaba un buff, manda la resurrección.
+- [ ] En combate, los clics sobre un muerto hacen lo de siempre (por ejemplo, tu Renacer de Ctrl + Derecho).
+- [ ] Con la opción desmarcada, los clics sobre un muerto hacen lo de siempre.
+- [ ] Un guerrero o un pícaro (sin resurrección) no ve ningún cambio en sus clics.
+
+## 30. Nombre en verde si ya lo están resucitando
+- [ ] Alguien empieza a lanzar una resurrección sobre un muerto: su nombre se pone verde en todas las barras donde salga; si cancela o al aceptar la resurrección, vuelve a blanco.
+- [ ] Con la barra atenuada (fuera de alcance o con la vida llena), el nombre verde se atenúa igual.
+- [ ] /hs diag no muestra errores de "UnitButton:ResurrectColor".

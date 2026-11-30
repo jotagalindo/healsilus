@@ -6,7 +6,7 @@ local assertEquals, assertTrue = Harness.assertEquals, Harness.assertTrue
 
 local FILES = {
   "Core/Init.lua", "Locales/enUS.lua", "Core/Events.lua", "Core/CombatQueue.lua", "Core/Database.lua", "Core/StyleData.lua",
-  "Data/Spells.lua", "Data/Druid.lua", "Core/Diagnostics.lua", "Core/Commands.lua",
+  "Data/Spells.lua", "Data/Druid.lua", "Auras/DispelOverride.lua", "Core/Diagnostics.lua", "Core/Commands.lua",
 }
 
 local KNOWN = {
@@ -42,6 +42,12 @@ describe("Diagnostics", function()
   it("lists spell IDs used by the profile that the client cannot resolve", function()
     local ns = LoadTools()
     assertEquals(ns.Diagnostics.UnresolvedSpells(ns.Profiles.active), { "467" })
+  end)
+
+  it("also checks the resurrection spell of your class", function()
+    local ns, environment = LoadTools()
+    environment.__state.classToken = "PRIEST"
+    assertEquals(ns.Diagnostics.UnresolvedSpells(ns.Profiles.active), { "2006", "467" })
   end)
 
   it("says whether auras can be read now and how many bars miss a buff", function()

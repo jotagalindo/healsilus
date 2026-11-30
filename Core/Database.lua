@@ -137,7 +137,11 @@ function Database.DefaultProfile()
     -- que puedes quitar lo quita.
     -- buffOverride (activado de serie): fuera de combate, cualquier clic sobre una barra a la que le falta
     -- un buff vigilado se lo pone. En combate los clics hacen lo de siempre.
-    clicks = { targetOnClick = false, avoidBlueCursor = false, dispelOverride = true, buffOverride = true },
+    -- resurrectOverride (activado de serie): fuera de combate, cualquier clic sobre una barra de alguien
+    -- muerto lanza tu hechizo de resurrección.
+    clicks = {
+      targetOnClick = false, avoidBlueCursor = false, dispelOverride = true, buffOverride = true, resurrectOverride = true,
+    },
     -- Lo visual (tamaño, textura, textos, iconos, colores) vive en los estilos (Core/StyleData.lua);
     -- el perfil decide cuándo se ven los marcos y qué estilo usar en cada situación.
     frames = {

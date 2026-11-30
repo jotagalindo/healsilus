@@ -10,6 +10,7 @@ local UNIT_EVENTS = {
   "UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_NAME_UPDATE", "UNIT_CONNECTION", "UNIT_FLAGS",
   "UNIT_THREAT_SITUATION_UPDATE", "UNIT_THREAT_LIST_UPDATE", "UNIT_IN_RANGE_UPDATE", "UNIT_HEAL_PREDICTION",
   "UNIT_ABSORB_AMOUNT_CHANGED", "UNIT_AURA", "UNIT_POWER_UPDATE", "UNIT_MAXPOWER", "UNIT_DISPLAYPOWER",
+  "INCOMING_RESURRECT_CHANGED",
 }
 
 -- Margen de las barras dentro del botón y hueco entre la barra de vida y la de maná/energía. El anillo
@@ -306,12 +307,24 @@ function UnitButton.PaintFill(visual, red, green, blue)
   visual.healthBar:GetStatusBarTexture():SetVertexColor(red, green, blue, visual.fadeAlpha or 1)
 end
 
+-- Color del nombre (blanco, o el de visual.nameColor: verde si le están resucitando) con la opacidad
+-- de la barra. Los componentes pueden ser secretos: solo se pasan al widget.
+function UnitButton.PaintName(visual)
+  local alpha = visual.fadeAlpha or 1
+  local color = visual.nameColor
+  if color then
+    visual.nameText:SetTextColor(color[1], color[2], color[3], alpha)
+  else
+    visual.nameText:SetTextColor(1, 1, 1, alpha)
+  end
+end
+
 -- Opacidad de la barra (relleno, fondo, maná/energía, nombre y vida). alpha puede ser secreto: solo se
 -- pasa a los widgets como canal alfa de su color. El aggro, el rol y las auras no se atenúan.
 function UnitButton.PaintFade(visual, alpha)
   visual.fadeAlpha = alpha
   visual.background:SetVertexColor(1, 1, 1, alpha)
-  visual.nameText:SetTextColor(1, 1, 1, alpha)
+  UnitButton.PaintName(visual)
   visual.healthText:SetTextColor(1, 1, 1, alpha)
   local fill = visual.fillColor
   if fill then
@@ -449,6 +462,7 @@ function UnitButton:UpdateAll(button)
   end
   self:UpdateName(button)
   self:UpdateStatus(button)
+  self:UpdateResurrect(button)
   self:UpdateFade(button)
   self:UpdateHealth(button)
   self:UpdateColor(button)
@@ -463,6 +477,47 @@ end
 function UnitButton:UpdateName(button)
   local name = UnitName(button.unit)
   button.healsilus.nameText:SetText(name)
+end
+
+-- Nombre en verde mientras alguien le lanza una resurrección (como HealBot). Si el juego da el dato como
+-- secreto, el color lo elige el cliente (C_CurveUtil.EvaluateColorFromBoolean); si eso no existe o
+-- falla, el nombre se queda blanco y el fallo se anota una vez en /hs diag.
+UnitButton.RESURRECT_COLOR = { r = 0.25, g = 1, b = 0.25 }
+
+function UnitButton:SecretResurrectColor(incoming)
+  if self.resurrectColorFailed or not (C_CurveUtil and C_CurveUtil.EvaluateColorFromBoolean and CreateColor) then
+    return nil
+  end
+  local ok, result = pcall(function()
+    local green = UnitButton.RESURRECT_COLOR
+    self.resurrectColors = self.resurrectColors or {
+      yes = CreateColor(green.r, green.g, green.b, 1),
+      no = CreateColor(1, 1, 1, 1),
+    }
+    local color = C_CurveUtil.EvaluateColorFromBoolean(incoming, self.resurrectColors.yes, self.resurrectColors.no)
+    local red, greenValue, blue = color:GetRGB()
+    return { red, greenValue, blue }
+  end)
+  if not ok then
+    self.resurrectColorFailed = true
+    ns.RecordError("UnitButton:ResurrectColor", result)
+    return nil
+  end
+  return result
+end
+
+function UnitButton:UpdateResurrect(button)
+  local visual = button.healsilus
+  local incoming = UnitHasIncomingResurrection and UnitHasIncomingResurrection(button.unit)
+  if ns.IsSecret(incoming) then
+    visual.nameColor = self:SecretResurrectColor(incoming)
+  elseif incoming then
+    local green = UnitButton.RESURRECT_COLOR
+    visual.nameColor = { green.r, green.g, green.b }
+  else
+    visual.nameColor = nil
+  end
+  UnitButton.PaintName(visual)
 end
 
 function UnitButton:UpdateHealth(button)
@@ -590,11 +645,15 @@ function UnitButton.HealthNumberText(mode, unit, percentText)
   return current
 end
 
+-- Al morir o revivir cambian los iconos visibles y el override de clics (resucitar con un clic).
 function UnitButton:UpdateStatus(button)
   local previous = button.healsilusState
   self:ReadStatus(button)
-  if previous ~= button.healsilusState and ns.Containers then
-    ns.Containers:UpdateVisibility(button)
+  if previous ~= button.healsilusState then
+    if ns.Containers then
+      ns.Containers:UpdateVisibility(button)
+    end
+    ns.DispelOverride:MarkDirty(button)
   end
 end
 
@@ -917,6 +976,10 @@ local HANDLERS = {
   -- Cambia el tipo de recurso (un druida que pasa a felino usa energía; a oso, ira).
   UNIT_DISPLAYPOWER = function(button)
     UnitButton:UpdatePower(button)
+  end,
+  -- Alguien empieza o deja de lanzarle una resurrección.
+  INCOMING_RESURRECT_CHANGED = function(button)
+    UnitButton:UpdateResurrect(button)
   end,
 }
 

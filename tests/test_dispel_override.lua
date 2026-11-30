@@ -20,11 +20,13 @@ local function LoadOverride()
       [774] = { name = "Rejuvenecimiento" },
       [1126] = { name = "Marca de lo Salvaje" },
       [21849] = { name = "Don de lo Salvaje" },
+      [20484] = { name = "Renacer" },
     },
     spellbook = {
       { spellID = 5185, name = "Toque de sanación", subName = "" },
       { spellID = 2782, name = "Quitar maldición", subName = "" },
       { spellID = 8946, name = "Curar envenenamiento", subName = "" },
+      { spellID = 20484, name = "Renacer", subName = "Rango 1" },
     },
   })
   local debuffs = { party1 = {} }
@@ -61,6 +63,7 @@ local function LoadOverride()
   -- Los clics de buff y de dispel vienen activados de serie; cada prueba enciende el que necesita.
   ns.Profiles.active.clicks.buffOverride = false
   ns.Profiles.active.clicks.dispelOverride = false
+  ns.Profiles.active.clicks.resurrectOverride = false
   ns.UnitButton = { buttons = {}, ShowMissing = function(visual, shown, icon)
     visual.missingMark:SetShown(shown)
     visual.missingMark.icon = icon
@@ -285,6 +288,82 @@ describe("Buff override", function()
     ns.ClickCast:Apply(ns.Profiles.active)
     ns.MissingBuffs:Evaluate(button)
     assertEquals(button.healsilusOverride, "Marca de lo Salvaje")
+  end)
+end)
+
+describe("Resurrect override", function()
+  local function DeadButton(ns)
+    local button = FakeSecureButton("party1")
+    button.healsilusState = "DEAD"
+    ns.UnitButton.buttons[button] = true
+    ns.ClickCast:Apply(ns.Profiles.active)
+    return button
+  end
+
+  it("makes every click on a dead bar cast your resurrection out of combat", function()
+    local ns = LoadOverride()
+    ns.Profiles.active.clicks.resurrectOverride = true
+    local button = DeadButton(ns)
+    ns.DispelOverride:Evaluate(button)
+    assertEquals(button.healsilusOverride, "Renacer")
+    assertEquals(button.attributes.spell1, "Renacer")
+    assertEquals(button.attributes["alt-ctrl-shift-spell5"], "Renacer")
+    button.healsilusState = nil
+    ns.DispelOverride:Evaluate(button)
+    assertNil(button.healsilusOverride)
+    assertEquals(button.attributes.spell1, "Toque de sanación")
+  end)
+
+  it("wins over the dispel and the missing buff", function()
+    local ns, _, debuffs = LoadOverride()
+    local clicks = ns.Profiles.active.clicks
+    clicks.resurrectOverride, clicks.dispelOverride, clicks.buffOverride = true, true, true
+    local button = DeadButton(ns)
+    debuffs.party1 = { "Curse" }
+    button.healsilusMissing = { "Marca de lo Salvaje" }
+    ns.DispelOverride:Evaluate(button)
+    assertEquals(button.healsilusOverride, "Renacer")
+  end)
+
+  it("keeps the other overrides when you know no resurrection or the option is off", function()
+    local ns, environment, debuffs = LoadOverride()
+    local clicks = ns.Profiles.active.clicks
+    clicks.dispelOverride = true
+    local button = DeadButton(ns)
+    debuffs.party1 = { "Curse" }
+    ns.DispelOverride:Evaluate(button)
+    assertEquals(button.healsilusOverride, "Quitar maldición")
+    clicks.resurrectOverride = true
+    environment.__state.classToken = "WARRIOR"
+    ns.DispelOverride:Evaluate(button)
+    assertEquals(button.healsilusOverride, "Quitar maldición")
+    assertNil(ns.DispelOverride.ResurrectSpell())
+  end)
+
+  it("needs the resurrection in your spellbook", function()
+    local ns = LoadOverride()
+    ns.Spells.byName["Renacer"] = nil
+    assertNil(ns.DispelOverride.ResurrectSpell())
+    ns.Profiles.active.clicks.resurrectOverride = true
+    local button = DeadButton(ns)
+    ns.DispelOverride:Evaluate(button)
+    assertNil(button.healsilusOverride)
+  end)
+
+  it("never changes clicks in combat", function()
+    local ns, environment = LoadOverride()
+    local button = DeadButton(ns)
+    environment.__state.inCombat = true
+    ns.Profiles.active.clicks.resurrectOverride = true
+    ns.DispelOverride:Evaluate(button)
+    assertNil(button.healsilusOverride)
+    assertEquals(button.attributes.spell1, "Toque de sanación")
+  end)
+
+  it("is on by default", function()
+    local ns = LoadOverride()
+    assertTrue(ns.Database.DefaultProfile().clicks.resurrectOverride)
+    assertTrue(ns.Database.NormalizeProfile({ clicks = { dispelOverride = false } }, {}).clicks.resurrectOverride)
   end)
 end)
 

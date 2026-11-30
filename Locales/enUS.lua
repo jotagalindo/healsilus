@@ -282,6 +282,7 @@ L.CLICKS_DISPEL_OVERRIDE = "Out of combat, any click removes a debuff you can re
 
 -- Override de buff y diagnóstico de auras
 L.CLICKS_BUFF_OVERRIDE = "Out of combat, any click casts the buff a bar is missing"
+L.CLICKS_RESURRECT_OVERRIDE = "Out of combat, any click on a dead player resurrects them"
 L.DIAG_AURAS = "Auras readable now: %s · watched buffs: %d · bars missing a buff: %d"
 L.DIAG_YES = "yes"
 L.DIAG_NO = "no"

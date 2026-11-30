@@ -39,6 +39,13 @@ local function LoadUnitButton()
   local ns = Loader.Load(environment, FILES)
   ns.Profiles = { active = ns.Database.DefaultProfile() }
   ns.Styles = { active = ns.StyleData.DefaultStyle() }
+  -- Override de clics (Auras/DispelOverride.lua, no cargado aquí): se anota qué barras se marcan.
+  ns.DispelOverride = {
+    marked = {},
+    MarkDirty = function(self, button)
+      self.marked[#self.marked + 1] = button
+    end,
+  }
   return ns, environment, world
 end
 
@@ -128,6 +135,7 @@ local function FakeButton(unit)
     unit = unit,
     healsilus = {
       healthText = FakeRegion(), statusText = FakeRegion(), aggroFrame = FakeRegion(), roleIcon = FakeRegion(),
+      nameText = FakeRegion(),
       aggroDots = { FakeRegion(), FakeRegion(), FakeRegion() },
     },
   }
@@ -445,6 +453,106 @@ describe("UnitButton status", function()
     ns.UnitButton:UpdateStatus(party)
     assertEquals(party.healsilus.statusText.text, "")
     assertNil(party.healsilusState)
+  end)
+
+  it("checks the click override again only when the unit dies or comes back", function()
+    local ns, _, world = LoadUnitButton()
+    local party = FakeButton("party1")
+    ns.UnitButton:UpdateStatus(party)
+    assertEquals(#ns.DispelOverride.marked, 0)
+    world.dead = true
+    ns.UnitButton:UpdateStatus(party)
+    ns.UnitButton:UpdateStatus(party)
+    assertEquals(#ns.DispelOverride.marked, 1)
+    world.dead = false
+    ns.UnitButton:UpdateStatus(party)
+    assertEquals(#ns.DispelOverride.marked, 2)
+    assertTrue(ns.DispelOverride.marked[2] == party)
+  end)
+end)
+
+describe("UnitButton incoming resurrection", function()
+  local function LoadWithResurrection()
+    local ns, environment, world = LoadUnitButton()
+    world.resurrecting = false
+    environment.UnitHasIncomingResurrection = function()
+      return world.resurrecting
+    end
+    return ns, environment, world
+  end
+
+  it("turns the name green while someone resurrects the unit and white again afterwards", function()
+    local ns, _, world = LoadWithResurrection()
+    local party = FakeButton("party1")
+    party.healsilus.fadeAlpha = 0.5
+    world.resurrecting = true
+    ns.UnitButton:UpdateResurrect(party)
+    local green = ns.UnitButton.RESURRECT_COLOR
+    assertEquals(party.healsilus.nameText.textColor, { green.r, green.g, green.b, 0.5 })
+    world.resurrecting = false
+    ns.UnitButton:OnUnitEvent(party, "INCOMING_RESURRECT_CHANGED")
+    assertEquals(party.healsilus.nameText.textColor, { 1, 1, 1, 0.5 })
+  end)
+
+  it("keeps the green name when the bar fades", function()
+    local ns, _, world = LoadWithResurrection()
+    local party = FakeButton("party1")
+    party.healsilus.background = { SetVertexColor = function() end }
+    world.resurrecting = true
+    ns.UnitButton:UpdateResurrect(party)
+    ns.UnitButton.PaintFade(party.healsilus, 0.4)
+    assertEquals(party.healsilus.nameText.textColor[2], ns.UnitButton.RESURRECT_COLOR.g)
+    assertEquals(party.healsilus.nameText.textColor[4], 0.4)
+  end)
+
+  it("lets the client pick the colour when the answer is secret", function()
+    local ns, environment, world = LoadWithResurrection()
+    local asked
+    environment.CreateColor = function(red, green, blue, alpha)
+      local color = { red, green, blue, alpha }
+      function color:GetRGB()
+        return self[1], self[2], self[3]
+      end
+      return color
+    end
+    environment.C_CurveUtil = {
+      EvaluateColorFromBoolean = function(value, whenTrue, whenFalse)
+        asked = { value, whenTrue, whenFalse }
+        return whenTrue
+      end,
+    }
+    local party = FakeButton("party1")
+    world.resurrecting = Stubs.MakeSecret()
+    ns.UnitButton:UpdateResurrect(party)
+    assertTrue(asked[1] == world.resurrecting)
+    assertEquals({ asked[3][1], asked[3][2], asked[3][3] }, { 1, 1, 1 })
+    assertEquals(party.healsilus.nameText.textColor, { 0.25, 1, 0.25, 1 })
+  end)
+
+  it("leaves the name white and notes the failure once when the client refuses the secret", function()
+    local ns, environment, world = LoadWithResurrection()
+    environment.CreateColor = function()
+      return {}
+    end
+    environment.C_CurveUtil = {
+      EvaluateColorFromBoolean = function()
+        error("secret refused")
+      end,
+    }
+    local party = FakeButton("party1")
+    world.resurrecting = Stubs.MakeSecret()
+    ns.UnitButton:UpdateResurrect(party)
+    ns.UnitButton:UpdateResurrect(party)
+    assertEquals(party.healsilus.nameText.textColor, { 1, 1, 1, 1 })
+    assertEquals(#ns.Diagnostics.errors, 1)
+    assertEquals(ns.Diagnostics.errors[1].context, "UnitButton:ResurrectColor")
+  end)
+
+  it("stays white on clients without the API", function()
+    local ns = LoadUnitButton()
+    local party = FakeButton("party1")
+    ns.UnitButton:UpdateResurrect(party)
+    assertEquals(party.healsilus.nameText.textColor, { 1, 1, 1, 1 })
   end)
 end)
 
