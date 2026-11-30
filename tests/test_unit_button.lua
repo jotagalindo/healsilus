@@ -641,7 +641,20 @@ describe("UnitButton power bar", function()
     local visual = party.healsilus
     assertTrue(Stubs.IsSecret(visual.powerBar.value))
     assertTrue(Stubs.IsSecret(visual.powerBar.range[2]))
-    assertEquals(visual.powerBar.texture.color, { 0, 0, 1 })
+    local mana = ns.UnitButton.MANA_COLOR
+    assertEquals(visual.powerBar.texture.color, { mana.r, mana.g, mana.b })
+  end)
+
+  it("paints mana lighter than Blizzard's pure blue, also when the client brings its own colors", function()
+    local ns, environment, world = LoadPower()
+    environment.PowerBarColor = { MANA = { r = 0, g = 0, b = 1 }, RAGE = { r = 0.9, g = 0, b = 0 } }
+    local party = PowerButton("party1")
+    world.powerToken = "MANA"
+    ns.UnitButton:UpdatePower(party)
+    assertEquals(party.healsilus.powerBar.texture.color, { 0.3, 0.55, 1 })
+    world.powerToken = "RAGE"
+    ns.UnitButton:OnUnitEvent(party, "UNIT_DISPLAYPOWER")
+    assertEquals(party.healsilus.powerBar.texture.color, { 0.9, 0, 0 })
   end)
 
   it("keeps the bar to healers when the style asks and gives the room back otherwise", function()
