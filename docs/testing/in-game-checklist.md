@@ -184,8 +184,10 @@ Haz cada paso en un druida con Healsilus enlazado (`tools/link-addon.ps1`) y Hea
 - [ ] Con la barra atenuada (fuera de alcance o con la vida llena), el nombre verde se atenúa igual.
 - [ ] /hs diag no muestra errores de "UnitButton:ResurrectColor".
 
-## 31. Aggro en las placas de los enemigos
-- [ ] Marcos → "Aggro en placas de enemigos": las dos casillas vienen marcadas.
+## 31. Placas de nombre: vida y aggro
+- [ ] Marcos → "Placas de nombre": las tres casillas vienen marcadas.
+- [ ] En todas las placas (enemigos y amigos que tengan barra) sale el % de vida en el centro de la barra, también fuera de combate, y baja al momento con cada golpe. En Opciones de Blizzard → Placas de nombre deja desmarcado su "% de salud actual" para no verlo dos veces.
+- [ ] Un nombre largo a la izquierda se corta antes de llegar al % de vida; tu % de la derecha tampoco lo pisa.
 - [ ] En combate, dentro de la barra de cada enemigo, pegado a la derecha, sale tu % de amenaza: gris por debajo de 50 %, amarillo de 50 a 79 %, naranja de 80 a 99 % y rojo claro al 100 % (lo tienes tú). No lo tapa el recuadro del nivel. Con mobs con los que no estás en su lista no sale nada.
 - [ ] Al curar mucho, el % sube en menos de medio segundo. Al salir de combate desaparece.
 - [ ] En grupo sin roles: dentro de la barra, pegado a la izquierda, sale "» Nombre" (color de su clase) de a quién pega cada mob. La calavera o el icono de élite no lo tapan.

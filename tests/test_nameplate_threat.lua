@@ -6,7 +6,7 @@ local assertEquals, assertTrue, assertFalse = Harness.assertEquals, Harness.asse
 
 local FILES = {
   "Core/Init.lua", "Locales/enUS.lua", "Core/Events.lua", "Core/CombatQueue.lua", "Core/Database.lua",
-  "Core/StyleData.lua", "Frames/Media.lua", "Frames/NamePlateThreat.lua",
+  "Core/StyleData.lua", "Frames/Media.lua", "Frames/Curves.lua", "Frames/NamePlateThreat.lua",
 }
 
 local function FakeText()
@@ -19,6 +19,9 @@ local function FakeText()
   end
   function text:SetJustifyH(justify)
     self.justify = justify
+  end
+  function text:SetWordWrap(wrap)
+    self.wordWrap = wrap
   end
   function text:SetText(value)
     self.text = value
@@ -49,7 +52,7 @@ local function LoadThreat()
     plates = {}, threat = {}, targets = {}, canAttack = true, inGroup = true, inRaid = false, members = 3,
     names = { player = "Arsilus", party1 = "Gromash", party2 = "Velenna" },
     classes = { player = "DRUID", party1 = "WARRIOR", party2 = "PRIEST" },
-    roles = { party1 = "TANK" }, players = {},
+    roles = { party1 = "TANK" }, players = {}, health = 56, maxHealth = 100,
   }
   local createFrame = environment.CreateFrame
   environment.CreateFrame = function(...)
@@ -125,6 +128,12 @@ local function LoadThreat()
   environment.UnitClass = function(unit)
     local token = world.classes[Resolve(unit)]
     return token, token
+  end
+  environment.UnitHealth = function()
+    return world.health
+  end
+  environment.UnitHealthMax = function()
+    return world.maxHealth
   end
   environment.RAID_CLASS_COLORS = { PRIEST = { r = 1, g = 1, b = 1 }, WARRIOR = { r = 0.78, g = 0.61, b = 0.43 } }
   local ns = Loader.Load(environment, FILES)
@@ -246,9 +255,93 @@ describe("NamePlateThreat percent", function()
     world.threat.nameplate1 = Stubs.MakeSecret()
     local text = AddPlate(environment, world, "nameplate1").percentText
     ns.NamePlateThreat:UpdateAll()
+    ns.NamePlateThreat:UpdateAll()
     assertFalse(text.shown)
+    assertEquals(#ns.Diagnostics.errors, 1)
     assertEquals(ns.Diagnostics.errors[1].context, "NamePlateThreat:Percent")
     assertEquals(#environment.__state.printed, 1)
+  end)
+end)
+
+-- Curvas de C_CurveUtil falsas: con ellas Curves.IsSupported() es cierto. percentOf decide qué
+-- devuelve UnitHealthPercent.
+local function WithCurves(environment, percentOf)
+  local function NewCurve()
+    local curve = {}
+    function curve:SetType() end
+    function curve:AddPoint() end
+    return curve
+  end
+  environment.C_CurveUtil = { CreateColorCurve = NewCurve, CreateCurve = NewCurve }
+  environment.Enum.LuaCurveType = { Linear = 0, Step = 1 }
+  environment.CreateColor = function(red, green, blue, alpha)
+    return { red, green, blue, alpha }
+  end
+  environment.UnitHealthPercent = function(unit, usePredicted, curve)
+    return percentOf(unit, usePredicted, curve)
+  end
+  environment.string = setmetatable({
+    format = function(pattern, ...)
+      for position = 1, select("#", ...) do
+        if Stubs.IsSecret((select(position, ...))) then
+          return Stubs.MakeSecret()
+        end
+      end
+      return string.format(pattern, ...)
+    end,
+  }, { __index = string })
+end
+
+describe("NamePlateThreat health", function()
+  it("shows the health % in the middle of every plate, also out of combat and on friendly units", function()
+    local ns, environment, world = LoadThreat()
+    environment.__state.inCombat = false
+    world.canAttack = false
+    local indicator = AddPlate(environment, world, "nameplate1")
+    local text = indicator.healthText
+    assertTrue(text.shown)
+    assertEquals(text.text, "56%")
+    assertEquals(text.points.CENTER, { world.plates.nameplate1.UnitFrame.healthBar, "CENTER", 0, 0 })
+    assertEquals(text.color, { 1, 1, 1, 1 })
+    -- Los otros textos llegan como mucho hasta el centro.
+    assertEquals(indicator.targetText.points.RIGHT, { text, "LEFT", -4, 0 })
+    assertEquals(indicator.percentText.points.LEFT, { text, "RIGHT", 4, 0 })
+    assertFalse(indicator.targetText.wordWrap)
+    world.health = 12.6
+    environment.__fireEvent("UNIT_HEALTH", "nameplate1")
+    assertEquals(text.text, "13%")
+    ns.Profiles.active.frames.healthOnPlates = false
+    ns.Events:Fire("SETTINGS_CHANGED", "frames")
+    assertFalse(text.shown)
+  end)
+
+  it("lets the client write a secret health % and hides it without curves", function()
+    local ns, environment, world = LoadThreat()
+    world.health = Stubs.MakeSecret()
+    local text = AddPlate(environment, world, "nameplate1").healthText
+    assertFalse(text.shown)
+    local asked
+    WithCurves(environment, function(unit, usePredicted, curve)
+      asked = { unit, usePredicted, curve == ns.Curves:Percent() }
+      return Stubs.MakeSecret()
+    end)
+    environment.__fireEvent("UNIT_HEALTH", "nameplate1")
+    assertTrue(text.shown)
+    assertTrue(Stubs.IsSecret(text.text))
+    assertEquals(asked, { "nameplate1", false, true })
+  end)
+
+  it("notes once when the client refuses the secret and then only shows readable health", function()
+    local ns, environment, world = LoadThreat()
+    WithCurves(environment, function()
+      error("secret refused")
+    end)
+    local text = AddPlate(environment, world, "nameplate1").healthText
+    environment.__fireEvent("UNIT_HEALTH", "nameplate1")
+    assertEquals(text.text, "56%")
+    assertTrue(text.shown)
+    assertEquals(#ns.Diagnostics.errors, 1)
+    assertEquals(ns.Diagnostics.errors[1].context, "NamePlateThreat:Health")
   end)
 end)
 
@@ -331,6 +424,7 @@ describe("NamePlateThreat plates", function()
     environment.__fireEvent("NAME_PLATE_UNIT_REMOVED", "nameplate1")
     assertEquals(ns.NamePlateThreat:Count(), 0)
     assertFalse(first.percentText.shown)
+    assertFalse(first.healthText.shown)
     world.plates.nameplate1 = nil
     world.threat.nameplate2 = 85
     local second = AddPlate(environment, world, "nameplate2", plate)

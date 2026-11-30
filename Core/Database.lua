@@ -144,14 +144,15 @@ function Database.DefaultProfile()
     },
     -- Lo visual (tamaño, textura, textos, iconos, colores) vive en los estilos (Core/StyleData.lua);
     -- el perfil decide cuándo se ven los marcos y qué estilo usar en cada situación.
-    -- threatOnPlates: tu % de amenaza en la placa de cada enemigo. plateLooseWarning: en la placa, a
-    -- quién pega el mob si no es un tanque (Frames/NamePlateThreat.lua). Ambas activadas de serie.
+    -- Placas de nombre (Frames/NamePlateThreat.lua), las tres activadas de serie: healthOnPlates, el %
+    -- de vida en todas; threatOnPlates, tu % de amenaza en la de cada enemigo; plateLooseWarning, a
+    -- quién pega el mob.
     frames = {
       showMain = true, showSolo = true, showInParty = true, showInRaid = true,
       moveTogether = false, snapDistance = 12,
       showTanks = true, showPets = false, showTarget = true, showFocus = true,
       hideBlizzard = true, locked = true, castOnDown = false,
-      threatOnPlates = true, plateLooseWarning = true,
+      healthOnPlates = true, threatOnPlates = true, plateLooseWarning = true,
     },
     -- hotsMax 3 y debuffsMax 2: los que caben sin pisar nada en las disposiciones de serie.
     auras = {

@@ -401,9 +401,10 @@ L.BAR_LAYOUT_BAD_NAME = "Escribe un nombre (hasta 40 letras)."
 L.BAR_LAYOUT_FULL = "Ya tienes 12 plantillas: borra alguna primero."
 L.APPEARANCE_NAME_WIDTH = "Ancho máximo del nombre"
 
--- Aggro en las placas de los enemigos (Frames/NamePlateThreat.lua, pestaña Marcos)
-L.FRAMES_GROUP_THREAT = "Aggro en placas de enemigos"
+-- Placas de nombre: % de vida y aggro (Frames/NamePlateThreat.lua, pestaña Marcos)
+L.FRAMES_GROUP_THREAT = "Placas de nombre"
+L.FRAMES_HEALTH_ON_PLATES = "% de vida en todas las placas"
 L.FRAMES_THREAT_ON_PLATES = "Mi % de amenaza en cada enemigo"
 L.FRAMES_PLATE_LOOSE_WARNING = "A quién pega un mob suelto"
 L.PLATE_TARGET_YOU = "¡A ti!"
-L.DIAG_PLATES = "Aggro en placas: %s · placas de enemigo vigiladas: %d · tu %% en el último combate: legible %d, secreto %d, fuera de su lista %d"
+L.DIAG_PLATES = "Placas de nombre: %s · placas de enemigo vigiladas: %d · tu %% en el último combate: legible %d, secreto %d, fuera de su lista %d"

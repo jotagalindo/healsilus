@@ -92,11 +92,11 @@ function Diagnostics.ThreatLine()
   return string.format(L.DIAG_THREAT, readable and L.DIAG_YES or L.DIAG_NO)
 end
 
--- Aggro en las placas: ¿está activado (alguna de las dos casillas), cuántas placas se vigilan ahora y
--- cómo llegó tu % en ellas (legible, secreto o vacío)?
+-- Textos en las placas: ¿está activada alguna casilla, cuántas placas se vigilan ahora y cómo llegó
+-- tu % de amenaza en ellas (legible, secreto o vacío)?
 function Diagnostics.PlatesLine()
   local frames = ns.Profiles.active.frames
-  local enabled = frames.threatOnPlates or frames.plateLooseWarning
+  local enabled = frames.threatOnPlates or frames.plateLooseWarning or frames.healthOnPlates
   local summary = ns.NamePlateThreat:ReadSummary()
   return string.format(L.DIAG_PLATES, enabled and L.DIAG_YES or L.DIAG_NO, ns.NamePlateThreat:Count(),
     summary.readable, summary.secret, summary.none)

@@ -58,6 +58,7 @@ TabFrames.CHECKBOXES = {
   { key = "moveTogether", label = L.FRAMES_MOVE_TOGETHER, group = "move" },
   { key = "castOnDown", label = L.FRAMES_CAST_ON_DOWN, group = "other" },
   { key = "hideBlizzard", label = L.FRAMES_HIDE_BLIZZARD, afterChange = WarnBlizzardRestore, group = "other" },
+  { key = "healthOnPlates", label = L.FRAMES_HEALTH_ON_PLATES, group = "threat" },
   { key = "threatOnPlates", label = L.FRAMES_THREAT_ON_PLATES, group = "threat" },
   { key = "plateLooseWarning", label = L.FRAMES_PLATE_LOOSE_WARNING, group = "threat" },
 }

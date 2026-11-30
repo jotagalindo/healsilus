@@ -395,9 +395,10 @@ L.BAR_LAYOUT_BAD_NAME = "Type a name (up to 40 letters)."
 L.BAR_LAYOUT_FULL = "You already have 12 templates: delete one first."
 L.APPEARANCE_NAME_WIDTH = "Name max width"
 
--- Aggro en las placas de los enemigos (Frames/NamePlateThreat.lua, pestaña Marcos)
-L.FRAMES_GROUP_THREAT = "Aggro on enemy nameplates"
+-- Placas de nombre: % de vida y aggro (Frames/NamePlateThreat.lua, pestaña Marcos)
+L.FRAMES_GROUP_THREAT = "Nameplates"
+L.FRAMES_HEALTH_ON_PLATES = "Health % on every nameplate"
 L.FRAMES_THREAT_ON_PLATES = "My threat % on each enemy"
 L.FRAMES_PLATE_LOOSE_WARNING = "Who a loose mob is hitting"
 L.PLATE_TARGET_YOU = "On you!"
-L.DIAG_PLATES = "Nameplate threat: %s · enemy plates watched: %d · your %% last combat: readable %d, secret %d, not on its list %d"
+L.DIAG_PLATES = "Nameplates: %s · enemy plates watched: %d · your %% last combat: readable %d, secret %d, not on its list %d"

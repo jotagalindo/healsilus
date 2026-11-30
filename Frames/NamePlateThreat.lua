@@ -1,5 +1,7 @@
--- Aggro en las placas de nombre de los enemigos, solo en combate y dentro de la barra de vida (fuera,
--- a la derecha está el recuadro del nivel y a la izquierda la calavera o el icono de élite):
+-- Textos de Healsilus dentro de la barra de vida de las placas de nombre (fuera, a la derecha está el
+-- recuadro del nivel y a la izquierda la calavera o el icono de élite):
+--   en el centro, el % de vida, en todas las placas y siempre;
+-- y en las de los enemigos, solo en combate:
 --   pegado a la derecha, tu % de amenaza con ese mob (100 % = lo tienes tú), con un color que avisa
 --   de lo cerca que estás de quitárselo al tanque;
 --   pegado a la izquierda, a quién pega el mob ("¡A ti!" si eres tú). Si alguien del grupo tiene rol
@@ -102,13 +104,22 @@ function NamePlateThreat:Build(plate)
     frame:SetFrameLevel(base:GetFrameLevel() + 10)
   end
   local bar = HealthBarOf(plate)
+  local gap = NamePlateThreat.GAP
+  -- % de vida en el centro; los otros dos textos llegan como mucho hasta él (un nombre largo se corta).
+  local healthText = CreateText(frame)
+  healthText:SetPoint("CENTER", bar, "CENTER", 0, 0)
+  healthText:SetJustifyH("CENTER")
+  healthText:SetTextColor(1, 1, 1, 1)
   local percentText = CreateText(frame)
-  percentText:SetPoint("RIGHT", bar, "RIGHT", -NamePlateThreat.GAP, 0)
+  percentText:SetPoint("RIGHT", bar, "RIGHT", -gap, 0)
+  percentText:SetPoint("LEFT", healthText, "RIGHT", gap, 0)
   percentText:SetJustifyH("RIGHT")
   local targetText = CreateText(frame)
-  targetText:SetPoint("LEFT", bar, "LEFT", NamePlateThreat.GAP, 0)
+  targetText:SetPoint("LEFT", bar, "LEFT", gap, 0)
+  targetText:SetPoint("RIGHT", healthText, "LEFT", -gap, 0)
   targetText:SetJustifyH("LEFT")
-  local indicator = { frame = frame, percentText = percentText, targetText = targetText }
+  targetText:SetWordWrap(false)
+  local indicator = { frame = frame, percentText = percentText, targetText = targetText, healthText = healthText }
   plate.healsilusThreat = indicator
   return indicator
 end
@@ -139,6 +150,7 @@ function NamePlateThreat:OnPlateRemoved(unit)
   end
   indicator.percentText:Hide()
   indicator.targetText:Hide()
+  indicator.healthText:Hide()
   indicator.unit = nil
   self.indicators[unit] = nil
 end
@@ -223,8 +235,13 @@ function NamePlateThreat.LooseTarget(unit, groupHasTank)
   return NamePlateThreat.TARGET_PREFIX .. name, { red, green, blue }
 end
 
--- Tu % con un % secreto: texto y color los decide el cliente.
+-- Tu % con un % secreto: texto y color los decide el cliente. Si lo rechaza una vez, se anota en
+-- /hs diag y no se vuelve a intentar (se repasan las placas cada 0,3 s).
 function NamePlateThreat:ShowSecretPercent(text, percent)
+  if self.percentFailed then
+    text:Hide()
+    return
+  end
   local ok, failure = pcall(function()
     text:SetText(string.format("%.0f%%", percent))
     local curve = self:Curve()
@@ -236,6 +253,7 @@ function NamePlateThreat:ShowSecretPercent(text, percent)
     end
   end)
   if not ok then
+    self.percentFailed = true
     ns.RecordError("NamePlateThreat:Percent", failure)
     text:Hide()
     return
@@ -280,7 +298,39 @@ function NamePlateThreat:UpdateTarget(indicator, groupHasTank)
   text:Show()
 end
 
+-- % de vida de la unidad de la placa. Con curvas, el cliente lo escribe aunque la vida sea secreta;
+-- sin ellas, solo si la vida es legible. Si el cliente rechaza el secreto, se anota una vez y se oculta.
+function NamePlateThreat:UpdateHealth(indicator)
+  local text = indicator.healthText
+  local settings = Settings()
+  if not settings or not settings.healthOnPlates then
+    text:Hide()
+    return
+  end
+  local unit = indicator.unit
+  if ns.Curves.IsSupported() and not self.healthFailed then
+    local ok, failure = pcall(function()
+      text:SetText(string.format("%.0f%%", UnitHealthPercent(unit, false, ns.Curves:Percent())))
+    end)
+    if ok then
+      text:Show()
+      return
+    end
+    -- No se vuelve a intentar: desde ahora, solo con la vida legible.
+    self.healthFailed = true
+    ns.RecordError("NamePlateThreat:Health", failure)
+  end
+  local health, maximum = UnitHealth(unit), UnitHealthMax(unit)
+  if ns.IsSecret(health) or ns.IsSecret(maximum) or not health or not maximum or maximum <= 0 then
+    text:Hide()
+    return
+  end
+  text:SetText(string.format("%.0f%%", health / maximum * 100))
+  text:Show()
+end
+
 function NamePlateThreat:Update(indicator, groupHasTank)
+  self:UpdateHealth(indicator)
   local settings = Settings()
   local active = settings ~= nil and InCombatLockdown() and IsEnemy(indicator.unit)
   if active and settings.threatOnPlates then
@@ -357,6 +407,17 @@ ns.Events:RegisterGameEvent("NAME_PLATE_UNIT_REMOVED", function(_, unit)
 end)
 ns.Events:RegisterGameEvent("UNIT_THREAT_LIST_UPDATE", UpdateUnit)
 ns.Events:RegisterGameEvent("UNIT_TARGET", UpdateUnit)
+
+-- La vida cambia también fuera de combate: solo se rehace el % de vida de esa placa.
+local function UpdateUnitHealth(_, unit)
+  local indicator = unit and NamePlateThreat.indicators[unit]
+  if indicator then
+    NamePlateThreat:UpdateHealth(indicator)
+  end
+end
+
+ns.Events:RegisterGameEvent("UNIT_HEALTH", UpdateUnitHealth)
+ns.Events:RegisterGameEvent("UNIT_MAXHEALTH", UpdateUnitHealth)
 
 local function UpdateAll()
   NamePlateThreat:UpdateAll()

@@ -88,13 +88,14 @@ describe("Diagnostics", function()
       end,
     }
     local tail = " · your % last combat: readable 2, secret 1, not on its list 0"
-    assertEquals(ns.Diagnostics.PlatesLine(), "Nameplate threat: yes · enemy plates watched: 2" .. tail)
+    assertEquals(ns.Diagnostics.PlatesLine(), "Nameplates: yes · enemy plates watched: 2" .. tail)
     ns.Profiles.active.frames.threatOnPlates = false
-    assertEquals(ns.Diagnostics.PlatesLine(), "Nameplate threat: yes · enemy plates watched: 2" .. tail)
+    ns.Profiles.active.frames.healthOnPlates = false
+    assertEquals(ns.Diagnostics.PlatesLine(), "Nameplates: yes · enemy plates watched: 2" .. tail)
     ns.Profiles.active.frames.plateLooseWarning = false
     count = 0
     assertEquals(ns.Diagnostics.PlatesLine(),
-      "Nameplate threat: no · enemy plates watched: 0 · your % last combat: readable 0, secret 1, not on its list 0")
+      "Nameplates: no · enemy plates watched: 0 · your % last combat: readable 0, secret 1, not on its list 0")
   end)
 
   it("prints the client header first and the error summary last", function()
