@@ -183,3 +183,16 @@ Haz cada paso en un druida con Healsilus enlazado (`tools/link-addon.ps1`) y Hea
 - [ ] Alguien empieza a lanzar una resurrección sobre un muerto: su nombre se pone verde en todas las barras donde salga; si cancela o al aceptar la resurrección, vuelve a blanco.
 - [ ] Con la barra atenuada (fuera de alcance o con la vida llena), el nombre verde se atenúa igual.
 - [ ] /hs diag no muestra errores de "UnitButton:ResurrectColor".
+
+## 31. Aggro en las placas de los enemigos
+- [ ] Marcos → "Aggro en placas de enemigos": las dos casillas vienen marcadas.
+- [ ] En combate, a la derecha de la barra de cada enemigo sale tu % de amenaza: gris por debajo de 50 %, amarillo de 50 a 79 %, naranja de 80 a 99 % y rojo al 100 % (lo tienes tú). Con mobs con los que no estás en su lista no sale nada.
+- [ ] Al curar mucho, el % sube en menos de medio segundo. Al salir de combate desaparece.
+- [ ] En grupo con tanque: si un mob va a por otro jugador que no es el tanque, a la izquierda de su barra sale "» Nombre" con el color de su clase; si va a por el tanque, nada.
+- [ ] Si un mob va a por ti: "¡A ti!" en rojo (también en un grupo sin rol de tanque).
+- [ ] En solitario no sale ningún aviso a la izquierda; el % sí.
+- [ ] Desmarcar cada casilla quita su texto al momento.
+- [ ] Dentro de una mazmorra o banda también sale el %. Si no sale, mira /hs diag: la línea "Aggro en placas" y si hay errores de "NamePlateThreat".
+
+## 32. Barra de maná más clara
+- [ ] La barra de maná es de un azul claro que se distingue bien sobre el fondo oscuro; ira, energía y el resto conservan sus colores.

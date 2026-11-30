@@ -76,6 +76,22 @@ describe("Diagnostics", function()
     assertEquals(ns.Diagnostics.ThreatLine(), "Threat readable now: no")
   end)
 
+  it("says whether nameplate aggro is on and how many enemy plates it watches", function()
+    local ns = LoadTools()
+    local count = 2
+    ns.NamePlateThreat = {
+      Count = function()
+        return count
+      end,
+    }
+    assertEquals(ns.Diagnostics.PlatesLine(), "Nameplate threat: yes · enemy plates watched: 2")
+    ns.Profiles.active.frames.threatOnPlates = false
+    assertEquals(ns.Diagnostics.PlatesLine(), "Nameplate threat: yes · enemy plates watched: 2")
+    ns.Profiles.active.frames.plateLooseWarning = false
+    count = 0
+    assertEquals(ns.Diagnostics.PlatesLine(), "Nameplate threat: no · enemy plates watched: 0")
+  end)
+
   it("prints the client header first and the error summary last", function()
     local ns, environment = LoadTools()
     environment.GetBuildInfo = function()

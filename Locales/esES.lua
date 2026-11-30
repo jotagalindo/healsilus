@@ -400,3 +400,10 @@ L.BAR_LAYOUT_NAME_TAKEN = "Ya hay una plantilla con ese nombre."
 L.BAR_LAYOUT_BAD_NAME = "Escribe un nombre (hasta 40 letras)."
 L.BAR_LAYOUT_FULL = "Ya tienes 12 plantillas: borra alguna primero."
 L.APPEARANCE_NAME_WIDTH = "Ancho máximo del nombre"
+
+-- Aggro en las placas de los enemigos (Frames/NamePlateThreat.lua, pestaña Marcos)
+L.FRAMES_GROUP_THREAT = "Aggro en placas de enemigos"
+L.FRAMES_THREAT_ON_PLATES = "Mi % de amenaza en cada enemigo"
+L.FRAMES_PLATE_LOOSE_WARNING = "A quién pega un mob suelto"
+L.PLATE_TARGET_YOU = "¡A ti!"
+L.DIAG_PLATES = "Aggro en placas: %s · placas de enemigo vigiladas: %d"

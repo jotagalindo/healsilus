@@ -59,31 +59,8 @@ function MissingBuffs.CanRead()
   return ns.CanReadAuras() and C_UnitAuras.GetAuraDataBySpellName ~= nil
 end
 
--- Un valor secreto no se puede comparar: cuenta como "no".
-local function IsSet(value)
-  return not ns.IsSecret(value) and value ~= nil and value ~= false
-end
-
-local function Role(unit)
-  if not UnitGroupRolesAssigned then
-    return nil
-  end
-  local role = UnitGroupRolesAssigned(unit)
-  if ns.IsSecret(role) then
-    return nil
-  end
-  return role
-end
-
-local function IsTank(unit)
-  if Role(unit) == "TANK" then
-    return true
-  end
-  if GetPartyAssignment and IsSet(GetPartyAssignment("MAINTANK", unit)) then
-    return true
-  end
-  return false
-end
+-- Rol, tanque y "¿es verdad?" a prueba de secretos: compartidos con el aggro de las placas (Core/Init.lua).
+local IsSet, Role, IsTank = ns.IsSet, ns.ReadableRole, ns.IsTank
 
 -- Tras cambiar lo que le falta a una barra, el override de clics decide si cualquier clic pone el buff.
 local function UpdateOverride(button)

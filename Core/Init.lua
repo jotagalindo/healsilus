@@ -35,6 +35,34 @@ function ns.IsSecret(value)
   return false
 end
 
+-- Un valor secreto no se puede comparar: cuenta como "no".
+function ns.IsSet(value)
+  return not ns.IsSecret(value) and value ~= nil and value ~= false
+end
+
+-- Rol asignado ("TANK", "HEALER", "DAMAGER", "NONE") o nil si no se sabe o llega secreto.
+function ns.ReadableRole(unit)
+  if not UnitGroupRolesAssigned then
+    return nil
+  end
+  local role = UnitGroupRolesAssigned(unit)
+  if ns.IsSecret(role) then
+    return nil
+  end
+  return role
+end
+
+-- Tanque: rol de tanque o tanque principal de la banda.
+function ns.IsTank(unit)
+  if ns.ReadableRole(unit) == "TANK" then
+    return true
+  end
+  if GetPartyAssignment and ns.IsSet(GetPartyAssignment("MAINTANK", unit)) then
+    return true
+  end
+  return false
+end
+
 -- ¿Se pueden leer ahora las auras? Solo fuera de combate y cuando el cliente no las devuelve secretas.
 -- Ojo: C_Secrets.HasSecretRestrictions() no vale para esto: dice si la versión del juego tiene
 -- restricciones (en Forever, siempre), no si en este momento las auras salen como secretos.

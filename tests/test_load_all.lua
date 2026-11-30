@@ -10,7 +10,7 @@ describe("Full addon load", function()
     local ns = Loader.Load(environment, Loader.TocFiles("Healsilus.toc"))
     for _, module in ipairs({ "Events", "CombatQueue", "Database", "Spells", "Profiles", "Serializer", "Media",
       "Curves", "ClickCast", "Prediction", "Containers", "MissingBuffs", "UnitButton", "Headers", "Preview",
-      "Widgets", "Config", "Diagnostics" }) do
+      "Widgets", "Config", "Diagnostics", "NamePlateThreat" }) do
       assertTrue(type(ns[module]) == "table", module)
     end
   end)

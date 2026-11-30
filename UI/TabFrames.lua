@@ -58,6 +58,8 @@ TabFrames.CHECKBOXES = {
   { key = "moveTogether", label = L.FRAMES_MOVE_TOGETHER, group = "move" },
   { key = "castOnDown", label = L.FRAMES_CAST_ON_DOWN, group = "other" },
   { key = "hideBlizzard", label = L.FRAMES_HIDE_BLIZZARD, afterChange = WarnBlizzardRestore, group = "other" },
+  { key = "threatOnPlates", label = L.FRAMES_THREAT_ON_PLATES, group = "threat" },
+  { key = "plateLooseWarning", label = L.FRAMES_PLATE_LOOSE_WARNING, group = "threat" },
 }
 
 -- Recuadros de la pestaña en tres columnas, en orden de arriba abajo.
@@ -66,6 +68,7 @@ TabFrames.GROUPS = {
   { key = "layout", title = L.FRAMES_GROUP_LAYOUT, column = 1 },
   { key = "blocks", title = L.FRAMES_GROUP_BLOCKS, column = 2 },
   { key = "when", title = L.FRAMES_GROUP_WHEN, column = 2 },
+  { key = "threat", title = L.FRAMES_GROUP_THREAT, column = 2 },
   { key = "move", title = L.FRAMES_GROUP_MOVE, column = 3 },
   { key = "other", title = L.FRAMES_GROUP_OTHER, column = 3 },
 }

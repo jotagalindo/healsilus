@@ -92,6 +92,13 @@ function Diagnostics.ThreatLine()
   return string.format(L.DIAG_THREAT, readable and L.DIAG_YES or L.DIAG_NO)
 end
 
+-- Aggro en las placas: ¿está activado (alguna de las dos casillas) y cuántas placas se vigilan ahora?
+function Diagnostics.PlatesLine()
+  local frames = ns.Profiles.active.frames
+  local enabled = frames.threatOnPlates or frames.plateLooseWarning
+  return string.format(L.DIAG_PLATES, enabled and L.DIAG_YES or L.DIAG_NO, ns.NamePlateThreat:Count())
+end
+
 function Diagnostics:Run()
   local version, build, _, interface = GetBuildInfo()
   ns.Print(string.format(L.DIAG_HEADER, ns.version, tostring(version), tostring(build), tostring(interface)))
@@ -107,6 +114,9 @@ function Diagnostics:Run()
     ns.Print(Diagnostics.AurasLine())
   end
   ns.Print(Diagnostics.ThreatLine())
+  if ns.NamePlateThreat then
+    ns.Print(Diagnostics.PlatesLine())
+  end
   local missing = Diagnostics.UnresolvedSpells(ns.Profiles.active)
   if #missing == 0 then
     ns.Print(L.DIAG_SPELLS_OK)
