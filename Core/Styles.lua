@@ -52,7 +52,7 @@ function Styles:Resolve(profile, context)
   end
   name = L.STYLE_DEFAULT_NAME
   if not styles[name] then
-    styles[name] = ns.StyleData.DefaultStyle()
+    styles[name] = ns.StyleData.HealsilusStyle()
   end
   return styles[name], name
 end

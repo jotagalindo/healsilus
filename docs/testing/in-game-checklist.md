@@ -159,3 +159,14 @@ Haz cada paso en un druida con Healsilus enlazado (`tools/link-addon.ps1`) y Hea
 - [ ] Pon como objetivo a un jugador amistoso que no está en tu grupo, a tu lado: su barra de objetivo se ve entera (no atenuada).
 - [ ] Aléjate más allá del alcance de tu hechizo del clic izquierdo: la barra se atenúa en medio segundo como mucho; al volver, se ve entera.
 - [ ] Con alguien de tu grupo como objetivo, la barra de objetivo se atenúa igual que la suya en el grupo.
+
+## 27. Aviso de dispel sin tapar la vida
+- [ ] Con "Anillo alrededor de la barra" (Debuffs), alguien con un debuff que puedes quitar y la vida a medias: el color del debuff sale solo en el marco fino alrededor de la barra; la parte vacía de la vida sigue oscura y se ve cuánta vida le queda.
+- [ ] Con "Teñir la barra entera" solo se tiñe la parte llena de la vida; con "Ambos", el marco y la parte llena.
+- [ ] Con la barra de maná visible, el marco rodea también la de maná y no se cuela color entre las dos barras.
+
+## 28. Estilos de serie con las plantillas
+- [ ] Al actualizar desde la 0.0.3, el estilo "Healsilus" queda con la disposición "Sanador" (140 × 52) y "Compacto banda" con "Banda compacta" (90 × 36), con sus colores, texturas y fuentes de antes.
+- [ ] Estilos → reglas: banda de 20 y de 40 usan "Compacto banda"; solo, grupo y banda de 10, "Healsilus". Una regla que hubieras cambiado a otro estilo se mantiene.
+- [ ] Se ven hasta 3 HoTs (antes 4) y nada se pisa. Un número de HoTs elegido por ti distinto de 4 se mantiene.
+- [ ] Estilos → "Nuevo desde uno de serie..." → Healsilus crea uno con la disposición "Sanador".

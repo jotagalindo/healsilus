@@ -122,69 +122,15 @@ function BarLayouts.Apply(data, style, profile)
   ns.StyleData.NormalizeStyle(style, {})
 end
 
--- Propuestas de serie, pensadas por filas para que nada se pise (lo comprueba tests/test_bar_layouts.lua).
--- Separación de 4 px entre barras: el borde de aggro (2 px por fuera) de dos vecinas no se toca.
---
--- "Sanador": barra 140 × 52, zona de vida 136 × 43.
---   Arriba: nombre (corta antes de los debuffs) · debuffs a la derecha (2 de 16 px).
---   Centro: puntos de aggro pequeños a la izquierda.
---   Abajo: rol · vida (o estado) · buff que falta · HoTs a la derecha (3 de 14 px).
--- "Banda compacta": barra 90 × 36, zona de vida 86 × 28, para bandas de 20 a 40.
---   Arriba: rol pequeño · nombre centrado.
---   Abajo: debuffs a la izquierda (2) · buff que falta en el centro · HoTs a la derecha (3).
---   Sin número de vida ni puntos de aggro (queda el borde rojo); el estado va abajo, en el centro.
-local function Group(position, x, iconSize, grow)
-  return { position = position, x = x, y = 0, iconSize = iconSize, grow = grow }
-end
-
-local PRESET_SHAPES = {
-  healer = {
-    style = {
-      layout = { width = 140, height = 52, spacing = 4 },
-      power = { thickness = 4 },
-      text = {
-        name = { size = 12, point = "TOPLEFT", x = 4, y = -3, widthPct = 0.73 },
-        health = { size = 11, point = "BOTTOMLEFT", x = 19, y = 3, mode = "DEFICIT" },
-        status = { size = 10, point = "BOTTOMLEFT", x = 19, y = 3 },
-      },
-      role = { show = true, size = 12, point = "BOTTOMLEFT", x = 3, y = 3 },
-      aggro = { dots = true, size = 6, point = "LEFT", x = 3, y = 0 },
-      auras = {
-        hots = Group("BOTTOMRIGHT", 0, 14, "LEFT"),
-        debuffs = Group("TOPRIGHT", 0, 16, "LEFT"),
-        buffs = Group("BOTTOMRIGHT", -46, 13, "LEFT"),
-      },
-    },
-    profile = { auras = { hotsMax = 3, debuffsMax = 2 } },
-  },
-  raid = {
-    style = {
-      layout = { width = 90, height = 36, spacing = 4 },
-      power = { thickness = 3 },
-      text = {
-        name = { size = 10, point = "TOP", x = 0, y = -2, widthPct = 0.8 },
-        health = { size = 9, point = "BOTTOM", x = 0, y = 3, mode = "NONE" },
-        status = { size = 9, point = "BOTTOM", x = 0, y = 3 },
-      },
-      role = { show = true, size = 8, point = "TOPLEFT", x = 2, y = -2 },
-      aggro = { dots = false, size = 6, point = "TOPRIGHT", x = -2, y = -2 },
-      auras = {
-        hots = Group("BOTTOMRIGHT", 0, 10, "LEFT"),
-        debuffs = Group("BOTTOMLEFT", 0, 12, "RIGHT"),
-        buffs = Group("BOTTOM", 0, 10, "RIGHT"),
-      },
-    },
-    profile = { auras = { hotsMax = 3, debuffsMax = 2 } },
-  },
-}
-
+-- Propuestas de serie: sus medidas están en Core/StyleData.lua (StyleData.LAYOUT_SHAPES), porque también
+-- son la disposición de los estilos de serie "Healsilus" y "Compacto banda".
 BarLayouts.PRESETS = {
   { key = "healer", name = L.BAR_LAYOUT_HEALER, description = L.BAR_LAYOUT_HEALER_DESC },
   { key = "raid", name = L.BAR_LAYOUT_RAID, description = L.BAR_LAYOUT_RAID_DESC },
 }
 
 function BarLayouts.Preset(key)
-  local shape = PRESET_SHAPES[key]
+  local shape = ns.StyleData.LAYOUT_SHAPES[key]
   if not shape then
     return nil
   end

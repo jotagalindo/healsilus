@@ -2,7 +2,7 @@
 -- Sin APIs de WoW: todo se prueba fuera del juego.
 local _, ns = ...
 
-local Database = { CURRENT_VERSION = 6, MIGRATIONS = {}, fixes = {} }
+local Database = { CURRENT_VERSION = 7, MIGRATIONS = {}, fixes = {} }
 ns.Database = Database
 
 -- Colecciones cuyo contenido decide el usuario: nunca se mezclan con los valores por defecto.
@@ -115,14 +115,15 @@ local function IsListed(list, value)
   return false
 end
 
--- Qué estilo usa el perfil en cada situación (los nombres son los de los estilos de serie).
+-- Qué estilo usa el perfil en cada situación (los nombres son los de los estilos de serie): "Healsilus"
+-- (disposición "Sanador") hasta 10 y "Compacto banda" (disposición "Banda compacta") en bandas de 20 y 40.
 function Database.DefaultStyleRules()
   local L = ns.L
   return {
     solo = L.STYLE_DEFAULT_NAME,
     party = L.STYLE_DEFAULT_NAME,
     raid10 = L.STYLE_DEFAULT_NAME,
-    raid20 = L.STYLE_DEFAULT_NAME,
+    raid20 = L.STYLE_COMPACT_NAME,
     raid40 = L.STYLE_COMPACT_NAME,
   }
 end
@@ -145,8 +146,9 @@ function Database.DefaultProfile()
       showTanks = true, showPets = false, showTarget = true, showFocus = true,
       hideBlizzard = true, locked = true, castOnDown = false,
     },
+    -- hotsMax 3 y debuffsMax 2: los que caben sin pisar nada en las disposiciones de serie.
     auras = {
-      hotsEnabled = true, hotsMax = 4, hotSpellIDs = {},
+      hotsEnabled = true, hotsMax = 3, hotSpellIDs = {},
       debuffsEnabled = true, debuffsMax = 2, debuffsDispellableOnly = true,
     },
     buffs = {
@@ -477,6 +479,35 @@ Database.MIGRATIONS[5] = function(db)
       ns.StyleData.UpgradeAuras(style)
     end
   end
+end
+
+-- Versión 6 → 7: los estilos de serie "Healsilus" y "Compacto banda" pasan a llevar las disposiciones
+-- "Sanador" y "Banda compacta"; las bandas de 20 usan "Compacto banda" y se ven 3 HoTs (los que caben en
+-- esas disposiciones). Solo cambian tamaños y posiciones: colores, texturas y fuentes se quedan. Una regla
+-- o un número de HoTs distinto del valor de serie anterior es una elección del usuario y se respeta.
+Database.MIGRATIONS[6] = function(db)
+  local L = ns.L
+  local styles = type(db.styles) == "table" and db.styles or {}
+  for name, key in pairs({ [L.STYLE_DEFAULT_NAME] = "healer", [L.STYLE_COMPACT_NAME] = "raid" }) do
+    local style = styles[name]
+    if type(style) == "table" then
+      ns.StyleData.NormalizeStyle(style, {})
+      ns.StyleData.ApplyLayoutShape(style, key)
+    end
+  end
+  local hasCompact = type(styles[L.STYLE_COMPACT_NAME]) == "table"
+  EachStoredProfile(db, function(profile)
+    if type(profile) ~= "table" then
+      return
+    end
+    local rules = profile.styleRules
+    if hasCompact and type(rules) == "table" and rules.raid20 == L.STYLE_DEFAULT_NAME then
+      rules.raid20 = L.STYLE_COMPACT_NAME
+    end
+    if type(profile.auras) == "table" and profile.auras.hotsMax == 4 then
+      profile.auras.hotsMax = 3
+    end
+  end)
 end
 
 -- Cada migración convierte los datos de la versión N a la N+1. Una versión sin migración es un error.
