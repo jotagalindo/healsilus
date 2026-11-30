@@ -11,8 +11,12 @@ local FILES = {
 
 local function FakeText()
   local text = { shown = true, points = {} }
-  function text:SetFont()
+  function text:SetFont(font, size, flags)
+    self.font = { font, size, flags }
     return true
+  end
+  function text:ClearAllPoints()
+    self.points = {}
   end
   function text:SetPoint(point, relativeTo, relativePoint, x, y)
     self.points[point] = { relativeTo, relativePoint, x, y }
@@ -35,7 +39,37 @@ local function FakeText()
   function text:Hide()
     self.shown = false
   end
+  function text:IsShown()
+    return self.shown
+  end
   return text
+end
+
+-- Textura falsa (fondos de los textos): dónde se ancla, su tamaño, su color y si se ve.
+local function FakeTexture()
+  local texture = { shown = true, points = {} }
+  function texture:SetColorTexture(red, green, blue, alpha)
+    self.color = { red, green, blue, alpha }
+  end
+  function texture:ClearAllPoints()
+    self.points = {}
+  end
+  function texture:SetPoint(point, relativeTo, relativePoint, x, y)
+    self.points[point] = { relativeTo, relativePoint, x, y }
+  end
+  function texture:SetSize(width, height)
+    self.size = { width, height }
+  end
+  function texture:SetShown(shown)
+    self.shown = shown
+  end
+  function texture:Show()
+    self.shown = true
+  end
+  function texture:Hide()
+    self.shown = false
+  end
+  return texture
 end
 
 local function Plate()
@@ -44,12 +78,13 @@ local function Plate()
   end } }
 end
 
+-- world.threat, tanking y status: lo que devuelve UnitDetailedThreatSituation para cada placa.
 -- world.targets: a quién apunta cada placa ("party2", "player"...); names, classes, roles y players
 -- describen a esas unidades. "nameplate1target" se resuelve con targets.nameplate1.
 local function LoadThreat()
   local environment = Stubs.NewEnvironment()
   local world = {
-    plates = {}, threat = {}, targets = {}, canAttack = true, inGroup = true, inRaid = false, members = 3,
+    plates = {}, threat = {}, tanking = {}, status = {}, targets = {}, canAttack = true, inGroup = true, inRaid = false, members = 3,
     names = { player = "Arsilus", party1 = "Gromash", party2 = "Velenna" },
     classes = { player = "DRUID", party1 = "WARRIOR", party2 = "PRIEST" },
     roles = { party1 = "TANK" }, players = {}, health = 56, maxHealth = 100,
@@ -59,6 +94,9 @@ local function LoadThreat()
     local frame = createFrame(...)
     function frame:CreateFontString()
       return FakeText()
+    end
+    function frame:CreateTexture()
+      return FakeTexture()
     end
     function frame:SetAllPoints(relativeTo)
       self.allPoints = relativeTo
@@ -85,7 +123,11 @@ local function LoadThreat()
     if percent == nil then
       return
     end
-    return false, 1, percent, 0, 0
+    local tanking, status = world.tanking[mob], world.status[mob]
+    if tanking == nil then
+      tanking = false
+    end
+    return tanking, status or 1, percent, 0, 0
   end
   environment.UnitCanAttack = function()
     return world.canAttack
@@ -190,10 +232,10 @@ describe("NamePlateThreat percent", function()
     world.canAttack = Stubs.MakeSecret()
     ns.NamePlateThreat:UpdateAll()
     assertTrue(text.shown)
-    ns.Profiles.active.frames.threatOnPlates = false
-    ns.Events:Fire("SETTINGS_CHANGED", "frames")
+    ns.Profiles.active.plates.threat.show = false
+    ns.Events:Fire("SETTINGS_CHANGED", "plates")
     assertFalse(text.shown)
-    ns.Profiles.active.frames.threatOnPlates = true
+    ns.Profiles.active.plates.threat.show = true
     ns.NamePlateThreat:UpdateAll()
     assertTrue(text.shown)
     environment.__state.inCombat = false
@@ -201,31 +243,8 @@ describe("NamePlateThreat percent", function()
     assertFalse(text.shown)
   end)
 
-  it("lets the client write and color a secret %", function()
-    local ns, environment, world = LoadThreat()
-    local curve = { points = {} }
-    local evaluated
-    function curve:SetType(curveType)
-      self.curveType = curveType
-    end
-    function curve:AddPoint(x, color)
-      self.points[#self.points + 1] = { x, color }
-    end
-    function curve:Evaluate(x)
-      evaluated = x
-      return { GetRGBA = function()
-        return 0.1, 0.2, 0.3, 0.4
-      end }
-    end
-    environment.C_CurveUtil = {
-      CreateColorCurve = function()
-        return curve
-      end,
-    }
-    environment.Enum.LuaCurveType = { Linear = 0, Step = 1 }
-    environment.CreateColor = function(red, green, blue, alpha)
-      return { red, green, blue, alpha }
-    end
+  -- string.format falso que, como el cliente, devuelve un secreto si le pasan uno.
+  local function SecretFormat(environment)
     environment.string = setmetatable({
       format = function(pattern, ...)
         for position = 1, select("#", ...) do
@@ -236,18 +255,90 @@ describe("NamePlateThreat percent", function()
         return string.format(pattern, ...)
       end,
     }, { __index = string })
+  end
+
+  it("writes a secret % and colors it by the readable threat status, never through a curve", function()
+    local ns, environment, world = LoadThreat()
+    SecretFormat(environment)
+    -- Como en el juego: evaluar una curva con un secreto lo rechaza el cliente.
+    environment.C_CurveUtil = {
+      CreateColorCurve = function()
+        error("Secret values are only allowed during untainted execution for this argument.")
+      end,
+    }
     world.threat.nameplate1 = Stubs.MakeSecret()
     local text = AddPlate(environment, world, "nameplate1").percentText
     assertTrue(text.shown)
     assertTrue(Stubs.IsSecret(text.text))
-    assertTrue(evaluated == world.threat.nameplate1)
-    assertEquals(text.color, { 0.1, 0.2, 0.3, 0.4 })
-    assertEquals(curve.curveType, 1)
-    assertEquals(#curve.points, 4)
-    assertEquals(curve.points[2][1], 50)
-    assertEquals(curve.points[4][2], { 1, 0.45, 0.45, 1 })
+    assertEquals(text.color, { 1, 0.55, 0.1, 1 })
+    world.status.nameplate1 = 0
+    ns.NamePlateThreat:UpdateAll()
+    assertEquals(text.color, { 0.85, 0.85, 0.85, 0.85 })
+    world.status.nameplate1 = 3
+    ns.NamePlateThreat:UpdateAll()
+    assertEquals(text.color, { 1, 0.45, 0.45, 1 })
+    -- Estado secreto: manda "lo tienes tú", si se puede leer.
+    world.status.nameplate1 = Stubs.MakeSecret()
+    world.tanking.nameplate1 = true
+    ns.NamePlateThreat:UpdateAll()
+    assertEquals(text.color, { 1, 0.45, 0.45, 1 })
+    world.tanking.nameplate1 = false
+    ns.NamePlateThreat:UpdateAll()
+    assertEquals(text.color, { 0.85, 0.85, 0.85, 0.85 })
     assertEquals(ns.NamePlateThreat:ReadSummary(), { readable = 0, secret = 1, none = 0 })
     assertEquals(#ns.Diagnostics.errors, 0)
+  end)
+
+  it("lets the client pick the color when even who holds aggro is secret", function()
+    local ns, environment, world = LoadThreat()
+    SecretFormat(environment)
+    local asked
+    environment.CreateColor = function(red, green, blue, alpha)
+      return { red, green, blue, alpha, GetRGBA = function(self)
+        return self[1], self[2], self[3], self[4]
+      end }
+    end
+    environment.C_CurveUtil = {
+      EvaluateColorFromBoolean = function(value, yes, no)
+        asked = value
+        return yes
+      end,
+    }
+    world.threat.nameplate1 = Stubs.MakeSecret()
+    world.status.nameplate1 = Stubs.MakeSecret()
+    world.tanking.nameplate1 = Stubs.MakeSecret()
+    local text = AddPlate(environment, world, "nameplate1").percentText
+    assertTrue(text.shown)
+    assertTrue(asked == world.tanking.nameplate1)
+    assertEquals(text.color, { 1, 0.45, 0.45, 1 })
+    assertEquals(#ns.Diagnostics.errors, 0)
+  end)
+
+  it("keeps the secret % in white and notes it once when the client refuses the color too", function()
+    local ns, environment, world = LoadThreat()
+    SecretFormat(environment)
+    environment.CreateColor = function(red, green, blue, alpha)
+      return { red, green, blue, alpha }
+    end
+    local calls = 0
+    environment.C_CurveUtil = {
+      EvaluateColorFromBoolean = function()
+        calls = calls + 1
+        error("Secret values are only allowed during untainted execution for this argument.")
+      end,
+    }
+    world.threat.nameplate1 = Stubs.MakeSecret()
+    world.status.nameplate1 = Stubs.MakeSecret()
+    world.tanking.nameplate1 = Stubs.MakeSecret()
+    local text = AddPlate(environment, world, "nameplate1").percentText
+    ns.NamePlateThreat:UpdateAll()
+    ns.NamePlateThreat:UpdateAll()
+    assertTrue(text.shown)
+    assertTrue(Stubs.IsSecret(text.text))
+    assertEquals(text.color, { 1, 1, 1, 1 })
+    assertEquals(calls, 1)
+    assertEquals(#ns.Diagnostics.errors, 1)
+    assertEquals(ns.Diagnostics.errors[1].context, "NamePlateThreat:Color")
   end)
 
   it("notes the failure once and hides the % when the client refuses the secret", function()
@@ -260,6 +351,60 @@ describe("NamePlateThreat percent", function()
     assertEquals(#ns.Diagnostics.errors, 1)
     assertEquals(ns.Diagnostics.errors[1].context, "NamePlateThreat:Percent")
     assertEquals(#environment.__state.printed, 1)
+  end)
+
+  it("lets the text format the secret % itself when string.format refuses it", function()
+    local ns, environment, world = LoadThreat()
+    world.threat.nameplate1 = Stubs.MakeSecret()
+    world.status.nameplate1 = 0
+    local text = AddPlate(environment, world, "nameplate1").percentText
+    -- Placa ya creada: su texto aprende a formatear dentro del cliente, como FontString:SetFormattedText.
+    local formatted = {}
+    function text:SetFormattedText(pattern, value)
+      formatted[#formatted + 1] = { pattern, value }
+      self.text = Stubs.MakeSecret()
+    end
+    ns.NamePlateThreat:UpdateAll()
+    ns.NamePlateThreat:UpdateAll()
+    assertTrue(text.shown)
+    assertTrue(Stubs.IsSecret(text.text))
+    assertEquals(text.color, { 0.85, 0.85, 0.85, 0.85 })
+    assertEquals(#formatted, 2)
+    assertEquals(formatted[1][1], "%.0f%%")
+    assertTrue(formatted[1][2] == world.threat.nameplate1)
+    -- string.format solo se intentó (y se anotó) la primera vez.
+    assertEquals(#ns.Diagnostics.errors, 1)
+    assertEquals(ns.Diagnostics.errors[1].context, "NamePlateThreat:Percent")
+  end)
+
+  it("still says 100% when the client refuses to write the secret but you clearly hold aggro", function()
+    local ns, environment, world = LoadThreat()
+    world.threat.nameplate1 = Stubs.MakeSecret()
+    world.status.nameplate1 = 3
+    local text = AddPlate(environment, world, "nameplate1").percentText
+    function text:SetFormattedText()
+      error("Secret values are only allowed during untainted execution for this argument.")
+    end
+    ns.NamePlateThreat:UpdateAll()
+    assertTrue(text.shown)
+    assertEquals(text.text, "100%")
+    assertEquals(text.color, { 1, 0.45, 0.45, 1 })
+    -- Estado secreto pero "lo tienes tú" legible.
+    world.status.nameplate1 = Stubs.MakeSecret()
+    world.tanking.nameplate1 = true
+    ns.NamePlateThreat:UpdateAll()
+    assertTrue(text.shown)
+    assertEquals(text.text, "100%")
+    -- Sin aggro no se sabe cuánto llevas: no sale nada.
+    world.tanking.nameplate1 = false
+    ns.NamePlateThreat:UpdateAll()
+    assertFalse(text.shown)
+    world.status.nameplate1 = 1
+    ns.NamePlateThreat:UpdateAll()
+    assertFalse(text.shown)
+    assertEquals(#ns.Diagnostics.errors, 2)
+    assertEquals(ns.Diagnostics.errors[1].context, "NamePlateThreat:Percent")
+    assertEquals(ns.Diagnostics.errors[2].context, "NamePlateThreat:PercentFormatted")
   end)
 end)
 
@@ -303,15 +448,17 @@ describe("NamePlateThreat health", function()
     assertEquals(text.text, "56%")
     assertEquals(text.points.CENTER, { world.plates.nameplate1.UnitFrame.healthBar, "CENTER", 0, 0 })
     assertEquals(text.color, { 1, 1, 1, 1 })
-    -- Los otros textos llegan como mucho hasta el centro.
-    assertEquals(indicator.targetText.points.RIGHT, { text, "LEFT", -4, 0 })
-    assertEquals(indicator.percentText.points.LEFT, { text, "RIGHT", 4, 0 })
-    assertFalse(indicator.targetText.wordWrap)
+    -- Tu % va solo anclado a la barra, sin ancho máximo (puede ser secreto y el cliente no lo mide);
+    -- el nombre de a quién pega va debajo de la barra.
+    assertEquals(indicator.percentText.points.LEFT, nil)
+    assertFalse(indicator.percentText.wordWrap)
+    assertEquals(indicator.targetText.points.TOP, { world.plates.nameplate1.UnitFrame.healthBar, "BOTTOM", 0, -2 })
     world.health = 12.6
     environment.__fireEvent("UNIT_HEALTH", "nameplate1")
     assertEquals(text.text, "13%")
-    ns.Profiles.active.frames.healthOnPlates = false
-    ns.Events:Fire("SETTINGS_CHANGED", "frames")
+    assertEquals(text.font[2], 10)
+    ns.Profiles.active.plates.health.show = false
+    ns.Events:Fire("SETTINGS_CHANGED", "plates")
     assertFalse(text.shown)
   end)
 
@@ -346,7 +493,7 @@ describe("NamePlateThreat health", function()
 end)
 
 describe("NamePlateThreat loose mob", function()
-  it("names the teammate a loose mob is hitting, inside the bar on the left, and nothing on the tank", function()
+  it("names the teammate a loose mob is hitting, below the bar, and nothing on the tank", function()
     local _, environment, world = LoadThreat()
     world.targets.nameplate1 = "party2"
     local indicator = AddPlate(environment, world, "nameplate1")
@@ -354,31 +501,26 @@ describe("NamePlateThreat loose mob", function()
     assertTrue(text.shown)
     assertEquals(text.text, "» Velenna")
     assertEquals(text.color, { 1, 1, 1, 1 })
-    assertEquals(text.points.LEFT, { world.plates.nameplate1.UnitFrame.healthBar, "LEFT", 4, 0 })
-    assertEquals(text.justify, "LEFT")
+    assertEquals(text.points.TOP, { world.plates.nameplate1.UnitFrame.healthBar, "BOTTOM", 0, -2 })
+    assertEquals(text.justify, "CENTER")
     world.targets.nameplate1 = "party1"
     environment.__fireEvent("UNIT_TARGET", "nameplate1")
     assertFalse(text.shown)
   end)
 
-  it("says On you! when the mob is on you and always says who it hits when nobody has the tank role", function()
+  it("says nothing when the mob is on you and always says who it hits when nobody has the tank role", function()
     local ns, environment, world = LoadThreat()
     world.targets.nameplate1 = "player"
     local text = AddPlate(environment, world, "nameplate1").targetText
-    assertEquals(text.text, "On you!")
-    assertEquals(text.color, { 1, 0.82, 0.1, 1 })
+    assertFalse(text.shown)
     world.roles = {}
     ns.NamePlateThreat:UpdateAll()
-    assertTrue(text.shown)
+    assertFalse(text.shown)
     world.targets.nameplate1 = "party1"
     ns.NamePlateThreat:UpdateAll()
     assertTrue(text.shown)
     assertEquals(text.text, "» Gromash")
     assertEquals(text.color, { 0.78, 0.61, 0.43, 1 })
-    world.roles = { player = "TANK" }
-    world.targets.nameplate1 = "player"
-    ns.NamePlateThreat:UpdateAll()
-    assertFalse(text.shown)
   end)
 
   it("stays quiet solo, on pets, with the option off and when who it hits is secret", function()
@@ -394,10 +536,10 @@ describe("NamePlateThreat loose mob", function()
     ns.NamePlateThreat:UpdateAll()
     assertFalse(text.shown)
     world.players.party2 = nil
-    ns.Profiles.active.frames.plateLooseWarning = false
+    ns.Profiles.active.plates.target.show = false
     ns.NamePlateThreat:UpdateAll()
     assertFalse(text.shown)
-    ns.Profiles.active.frames.plateLooseWarning = true
+    ns.Profiles.active.plates.target.show = true
     world.secretIdentity = true
     ns.NamePlateThreat:UpdateAll()
     assertFalse(text.shown)
@@ -411,6 +553,224 @@ describe("NamePlateThreat loose mob", function()
     assertTrue(ns.NamePlateThreat.GroupHasTank())
     world.roles = {}
     assertFalse(ns.NamePlateThreat.GroupHasTank())
+  end)
+end)
+
+describe("NamePlateThreat layout", function()
+  it("moves, nudges and resizes each text as the profile says", function()
+    local ns, environment, world = LoadThreat()
+    world.threat.nameplate1 = 70
+    local indicator = AddPlate(environment, world, "nameplate1")
+    local bar = world.plates.nameplate1.UnitFrame.healthBar
+    local plates = ns.Profiles.active.plates
+    plates.threat.position, plates.threat.x, plates.threat.y, plates.threat.size = "TOPLEFT", 3, -2, 14
+    ns.Events:Fire("SETTINGS_CHANGED", "plates")
+    local text = indicator.percentText
+    assertEquals(text.points.TOPLEFT, { bar, "TOPLEFT", 7, -2 })
+    assertEquals(text.font, { ns.Media.DEFAULT_FONT, 14, "OUTLINE" })
+    assertEquals(text.justify, "LEFT")
+    -- Un % nunca lleva segundo anclaje.
+    assertEquals(text.points.TOPRIGHT, nil)
+    assertEquals(text.points.RIGHT, nil)
+    assertTrue(text.shown)
+    assertEquals(text.text, "70%")
+    plates.threat.position, plates.threat.x, plates.threat.y = "RIGHT", 0, 0
+    plates.health.position, plates.health.y = "BOTTOM", 3
+    ns.Events:Fire("SETTINGS_CHANGED", "plates")
+    assertEquals(indicator.healthText.points.BOTTOM, { bar, "BOTTOM", 0, 3 })
+    assertEquals(indicator.healthText.points.CENTER, nil)
+    assertEquals(indicator.healthText.justify, "CENTER")
+    assertEquals(text.points.RIGHT, { bar, "RIGHT", -4, 0 })
+    assertEquals(text.points.LEFT, nil)
+    assertEquals(#ns.Diagnostics.errors, 0)
+  end)
+
+  it("stops a name inside the bar before the middle text, using only points of the bar", function()
+    local ns, environment, world = LoadThreat()
+    local indicator = AddPlate(environment, world, "nameplate1")
+    local bar = world.plates.nameplate1.UnitFrame.healthBar
+    local plates = ns.Profiles.active.plates
+    plates.target.position, plates.target.y = "LEFT", 1
+    ns.Events:Fire("SETTINGS_CHANGED", "plates")
+    local name = indicator.targetText
+    assertEquals(name.points.LEFT, { bar, "LEFT", 4, 1 })
+    -- Hueco para el % de vida del centro (tamaño 10 → 13 px) además del margen.
+    assertEquals(name.points.RIGHT, { bar, "CENTER", -17, 1 })
+    plates.health.size = 20
+    ns.Events:Fire("SETTINGS_CHANGED", "plates")
+    assertEquals(name.points.RIGHT, { bar, "CENTER", -30, 1 })
+    -- Sin texto en el centro pero con tu % al otro lado: hasta el centro de la barra.
+    plates.health.show = false
+    ns.Events:Fire("SETTINGS_CHANGED", "plates")
+    assertEquals(name.points.RIGHT, { bar, "CENTER", -4, 1 })
+    -- Solo en su fila: hasta el otro borde.
+    plates.threat.position = "BOTTOMRIGHT"
+    ns.Events:Fire("SETTINGS_CHANGED", "plates")
+    assertEquals(name.points.RIGHT, { bar, "RIGHT", -4, 1 })
+    -- Los % nunca se limitan ni se anclan a otro texto.
+    plates.health.show, plates.health.position = true, "LEFT"
+    ns.Events:Fire("SETTINGS_CHANGED", "plates")
+    assertEquals(indicator.healthText.points.LEFT, { bar, "LEFT", 4, 0 })
+    assertEquals(indicator.healthText.points.RIGHT, nil)
+    assertEquals(indicator.percentText.points.BOTTOMRIGHT, { bar, "BOTTOMRIGHT", -4, 0 })
+    assertEquals(indicator.percentText.points.BOTTOMLEFT, nil)
+  end)
+
+  it("puts a text above, below or beside the bar without limiting the ones inside", function()
+    local ns, environment, world = LoadThreat()
+    world.threat.nameplate1 = 70
+    local indicator = AddPlate(environment, world, "nameplate1")
+    local bar = world.plates.nameplate1.UnitFrame.healthBar
+    local plates = ns.Profiles.active.plates
+    plates.health.position, plates.health.x = "ABOVE", 3
+    plates.threat.position, plates.threat.y = "OUTSIDE_RIGHT", 1
+    plates.target.position = "OUTSIDE_LEFT"
+    ns.Events:Fire("SETTINGS_CHANGED", "plates")
+    assertEquals(indicator.healthText.points.BOTTOM, { bar, "TOP", 3, 2 })
+    assertEquals(indicator.healthText.justify, "CENTER")
+    assertEquals(indicator.percentText.points.LEFT, { bar, "RIGHT", 4, 1 })
+    assertEquals(indicator.percentText.points.RIGHT, nil)
+    assertEquals(indicator.percentText.justify, "LEFT")
+    assertEquals(indicator.targetText.points.RIGHT, { bar, "LEFT", -4, 0 })
+    assertEquals(indicator.targetText.justify, "RIGHT")
+    -- Con el % de vida fuera y el nombre a la izquierda dentro, el nombre llega al centro de la barra.
+    plates.threat.position, plates.threat.y = "RIGHT", 0
+    plates.target.position = "LEFT"
+    ns.Events:Fire("SETTINGS_CHANGED", "plates")
+    assertEquals(indicator.percentText.points.RIGHT, { bar, "RIGHT", -4, 0 })
+    assertEquals(indicator.targetText.points.RIGHT, { bar, "CENTER", -4, 0 })
+    assertEquals(indicator.percentText.text, "70%")
+    assertEquals(#ns.Diagnostics.errors, 0)
+  end)
+
+  it("re-places recycled plates after a change and follows the active profile", function()
+    local ns, environment, world = LoadThreat()
+    local plate = Plate()
+    local bar = plate.UnitFrame.healthBar
+    local indicator = AddPlate(environment, world, "nameplate1", plate)
+    environment.__fireEvent("NAME_PLATE_UNIT_REMOVED", "nameplate1")
+    ns.Profiles.active.plates.health.size = 18
+    ns.Events:Fire("SETTINGS_CHANGED", "plates")
+    assertEquals(indicator.healthText.font[2], 10)
+    AddPlate(environment, world, "nameplate2", plate)
+    assertEquals(indicator.healthText.font[2], 18)
+    ns.Profiles.active = ns.Database.NormalizeProfile({ plates = { health = { size = 7, position = "LEFT" } } }, {})
+    ns.Events:Fire("PROFILE_CHANGED")
+    assertEquals(indicator.healthText.font[2], 7)
+    assertEquals(indicator.healthText.points.LEFT, { bar, "LEFT", 4, 0 })
+    assertEquals(indicator.healthText.justify, "LEFT")
+  end)
+
+  it("notes it when the client refuses to place the texts and leaves that plate alone", function()
+    local ns, environment, world = LoadThreat()
+    ns.NamePlateThreat.LayoutTexts = function()
+      error("anchor refused")
+    end
+    AddPlate(environment, world, "nameplate1")
+    assertEquals(ns.NamePlateThreat:Count(), 0)
+    assertEquals(ns.Diagnostics.errors[1].context, "NamePlateThreat:Layout")
+  end)
+end)
+
+describe("NamePlateThreat backgrounds and level box", function()
+  it("puts an optional dark background behind each text, sized without measuring secret text", function()
+    local ns, environment, world = LoadThreat()
+    world.threat.nameplate1 = 70
+    world.targets.nameplate1 = "party2"
+    local indicator = AddPlate(environment, world, "nameplate1")
+    local backgrounds = indicator.backgrounds
+    -- Desactivado de serie.
+    assertFalse(backgrounds.threat.shown)
+    assertFalse(backgrounds.health.shown)
+    assertEquals(backgrounds.threat.color, { 0, 0, 0, 0.6 })
+    local plates = ns.Profiles.active.plates
+    plates.health.background, plates.threat.background, plates.target.background = true, true, true
+    ns.Events:Fire("SETTINGS_CHANGED", "plates")
+    assertTrue(backgrounds.health.shown)
+    assertTrue(backgrounds.threat.shown)
+    assertTrue(backgrounds.target.shown)
+    -- Detrás de un %: ancho de "100%" con su tamaño (10 → 28 px) más el margen, pegado a su punto.
+    assertEquals(backgrounds.threat.size, { 32, 14 })
+    assertEquals(backgrounds.threat.points.RIGHT, { indicator.percentText, "RIGHT", 2, 0 })
+    assertEquals(backgrounds.health.points.CENTER, { indicator.healthText, "CENTER", 0, 0 })
+    -- Detrás del nombre (legible): ajustado al texto.
+    assertEquals(backgrounds.target.points.TOPLEFT, { indicator.targetText, "TOPLEFT", -2, 2 })
+    assertEquals(backgrounds.target.points.BOTTOMRIGHT, { indicator.targetText, "BOTTOMRIGHT", 2, -2 })
+    -- Arriba a la izquierda, el fondo sobresale hacia arriba y hacia la izquierda.
+    plates.threat.position, plates.threat.size = "TOPLEFT", 14
+    ns.Events:Fire("SETTINGS_CHANGED", "plates")
+    assertEquals(backgrounds.threat.points.TOPLEFT, { indicator.percentText, "TOPLEFT", -2, 2 })
+    assertEquals(backgrounds.threat.size, { 43, 18 })
+    -- Sin texto no hay fondo.
+    world.threat.nameplate1 = nil
+    ns.NamePlateThreat:UpdateAll()
+    assertFalse(indicator.percentText.shown)
+    assertFalse(backgrounds.threat.shown)
+    environment.__fireEvent("NAME_PLATE_UNIT_REMOVED", "nameplate1")
+    assertFalse(backgrounds.health.shown)
+    assertFalse(backgrounds.target.shown)
+    assertEquals(#ns.Diagnostics.errors, 0)
+  end)
+
+  it("puts a text just above the level box, found by the level it shows, or where it usually is", function()
+    local ns, environment, world = LoadThreat()
+    world.threat.nameplate1, world.threat.nameplate2 = 100, 100
+    local level = 50
+    environment.UnitLevel = function()
+      return level
+    end
+    local plate = Plate()
+    plate.UnitFrame.healthBar.GetWidth = function()
+      return 130
+    end
+    local levelBox = { GetWidth = function()
+      return 20
+    end }
+    local levelText = {
+      GetObjectType = function()
+        return "FontString"
+      end,
+      GetText = function()
+        return "50"
+      end,
+      GetParent = function()
+        return levelBox
+      end,
+    }
+    local secretText = {
+      GetObjectType = function()
+        return "FontString"
+      end,
+      GetText = function()
+        return Stubs.MakeSecret()
+      end,
+    }
+    plate.UnitFrame.GetRegions = function()
+      return secretText
+    end
+    plate.UnitFrame.GetChildren = function()
+      return { GetRegions = function()
+        return levelText
+      end }
+    end
+    ns.Profiles.active.plates.threat.position = "ABOVE_LEVEL"
+    ns.Events:Fire("SETTINGS_CHANGED", "plates")
+    local indicator = AddPlate(environment, world, "nameplate1", plate)
+    assertEquals(indicator.percentText.points.BOTTOM, { levelBox, "TOP", 0, 2 })
+    assertEquals(indicator.percentText.justify, "CENTER")
+    assertEquals(indicator.percentText.text, "100%")
+    assertEquals({ ns.NamePlateThreat:LevelSummary() }, { 1, 1 })
+    -- Sin recuadro que encontrar (nivel "??"): encima de donde suele estar, a la derecha de la barra.
+    level = -1
+    local otherPlate = Plate()
+    local other = AddPlate(environment, world, "nameplate2", otherPlate)
+    assertEquals(other.percentText.points.BOTTOM, { otherPlate.UnitFrame.healthBar, "TOPRIGHT", 14, 2 })
+    assertEquals({ ns.NamePlateThreat:LevelSummary() }, { 1, 2 })
+    -- Se puede afinar con el desplazamiento.
+    ns.Profiles.active.plates.threat.x, ns.Profiles.active.plates.threat.y = -3, 4
+    ns.Events:Fire("SETTINGS_CHANGED", "plates")
+    assertEquals(indicator.percentText.points.BOTTOM, { levelBox, "TOP", -3, 6 })
+    assertEquals(#ns.Diagnostics.errors, 0)
   end)
 end)
 

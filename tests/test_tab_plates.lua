@@ -1,0 +1,159 @@
+local Harness = require("harness")
+local Stubs = require("wow_stubs")
+local Loader = require("loader")
+local describe, it = Harness.describe, Harness.it
+local assertEquals, assertTrue, assertFalse = Harness.assertEquals, Harness.assertTrue, Harness.assertFalse
+
+local FILES = {
+  "Core/Init.lua", "Locales/enUS.lua", "Core/Events.lua", "Core/CombatQueue.lua", "Core/Database.lua",
+  "Core/StyleData.lua", "Frames/Media.lua", "Frames/Curves.lua", "Frames/NamePlateThreat.lua",
+  "UI/Widgets.lua", "UI/Config.lua", "UI/TabAppearance.lua", "UI/TabPlates.lua",
+}
+
+local function LoadTabPlates()
+  local environment = Stubs.NewEnvironment()
+  environment.StaticPopupDialogs = {}
+  local ns = Loader.Load(environment, FILES)
+  ns.Profiles = { active = ns.Database.NormalizeProfile(ns.Database.DefaultProfile(), {}) }
+  local announced = {}
+  ns.Events:Register("SETTINGS_CHANGED", function(section)
+    announced[#announced + 1] = section
+  end)
+  return ns, environment, announced
+end
+
+-- Texto falso que recuerda dónde se ancla, su tamaño y si se ve.
+local function FakeText()
+  local text = { points = {} }
+  function text:SetFont(_, size)
+    self.size = size
+  end
+  function text:ClearAllPoints()
+    self.points = {}
+  end
+  function text:SetPoint(point, relativeTo, relativePoint, x, y)
+    self.points[point] = { relativeTo, relativePoint, x, y }
+  end
+  function text:SetJustifyH(justify)
+    self.justify = justify
+  end
+  function text:SetWordWrap() end
+  function text:SetShown(shown)
+    self.shown = shown
+  end
+  return text
+end
+
+-- Fondo falso: dónde se ancla y si se ve.
+local function FakeBackground()
+  local background = { points = {} }
+  function background:ClearAllPoints()
+    self.points = {}
+  end
+  function background:SetPoint(point, relativeTo, relativePoint, x, y)
+    self.points[point] = { relativeTo, relativePoint, x, y }
+  end
+  function background:SetSize(width, height)
+    self.size = { width, height }
+  end
+  function background:SetShown(shown)
+    self.shown = shown
+  end
+  return background
+end
+
+describe("TabPlates controls", function()
+  it("has one section per nameplate text, positions inside and outside the bar and sliders with stored ranges", function()
+    local ns = LoadTabPlates()
+    local keys = {}
+    for _, entry in ipairs(ns.TabPlates.TEXTS) do
+      keys[#keys + 1] = entry.key
+    end
+    assertEquals(keys, ns.Database.PLATE_TEXTS)
+    local defaults = ns.Database.DefaultPlates()
+    for _, spec in ipairs(ns.TabPlates.SLIDERS) do
+      assertTrue(ns.Database.RANGES[spec.key] ~= nil, spec.key)
+      for _, key in ipairs(ns.Database.PLATE_TEXTS) do
+        assertEquals(type(defaults[key][spec.key]), "number", key .. "." .. spec.key)
+      end
+    end
+    local offered = {}
+    for _, option in ipairs(ns.TabPlates.POSITION_OPTIONS) do
+      offered[option.value] = true
+    end
+    assertEquals(offered, ns.Database.PLATE_POSITIONS)
+    for _, value in pairs({ "ABOVE", "BELOW", "OUTSIDE_LEFT", "OUTSIDE_RIGHT", "ABOVE_LEVEL" }) do
+      assertTrue(ns.NamePlateThreat.OUTSIDE[value] ~= nil, value)
+    end
+  end)
+
+  it("edits the active profile and announces the plates section", function()
+    local ns, _, announced = LoadTabPlates()
+    local plates = ns.Profiles.active.plates
+    ns.TabPlates.Setter("threat", "size")(14)
+    ns.TabPlates.Setter("target", "show")(false)
+    ns.TabPlates.Setter("target", "x")(5)
+    assertEquals(plates.threat.size, 14)
+    assertFalse(plates.target.show)
+    assertEquals(ns.TabPlates.Getter("target", "x")(), 5)
+    -- Otra posición empieza sin desplazamiento.
+    ns.TabPlates.PositionSetter("target")("ABOVE")
+    assertEquals(plates.target, { show = false, position = "ABOVE", x = 0, y = 0, size = 10, background = false })
+    ns.TabPlates.Setter("threat", "background")(true)
+    assertTrue(plates.threat.background)
+    assertEquals(announced, { "plates", "plates", "plates", "plates", "plates" })
+  end)
+
+  it("resets positions and sizes but keeps which texts are shown", function()
+    local ns, _, announced = LoadTabPlates()
+    local plates = ns.Profiles.active.plates
+    plates.health = { show = false, position = "TOP", x = 9, y = -3, size = 20, background = true }
+    plates.threat.position = "BOTTOMLEFT"
+    plates.target.position = "OUTSIDE_RIGHT"
+    ns.TabPlates.ResetPositions()
+    local expected = ns.Database.DefaultPlates()
+    expected.health.show, expected.health.background = false, true
+    assertEquals(plates, expected)
+    assertEquals(announced, { "plates" })
+  end)
+
+  it("builds the tab and lays out the sample like the real nameplates", function()
+    local ns, environment = LoadTabPlates()
+    environment.CreateFrame = function()
+      return Stubs.NewMock()
+    end
+    ns.TabPlates.Build(Stubs.NewMock())
+    ns.TabPlates.Refresh()
+    assertEquals(#ns.TabPlates.stacks, 3)
+    local bar = { name = "sample bar" }
+    local texts = { health = FakeText(), threat = FakeText(), target = FakeText() }
+    local backgrounds = { health = FakeBackground(), threat = FakeBackground(), target = FakeBackground() }
+    local level = { name = "sample level box" }
+    ns.TabPlates.sample = { bar = bar, texts = texts, level = level, backgrounds = backgrounds }
+    local plates = ns.Profiles.active.plates
+    plates.threat.show = false
+    plates.health.background, plates.threat.background = true, true
+    plates.target.position, plates.target.size = "TOPLEFT", 12
+    ns.TabPlates.PaintSample()
+    assertEquals(texts.health.points.CENTER, { bar, "CENTER", 0, 0 })
+    assertEquals(texts.target.points.TOPLEFT, { bar, "TOPLEFT", 4, 0 })
+    assertEquals(texts.target.points.TOPRIGHT, { bar, "TOPRIGHT", -4, 0 })
+    assertEquals(texts.target.size, 12)
+    assertTrue(texts.health.shown)
+    assertFalse(texts.threat.shown)
+    assertTrue(texts.target.shown)
+    assertTrue(backgrounds.health.shown)
+    assertEquals(backgrounds.health.points.CENTER, { texts.health, "CENTER", 0, 0 })
+    assertFalse(backgrounds.threat.shown)
+    assertFalse(backgrounds.target.shown)
+    -- Encima del recuadro del nivel del ejemplo.
+    plates.target.position = "ABOVE_LEVEL"
+    ns.TabPlates.PaintSample()
+    assertEquals(texts.target.points.BOTTOM, { level, "TOP", 0, 2 })
+    -- Por defecto, el nombre va debajo de la barra.
+    plates.target.position, plates.target.size = "BELOW", 10
+    ns.TabPlates.PaintSample()
+    assertEquals(texts.target.points.TOP, { bar, "BOTTOM", 0, -2 })
+    assertEquals(texts.target.justify, "CENTER")
+  end)
+end)

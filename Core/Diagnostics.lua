@@ -95,11 +95,21 @@ end
 -- Textos en las placas: ¿está activada alguna casilla, cuántas placas se vigilan ahora y cómo llegó
 -- tu % de amenaza en ellas (legible, secreto o vacío)?
 function Diagnostics.PlatesLine()
-  local frames = ns.Profiles.active.frames
-  local enabled = frames.threatOnPlates or frames.plateLooseWarning or frames.healthOnPlates
+  local plates = ns.Profiles.active.plates
+  local enabled = plates.health.show or plates.threat.show or plates.target.show
   local summary = ns.NamePlateThreat:ReadSummary()
   return string.format(L.DIAG_PLATES, enabled and L.DIAG_YES or L.DIAG_NO, ns.NamePlateThreat:Count(),
     summary.readable, summary.secret, summary.none)
+end
+
+-- Si algún texto de las placas va encima del recuadro del nivel: en cuántas placas se encontró ese
+-- recuadro. nil si no se ha buscado en ninguna.
+function Diagnostics.PlateLevelLine()
+  local found, searched = ns.NamePlateThreat:LevelSummary()
+  if searched == 0 then
+    return nil
+  end
+  return string.format(L.DIAG_PLATE_LEVEL, found, searched)
 end
 
 function Diagnostics:Run()
@@ -119,6 +129,10 @@ function Diagnostics:Run()
   ns.Print(Diagnostics.ThreatLine())
   if ns.NamePlateThreat then
     ns.Print(Diagnostics.PlatesLine())
+    local levelLine = Diagnostics.PlateLevelLine()
+    if levelLine then
+      ns.Print(levelLine)
+    end
   end
   local missing = Diagnostics.UnresolvedSpells(ns.Profiles.active)
   if #missing == 0 then

@@ -88,6 +88,52 @@ describe("Database.NormalizeProfile", function()
     assertEquals(field, "clicks.targetOnClick")
   end)
 
+  it("shows the three nameplate texts by default, the name below the bar, and repairs them", function()
+    local ns = LoadDatabase()
+    assertEquals(ns.Database.DefaultProfile().plates, {
+      health = { show = true, position = "CENTER", x = 0, y = 0, size = 10, background = false },
+      threat = { show = true, position = "RIGHT", x = 0, y = 0, size = 10, background = false },
+      target = { show = true, position = "BELOW", x = 0, y = 0, size = 10, background = false },
+    })
+    local fixes = {}
+    local profile = ns.Database.NormalizeProfile({
+      plates = {
+        health = { position = "MIDDLE", x = 200, size = 2, color = "red", background = "yes" },
+        threat = { show = false, y = -9, position = "ABOVE_LEVEL", background = true },
+        target = "left", mana = {},
+      },
+    }, fixes)
+    assertEquals(profile.plates.health, { show = true, position = "CENTER", x = 60, y = 0, size = 6, background = false })
+    assertEquals(profile.plates.threat,
+      { show = false, position = "ABOVE_LEVEL", x = 0, y = -9, size = 10, background = true })
+    assertEquals(profile.plates.target, { show = true, position = "BELOW", x = 0, y = 0, size = 10, background = false })
+    assertEquals(profile.plates.mana, nil)
+    table.sort(fixes)
+    assertEquals(fixes, {
+      "plates.health.background", "plates.health.color", "plates.health.position", "plates.health.size",
+      "plates.health.x", "plates.mana", "plates.target",
+    })
+    -- "Justo encima del nivel" es solo de las placas: los iconos de auras no lo admiten.
+    assertEquals(ns.Database.ENUMS.position.ABOVE_LEVEL, nil)
+  end)
+
+  it("keeps the points saved by the development version 8, except the name, which goes below the bar", function()
+    local ns = LoadDatabase()
+    local fixes = {}
+    local profile = ns.Database.NormalizeProfile({
+      plates = {
+        health = { show = true, point = "TOP", x = 0, y = 2, size = 10 },
+        threat = { show = false, point = "LEFT", x = 0, y = 0, size = 12 },
+        target = { show = true, point = "LEFT", x = 0, y = 0, size = 11 },
+      },
+    }, fixes)
+    assertEquals(profile.plates.health, { show = true, position = "TOP", x = 0, y = 2, size = 10, background = false })
+    assertEquals(profile.plates.threat, { show = false, position = "LEFT", x = 0, y = 0, size = 12, background = false })
+    assertEquals(profile.plates.target, { show = true, position = "BELOW", x = 0, y = 0, size = 11, background = false })
+    assertEquals(fixes, {})
+    assertTrue(ns.Database.ValidateProfile(profile))
+  end)
+
   it("gives every dispel type a default color", function()
     local ns = LoadDatabase()
     assertEquals(ns.Database.DefaultDispelColors(), {
@@ -134,6 +180,9 @@ describe("Database.ValidateProfile", function()
     local ns = LoadDatabase()
     assertTrue(ns.Database.ValidateProfile(ns.Database.DefaultProfile()))
     assertTrue(ns.Database.ValidateProfile({ frames = { showTanks = false } }))
+    assertTrue(ns.Database.ValidateProfile({ plates = { threat = { position = "TOPLEFT", x = -3, size = 12 } } }))
+    assertTrue(ns.Database.ValidateProfile({ plates = { target = { position = "OUTSIDE_LEFT", show = false } } }))
+    assertTrue(ns.Database.ValidateProfile({ plates = { threat = { position = "ABOVE_LEVEL", background = true } } }))
   end)
 
   it("rejects unknown fields and names them", function()
@@ -155,6 +204,14 @@ describe("Database.ValidateProfile", function()
       { { bindings = { ["meta-1"] = { kind = "target" } } }, "bindings.meta-1" },
       { { auras = { hotSpellIDs = { [774] = "yes" } } }, "auras.hotSpellIDs" },
       { { buffs = { watched = { { spellID = 1126, targets = "PETS" } } } }, "buffs.watched.1" },
+      { { plates = { mana = {} } }, "plates.mana" },
+      { { plates = { health = true } }, "plates.health" },
+      { { plates = { health = { color = "red" } } }, "plates.health.color" },
+      { { plates = { threat = { point = "ABOVE" } } }, "plates.threat.point" },
+      { { plates = { threat = { position = "MIDDLE" } } }, "plates.threat.position" },
+      { { plates = { health = { background = "dark" } } }, "plates.health.background" },
+      { { plates = { target = { size = "big" } } }, "plates.target.size" },
+      { { frames = { healthOnPlates = true } }, "frames.healthOnPlates" },
       { "not a table", "profile" },
     }
     for _, case in ipairs(cases) do
@@ -238,6 +295,37 @@ describe("Database:Initialize", function()
     assertEquals(db.version, ns.Database.CURRENT_VERSION)
     assertTrue(db.classProfiles.DRUID.clicks.dispelOverride)
     assertFalse(db.classProfiles.DRUID.clicks.buffOverride)
+  end)
+
+  it("moves the nameplate checkboxes of version 7 into plates and keeps what was unticked", function()
+    local ns, environment = LoadDatabase()
+    environment.HealsilusDB = {
+      version = 7,
+      classProfiles = {
+        DRUID = { frames = { showTanks = false, healthOnPlates = false, threatOnPlates = true, plateLooseWarning = false } },
+        PRIEST = { frames = { showPets = true } },
+      },
+      characters = {
+        ["Arsilus-Bah"] = { class = "DRUID", own = { frames = { threatOnPlates = false } }, specs = { [1] = { frames = "broken" } } },
+      },
+    }
+    local db = ns.Database:Initialize()
+    assertEquals(db.version, ns.Database.CURRENT_VERSION)
+    local druid = db.classProfiles.DRUID
+    assertEquals(druid.frames.healthOnPlates, nil)
+    assertEquals(druid.frames.threatOnPlates, nil)
+    assertEquals(druid.frames.plateLooseWarning, nil)
+    assertFalse(druid.frames.showTanks)
+    assertFalse(druid.plates.health.show)
+    assertTrue(druid.plates.threat.show)
+    assertFalse(druid.plates.target.show)
+    assertEquals(druid.plates.health.position, "CENTER")
+    assertEquals(db.classProfiles.PRIEST.plates, ns.Database.DefaultPlates())
+    local own = db.characters["Arsilus-Bah"].own
+    assertFalse(own.plates.threat.show)
+    assertTrue(own.plates.health.show)
+    assertEquals(db.characters["Arsilus-Bah"].specs[1].plates, ns.Database.DefaultPlates())
+    assertTrue(ns.Database.ValidateProfile(druid))
   end)
 
   it("runs migrations in order and refuses missing ones", function()

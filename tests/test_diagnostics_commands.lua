@@ -86,16 +86,23 @@ describe("Diagnostics", function()
       ReadSummary = function()
         return { readable = count, secret = 1, none = 0 }
       end,
+      LevelSummary = function()
+        return count - 1, count
+      end,
     }
     local tail = " · your % last combat: readable 2, secret 1, not on its list 0"
     assertEquals(ns.Diagnostics.PlatesLine(), "Nameplates: yes · enemy plates watched: 2" .. tail)
-    ns.Profiles.active.frames.threatOnPlates = false
-    ns.Profiles.active.frames.healthOnPlates = false
+    ns.Profiles.active.plates.threat.show = false
+    ns.Profiles.active.plates.health.show = false
     assertEquals(ns.Diagnostics.PlatesLine(), "Nameplates: yes · enemy plates watched: 2" .. tail)
-    ns.Profiles.active.frames.plateLooseWarning = false
+    ns.Profiles.active.plates.target.show = false
+    assertEquals(ns.Diagnostics.PlateLevelLine(),
+      'Nameplates: level box found on 1 of 2 (if not, "Just above the level" uses an approximate spot)')
     count = 0
     assertEquals(ns.Diagnostics.PlatesLine(),
       "Nameplates: no · enemy plates watched: 0 · your % last combat: readable 0, secret 1, not on its list 0")
+    -- Si no se ha buscado el recuadro del nivel en ninguna placa, no hay línea.
+    assertEquals(ns.Diagnostics.PlateLevelLine(), nil)
   end)
 
   it("prints the client header first and the error summary last", function()

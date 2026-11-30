@@ -2,7 +2,7 @@
 -- Sin APIs de WoW: todo se prueba fuera del juego.
 local _, ns = ...
 
-local Database = { CURRENT_VERSION = 7, MIGRATIONS = {}, fixes = {} }
+local Database = { CURRENT_VERSION = 8, MIGRATIONS = {}, fixes = {} }
 ns.Database = Database
 
 -- Colecciones cuyo contenido decide el usuario: nunca se mezclan con los valores por defecto.
@@ -128,6 +128,39 @@ function Database.DefaultStyleRules()
   }
 end
 
+-- Textos de Healsilus en las placas de nombre (Frames/NamePlateThreat.lua), los tres a la vista de serie:
+-- health, el % de vida en todas; threat, tu % de amenaza en la de cada enemigo; target, a quién pega el
+-- mob ("» Nombre"). position es uno de los nueve puntos de la barra de vida de la placa, un lado por
+-- fuera (ABOVE, BELOW, OUTSIDE_LEFT, OUTSIDE_RIGHT, como los iconos de auras) o justo encima del
+-- recuadro del nivel (ABOVE_LEVEL); x e y, el desplazamiento desde ahí (además del margen con el
+-- borde); size, el tamaño de la letra; background, un fondo oscuro detrás para leerlo mejor.
+Database.PLATE_TEXTS = { "health", "threat", "target" }
+
+Database.PLATE_POSITIONS = { ABOVE_LEVEL = true }
+for value in pairs(AURA_POSITIONS) do
+  Database.PLATE_POSITIONS[value] = true
+end
+
+-- Valores permitidos que dependen de la ruta del campo y no solo de su nombre (ganan a ENUMS): la
+-- posición de los textos de las placas admite una más que la de las auras.
+Database.PATH_ENUMS = {}
+for _, textKey in ipairs(Database.PLATE_TEXTS) do
+  Database.PATH_ENUMS["plates." .. textKey .. ".position"] = Database.PLATE_POSITIONS
+end
+
+-- Valores permitidos de un campo: los de su ruta si tiene unos propios; si no, los de su nombre.
+function Database.EnumFor(key, fieldPath)
+  return Database.PATH_ENUMS[fieldPath] or Database.ENUMS[key]
+end
+
+function Database.DefaultPlates()
+  return {
+    health = { show = true, position = "CENTER", x = 0, y = 0, size = 10, background = false },
+    threat = { show = true, position = "RIGHT", x = 0, y = 0, size = 10, background = false },
+    target = { show = true, position = "BELOW", x = 0, y = 0, size = 10, background = false },
+  }
+end
+
 function Database.DefaultProfile()
   return {
     bindings = {},
@@ -144,16 +177,13 @@ function Database.DefaultProfile()
     },
     -- Lo visual (tamaño, textura, textos, iconos, colores) vive en los estilos (Core/StyleData.lua);
     -- el perfil decide cuándo se ven los marcos y qué estilo usar en cada situación.
-    -- Placas de nombre (Frames/NamePlateThreat.lua), las tres activadas de serie: healthOnPlates, el %
-    -- de vida en todas; threatOnPlates, tu % de amenaza en la de cada enemigo; plateLooseWarning, a
-    -- quién pega el mob.
     frames = {
       showMain = true, showSolo = true, showInParty = true, showInRaid = true,
       moveTogether = false, snapDistance = 12,
       showTanks = true, showPets = false, showTarget = true, showFocus = true,
       hideBlizzard = true, locked = true, castOnDown = false,
-      healthOnPlates = true, threatOnPlates = true, plateLooseWarning = true,
     },
+    plates = Database.DefaultPlates(),
     -- hotsMax 3 y debuffsMax 2: los que caben sin pisar nada en las disposiciones de serie.
     auras = {
       hotsEnabled = true, hotsMax = 3, hotSpellIDs = {},
@@ -233,7 +263,7 @@ function Database.FillDefaults(target, defaults, path, fixes)
       if not Database.OPAQUE_KEYS[key] then
         Database.FillDefaults(current, defaultValue, fieldPath, fixes)
       end
-    elseif Database.ENUMS[key] and not Database.ENUMS[key][current] then
+    elseif Database.EnumFor(key, fieldPath) and not Database.EnumFor(key, fieldPath)[current] then
       target[key] = defaultValue
       fixes[#fixes + 1] = fieldPath
     elseif Database.RANGES[key] then
@@ -249,6 +279,7 @@ end
 
 function Database.NormalizeProfile(profile, fixes)
   fixes = fixes or Database.fixes
+  Database.UpgradePlateTexts(profile.plates)
   Database.FillDefaults(profile, Database.DefaultProfile(), "", fixes)
   for key, binding in pairs(profile.bindings) do
     if not Database.IsValidBindingKey(key) or not Database.IsValidBinding(binding) then
@@ -277,7 +308,44 @@ function Database.NormalizeProfile(profile, fixes)
       fixes[#fixes + 1] = "styleRules." .. tostring(context)
     end
   end
+  Database.RemoveUnknownPlateFields(profile.plates, fixes)
   return profile
+end
+
+-- Placas guardadas por la versión 8 en desarrollo: cada texto tenía point (solo los nueve puntos de
+-- dentro de la barra) en vez de position. Se pasa a position, salvo en target: el nombre de a quién pega
+-- el mob iba dentro, a la izquierda, y el usuario lo quiere fuera, así que toma la posición de serie.
+function Database.UpgradePlateTexts(plates)
+  if type(plates) ~= "table" then
+    return
+  end
+  for textKey, text in pairs(plates) do
+    if type(text) == "table" and text.point ~= nil then
+      if text.position == nil and textKey ~= "target" then
+        text.position = text.point
+      end
+      text.point = nil
+    end
+  end
+end
+
+-- Quita de plates lo que ya no existe: textos y campos desconocidos dentro de cada texto.
+function Database.RemoveUnknownPlateFields(plates, fixes)
+  local defaults = Database.DefaultPlates()
+  for textKey, text in pairs(plates) do
+    local textDefaults = defaults[textKey]
+    if textDefaults == nil then
+      plates[textKey] = nil
+      fixes[#fixes + 1] = "plates." .. tostring(textKey)
+    else
+      for field in pairs(text) do
+        if textDefaults[field] == nil then
+          text[field] = nil
+          fixes[#fixes + 1] = "plates." .. tostring(textKey) .. "." .. tostring(field)
+        end
+      end
+    end
+  end
 end
 
 function Database.IsValidColor(color)
@@ -315,7 +383,7 @@ function Database.ValidateProfile(profile)
       end
     end
   end
-  for _, section in ipairs({ "clicks", "frames", "auras", "buffs", "styleRules" }) do
+  for _, section in ipairs({ "clicks", "frames", "plates", "auras", "buffs", "styleRules" }) do
     local values = profile[section]
     if values ~= nil then
       if type(values) ~= "table" then
@@ -328,6 +396,19 @@ function Database.ValidateProfile(profile)
           return false, fieldPath
         end
         if Database.ENUMS[key] and not Database.ENUMS[key][value] then
+          return false, fieldPath
+        end
+      end
+    end
+  end
+  -- Cada texto de las placas (ya comprobado que es una tabla con nombre conocido): sus campos.
+  if profile.plates then
+    for textKey, text in pairs(profile.plates) do
+      for field, value in pairs(text) do
+        local fieldPath = "plates." .. tostring(textKey) .. "." .. tostring(field)
+        local defaultValue = defaults.plates[textKey][field]
+        local allowed = Database.EnumFor(field, fieldPath)
+        if defaultValue == nil or type(value) ~= type(defaultValue) or (allowed and not allowed[value]) then
           return false, fieldPath
         end
       end
@@ -515,6 +596,31 @@ Database.MIGRATIONS[6] = function(db)
     if type(profile.auras) == "table" and profile.auras.hotsMax == 4 then
       profile.auras.hotsMax = 3
     end
+  end)
+end
+
+-- Versión 7 → 8: las tres casillas de las placas de nombre (frames.healthOnPlates, threatOnPlates y
+-- plateLooseWarning) pasan a su propia sección, plates, que guarda además la posición y el tamaño de
+-- cada texto. Se conserva lo que el usuario tenía marcado; el resto lo pone NormalizeProfile.
+local PLATE_FLAGS = { health = "healthOnPlates", threat = "threatOnPlates", target = "plateLooseWarning" }
+
+Database.MIGRATIONS[7] = function(db)
+  EachStoredProfile(db, function(profile)
+    if type(profile) ~= "table" or type(profile.frames) ~= "table" then
+      return
+    end
+    local plates = type(profile.plates) == "table" and profile.plates or {}
+    for textKey, flag in pairs(PLATE_FLAGS) do
+      local shown = profile.frames[flag]
+      if type(shown) == "boolean" then
+        if type(plates[textKey]) ~= "table" then
+          plates[textKey] = {}
+        end
+        plates[textKey].show = shown
+      end
+      profile.frames[flag] = nil
+    end
+    profile.plates = plates
   end)
 end
 

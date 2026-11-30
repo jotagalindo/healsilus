@@ -12,21 +12,61 @@ del nivel y a la izquierda la calavera o el icono de élite (primera prueba en e
   `UnitDetailedThreatSituation("player", placa)`; 100 % = lo tienes tú). Color por tramos:
   gris claro por debajo de 50 %, amarillo de 50 a 79 %, naranja de 80 a 99 % y rojo claro al
   100 % (el rojo puro no se ve sobre la barra). Si no estás en su lista de amenaza, no sale nada.
-- **Pegado a la izquierda: a quién pega el mob.** "¡A ti!" en amarillo intenso si eres tú; si es
-  otro jugador de tu grupo, "» Nombre" con el color de su clase. Tanque = rol de tanque o tanque
-  principal de la banda (la misma regla que los buffs). Si alguien del grupo es tanque, no se avisa
-  cuando el mob va a por un tanque; si nadie tiene ese rol (lo normal en Forever), se dice siempre
-  a quién pega. Sin grupo no avisa (en solitario siempre te pegan a ti).
+- **Debajo de la barra: a quién pega el mob.** Si es otro jugador de tu grupo, "» Nombre" con el
+  color de su clase. Tanque = rol de tanque o tanque principal de la banda (la misma regla que los
+  buffs). Si alguien del grupo es tanque, no se avisa cuando el mob va a por un tanque; si nadie
+  tiene ese rol (lo normal en Forever), se dice siempre a quién pega. Sin grupo no avisa. Si te
+  pega a ti tampoco: ya lo dice tu %. Al principio iba dentro de la barra, a la izquierda, y decía
+  "¡A ti!" cuando eras tú; tras probarlo, el usuario lo quitó ("quitar eso de a ti") y pidió el
+  nombre fuera de la barra (2026-11-30).
 
 - **En el centro: el % de vida**, en todas las placas (también amigas) y siempre, también fuera
   de combate. Lo pidió el usuario después de la primera prueba. Blizzard tiene su propia opción
   (`nameplateInfoDisplay`), pero pone el número dentro de la barra a la derecha, donde va tu
-  amenaza; por eso Healsilus pinta el suyo en el centro. El aviso de la izquierda y tu % de la
-  derecha llegan como mucho hasta él: un nombre largo se corta.
+  amenaza; por eso Healsilus pinta el suyo en el centro. Tu % de la derecha llega como mucho
+  hasta él.
 
-Tres casillas en Marcos → "Placas de nombre", activadas de serie: `frames.healthOnPlates`,
-`frames.threatOnPlates` y `frames.plateLooseWarning`. No hace falta migración: FillDefaults pone
-las claves nuevas.
+## Opciones (pestaña Aggro)
+
+Lo pidió el usuario después: activar y desactivar cada texto y cambiarle la posición. Cada texto
+tiene su sección en el perfil, `plates.health`, `plates.threat` y `plates.target`, con `show`
+(activado de serie), `position` (uno de los nueve puntos de la barra de vida, un lado por fuera:
+ABOVE, BELOW, OUTSIDE_LEFT u OUTSIDE_RIGHT, como los iconos de auras, o ABOVE_LEVEL, justo encima
+del recuadro del nivel, que solo admiten las placas: `Database.PATH_ENUMS`; de serie CENTER, RIGHT
+y BELOW), `background` (fondo oscuro detrás, desactivado de serie), `x` e `y` (desplazamiento, −60 a 60, además del margen de 4 px de los
+textos pegados a un lado y de 2 px de los de encima y debajo) y `size` (6 a 24, de serie 10). La
+pestaña Aggro tiene un recuadro por texto (casilla, selector de posición con los nueve puntos y
+los cuatro lados de fuera, desplazamiento y tamaño), una placa de ejemplo que se coloca con el
+mismo código que las de verdad (`NamePlateThreat.LayoutTexts`) y, en su esquina, un botón que
+devuelve posiciones y tamaños a los de serie sin tocar las casillas. Elegir otra posición pone el
+desplazamiento a 0.
+
+- Encima del nivel (lo pidió el usuario tras ver la placa, 2026-11-30): el recuadro del nivel de
+  Forever no tiene un nombre conocido, así que se busca dentro de la placa (hasta 4 niveles) el texto
+  que dice `UnitLevel(unidad)` y se usa su marco si es pequeño (menos de media barra), o el propio
+  texto. Se busca al colocar la placa y se guarda en ella; sin nivel legible o sin encontrarlo, el
+  texto va a 14 px a la derecha del borde derecho de la barra, por encima. `/hs diag` dice en
+  cuántas placas se encontró.
+- Fondo (también pedido entonces): textura negra al 60 % detrás del texto, 2 px de margen. Detrás de
+  un % mide el ancho de "100%" con su tamaño de letra (2,8 px por punto) y se pega al mismo punto
+  por el que se ancla el texto, para no depender de cuánto mide un texto secreto. Detrás del nombre
+  (legible) se ajusta a sus bordes. Se ve solo cuando se ve su texto.
+- Todos los textos se anclan solo a la barra (o al recuadro del nivel), nunca a otro texto. Los % no llevan ancho máximo:
+  llegan secretos en combate y el cliente no sabe medir un texto secreto. En la primera versión
+  tu % llegaba hasta el borde del % de vida y en el juego salía aplastado, como una marquita en el
+  borde de la barra (2026-11-30).
+- Solo el nombre de a quién pega el mob, si va dentro y pegado a un lado, tiene ancho máximo: si en
+  su fila (TOP, medio o BOTTOM) hay un texto en el centro, llega hasta 1,3 px por punto de tamaño de
+  ese texto antes del centro de la barra (el hueco de "100%"), más el margen; si no, hasta el centro
+  de la barra cuando al otro lado de la fila hay otro texto, o hasta el otro borde. Los textos de
+  fuera de la barra no cuentan.
+- Los cambios recolocan al momento las placas visibles; las recicladas (`layoutVersion`) se
+  recolocan al volver a salir. Cambiar de perfil también las recoloca.
+- Migración 7 → 8: las casillas `frames.healthOnPlates`, `frames.threatOnPlates` y
+  `frames.plateLooseWarning` pasan a `plates.*.show` y se borran de `frames`. La versión 8 de
+  desarrollo guardaba `point` en vez de `position`: al normalizar se pasa a `position`, salvo el de
+  `target`, que vuelve a la posición de serie (debajo). También se quitan textos y campos que no
+  existen. La importación de perfiles comprueba cada campo de `plates` (nombre, tipo y posición).
 
 ## Valores secretos
 
@@ -34,16 +74,25 @@ las claves nuevas.
   como en las barras de grupo. Sin curvas, solo con la vida legible. Si el cliente lo rechaza, se
   anota una vez y desde entonces solo se muestra con la vida legible.
 - El % puede llegar secreto en combate. Se pasa sin leerlo: `string.format("%.0f%%", valor)` (lo
-  mismo que el % de vida) y el color sale de una curva de color escalonada de `C_CurveUtil`
-  (`ColorCurve:Evaluate` admite secretos). Si el cliente lo rechaza, se anota una vez en
-  `/hs diag` y el número se oculta.
+  mismo que el % de vida). Si el cliente lo rechaza, se anota una vez (`NamePlateThreat:Percent`)
+  y se prueba `FontString:SetFormattedText("%.0f%%", valor)`, que formatea dentro del cliente. Si
+  también lo rechaza (`NamePlateThreat:PercentFormatted`), sale "100%" cuando el estado (2 o 3) o
+  "lo tienes tú" se pueden leer y dicen que el mob te pega a ti; si no, no sale nada.
+- El color de un % secreto **no** puede salir de una curva: en el juego (2026-11-30),
+  `ColorCurve:Evaluate` con un secreto da "Secret values are only allowed during untainted
+  execution for this argument" (solo vale en código de Blizzard). Sale del estado de amenaza, el
+  2.º valor de `UnitDetailedThreatSituation`: 0 gris, 1 naranja (a punto de quitárselo al tanque),
+  2 y 3 rojo claro (lo tienes tú). Si el estado también es secreto, del 1.º valor ("lo tienes tú"):
+  legible, rojo claro o gris; secreto, el color lo elige el cliente con
+  `C_CurveUtil.EvaluateColorFromBoolean` (como el nombre verde de quien resucitan). Si eso falla, se
+  anota una vez (`NamePlateThreat:Color`) y el número sigue saliendo, en blanco.
 - A quién pega y su rol: hay que compararlos, así que si alguno es secreto el aviso no sale.
 
 ## Cómo se engancha
 
 - Módulo nuevo `Frames/NamePlateThreat.lua`. Placas con `NAME_PLATE_UNIT_ADDED/REMOVED` y
   `C_NamePlate.GetNamePlateForUnit(unit)` (sin las prohibidas). En cada placa, un marco hijo con
-  dos textos anclados a la barra de vida de Blizzard (o a la placa si no la encuentra).
+  tres textos anclados a la barra de vida de Blizzard (o a la placa si no la encuentra).
 - Se actualiza con `UNIT_THREAT_LIST_UPDATE` y `UNIT_TARGET` del mob y, en combate, cada 0,3 s;
   la vida, con `UNIT_HEALTH` y `UNIT_MAXHEALTH`. Al salir de combate se ocultan la amenaza y el
   aviso; la vida se queda.
@@ -54,7 +103,9 @@ las claves nuevas.
 
 ## Pruebas
 
-Offline (tests/test_nameplate_threat.lua): % legible con sus colores, % secreto por la curva,
-fallo del cliente anotado una vez, fuera de lista y fuera de combate ocultos, aviso con tanque,
-sin tanque, a ti, secretos, casillas desactivadas y placas que se reciclan. En el juego: sección
+Offline (tests/test_nameplate_threat.lua): % legible con sus colores, % secreto coloreado por el
+estado o por "lo tienes tú", reserva con `SetFormattedText` y con "100%", fallos del cliente
+anotados una vez, fuera de lista y fuera de combate ocultos, aviso con tanque, sin tanque, nada si
+te pega a ti, secretos, casillas desactivadas, posiciones dentro y fuera de la barra y placas que
+se reciclan. En el juego: sección
 nueva de docs/testing/in-game-checklist.md.

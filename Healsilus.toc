@@ -45,6 +45,7 @@ UI\TabAppearance.lua
 UI\TabAuras.lua
 UI\TabDebuffs.lua
 UI\TabBuffs.lua
+UI\TabPlates.lua
 UI\TabStyles.lua
 UI\TabProfiles.lua
 UI\MoveMode.lua

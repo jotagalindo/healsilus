@@ -10,7 +10,7 @@ describe("Full addon load", function()
     local ns = Loader.Load(environment, Loader.TocFiles("Healsilus.toc"))
     for _, module in ipairs({ "Events", "CombatQueue", "Database", "Spells", "Profiles", "Serializer", "Media",
       "Curves", "ClickCast", "Prediction", "Containers", "MissingBuffs", "UnitButton", "Headers", "Preview",
-      "Widgets", "Config", "Diagnostics", "NamePlateThreat" }) do
+      "Widgets", "Config", "Diagnostics", "NamePlateThreat", "TabPlates" }) do
       assertTrue(type(ns[module]) == "table", module)
     end
   end)
@@ -18,6 +18,7 @@ describe("Full addon load", function()
   it("registers the settings tabs in the intended order", function()
     local environment = Stubs.NewEnvironment({ permissive = true })
     local ns = Loader.Load(environment, Loader.TocFiles("Healsilus.toc"))
-    assertEquals(ns.Config.tabOrder, { "clicks", "frames", "appearance", "auras", "debuffs", "buffs", "styles", "profiles" })
+    assertEquals(ns.Config.tabOrder,
+      { "clicks", "frames", "appearance", "auras", "debuffs", "buffs", "plates", "styles", "profiles" })
   end)
 end)

@@ -1,25 +1,61 @@
--- Textos de Healsilus dentro de la barra de vida de las placas de nombre (fuera, a la derecha está el
--- recuadro del nivel y a la izquierda la calavera o el icono de élite):
---   en el centro, el % de vida, en todas las placas y siempre;
+-- Textos de Healsilus en la barra de vida de las placas de nombre (fuera, a la derecha está el recuadro
+-- del nivel y a la izquierda la calavera o el icono de élite). De serie:
+--   en el centro de la barra, el % de vida, en todas las placas y siempre;
 -- y en las de los enemigos, solo en combate:
---   pegado a la derecha, tu % de amenaza con ese mob (100 % = lo tienes tú), con un color que avisa
---   de lo cerca que estás de quitárselo al tanque;
---   pegado a la izquierda, a quién pega el mob ("¡A ti!" si eres tú). Si alguien del grupo tiene rol
---   de tanque, solo cuando no va a por un tanque.
--- El % puede llegar secreto en combate: el texto y su color se los pasa al cliente (string.format y
--- una curva de color) sin leerlos. A quién pega y su rol hay que compararlos: si llegan secretos, el
--- aviso no sale.
+--   dentro, pegado a la derecha, tu % de amenaza con ese mob (100 % = lo tienes tú), con un color que
+--   avisa de lo cerca que estás de quitárselo al tanque;
+--   debajo de la barra, "» Nombre" de a quién pega el mob, en grupo y si no eres tú. Si alguien del
+--   grupo tiene rol de tanque, solo cuando no va a por un tanque.
+-- Cada texto se puede ocultar, llevar a uno de los nueve puntos de la barra o fuera de ella (encima,
+-- debajo, a la izquierda, a la derecha o justo encima del recuadro del nivel), desplazar, agrandar y
+-- poner sobre un fondo oscuro (perfil → plates, pestaña Aggro).
+-- El % de amenaza puede llegar secreto en combate: el número lo escribe el cliente sin leerlo (ver
+-- WriteSecretPercent) y el color sale del estado de amenaza (ver SecretPercentColor). A quién pega y su
+-- rol hay que compararlos: si llegan secretos, el aviso no sale.
 local _, ns = ...
-local L = ns.L
 
-local NamePlateThreat = { indicators = {}, elapsed = 0 }
+-- layoutVersion sube con cada cambio de posición o tamaño: una placa reciclada con otra versión se recoloca.
+local NamePlateThreat = { indicators = {}, elapsed = 0, layoutVersion = 1 }
 ns.NamePlateThreat = NamePlateThreat
 
 -- Cada cuánto se repasan las placas en combate (además de los eventos de amenaza y de objetivo).
 NamePlateThreat.UPDATE_SECONDS = 0.3
-NamePlateThreat.FONT_SIZE = 10
--- Margen de cada texto respecto al borde de la barra de vida.
+-- Margen de cada texto pegado a un lado respecto al borde de la barra y respecto al texto de al lado.
 NamePlateThreat.GAP = 4
+-- Textos con ancho limitado dentro de la barra: solo el nombre de a quién pega el mob, que puede ser
+-- largo y nunca es secreto (si lo es, no sale). Los % no se limitan: llegan secretos en combate y el
+-- cliente no sabe medir un texto secreto, así que con un límite lo aplastaba a casi nada (en el juego,
+-- 2026-11-30, tu % salía como una marquita en el borde de la barra).
+NamePlateThreat.LIMITED = { target = true }
+-- Hueco a cada lado del centro que se deja al texto del centro, por punto de tamaño de su letra
+-- ("100%" mide unas 2,6 veces el tamaño). Se calcula así para no anclarse a ese texto, que es secreto.
+NamePlateThreat.CENTER_HALF_WIDTH = 1.3
+-- Texto de cada clave de plates en el indicador de una placa.
+NamePlateThreat.TEXT_FIELDS = { health = "healthText", threat = "percentText", target = "targetText" }
+-- Posiciones fuera de la barra: punto del texto, punto de la barra, separación (x, y) y alineación.
+NamePlateThreat.OUTSIDE = {
+  ABOVE = { "BOTTOM", "TOP", 0, 2, "CENTER" },
+  BELOW = { "TOP", "BOTTOM", 0, -2, "CENTER" },
+  OUTSIDE_LEFT = { "RIGHT", "LEFT", -4, 0, "RIGHT" },
+  OUTSIDE_RIGHT = { "LEFT", "RIGHT", 4, 0, "LEFT" },
+  -- Justo encima del recuadro del nivel (fuera, a la derecha de la barra): se ancla a ese recuadro.
+  ABOVE_LEVEL = { "BOTTOM", "TOP", 0, 2, "CENTER", onLevel = true },
+}
+-- Si no se encuentra el recuadro del nivel, encima de donde suele estar: a esta distancia del borde
+-- derecho de la barra (se puede afinar con el desplazamiento).
+NamePlateThreat.LEVEL_FALLBACK_X = 14
+-- Hasta qué profundidad se buscan, dentro de la placa de Blizzard, el texto del nivel y su recuadro.
+NamePlateThreat.LEVEL_SEARCH_DEPTH = 4
+-- Fondo opcional detrás de cada texto (perfil → plates.<texto>.background): negro semitransparente con
+-- un margen de BACKGROUND_PADDING px. Detrás de un % el ancho sale de su tamaño de letra (cabe "100%"):
+-- un texto secreto no se puede medir, así que ese fondo no se ancla a sus bordes. Detrás del nombre
+-- (legible; si es secreto no sale) el fondo se ajusta al texto.
+NamePlateThreat.BACKGROUND_COLOR = { 0, 0, 0, 0.6 }
+NamePlateThreat.BACKGROUND_PADDING = 2
+NamePlateThreat.PERCENT_WIDTH = 2.8
+NamePlateThreat.FITTED_BACKGROUNDS = { target = true }
+-- Delante del nombre de a quién pega el mob.
+NamePlateThreat.TARGET_PREFIX = "» "
 -- Color del % por tramos: desde "at" hasta el siguiente tramo. Van sobre la barra roja con contorno
 -- negro: por debajo de 50 gris claro, y el rojo de "lo tienes tú" es claro para que se distinga.
 NamePlateThreat.STEPS = {
@@ -28,14 +64,10 @@ NamePlateThreat.STEPS = {
   { at = 80, color = { 1, 0.55, 0.1, 1 } },
   { at = 100, color = { 1, 0.45, 0.45, 1 } },
 }
--- "¡A ti!" en amarillo intenso: el rojo no se vería sobre la barra.
-NamePlateThreat.YOU_COLOR = { 1, 0.82, 0.1 }
--- Delante del nombre de a quién pega el mob.
-NamePlateThreat.TARGET_PREFIX = "» "
 
 local function Settings()
   local profile = ns.Profiles and ns.Profiles.active
-  return profile and profile.frames
+  return profile and profile.plates
 end
 
 -- Color de un % legible según los tramos.
@@ -49,31 +81,51 @@ function NamePlateThreat.StepColor(percent)
   return chosen
 end
 
--- Curva escalonada con los mismos tramos, para que el cliente coloree un % secreto. nil si el cliente
--- no tiene curvas o no la deja crear (anotado una vez en /hs diag).
-function NamePlateThreat:Curve()
-  if self.curve or self.curveFailed then
-    return self.curve
+-- Con el % secreto no se puede usar su tramo: el cliente no deja que un addon evalúe una curva con un
+-- secreto (ColorCurve:Evaluate solo lo admite en código de Blizzard, comprobado en el juego). El color
+-- sale entonces del estado de amenaza (2.º valor de UnitDetailedThreatSituation): 0 = por debajo del
+-- tanque, 1 = a punto de quitárselo, 2 y 3 = lo tienes tú.
+NamePlateThreat.STATUS_COLORS = {
+  [0] = NamePlateThreat.STEPS[1].color,
+  [1] = NamePlateThreat.STEPS[3].color,
+  [2] = NamePlateThreat.STEPS[4].color,
+  [3] = NamePlateThreat.STEPS[4].color,
+}
+-- Si tampoco el estado se puede leer: blanco (no se sabe nada).
+NamePlateThreat.UNKNOWN_COLOR = { 1, 1, 1, 1 }
+
+-- Color de un % secreto: por el estado si es legible; si no, por "lo tienes tú" (isTanking), que si
+-- también es secreto lo elige el cliente con C_CurveUtil.EvaluateColorFromBoolean. Si eso falla, se
+-- anota una vez en /hs diag y desde entonces el número sale en blanco.
+function NamePlateThreat:SecretPercentColor(isTanking, status)
+  if not ns.IsSecret(status) and NamePlateThreat.STATUS_COLORS[status] then
+    return NamePlateThreat.STATUS_COLORS[status]
   end
-  if not (C_CurveUtil and C_CurveUtil.CreateColorCurve and Enum.LuaCurveType and CreateColor) then
-    self.curveFailed = true
-    return nil
+  if not ns.IsSecret(isTanking) then
+    if isTanking == nil then
+      return NamePlateThreat.UNKNOWN_COLOR
+    end
+    return isTanking and NamePlateThreat.STATUS_COLORS[3] or NamePlateThreat.STATUS_COLORS[0]
+  end
+  if self.tankingColorFailed or not (C_CurveUtil and C_CurveUtil.EvaluateColorFromBoolean and CreateColor) then
+    return NamePlateThreat.UNKNOWN_COLOR
   end
   local ok, result = pcall(function()
-    local curve = C_CurveUtil.CreateColorCurve()
-    curve:SetType(Enum.LuaCurveType.Step)
-    for _, step in ipairs(NamePlateThreat.STEPS) do
-      local color = step.color
-      curve:AddPoint(step.at, CreateColor(color[1], color[2], color[3], color[4]))
+    if not self.tankingColors then
+      local yes, no = NamePlateThreat.STATUS_COLORS[3], NamePlateThreat.STATUS_COLORS[0]
+      self.tankingColors = {
+        yes = CreateColor(yes[1], yes[2], yes[3], yes[4]),
+        no = CreateColor(no[1], no[2], no[3], no[4]),
+      }
     end
-    return curve
+    local color = C_CurveUtil.EvaluateColorFromBoolean(isTanking, self.tankingColors.yes, self.tankingColors.no)
+    return { color:GetRGBA() }
   end)
   if not ok then
-    self.curveFailed = true
-    ns.RecordError("NamePlateThreat:Curve", result)
-    return nil
+    self.tankingColorFailed = true
+    ns.RecordError("NamePlateThreat:Color", result)
+    return NamePlateThreat.UNKNOWN_COLOR
   end
-  self.curve = result
   return result
 end
 
@@ -87,15 +139,223 @@ local function HealthBarOf(plate)
   return (container and container.healthBar) or unitFrame.healthBar or unitFrame
 end
 
-local function CreateText(frame)
-  local text = frame:CreateFontString(nil, "OVERLAY")
-  text:SetFont(ns.Media.DEFAULT_FONT, NamePlateThreat.FONT_SIZE, "OUTLINE")
-  text:Hide()
+-- Columna (LEFT, CENTER o RIGHT) y fila (TOP, "" o BOTTOM) de uno de los nueve puntos de anclaje.
+function NamePlateThreat.ColumnOf(point)
+  if string.find(point, "LEFT", 1, true) then
+    return "LEFT"
+  end
+  if string.find(point, "RIGHT", 1, true) then
+    return "RIGHT"
+  end
+  return "CENTER"
+end
+
+function NamePlateThreat.RowOf(point)
+  if string.find(point, "TOP", 1, true) then
+    return "TOP"
+  end
+  if string.find(point, "BOTTOM", 1, true) then
+    return "BOTTOM"
+  end
+  return ""
+end
+local ColumnOf, RowOf = NamePlateThreat.ColumnOf, NamePlateThreat.RowOf
+local OUTSIDE = NamePlateThreat.OUTSIDE
+
+-- Punto de una fila y una columna: ("TOP", "LEFT") → "TOPLEFT"; ("", "CENTER") → "CENTER".
+local function PointAt(row, column)
+  if column == "CENTER" then
+    return row == "" and "CENTER" or row
+  end
+  return row .. column
+end
+
+-- Hasta dónde llega un texto limitado pegado a un lado (un nombre largo se corta ahí), siempre con
+-- puntos de la barra (nunca de otro texto, que puede ser secreto): si en su fila hay un texto en el
+-- centro, hasta su hueco (CENTER_HALF_WIDTH); si no, hasta el centro de la barra cuando al otro lado
+-- de la fila hay otro texto, o hasta el otro borde. Devuelve el punto de la barra y el hueco que se
+-- deja además del margen. Los textos de fuera de la barra no cuentan.
+local function SideLimit(key, settings)
+  local spec = settings[key]
+  local column, row = ColumnOf(spec.position), RowOf(spec.position)
+  local opposite = column == "LEFT" and "RIGHT" or "LEFT"
+  local otherSide, centerSize = false, nil
+  for _, otherKey in ipairs(ns.Database.PLATE_TEXTS) do
+    local other = settings[otherKey]
+    if otherKey ~= key and other.show and not OUTSIDE[other.position] and RowOf(other.position) == row then
+      local otherColumn = ColumnOf(other.position)
+      if otherColumn == "CENTER" then
+        centerSize = math.max(centerSize or 0, other.size)
+      end
+      otherSide = otherSide or otherColumn == opposite
+    end
+  end
+  if centerSize then
+    return PointAt(row, "CENTER"), math.floor(centerSize * NamePlateThreat.CENTER_HALF_WIDTH + 0.5)
+  end
+  if otherSide then
+    return PointAt(row, "CENTER"), 0
+  end
+  return PointAt(row, opposite), 0
+end
+
+-- Un texto dentro de la barra, en uno de sus nueve puntos. Solo los de LIMITED pegados a un lado llevan
+-- un segundo anclaje que les pone un ancho máximo.
+local function PlaceInside(key, settings, texts, bar)
+  local spec, text = settings[key], texts[key]
+  local column, row = ColumnOf(spec.position), RowOf(spec.position)
+  local inset = 0
+  if column == "LEFT" then
+    inset = NamePlateThreat.GAP
+  elseif column == "RIGHT" then
+    inset = -NamePlateThreat.GAP
+  end
+  text:SetPoint(spec.position, bar, spec.position, inset + spec.x, spec.y)
+  text:SetJustifyH(column)
+  if column ~= "CENTER" and NamePlateThreat.LIMITED[key] then
+    local barPoint, reserve = SideLimit(key, settings)
+    local farSide = column == "LEFT" and "RIGHT" or "LEFT"
+    local towardsCenter = column == "LEFT" and -1 or 1
+    text:SetPoint(PointAt(row, farSide), bar, barPoint, -inset + towardsCenter * reserve, spec.y)
+  end
+end
+
+-- Fondo de un texto: ajustado al texto (nombre) o del ancho de "100%" con su tamaño de letra, pegado al
+-- mismo punto por el que se ancla el texto (así no depende de cuánto mide un texto secreto).
+local function PlaceBackground(background, key, text, spec, textPoint)
+  local padding = NamePlateThreat.BACKGROUND_PADDING
+  background:ClearAllPoints()
+  if NamePlateThreat.FITTED_BACKGROUNDS[key] then
+    background:SetPoint("TOPLEFT", text, "TOPLEFT", -padding, padding)
+    background:SetPoint("BOTTOMRIGHT", text, "BOTTOMRIGHT", padding, -padding)
+    return
+  end
+  local column, row = ColumnOf(textPoint), RowOf(textPoint)
+  local offsetX, offsetY = 0, 0
+  if column == "LEFT" then
+    offsetX = -padding
+  elseif column == "RIGHT" then
+    offsetX = padding
+  end
+  if row == "TOP" then
+    offsetY = padding
+  elseif row == "BOTTOM" then
+    offsetY = -padding
+  end
+  local width = math.floor(spec.size * NamePlateThreat.PERCENT_WIDTH + 0.5) + 2 * padding
+  background:SetSize(width, spec.size + 2 * padding)
+  background:SetPoint(textPoint, text, textPoint, offsetX, offsetY)
+end
+
+-- Coloca los textos (texts: health, threat y target → FontString) según settings (perfil → plates):
+-- tamaño, posición dentro o fuera de la barra, desplazamiento y, para el nombre dentro a un lado, hasta
+-- dónde llega. Se anclan a la barra, salvo "encima del nivel", que va al recuadro del nivel. extras
+-- (opcional): level, ese recuadro (sin él, una posición aproximada); backgrounds, el fondo de cada
+-- texto. La usa también el ejemplo de la pestaña Aggro.
+function NamePlateThreat.LayoutTexts(texts, bar, settings, extras)
+  local level = extras and extras.level
+  local backgrounds = extras and extras.backgrounds
+  for _, key in ipairs(ns.Database.PLATE_TEXTS) do
+    local spec, text = settings[key], texts[key]
+    text:SetFont(ns.Media.DEFAULT_FONT, spec.size, "OUTLINE")
+    text:ClearAllPoints()
+    text:SetWordWrap(false)
+    local outside = OUTSIDE[spec.position]
+    local textPoint = spec.position
+    if outside then
+      local relative, relativePoint, offsetX = bar, outside[2], outside[3]
+      if outside.onLevel then
+        if level then
+          relative = level
+        else
+          relativePoint, offsetX = "TOPRIGHT", NamePlateThreat.LEVEL_FALLBACK_X
+        end
+      end
+      text:SetPoint(outside[1], relative, relativePoint, offsetX + spec.x, outside[4] + spec.y)
+      text:SetJustifyH(outside[5])
+      textPoint = outside[1]
+    else
+      PlaceInside(key, settings, texts, bar)
+    end
+    if backgrounds and backgrounds[key] then
+      PlaceBackground(backgrounds[key], key, text, spec, textPoint)
+    end
+  end
+end
+
+-- ¿Algún texto visible va encima del recuadro del nivel?
+local function UsesLevel(settings)
+  if not settings then
+    return false
+  end
+  for _, key in ipairs(ns.Database.PLATE_TEXTS) do
+    if settings[key].show and settings[key].position == "ABOVE_LEVEL" then
+      return true
+    end
+  end
+  return false
+end
+
+-- Busca, dentro de frame y sus hijos hasta depth niveles, el texto que dice levelText. Los textos
+-- secretos no se comparan.
+local function FindLevelText(frame, levelText, depth)
+  if not frame.GetRegions then
+    return nil
+  end
+  for _, region in ipairs({ frame:GetRegions() }) do
+    if region.GetObjectType and region:GetObjectType() == "FontString" then
+      local text = region:GetText()
+      if not ns.IsSecret(text) and text == levelText then
+        return region
+      end
+    end
+  end
+  if depth <= 0 or not frame.GetChildren then
+    return nil
+  end
+  for _, child in ipairs({ frame:GetChildren() }) do
+    local found = FindLevelText(child, levelText, depth - 1)
+    if found then
+      return found
+    end
+  end
+  return nil
+end
+
+-- ¿Es frame un recuadro pequeño (menos de la mitad de ancho que la barra)? Así no se toma por recuadro
+-- del nivel la barra o la placa entera.
+local function IsSmallBox(frame, bar)
+  local ok, width, barWidth = pcall(function()
+    return frame:GetWidth(), bar:GetWidth()
+  end)
+  return ok and type(width) == "number" and type(barWidth) == "number" and width > 0 and width < barWidth / 2
+end
+
+-- Recuadro del nivel de la placa de Blizzard. No tiene un nombre conocido en Forever, así que se busca el
+-- texto de la placa que dice el nivel de la unidad y se usa su marco (o el propio texto si su marco es
+-- grande). nil si no se encuentra (nivel secreto, "??" o la placa cambia).
+function NamePlateThreat.LevelRegionOf(plate, unit, bar)
+  local level = UnitLevel and UnitLevel(unit)
+  if ns.IsSecret(level) or type(level) ~= "number" or level <= 0 then
+    return nil
+  end
+  local unitFrame = plate.UnitFrame
+  if not unitFrame then
+    return nil
+  end
+  local ok, text = pcall(FindLevelText, unitFrame, tostring(level), NamePlateThreat.LEVEL_SEARCH_DEPTH)
+  if not ok or not text then
+    return nil
+  end
+  local box = text.GetParent and text:GetParent()
+  if box and box ~= unitFrame and box ~= bar and IsSmallBox(box, bar) then
+    return box
+  end
   return text
 end
 
 -- Un indicador por marco de placa: el cliente recicla las placas entre unidades, así que se guarda en
--- la placa y se reutiliza.
+-- la placa y se reutiliza. Los textos se colocan en Layout.
 function NamePlateThreat:Build(plate)
   local frame = CreateFrame("Frame", nil, plate)
   frame:SetAllPoints(plate)
@@ -103,25 +363,57 @@ function NamePlateThreat:Build(plate)
   if base.GetFrameLevel and base:GetFrameLevel() then
     frame:SetFrameLevel(base:GetFrameLevel() + 10)
   end
-  local bar = HealthBarOf(plate)
-  local gap = NamePlateThreat.GAP
-  -- % de vida en el centro; los otros dos textos llegan como mucho hasta él (un nombre largo se corta).
-  local healthText = CreateText(frame)
-  healthText:SetPoint("CENTER", bar, "CENTER", 0, 0)
-  healthText:SetJustifyH("CENTER")
-  healthText:SetTextColor(1, 1, 1, 1)
-  local percentText = CreateText(frame)
-  percentText:SetPoint("RIGHT", bar, "RIGHT", -gap, 0)
-  percentText:SetPoint("LEFT", healthText, "RIGHT", gap, 0)
-  percentText:SetJustifyH("RIGHT")
-  local targetText = CreateText(frame)
-  targetText:SetPoint("LEFT", bar, "LEFT", gap, 0)
-  targetText:SetPoint("RIGHT", healthText, "LEFT", -gap, 0)
-  targetText:SetJustifyH("LEFT")
-  targetText:SetWordWrap(false)
-  local indicator = { frame = frame, percentText = percentText, targetText = targetText, healthText = healthText }
+  local indicator = { frame = frame, plate = plate, bar = HealthBarOf(plate), backgrounds = {} }
+  local defaults = ns.Database.DefaultPlates()
+  local color = NamePlateThreat.BACKGROUND_COLOR
+  for _, key in ipairs(ns.Database.PLATE_TEXTS) do
+    -- Con fuente desde el principio: el cliente no deja escribir en un texto sin ella.
+    local text = frame:CreateFontString(nil, "OVERLAY")
+    text:SetFont(ns.Media.DEFAULT_FONT, defaults[key].size, "OUTLINE")
+    text:Hide()
+    indicator[NamePlateThreat.TEXT_FIELDS[key]] = text
+    local background = frame:CreateTexture(nil, "BACKGROUND")
+    background:SetColorTexture(color[1], color[2], color[3], color[4])
+    background:Hide()
+    indicator.backgrounds[key] = background
+  end
+  indicator.healthText:SetTextColor(1, 1, 1, 1)
   plate.healsilusThreat = indicator
   return indicator
+end
+
+-- Coloca los textos de una placa con los ajustes del perfil activo. Sin perfil aún no hace nada (se
+-- coloca al cargarse, con PROFILE_CHANGED). Si algún texto va encima del nivel y aún no se ha
+-- encontrado el recuadro del nivel, lo busca. Devuelve false si el cliente lo rechaza (anotado).
+function NamePlateThreat:Layout(indicator)
+  local settings = Settings()
+  if not settings then
+    return true
+  end
+  if UsesLevel(settings) and not indicator.levelRegion and indicator.unit then
+    indicator.levelSearched = true
+    indicator.levelRegion = NamePlateThreat.LevelRegionOf(indicator.plate, indicator.unit, indicator.bar)
+  end
+  local texts = {}
+  for key, field in pairs(NamePlateThreat.TEXT_FIELDS) do
+    texts[key] = indicator[field]
+  end
+  local extras = { level = indicator.levelRegion, backgrounds = indicator.backgrounds }
+  local ok, failure = pcall(NamePlateThreat.LayoutTexts, texts, indicator.bar, settings, extras)
+  if not ok then
+    ns.RecordError("NamePlateThreat:Layout", failure)
+    return false
+  end
+  indicator.layoutVersion = self.layoutVersion
+  return true
+end
+
+-- Tras cambiar posiciones o tamaños: se recolocan las placas visibles y las recicladas lo harán al volver.
+function NamePlateThreat:LayoutAll()
+  self.layoutVersion = self.layoutVersion + 1
+  for _, indicator in pairs(self.indicators) do
+    self:Layout(indicator)
+  end
 end
 
 function NamePlateThreat:OnPlateAdded(unit)
@@ -139,6 +431,13 @@ function NamePlateThreat:OnPlateAdded(unit)
     indicator = result
   end
   indicator.unit = unit
+  -- Recolocar si cambiaron los ajustes o si hay que buscar el recuadro del nivel (en otra placa de la
+  -- misma unidad, o con otro nivel, puede encontrarse).
+  local relayout = indicator.layoutVersion ~= self.layoutVersion
+    or (not indicator.levelRegion and UsesLevel(Settings()))
+  if relayout and not self:Layout(indicator) then
+    return
+  end
   self.indicators[unit] = indicator
   self:Update(indicator, self.GroupHasTank())
 end
@@ -151,6 +450,9 @@ function NamePlateThreat:OnPlateRemoved(unit)
   indicator.percentText:Hide()
   indicator.targetText:Hide()
   indicator.healthText:Hide()
+  for _, background in pairs(indicator.backgrounds) do
+    background:Hide()
+  end
   indicator.unit = nil
   self.indicators[unit] = nil
 end
@@ -198,7 +500,8 @@ local function InYourGroup(unit)
   return (inParty ~= nil and inParty ~= false) or (inRaid ~= nil and inRaid ~= false)
 end
 
--- Texto y color del aviso de mob suelto, o nil si no hay que avisar (o no se puede saber).
+-- Texto y color del aviso de a quién pega el mob, o nil si no hay que avisar (o no se puede saber).
+-- Si te pega a ti no se avisa: ya lo dice tu % de amenaza.
 function NamePlateThreat.LooseTarget(unit, groupHasTank)
   local target = unit .. "target"
   local exists = UnitExists(target)
@@ -210,14 +513,8 @@ function NamePlateThreat.LooseTarget(unit, groupHasTank)
     return nil
   end
   local isYou = UnitIsUnit(target, "player")
-  if ns.IsSecret(isYou) then
+  if ns.IsSecret(isYou) or isYou then
     return nil
-  end
-  if isYou then
-    if ns.IsTank("player") then
-      return nil
-    end
-    return L.PLATE_TARGET_YOU, NamePlateThreat.YOU_COLOR
   end
   -- Sin nadie con rol de tanque no se sabe quién debería tenerlo: se dice siempre a quién pega.
   if InYourGroup(target) ~= true or (groupHasTank and ns.IsTank(target)) then
@@ -235,29 +532,54 @@ function NamePlateThreat.LooseTarget(unit, groupHasTank)
   return NamePlateThreat.TARGET_PREFIX .. name, { red, green, blue }
 end
 
--- Tu % con un % secreto: texto y color los decide el cliente. Si lo rechaza una vez, se anota en
--- /hs diag y no se vuelve a intentar (se repasan las placas cada 0,3 s).
-function NamePlateThreat:ShowSecretPercent(text, percent)
-  if self.percentFailed then
-    text:Hide()
-    return
-  end
-  local ok, failure = pcall(function()
-    text:SetText(string.format("%.0f%%", percent))
-    local curve = self:Curve()
-    local color = curve and curve:Evaluate(percent)
-    if color then
-      text:SetTextColor(color:GetRGBA())
-    else
-      text:SetTextColor(1, 1, 1, 1)
+-- Escribe un % secreto sin leerlo. Primero string.format, como el % de vida (el cliente devuelve un
+-- texto secreto que SetText acepta); si lo rechaza, FontString:SetFormattedText, que formatea dentro del
+-- cliente. Cada forma que el cliente rechace se anota una vez en /hs diag y no se vuelve a intentar (se
+-- repasan las placas cada 0,3 s). Devuelve false si no se pudo escribir de ninguna.
+function NamePlateThreat:WriteSecretPercent(text, percent)
+  if not self.percentFailed then
+    local ok, failure = pcall(function()
+      text:SetText(string.format("%.0f%%", percent))
+    end)
+    if ok then
+      return true
     end
-  end)
-  if not ok then
     self.percentFailed = true
     ns.RecordError("NamePlateThreat:Percent", failure)
-    text:Hide()
-    return
   end
+  if text.SetFormattedText and not self.formattedFailed then
+    local ok, failure = pcall(text.SetFormattedText, text, "%.0f%%", percent)
+    if ok then
+      return true
+    end
+    self.formattedFailed = true
+    ns.RecordError("NamePlateThreat:PercentFormatted", failure)
+  end
+  return false
+end
+
+-- ¿Se sabe sin leer el % que el mob te tiene a ti? Sí con el estado legible (2 o 3) o con "lo tienes tú"
+-- legible. Entonces tu % es 100.
+local function HoldsAggro(isTanking, status)
+  if not ns.IsSecret(status) and (status == 2 or status == 3) then
+    return true
+  end
+  return not ns.IsSecret(isTanking) and isTanking == true
+end
+
+-- Tu % con un % secreto: el número lo escribe el cliente (WriteSecretPercent) y el color sale del estado
+-- (SecretPercentColor). Si el cliente no deja escribirlo, aún se pone "100%" cuando se sabe que el mob te
+-- tiene a ti; si tampoco eso se sabe, no sale nada.
+function NamePlateThreat:ShowSecretPercent(text, percent, isTanking, status)
+  if not self:WriteSecretPercent(text, percent) then
+    if not HoldsAggro(isTanking, status) then
+      text:Hide()
+      return
+    end
+    text:SetText("100%")
+  end
+  local color = self:SecretPercentColor(isTanking, status)
+  text:SetTextColor(color[1], color[2], color[3], color[4])
   text:Show()
 end
 
@@ -268,10 +590,10 @@ function NamePlateThreat:UpdatePercent(indicator)
     text:Hide()
     return
   end
-  local _, _, percent = UnitDetailedThreatSituation("player", indicator.unit)
+  local isTanking, status, percent = UnitDetailedThreatSituation("player", indicator.unit)
   if ns.IsSecret(percent) then
     indicator.lastRead = "secret"
-    self:ShowSecretPercent(text, percent)
+    self:ShowSecretPercent(text, percent, isTanking, status)
     return
   end
   if percent == nil then
@@ -303,7 +625,7 @@ end
 function NamePlateThreat:UpdateHealth(indicator)
   local text = indicator.healthText
   local settings = Settings()
-  if not settings or not settings.healthOnPlates then
+  if not settings or not settings.health.show then
     text:Hide()
     return
   end
@@ -333,16 +655,40 @@ function NamePlateThreat:Update(indicator, groupHasTank)
   self:UpdateHealth(indicator)
   local settings = Settings()
   local active = settings ~= nil and InCombatLockdown() and IsEnemy(indicator.unit)
-  if active and settings.threatOnPlates then
+  if active and settings.threat.show then
     self:UpdatePercent(indicator)
   else
     indicator.percentText:Hide()
   end
-  if active and settings.plateLooseWarning and IsInGroup and IsInGroup() then
+  if active and settings.target.show and IsInGroup and IsInGroup() then
     self:UpdateTarget(indicator, groupHasTank)
   else
     indicator.targetText:Hide()
   end
+  self:SyncBackgrounds(indicator)
+end
+
+-- Cada fondo se ve si su texto se ve y tiene el fondo activado.
+function NamePlateThreat:SyncBackgrounds(indicator)
+  local settings = Settings()
+  for key, field in pairs(NamePlateThreat.TEXT_FIELDS) do
+    local wanted = settings ~= nil and settings[key].background == true and indicator[field]:IsShown() == true
+    indicator.backgrounds[key]:SetShown(wanted)
+  end
+end
+
+-- Para /hs diag: en cuántas de las placas visibles se buscó el recuadro del nivel y en cuántas se encontró.
+function NamePlateThreat:LevelSummary()
+  local found, searched = 0, 0
+  for _, indicator in pairs(self.indicators) do
+    if indicator.levelSearched then
+      searched = searched + 1
+      if indicator.levelRegion then
+        found = found + 1
+      end
+    end
+  end
+  return found, searched
 end
 
 function NamePlateThreat:UpdateAll()
@@ -413,6 +759,7 @@ local function UpdateUnitHealth(_, unit)
   local indicator = unit and NamePlateThreat.indicators[unit]
   if indicator then
     NamePlateThreat:UpdateHealth(indicator)
+    NamePlateThreat:SyncBackgrounds(indicator)
   end
 end
 
@@ -423,10 +770,16 @@ local function UpdateAll()
   NamePlateThreat:UpdateAll()
 end
 
+-- Otro perfil u otros ajustes de las placas: se recolocan los textos y se rehacen.
+local function LayoutAndUpdateAll()
+  NamePlateThreat:LayoutAll()
+  NamePlateThreat:UpdateAll()
+end
+
 ns.Events:Register("COMBAT_ENDED", UpdateAll)
-ns.Events:Register("PROFILE_CHANGED", UpdateAll)
+ns.Events:Register("PROFILE_CHANGED", LayoutAndUpdateAll)
 ns.Events:Register("SETTINGS_CHANGED", function(section)
-  if section == "frames" then
-    UpdateAll()
+  if section == "plates" then
+    LayoutAndUpdateAll()
   end
 end)
