@@ -104,14 +104,93 @@ function StyleData.DefaultStyle()
   }
 end
 
+-- Disposiciones de serie (plantillas "Sanador" y "Banda compacta" de Core/BarLayouts.lua), pensadas por
+-- filas para que nada se pise (lo comprueba tests/test_bar_layouts.lua). Viven aquí porque también son
+-- la disposición de los estilos de serie "Healsilus" y "Compacto banda", que se crean al iniciar la base
+-- de datos. Separación de 4 px entre barras: el borde de aggro (2 px por fuera) de dos vecinas no se toca.
+--
+-- "Sanador": barra 140 × 52, zona de vida 136 × 43.
+--   Arriba: nombre (corta antes de los debuffs) · debuffs a la derecha (2 de 16 px).
+--   Centro: puntos de aggro pequeños a la izquierda.
+--   Abajo: rol · vida (o estado) · buff que falta · HoTs a la derecha (3 de 14 px).
+-- "Banda compacta": barra 90 × 36, zona de vida 86 × 28, para bandas de 20 a 40.
+--   Arriba: rol pequeño · nombre centrado.
+--   Abajo: debuffs a la izquierda (2) · buff que falta en el centro · HoTs a la derecha (3).
+--   Sin número de vida ni puntos de aggro (queda el borde rojo); el estado va abajo, en el centro.
+local function ShapeGroup(position, x, iconSize, grow)
+  return { position = position, x = x, y = 0, iconSize = iconSize, grow = grow }
+end
+
+StyleData.LAYOUT_SHAPES = {
+  healer = {
+    style = {
+      layout = { width = 140, height = 52, spacing = 4 },
+      power = { thickness = 4 },
+      text = {
+        name = { size = 12, point = "TOPLEFT", x = 4, y = -3, widthPct = 0.73 },
+        health = { size = 11, point = "BOTTOMLEFT", x = 19, y = 3, mode = "DEFICIT" },
+        status = { size = 10, point = "BOTTOMLEFT", x = 19, y = 3 },
+      },
+      role = { show = true, size = 12, point = "BOTTOMLEFT", x = 3, y = 3 },
+      aggro = { dots = true, size = 6, point = "LEFT", x = 3, y = 0 },
+      auras = {
+        hots = ShapeGroup("BOTTOMRIGHT", 0, 14, "LEFT"),
+        debuffs = ShapeGroup("TOPRIGHT", 0, 16, "LEFT"),
+        buffs = ShapeGroup("BOTTOMRIGHT", -46, 13, "LEFT"),
+      },
+    },
+    profile = { auras = { hotsMax = 3, debuffsMax = 2 } },
+  },
+  raid = {
+    style = {
+      layout = { width = 90, height = 36, spacing = 4 },
+      power = { thickness = 3 },
+      text = {
+        name = { size = 10, point = "TOP", x = 0, y = -2, widthPct = 0.8 },
+        health = { size = 9, point = "BOTTOM", x = 0, y = 3, mode = "NONE" },
+        status = { size = 9, point = "BOTTOM", x = 0, y = 3 },
+      },
+      role = { show = true, size = 8, point = "TOPLEFT", x = 2, y = -2 },
+      aggro = { dots = false, size = 6, point = "TOPRIGHT", x = -2, y = -2 },
+      auras = {
+        hots = ShapeGroup("BOTTOMRIGHT", 0, 10, "LEFT"),
+        debuffs = ShapeGroup("BOTTOMLEFT", 0, 12, "RIGHT"),
+        buffs = ShapeGroup("BOTTOM", 0, 10, "RIGHT"),
+      },
+    },
+    profile = { auras = { hotsMax = 3, debuffsMax = 2 } },
+  },
+}
+
+local function MergeInto(target, source)
+  for key, value in pairs(source) do
+    if type(value) == "table" then
+      if type(target[key]) ~= "table" then
+        target[key] = {}
+      end
+      MergeInto(target[key], value)
+    else
+      target[key] = value
+    end
+  end
+  return target
+end
+
+-- Pone en el estilo la disposición de serie key ("healer" o "raid"). Solo toca tamaños y posiciones:
+-- colores, texturas y fuentes se quedan como estaban. Devuelve el mismo estilo.
+function StyleData.ApplyLayoutShape(style, key)
+  return MergeInto(style, ns.DeepCopy(StyleData.LAYOUT_SHAPES[key].style))
+end
+
+-- El estilo de serie "Healsilus": los valores por defecto con la disposición "Sanador".
+function StyleData.HealsilusStyle()
+  return StyleData.ApplyLayoutShape(StyleData.DefaultStyle(), "healer")
+end
+
+-- "Compacto banda": la disposición "Banda compacta" con la textura de banda.
 local function CompactRaid()
-  local style = StyleData.DefaultStyle()
-  style.layout.width, style.layout.height, style.layout.spacing = 72, 28, 1
+  local style = StyleData.ApplyLayoutShape(StyleData.DefaultStyle(), "raid")
   style.bar.texture = "RAID"
-  style.text.name = StyleData.NameElement(9, "TOP", 0, -3)
-  style.text.health.mode = "NONE"
-  style.text.status = TextElement(9, "BOTTOM", 0, 3)
-  style.auras.hots.iconSize, style.auras.debuffs.iconSize, style.auras.buffs.iconSize = 10, 10, 8
   return style
 end
 
@@ -139,7 +218,7 @@ local function Classic()
 end
 
 StyleData.PRESETS = {
-  { name = L.STYLE_DEFAULT_NAME, build = StyleData.DefaultStyle },
+  { name = L.STYLE_DEFAULT_NAME, build = StyleData.HealsilusStyle },
   { name = L.STYLE_COMPACT_NAME, build = CompactRaid },
   { name = L.STYLE_LARGE_NAME, build = LargeParty },
   { name = L.STYLE_CLASSIC_NAME, build = Classic },

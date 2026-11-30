@@ -12,8 +12,10 @@ local UNIT_EVENTS = {
   "UNIT_ABSORB_AMOUNT_CHANGED", "UNIT_AURA", "UNIT_POWER_UPDATE", "UNIT_MAXPOWER", "UNIT_DISPLAYPOWER",
 }
 
--- Margen de las barras dentro del botón y hueco entre la barra de vida y la de maná/energía.
+-- Margen de las barras dentro del botón y hueco entre la barra de vida y la de maná/energía. El anillo
+-- de dispel (Auras/Containers.lua) ocupa justo ese margen.
 local BAR_INSET = 2
+UnitButton.BAR_INSET = BAR_INSET
 local POWER_GAP = 1
 -- Opacidad del fondo de la barra de maná/energía (su mismo color, apagado).
 local POWER_BACKGROUND_ALPHA = 0.25

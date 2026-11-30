@@ -18,6 +18,9 @@ local function LoadContainers(options)
   options = options or {}
   local environment = Stubs.NewEnvironment({ spells = { [774] = { name = "Rejuvenecimiento" } } })
   local containers = {}
+  environment.CreateColor = function(red, green, blue, alpha)
+    return { r = red, g = green, b = blue, a = alpha }
+  end
   local baseCreateFrame = environment.CreateFrame
   environment.CreateFrame = function(frameType, name, parent, template)
     if frameType ~= "AuraContainer" then
@@ -43,8 +46,45 @@ local function LoadContainers(options)
   profile.auras.hotSpellIDs = { [774] = true }
   ns.Profiles = { active = profile }
   ns.Styles = { active = ns.StyleData.DefaultStyle() }
-  ns.UnitButton = { buttons = {} }
+  ns.UnitButton = { buttons = {}, BAR_INSET = 2 }
   return ns, environment, containers
+end
+
+-- Botón de aura falso: guarda cada textura creada con sus anclajes y medidas, y las que se registran
+-- como textura de dispel. withoutDispelList: cliente que solo tiene SetAuraBorder.
+local function FakeAuraButton(withoutDispelList)
+  local auraButton = { textures = {}, dispelTextures = {} }
+  function auraButton:SetSize() end
+  function auraButton:SetMouseClickEnabled() end
+  function auraButton:SetMouseMotionEnabled() end
+  function auraButton:CreateTexture()
+    local texture = { points = {} }
+    function texture:SetPoint(point, relative, relativePoint, x, y)
+      self.points[#self.points + 1] = { point, relative, relativePoint, x, y }
+    end
+    function texture:SetAllPoints(relative)
+      self.allPoints = relative
+    end
+    function texture:SetHeight(height)
+      self.height = height
+    end
+    function texture:SetWidth(width)
+      self.width = width
+    end
+    function texture:SetColorTexture() end
+    function texture:SetAlpha() end
+    self.textures[#self.textures + 1] = texture
+    return texture
+  end
+  local function Register(self, texture)
+    self.dispelTextures[#self.dispelTextures + 1] = texture
+  end
+  if withoutDispelList then
+    auraButton.SetAuraBorder = Register
+  else
+    auraButton.AddDispelTypeTexture = Register
+  end
+  return auraButton
 end
 
 local function FakeButton(unit)
@@ -83,7 +123,7 @@ describe("Containers", function()
     local built = button.healsilusAuras
     local hots = GroupCall(built.hots)
     assertEquals(hots[3], "HELPFUL|PLAYER")
-    assertEquals(hots[4].maxFrameCount, 4)
+    assertEquals(hots[4].maxFrameCount, 3)
     assertEquals(hots[4].candidateFilters.includeSpellIDs, { [774] = true })
     assertEquals(GroupCall(built.debuffs)[3], "HARMFUL|RAID")
     assertEquals(GroupCall(built.debuffs)[4].maxFrameCount, 2)
@@ -117,6 +157,61 @@ describe("Containers", function()
     ns.Styles.active.auras.dispelMode = "BOTH"
     ns.Containers:Attach(button)
     assertTrue(button.healsilusAuras.highlight ~= nil and button.healsilusAuras.tint ~= nil)
+  end)
+
+  it("draws the dispel ring only in the margin around the bar, never over the empty part of the bar", function()
+    local ns = LoadContainers()
+    local button = FakeButton("party1")
+    ns.Containers:Attach(button)
+    local auraButton = FakeAuraButton()
+    GroupCall(button.healsilusAuras.highlight)[4].initializeFrame(auraButton)
+    assertEquals(ns.Diagnostics.errors, {})
+    assertEquals(#auraButton.dispelTextures, 4)
+    local edges = {}
+    for _, texture in ipairs(auraButton.dispelTextures) do
+      assertNil(texture.allPoints)
+      assertTrue(texture.points[1][2] == button and texture.points[2][2] == button)
+      edges[#edges + 1] = {
+        texture.points[1][1], texture.points[1][4], texture.points[1][5],
+        texture.points[2][1], texture.points[2][4], texture.points[2][5],
+        texture.height or 0, texture.width or 0,
+      }
+    end
+    assertEquals(edges, {
+      { "TOPLEFT", 0, 0, "TOPRIGHT", 0, 0, 2, 0 },
+      { "BOTTOMLEFT", 0, 0, "BOTTOMRIGHT", 0, 0, 2, 0 },
+      { "TOPLEFT", 0, -2, "BOTTOMLEFT", 0, 2, 0, 2 },
+      { "TOPRIGHT", 0, -2, "BOTTOMRIGHT", 0, 2, 0, 2 },
+    })
+  end)
+
+  it("keeps a single ring edge on clients that take only one dispel texture", function()
+    local ns = LoadContainers()
+    local button = FakeButton("party1")
+    ns.Containers:Attach(button)
+    local auraButton = FakeAuraButton(true)
+    GroupCall(button.healsilusAuras.highlight)[4].initializeFrame(auraButton)
+    assertEquals(ns.Diagnostics.errors, {})
+    assertEquals(#auraButton.textures, 1)
+    assertEquals(#auraButton.dispelTextures, 1)
+    assertNil(auraButton.textures[1].allPoints)
+    assertEquals(auraButton.textures[1].height, 2)
+  end)
+
+  it("tints only the filled part of the health bar", function()
+    local ns = LoadContainers()
+    ns.Styles.active.auras.dispelMode = "BAR"
+    local button = FakeButton("party1")
+    local fill = {}
+    button.healsilus.healthBar.GetStatusBarTexture = function()
+      return fill
+    end
+    ns.Containers:Attach(button)
+    local auraButton = FakeAuraButton()
+    GroupCall(button.healsilusAuras.tint)[4].initializeFrame(auraButton)
+    assertEquals(ns.Diagnostics.errors, {})
+    assertEquals(#auraButton.dispelTextures, 1)
+    assertTrue(auraButton.dispelTextures[1].allPoints == fill)
   end)
 
   it("places HoT and debuff icons in the corners chosen by the style", function()

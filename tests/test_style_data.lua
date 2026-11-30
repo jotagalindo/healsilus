@@ -47,6 +47,36 @@ describe("StyleData defaults and presets", function()
     end
     assertEquals(names, { "Healsilus", "Compact raid", "Large party", "Classic" })
   end)
+
+  it("gives Healsilus the healer layout and Compact raid the raid layout", function()
+    local ns = LoadStyleData()
+    local healsilus = ns.StyleData.PRESETS[1].build()
+    assertEquals({ healsilus.layout.width, healsilus.layout.height, healsilus.layout.spacing }, { 140, 52, 4 })
+    assertEquals(healsilus.text.name.widthPct, 0.73)
+    assertEquals(healsilus.role.show, true)
+    assertEquals(healsilus.auras.buffs, { position = "BOTTOMRIGHT", x = -46, y = 0, iconSize = 13, grow = "LEFT" })
+    assertEquals(healsilus.bar, ns.StyleData.DefaultStyle().bar)
+    local compact = ns.StyleData.PRESETS[2].build()
+    assertEquals({ compact.layout.width, compact.layout.height, compact.layout.spacing }, { 90, 36, 4 })
+    assertEquals(compact.text.health.mode, "NONE")
+    assertEquals(compact.bar.texture, "RAID")
+    assertEquals(compact.layout.columns, 8)
+    -- Las medidas de serie no se comparten: cambiar un estilo no cambia el siguiente que se cree.
+    healsilus.auras.hots.iconSize = 30
+    assertEquals(ns.StyleData.HealsilusStyle().auras.hots.iconSize, 14)
+    assertEquals(ns.StyleData.LAYOUT_SHAPES.healer.style.auras.hots.iconSize, 14)
+  end)
+
+  it("recreates a deleted Healsilus style with the healer layout", function()
+    local environment = Stubs.NewEnvironment()
+    local ns = Loader.Load(environment, {
+      "Core/Init.lua", "Locales/enUS.lua", "Core/Events.lua", "Core/Database.lua", "Core/StyleData.lua", "Core/Styles.lua",
+    })
+    ns.Database:Initialize()
+    ns.Database.db.styles["Healsilus"] = nil
+    local style = ns.Styles:Resolve({ styleRules = {} }, "solo")
+    assertEquals(style.layout.width, 140)
+  end)
 end)
 
 describe("StyleData normalization and validation", function()
@@ -113,7 +143,7 @@ describe("Database version 2", function()
     assertTrue(db.styles["Healsilus"] ~= nil and db.styles["Compact raid"] ~= nil)
     assertTrue(db.styles["Large party"] ~= nil and db.styles["Classic"] ~= nil)
     assertEquals(ns.Database.DefaultProfile().styleRules, {
-      solo = "Healsilus", party = "Healsilus", raid10 = "Healsilus", raid20 = "Healsilus", raid40 = "Compact raid",
+      solo = "Healsilus", party = "Healsilus", raid10 = "Healsilus", raid20 = "Compact raid", raid40 = "Compact raid",
     })
   end)
 
@@ -173,6 +203,63 @@ describe("Database version 2", function()
     local valid, field = ns.Database.ValidateProfile({ styleRules = { arena = "Healsilus" } })
     assertFalse(valid)
     assertEquals(field, "styleRules.arena")
+  end)
+end)
+
+describe("Database version 7", function()
+  local function SavedVersion6(ns)
+    local healsilus = ns.StyleData.DefaultStyle()
+    healsilus.bar.texture, healsilus.bar.colorMode = "RAID", "HEALTH"
+    healsilus.role = nil
+    local compact = ns.StyleData.DefaultStyle()
+    compact.layout.width, compact.layout.columns = 72, 5
+    local mine = ns.StyleData.DefaultStyle()
+    mine.layout.width = 200
+    return {
+      version = 6,
+      styles = { ["Healsilus"] = healsilus, ["Compact raid"] = compact, Mine = mine },
+      classProfiles = {
+        DRUID = {
+          auras = { hotsMax = 4 },
+          styleRules = { solo = "Healsilus", party = "Mine", raid10 = "Healsilus", raid20 = "Healsilus", raid40 = "Compact raid" },
+        },
+        PRIEST = { auras = { hotsMax = 6 }, styleRules = { raid20 = "Mine" } },
+      },
+    }
+  end
+
+  it("puts the healer and raid layouts on the saved preset styles and keeps their look", function()
+    local ns, environment = LoadStyleData()
+    environment.HealsilusDB = SavedVersion6(ns)
+    local db = ns.Database:Initialize()
+    assertEquals(db.version, ns.Database.CURRENT_VERSION)
+    local healsilus, compact = db.styles["Healsilus"], db.styles["Compact raid"]
+    assertEquals({ healsilus.layout.width, healsilus.layout.height }, { 140, 52 })
+    assertEquals(healsilus.role.show, true)
+    assertEquals({ healsilus.bar.texture, healsilus.bar.colorMode }, { "RAID", "HEALTH" })
+    assertEquals({ compact.layout.width, compact.layout.height, compact.layout.columns }, { 90, 36, 5 })
+    assertEquals(db.styles.Mine.layout.width, 200)
+  end)
+
+  it("moves 20-player raids to Compact raid and shows three HoTs, unless the user chose otherwise", function()
+    local ns, environment = LoadStyleData()
+    environment.HealsilusDB = SavedVersion6(ns)
+    local db = ns.Database:Initialize()
+    local druid, priest = db.classProfiles.DRUID, db.classProfiles.PRIEST
+    assertEquals(druid.styleRules.raid20, "Compact raid")
+    assertEquals(druid.styleRules.party, "Mine")
+    assertEquals(druid.auras.hotsMax, 3)
+    assertEquals(priest.styleRules.raid20, "Mine")
+    assertEquals(priest.auras.hotsMax, 6)
+  end)
+
+  it("leaves 20-player raids alone when the Compact raid style was deleted", function()
+    local ns, environment = LoadStyleData()
+    local saved = SavedVersion6(ns)
+    saved.styles["Compact raid"] = nil
+    environment.HealsilusDB = saved
+    local db = ns.Database:Initialize()
+    assertEquals(db.classProfiles.DRUID.styleRules.raid20, "Healsilus")
   end)
 end)
 

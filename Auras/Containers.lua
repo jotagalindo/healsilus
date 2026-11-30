@@ -88,8 +88,21 @@ local function MakeIconInitializer(size, withDispelBorder)
   end
 end
 
--- Un único "aura" de 1x1 cuya textura cubre todo el botón de unidad: la barra de vida tapa el centro
--- y queda visible un anillo de 2 px con el color del debuff que puedes quitar.
+-- Bordes del anillo dentro del margen que deja la barra (UnitButton.BAR_INSET): arriba y abajo de lado a
+-- lado, izquierda y derecha entre los dos. Cada uno: { punto, x, y, otro punto, x, y, medida fija }.
+local function RingEdges(thickness)
+  return {
+    { "TOPLEFT", 0, 0, "TOPRIGHT", 0, 0, "HEIGHT" },
+    { "BOTTOMLEFT", 0, 0, "BOTTOMRIGHT", 0, 0, "HEIGHT" },
+    { "TOPLEFT", 0, -thickness, "BOTTOMLEFT", 0, thickness, "WIDTH" },
+    { "TOPRIGHT", 0, -thickness, "BOTTOMRIGHT", 0, thickness, "WIDTH" },
+  }
+end
+
+-- Un único "aura" de 1x1 que pinta un anillo con el color del debuff que puedes quitar alrededor de la
+-- barra. Solo el borde: una textura que cubriera todo el botón se vería por la parte vacía de la barra de
+-- vida (transparente) y la barra entera parecería llena de ese color. SetAuraBorder (clientes sin
+-- AddDispelTypeTexture) solo admite una textura: ahí el aviso se queda en el borde de arriba.
 local function MakeHighlightInitializer(unitButton)
   return function(auraButton)
     if auraButton.healsilusReady then
@@ -98,10 +111,22 @@ local function MakeHighlightInitializer(unitButton)
     local ok, failure = pcall(function()
       auraButton:SetSize(1, 1)
       DisableMouse(auraButton)
-      local ring = auraButton:CreateTexture(nil, "ARTWORK")
-      ring:SetAllPoints(unitButton)
-      ring:SetColorTexture(1, 1, 1, 1)
-      AddDispelTexture(auraButton, ring)
+      local thickness = ns.UnitButton.BAR_INSET
+      local edges = RingEdges(thickness)
+      local edgeCount = auraButton.AddDispelTypeTexture and #edges or 1
+      for position = 1, edgeCount do
+        local edge = edges[position]
+        local ring = auraButton:CreateTexture(nil, "ARTWORK")
+        ring:SetPoint(edge[1], unitButton, edge[1], edge[2], edge[3])
+        ring:SetPoint(edge[4], unitButton, edge[4], edge[5], edge[6])
+        if edge[7] == "HEIGHT" then
+          ring:SetHeight(thickness)
+        else
+          ring:SetWidth(thickness)
+        end
+        ring:SetColorTexture(1, 1, 1, 1)
+        AddDispelTexture(auraButton, ring)
+      end
       auraButton.healsilusReady = true
     end)
     if not ok then
