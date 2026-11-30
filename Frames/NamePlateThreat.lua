@@ -1,7 +1,9 @@
--- Aggro en las placas de nombre de los enemigos, solo en combate:
---   a la derecha de la barra, tu % de amenaza con ese mob (100 % = lo tienes tú), con un color que
---   avisa de lo cerca que estás de quitárselo al tanque;
---   a la izquierda, a quién pega el mob cuando no es un tanque ("¡A ti!" si eres tú).
+-- Aggro en las placas de nombre de los enemigos, solo en combate y dentro de la barra de vida (fuera,
+-- a la derecha está el recuadro del nivel y a la izquierda la calavera o el icono de élite):
+--   pegado a la derecha, tu % de amenaza con ese mob (100 % = lo tienes tú), con un color que avisa
+--   de lo cerca que estás de quitárselo al tanque;
+--   pegado a la izquierda, a quién pega el mob ("¡A ti!" si eres tú). Si alguien del grupo tiene rol
+--   de tanque, solo cuando no va a por un tanque.
 -- El % puede llegar secreto en combate: el texto y su color se los pasa al cliente (string.format y
 -- una curva de color) sin leerlos. A quién pega y su rol hay que compararlos: si llegan secretos, el
 -- aviso no sale.
@@ -13,17 +15,19 @@ ns.NamePlateThreat = NamePlateThreat
 
 -- Cada cuánto se repasan las placas en combate (además de los eventos de amenaza y de objetivo).
 NamePlateThreat.UPDATE_SECONDS = 0.3
-NamePlateThreat.FONT_SIZE = 11
--- Separación entre la barra de vida de la placa y cada texto.
+NamePlateThreat.FONT_SIZE = 10
+-- Margen de cada texto respecto al borde de la barra de vida.
 NamePlateThreat.GAP = 4
--- Color del % por tramos: desde "at" hasta el siguiente tramo. Por debajo de 50, gris medio transparente.
+-- Color del % por tramos: desde "at" hasta el siguiente tramo. Van sobre la barra roja con contorno
+-- negro: por debajo de 50 gris claro, y el rojo de "lo tienes tú" es claro para que se distinga.
 NamePlateThreat.STEPS = {
-  { at = 0, color = { 0.72, 0.72, 0.72, 0.75 } },
+  { at = 0, color = { 0.85, 0.85, 0.85, 0.85 } },
   { at = 50, color = { 1, 0.88, 0.2, 1 } },
   { at = 80, color = { 1, 0.55, 0.1, 1 } },
-  { at = 100, color = { 1, 0.2, 0.2, 1 } },
+  { at = 100, color = { 1, 0.45, 0.45, 1 } },
 }
-NamePlateThreat.YOU_COLOR = { 1, 0.2, 0.2 }
+-- "¡A ti!" en amarillo intenso: el rojo no se vería sobre la barra.
+NamePlateThreat.YOU_COLOR = { 1, 0.82, 0.1 }
 -- Delante del nombre de a quién pega el mob.
 NamePlateThreat.TARGET_PREFIX = "» "
 
@@ -99,11 +103,11 @@ function NamePlateThreat:Build(plate)
   end
   local bar = HealthBarOf(plate)
   local percentText = CreateText(frame)
-  percentText:SetPoint("LEFT", bar, "RIGHT", NamePlateThreat.GAP, 0)
-  percentText:SetJustifyH("LEFT")
+  percentText:SetPoint("RIGHT", bar, "RIGHT", -NamePlateThreat.GAP, 0)
+  percentText:SetJustifyH("RIGHT")
   local targetText = CreateText(frame)
-  targetText:SetPoint("RIGHT", bar, "LEFT", -NamePlateThreat.GAP, 0)
-  targetText:SetJustifyH("RIGHT")
+  targetText:SetPoint("LEFT", bar, "LEFT", NamePlateThreat.GAP, 0)
+  targetText:SetJustifyH("LEFT")
   local indicator = { frame = frame, percentText = percentText, targetText = targetText }
   plate.healsilusThreat = indicator
   return indicator
@@ -203,7 +207,8 @@ function NamePlateThreat.LooseTarget(unit, groupHasTank)
     end
     return L.PLATE_TARGET_YOU, NamePlateThreat.YOU_COLOR
   end
-  if not groupHasTank or InYourGroup(target) ~= true or ns.IsTank(target) then
+  -- Sin nadie con rol de tanque no se sabe quién debería tenerlo: se dice siempre a quién pega.
+  if InYourGroup(target) ~= true or (groupHasTank and ns.IsTank(target)) then
     return nil
   end
   local name = UnitName(target)
@@ -241,18 +246,22 @@ end
 function NamePlateThreat:UpdatePercent(indicator)
   local text = indicator.percentText
   if not UnitDetailedThreatSituation then
+    indicator.lastRead = "none"
     text:Hide()
     return
   end
   local _, _, percent = UnitDetailedThreatSituation("player", indicator.unit)
   if ns.IsSecret(percent) then
+    indicator.lastRead = "secret"
     self:ShowSecretPercent(text, percent)
     return
   end
   if percent == nil then
+    indicator.lastRead = "none"
     text:Hide()
     return
   end
+  indicator.lastRead = "readable"
   local color = NamePlateThreat.StepColor(percent)
   text:SetText(string.format("%.0f%%", percent))
   text:SetTextColor(color[1], color[2], color[3], color[4])
@@ -299,6 +308,18 @@ function NamePlateThreat:Count()
     count = count + 1
   end
   return count
+end
+
+-- Para /hs diag: en cuántas placas tu % llegó legible, secreto o vacío (no estás en su lista) la última
+-- vez que se miró. Fuera de combate no se mira, así que cuenta lo del último combate.
+function NamePlateThreat:ReadSummary()
+  local summary = { readable = 0, secret = 0, none = 0 }
+  for _, indicator in pairs(self.indicators) do
+    if indicator.lastRead then
+      summary[indicator.lastRead] = summary[indicator.lastRead] + 1
+    end
+  end
+  return summary
 end
 
 -- En combate se repasan las placas cada UPDATE_SECONDS: el % cambia con cada golpe y cura.

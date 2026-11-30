@@ -83,13 +83,18 @@ describe("Diagnostics", function()
       Count = function()
         return count
       end,
+      ReadSummary = function()
+        return { readable = count, secret = 1, none = 0 }
+      end,
     }
-    assertEquals(ns.Diagnostics.PlatesLine(), "Nameplate threat: yes · enemy plates watched: 2")
+    local tail = " · your % last combat: readable 2, secret 1, not on its list 0"
+    assertEquals(ns.Diagnostics.PlatesLine(), "Nameplate threat: yes · enemy plates watched: 2" .. tail)
     ns.Profiles.active.frames.threatOnPlates = false
-    assertEquals(ns.Diagnostics.PlatesLine(), "Nameplate threat: yes · enemy plates watched: 2")
+    assertEquals(ns.Diagnostics.PlatesLine(), "Nameplate threat: yes · enemy plates watched: 2" .. tail)
     ns.Profiles.active.frames.plateLooseWarning = false
     count = 0
-    assertEquals(ns.Diagnostics.PlatesLine(), "Nameplate threat: no · enemy plates watched: 0")
+    assertEquals(ns.Diagnostics.PlatesLine(),
+      "Nameplate threat: no · enemy plates watched: 0 · your % last combat: readable 0, secret 1, not on its list 0")
   end)
 
   it("prints the client header first and the error summary last", function()

@@ -4,16 +4,19 @@ Fecha: 2026-11-30. Elegido por el usuario: "Mi % + mob suelto" (maqueta enseñad
 
 ## Qué se ve
 
-En la placa de nombre de cada enemigo, solo en combate:
+En la placa de nombre de cada enemigo, solo en combate y **dentro de la barra de vida**, con
+contorno negro. Fuera no cabe: en las placas de Forever, a la derecha de la barra va el recuadro
+del nivel y a la izquierda la calavera o el icono de élite (primera prueba en el juego, 2026-11-30).
 
-- **A la derecha de la barra: tu % de amenaza** con ese mob (`scaledPercentage` de
+- **Pegado a la derecha: tu % de amenaza** con ese mob (`scaledPercentage` de
   `UnitDetailedThreatSituation("player", placa)`; 100 % = lo tienes tú). Color por tramos:
-  gris medio transparente por debajo de 50 %, amarillo de 50 a 79 %, naranja de 80 a 99 % y rojo
-  al 100 %. Si no estás en su lista de amenaza, no sale nada.
-- **A la izquierda: a quién pega el mob, solo si no es un tanque.** "¡A ti!" en rojo si eres tú;
-  si es otro jugador de tu grupo, "» Nombre" con el color de su clase. Tanque = rol de tanque o
-  tanque principal de la banda (la misma regla que los buffs). Si nadie del grupo tiene rol de
-  tanque, solo avisa cuando va a por ti. Sin grupo no avisa (en solitario siempre te pegan a ti).
+  gris claro por debajo de 50 %, amarillo de 50 a 79 %, naranja de 80 a 99 % y rojo claro al
+  100 % (el rojo puro no se ve sobre la barra). Si no estás en su lista de amenaza, no sale nada.
+- **Pegado a la izquierda: a quién pega el mob.** "¡A ti!" en amarillo intenso si eres tú; si es
+  otro jugador de tu grupo, "» Nombre" con el color de su clase. Tanque = rol de tanque o tanque
+  principal de la banda (la misma regla que los buffs). Si alguien del grupo es tanque, no se avisa
+  cuando el mob va a por un tanque; si nadie tiene ese rol (lo normal en Forever), se dice siempre
+  a quién pega. Sin grupo no avisa (en solitario siempre te pegan a ti).
 
 Dos casillas en Marcos → "Aggro en placas de enemigos", activadas de serie:
 `frames.threatOnPlates` y `frames.plateLooseWarning`. No hace falta migración: FillDefaults pone
@@ -36,7 +39,8 @@ las claves nuevas.
   Al salir de combate se ocultan.
 - `ns.IsTank`, `ns.ReadableRole` e `ns.IsSet` pasan a Core/Init.lua para compartirlos con los
   buffs.
-- `/hs diag` añade una línea: si está activado y cuántas placas de enemigo se vigilan.
+- `/hs diag` añade una línea: si está activado, cuántas placas de enemigo se vigilan y en cuántas
+  tu % llegó legible, secreto o vacío en el último combate.
 
 ## Pruebas
 

@@ -186,13 +186,14 @@ Haz cada paso en un druida con Healsilus enlazado (`tools/link-addon.ps1`) y Hea
 
 ## 31. Aggro en las placas de los enemigos
 - [ ] Marcos → "Aggro en placas de enemigos": las dos casillas vienen marcadas.
-- [ ] En combate, a la derecha de la barra de cada enemigo sale tu % de amenaza: gris por debajo de 50 %, amarillo de 50 a 79 %, naranja de 80 a 99 % y rojo al 100 % (lo tienes tú). Con mobs con los que no estás en su lista no sale nada.
+- [ ] En combate, dentro de la barra de cada enemigo, pegado a la derecha, sale tu % de amenaza: gris por debajo de 50 %, amarillo de 50 a 79 %, naranja de 80 a 99 % y rojo claro al 100 % (lo tienes tú). No lo tapa el recuadro del nivel. Con mobs con los que no estás en su lista no sale nada.
 - [ ] Al curar mucho, el % sube en menos de medio segundo. Al salir de combate desaparece.
-- [ ] En grupo con tanque: si un mob va a por otro jugador que no es el tanque, a la izquierda de su barra sale "» Nombre" con el color de su clase; si va a por el tanque, nada.
-- [ ] Si un mob va a por ti: "¡A ti!" en rojo (también en un grupo sin rol de tanque).
+- [ ] En grupo sin roles: dentro de la barra, pegado a la izquierda, sale "» Nombre" (color de su clase) de a quién pega cada mob. La calavera o el icono de élite no lo tapan.
+- [ ] En grupo con alguien con rol de tanque: si el mob va a por el tanque no sale nada; si va a por otro, "» Nombre".
+- [ ] Si un mob va a por ti: "¡A ti!" en amarillo.
 - [ ] En solitario no sale ningún aviso a la izquierda; el % sí.
 - [ ] Desmarcar cada casilla quita su texto al momento.
-- [ ] Dentro de una mazmorra o banda también sale el %. Si no sale, mira /hs diag: la línea "Aggro en placas" y si hay errores de "NamePlateThreat".
+- [ ] Dentro de una mazmorra o banda también sale el %. Si no sale, mira /hs diag después del combate: la línea "Aggro en placas" dice en cuántas placas tu % llegó legible, secreto o fuera de su lista, y si hay errores de "NamePlateThreat".
 
 ## 32. Barra de maná más clara
 - [ ] La barra de maná es de un azul claro que se distingue bien sobre el fondo oscuro; ira, energía y el resto conservan sus colores.

@@ -140,15 +140,16 @@ local function AddPlate(environment, world, unit, plate)
 end
 
 describe("NamePlateThreat percent", function()
-  it("shows your threat % right of the health bar, colored by how close you are to pulling", function()
+  it("shows your threat % inside the health bar on the right, colored by how close you are to pulling", function()
     local ns, environment, world = LoadThreat()
     world.threat.nameplate1 = 34
     local indicator = AddPlate(environment, world, "nameplate1")
     local text = indicator.percentText
     assertTrue(text.shown)
     assertEquals(text.text, "34%")
-    assertEquals(text.color, { 0.72, 0.72, 0.72, 0.75 })
-    assertEquals(text.points.LEFT, { world.plates.nameplate1.UnitFrame.healthBar, "RIGHT", 4, 0 })
+    assertEquals(text.color, { 0.85, 0.85, 0.85, 0.85 })
+    assertEquals(text.points.RIGHT, { world.plates.nameplate1.UnitFrame.healthBar, "RIGHT", -4, 0 })
+    assertEquals(text.justify, "RIGHT")
     assertEquals(indicator.frame.level, 15)
     world.threat.nameplate1 = 61.4
     environment.__fireEvent("UNIT_THREAT_LIST_UPDATE", "nameplate1")
@@ -160,7 +161,8 @@ describe("NamePlateThreat percent", function()
     world.threat.nameplate1 = 100
     environment.__fireEvent("UNIT_THREAT_LIST_UPDATE", "nameplate1")
     assertEquals(text.text, "100%")
-    assertEquals(text.color, { 1, 0.2, 0.2, 1 })
+    assertEquals(text.color, { 1, 0.45, 0.45, 1 })
+    assertEquals(ns.NamePlateThreat:ReadSummary(), { readable = 1, secret = 0, none = 0 })
     assertEquals(#ns.Diagnostics.errors, 0)
   end)
 
@@ -169,6 +171,7 @@ describe("NamePlateThreat percent", function()
     local indicator = AddPlate(environment, world, "nameplate1")
     local text = indicator.percentText
     assertFalse(text.shown)
+    assertEquals(ns.NamePlateThreat:ReadSummary(), { readable = 0, secret = 0, none = 1 })
     world.threat.nameplate1 = 70
     ns.NamePlateThreat:UpdateAll()
     assertTrue(text.shown)
@@ -233,7 +236,8 @@ describe("NamePlateThreat percent", function()
     assertEquals(curve.curveType, 1)
     assertEquals(#curve.points, 4)
     assertEquals(curve.points[2][1], 50)
-    assertEquals(curve.points[4][2], { 1, 0.2, 0.2, 1 })
+    assertEquals(curve.points[4][2], { 1, 0.45, 0.45, 1 })
+    assertEquals(ns.NamePlateThreat:ReadSummary(), { readable = 0, secret = 1, none = 0 })
     assertEquals(#ns.Diagnostics.errors, 0)
   end)
 
@@ -249,7 +253,7 @@ describe("NamePlateThreat percent", function()
 end)
 
 describe("NamePlateThreat loose mob", function()
-  it("names the teammate a loose mob is hitting, in their class color, and nothing on the tank", function()
+  it("names the teammate a loose mob is hitting, inside the bar on the left, and nothing on the tank", function()
     local _, environment, world = LoadThreat()
     world.targets.nameplate1 = "party2"
     local indicator = AddPlate(environment, world, "nameplate1")
@@ -257,24 +261,27 @@ describe("NamePlateThreat loose mob", function()
     assertTrue(text.shown)
     assertEquals(text.text, "» Velenna")
     assertEquals(text.color, { 1, 1, 1, 1 })
-    assertEquals(text.points.RIGHT, { world.plates.nameplate1.UnitFrame.healthBar, "LEFT", -4, 0 })
+    assertEquals(text.points.LEFT, { world.plates.nameplate1.UnitFrame.healthBar, "LEFT", 4, 0 })
+    assertEquals(text.justify, "LEFT")
     world.targets.nameplate1 = "party1"
     environment.__fireEvent("UNIT_TARGET", "nameplate1")
     assertFalse(text.shown)
   end)
 
-  it("says On you! when the mob is on you, also with no tank in the group", function()
+  it("says On you! when the mob is on you and always says who it hits when nobody has the tank role", function()
     local ns, environment, world = LoadThreat()
     world.targets.nameplate1 = "player"
     local text = AddPlate(environment, world, "nameplate1").targetText
     assertEquals(text.text, "On you!")
-    assertEquals(text.color, { 1, 0.2, 0.2, 1 })
+    assertEquals(text.color, { 1, 0.82, 0.1, 1 })
     world.roles = {}
     ns.NamePlateThreat:UpdateAll()
     assertTrue(text.shown)
-    world.targets.nameplate1 = "party2"
+    world.targets.nameplate1 = "party1"
     ns.NamePlateThreat:UpdateAll()
-    assertFalse(text.shown)
+    assertTrue(text.shown)
+    assertEquals(text.text, "» Gromash")
+    assertEquals(text.color, { 0.78, 0.61, 0.43, 1 })
     world.roles = { player = "TANK" }
     world.targets.nameplate1 = "player"
     ns.NamePlateThreat:UpdateAll()
