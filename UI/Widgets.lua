@@ -558,7 +558,8 @@ function Widgets.Segmented(parent, options, width, getValue, setValue)
 end
 
 -- Selector de posición: una barra en miniatura con nueve puntos (esquinas, lados y centro) y, si las
--- opciones lo incluyen, cuatro más por fuera (encima, debajo, a la izquierda y a la derecha). Pulsar uno
+-- opciones lo incluyen, cuatro más por fuera (encima, debajo, a la izquierda y a la derecha) y una
+-- encima de la de la derecha (encima del recuadro del nivel de las placas). Pulsar uno
 -- lo elige; a la derecha se lee su nombre. options: { { value = "TOPLEFT", label = ... }, ... }.
 local PICKER_COLUMNS = { LEFT = 0, CENTER = 1, RIGHT = 2 }
 local PICKER_ROWS = { TOP = 0, CENTER = 1, BOTTOM = 2 }
@@ -570,6 +571,7 @@ local OUTSIDE_CELLS = {
   BELOW = { 40, 7, "TOP", "BOTTOM", 0, -OUTSIDE_GAP },
   OUTSIDE_LEFT = { 7, 26, "RIGHT", "LEFT", -OUTSIDE_GAP, 0 },
   OUTSIDE_RIGHT = { 7, 26, "LEFT", "RIGHT", OUTSIDE_GAP, 0 },
+  ABOVE_LEVEL = { 7, 7, "BOTTOMLEFT", "TOPRIGHT", OUTSIDE_GAP, OUTSIDE_GAP },
 }
 local OUTSIDE_MARGIN = 14
 

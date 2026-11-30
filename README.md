@@ -5,7 +5,7 @@
 
 Marcos de curación con click-casting (estilo HealBot) para **World of Warcraft: Forever**, hechos desde cero para las restricciones de addons de la arquitectura Midnight (valores secretos).
 
-> **Estado: beta (v0.0.4).** Las pruebas offline pasan, pero falta la verificación en el juego ([checklist](docs/testing/in-game-checklist.md)). Si algo falla, abre un issue con la salida de `/hs diag`.
+> **Estado: beta (v0.0.5).** Las pruebas offline pasan, pero falta la verificación en el juego ([checklist](docs/testing/in-game-checklist.md)). Si algo falla, abre un issue con la salida de `/hs diag`.
 
 ![Boceto de los marcos](docs/images/frames-mockup.svg)
 
@@ -22,6 +22,7 @@ Si actualizas desde otra versión, **cierra y abre el juego** (no basta `/reload
 - Click-casting: botón del ratón + Alt/Ctrl/Shift → hechizo (con rango opcional), macro, objetivo o menú.
 - Barras de grupo y banda (10/20/40), bloque de tanques, mascotas, objetivo y foco amistosos.
 - Curación entrante y escudos, rango, aggro, muerto y desconectado.
+- Placas de nombre: el % de vida en todas y, en las de los enemigos, tu % de amenaza (con un color que avisa de lo cerca que estás de quitarle el aggro al tanque) y, debajo de la barra, a qué compañero pega cada mob. En la pestaña **Aggro** activas o desactivas cada texto y lo colocas donde quieras, dentro de la barra (nueve puntos) o fuera (encima, debajo, a un lado o justo encima del recuadro del nivel), con desplazamiento, tamaño y un fondo oscuro opcional para leerlo mejor, con una placa de ejemplo que cambia al momento; se guarda en el perfil.
 - Tus HoTs con cuenta atrás, debuffs con el color del tipo de dispel y buffs tuyos que faltan (con su icono). HoTs, debuffs y buff que falta se colocan donde quieras: dentro o fuera de la barra, con desplazamiento, tamaño y dirección.
 - Barra de maná, ira o energía, eligiendo qué recursos se ven. Opacidad fuera de alcance y con la vida llena.
 - Plantillas de disposición de la barra: dos propuestas sin solapes ("Sanador" y "Banda compacta") y las tuyas guardadas.

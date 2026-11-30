@@ -89,7 +89,7 @@ Haz cada paso en un druida con Healsilus enlazado (`tools/link-addon.ps1`) y Hea
 - [ ] Otro clic derecho (o "Activar Healsilus" en la ventana, o `/hs toggle`): vuelven los bloques y se ocultan otra vez los de Blizzard.
 
 ## 14. Aspecto de la ventana de opciones
-- [ ] `/hs`: ventana oscura con una franja verde arriba, barra lateral con el logo, "BETA" y las ocho pestañas con su icono; la elegida lleva fondo verde suave y una raya verde a la izquierda.
+- [ ] `/hs`: ventana oscura con una franja verde arriba, barra lateral con el logo, "BETA" y las nueve pestañas con su icono; la elegida lleva fondo verde suave y una raya verde a la izquierda.
 - [ ] Al pasar el ratón por botones, casillas, colores y pestañas se ilumina el borde o el fondo. "Mover marcos" va en verde; "Desactivar Healsilus" en rojo (y "Activar Healsilus" en verde cuando está apagado).
 - [ ] Casillas cuadradas con relleno verde al marcarlas; pulsar el texto de la casilla también la cambia.
 - [ ] Deslizadores: tramo verde hasta el tirador y el valor en verde a la derecha. Desplegables con el texto a la izquierda y una flecha hacia abajo.
@@ -122,7 +122,7 @@ Haz cada paso en un druida con Healsilus enlazado (`tools/link-addon.ps1`) y Hea
 
 ## 20. Iconos propios
 - [ ] **Cierra y vuelve a abrir el juego** tras actualizar (las texturas nuevas no se cargan con `/reload`).
-- [ ] La barra lateral muestra el logo nuevo (cruz blanca con una hoja sobre un cuadrado verde) y ocho iconos de línea: ratón, barras, paleta, hoja, gota tachada, escudo, capas y persona. Grises; claros al pasar el ratón; verdes en la pestaña elegida.
+- [ ] La barra lateral muestra el logo nuevo (cruz blanca con una hoja sobre un cuadrado verde) y nueve iconos de línea: ratón, barras, paleta, hoja, gota tachada, escudo, placa de nombre (raya, barra a medias y flecha), capas y persona. Grises; claros al pasar el ratón; verdes en la pestaña elegida.
 - [ ] El botón del minimapa y la lista de addons (pantalla de personajes) usan el mismo logo; con Healsilus desactivado, el del minimapa sale en gris.
 - [ ] Si algún icono sale como un cuadrado verde o negro, la carpeta `Media` no está dentro de `AddOns\Healsilus`: dímelo.
 
@@ -170,3 +170,42 @@ Haz cada paso en un druida con Healsilus enlazado (`tools/link-addon.ps1`) y Hea
 - [ ] Estilos → reglas: banda de 20 y de 40 usan "Compacto banda"; solo, grupo y banda de 10, "Healsilus". Una regla que hubieras cambiado a otro estilo se mantiene.
 - [ ] Se ven hasta 3 HoTs (antes 4) y nada se pisa. Un número de HoTs elegido por ti distinto de 4 se mantiene.
 - [ ] Estilos → "Nuevo desde uno de serie..." → Healsilus crea uno con la disposición "Sanador".
+
+## 29. Resucitar con un clic
+- [ ] Clics → "Fuera de combate, cualquier clic sobre alguien muerto lo resucita" viene marcada.
+- [ ] Fuera de combate, con alguien del grupo muerto: cualquier clic sobre su barra (izquierdo, derecho, con Mayús…) lanza tu resurrección (druida: Renacer; sacerdote: Resurrección; paladín: Redención; chamán: Espíritu ancestral). Al revivir, sus clics vuelven a ser los de siempre.
+- [ ] Si además tenía un debuff o le faltaba un buff, manda la resurrección.
+- [ ] En combate, los clics sobre un muerto hacen lo de siempre (por ejemplo, tu Renacer de Ctrl + Derecho).
+- [ ] Con la opción desmarcada, los clics sobre un muerto hacen lo de siempre.
+- [ ] Un guerrero o un pícaro (sin resurrección) no ve ningún cambio en sus clics.
+
+## 30. Nombre en verde si ya lo están resucitando
+- [ ] Alguien empieza a lanzar una resurrección sobre un muerto: su nombre se pone verde en todas las barras donde salga; si cancela o al aceptar la resurrección, vuelve a blanco.
+- [ ] Con la barra atenuada (fuera de alcance o con la vida llena), el nombre verde se atenúa igual.
+- [ ] /hs diag no muestra errores de "UnitButton:ResurrectColor".
+
+## 31. Placas de nombre: vida y aggro
+- [ ] **Cierra y abre el juego** (la pestaña es un archivo nuevo: con `/reload` no aparece). En la barra lateral sale "Aggro" entre Buffs y Estilos. Pestaña "Aggro": los tres textos ("% de vida", "Mi % de amenaza" y "A quién pega el mob") vienen marcados, con la vida en el centro de la barra, tu % dentro a la derecha y el nombre debajo de la barra. El selector de cada texto tiene los nueve puntos de dentro, cuatro casillas por fuera (encima, debajo, izquierda y derecha) y una pequeña encima de la de la derecha ("Justo encima del nivel"). Cada texto tiene además la casilla "Fondo oscuro detrás", desmarcada de serie. En Marcos ya no hay casillas de placas.
+- [ ] En todas las placas (enemigos y amigos que tengan barra) sale el % de vida en el centro de la barra, también fuera de combate, y baja al momento con cada golpe. En Opciones de Blizzard → Placas de nombre deja desmarcado su "% de salud actual" para no verlo dos veces.
+- [ ] Solo contra un mob (sin grupo), tu % sale entero dentro de la barra, a la derecha: "100%" en rojo claro mientras te pega a ti. No una marquita en el borde.
+- [ ] En combate, dentro de la barra de cada enemigo, pegado a la derecha, sale tu % de amenaza: gris por debajo de 50 %, amarillo de 50 a 79 %, naranja de 80 a 99 % y rojo claro al 100 % (lo tienes tú). No lo tapa el recuadro del nivel. Con mobs con los que no estás en su lista no sale nada.
+- [ ] Al curar mucho, el % sube en menos de medio segundo. Al salir de combate desaparece.
+- [ ] En grupo sin roles: debajo de la barra, centrado, sale "» Nombre" (color de su clase) de a quién pega cada mob. Dentro de la barra ya no hay nada a la izquierda. Mira que no choque con la barra de lanzamiento del mob; si choca, prueba "Encima" o un lado.
+- [ ] En grupo con alguien con rol de tanque: si el mob va a por el tanque no sale nada; si va a por otro, "» Nombre".
+- [ ] Si un mob va a por ti no sale ningún texto ("¡A ti!" ya no existe): lo dice tu %.
+- [ ] En solitario no sale el nombre; el % sí.
+- [ ] Desmarcar cada casilla quita su texto al momento, en las placas y en la placa de ejemplo.
+- [ ] Con placas a la vista, elegir otra posición (por ejemplo "Arriba izquierda" para tu % o "A la derecha de la barra" para el nombre), mover los deslizadores de desplazamiento y cambiar el tamaño: los textos se mueven y crecen al momento, igual que en la placa de ejemplo. Las placas que aparecen después salen ya en su sitio nuevo.
+- [ ] Con el nombre en "Izquierda" (dentro), se corta antes del % de vida del centro; sin % de vida, en el centro de la barra. Los % nunca se cortan.
+- [ ] La placa de ejemplo enseña también los textos de encima y de debajo sin cortarlos y un recuadro de nivel "50" a la derecha; "Restablecer posiciones y tamaños" está en su esquina, sin tapar nada.
+- [ ] "Mi % de amenaza" en "Justo encima del nivel": en combate el % sale centrado justo encima del recuadro del nivel (el "50" verde de la derecha), en las placas de verdad y en la de ejemplo. /hs diag dice en cuántas placas encontró ese recuadro; si en alguna no, el % sale encima de donde suele estar y se afina con los deslizadores X e Y.
+- [ ] "Fondo oscuro detrás" en cada texto: sale un recuadro negro semitransparente detrás del texto, también con el % secreto en combate (del ancho de "100%"), y desaparece cuando el texto no se ve. Detrás del nombre se ajusta a lo largo del nombre. "Restablecer posiciones y tamaños" no quita los fondos.
+- [ ] /reload y cerrar y abrir el juego: los textos siguen donde los dejaste. Cambiar de perfil (otra especialización o personaje) usa las posiciones de ese perfil.
+- [ ] "Restablecer posiciones y tamaños" pregunta antes y los devuelve a su sitio de serie sin volver a marcar lo que tenías desmarcado.
+- [ ] Al actualizar desde la versión anterior se respeta lo que tenías desmarcado en Marcos → "Placas de nombre". Si ya habías probado la pestaña Aggro, la vida y tu % siguen donde los dejaste y el nombre pasa a debajo de la barra.
+- [ ] En combate ya no sale en el chat "error en NamePlateThreat:Percent … self:Evaluate(x) … untainted execution". Con el % secreto el número sigue saliendo: gris si vas por debajo del tanque, naranja si estás a punto de quitárselo y rojo claro si lo tienes tú (o en blanco si el juego tampoco deja saber eso; entonces /hs diag anota una vez "NamePlateThreat:Color").
+- [ ] Si /hs diag anota "NamePlateThreat:Percent" (el juego no deja formatear el % secreto), el número debe seguir saliendo porque lo escribe el propio texto. Si además anota "NamePlateThreat:PercentFormatted", solo sale "100%" en los mobs que te pegan a ti y nada en el resto: pasa esa salida.
+- [ ] Dentro de una mazmorra o banda también sale el %. Si no sale, mira /hs diag después del combate: la línea "Aggro en placas" dice en cuántas placas tu % llegó legible, secreto o fuera de su lista, y si hay errores de "NamePlateThreat".
+
+## 32. Barra de maná más clara
+- [ ] La barra de maná es de un azul claro que se distingue bien sobre el fondo oscuro; ira, energía y el resto conservan sus colores.

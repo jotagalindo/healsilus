@@ -282,6 +282,7 @@ L.CLICKS_DISPEL_OVERRIDE = "Out of combat, any click removes a debuff you can re
 
 -- Override de buff y diagnóstico de auras
 L.CLICKS_BUFF_OVERRIDE = "Out of combat, any click casts the buff a bar is missing"
+L.CLICKS_RESURRECT_OVERRIDE = "Out of combat, any click on a dead player resurrects them"
 L.DIAG_AURAS = "Auras readable now: %s · watched buffs: %d · bars missing a buff: %d"
 L.DIAG_YES = "yes"
 L.DIAG_NO = "no"
@@ -393,3 +394,20 @@ L.BAR_LAYOUT_NAME_TAKEN = "A template with that name already exists."
 L.BAR_LAYOUT_BAD_NAME = "Type a name (up to 40 letters)."
 L.BAR_LAYOUT_FULL = "You already have 12 templates: delete one first."
 L.APPEARANCE_NAME_WIDTH = "Name max width"
+
+-- Placas de nombre: % de vida y aggro (Frames/NamePlateThreat.lua, pestaña Aggro)
+L.TAB_PLATES = "Aggro"
+L.PLATES_HEALTH_TITLE = "Health %"
+L.PLATES_HEALTH_SHOW = "On every nameplate"
+L.PLATES_THREAT_TITLE = "My threat %"
+L.PLATES_THREAT_SHOW = "On each enemy (in combat)"
+L.PLATES_TARGET_TITLE = "Who the mob is hitting"
+L.PLATES_TARGET_SHOW = "In a group, if not you (in combat)"
+L.PLATES_SAMPLE = "Sample nameplate"
+L.PLATES_BACKGROUND = "Dark background behind"
+L.PLATES_POSITION_ABOVE_LEVEL = "Just above the level"
+L.PLATES_NOTE = "Each text goes inside the health bar or next to it (above, below or on a side) and changes as soon as you move it. Inside, a text on one side stops at the one in the middle of its row."
+L.PLATES_RESET = "Reset positions and sizes"
+L.PLATES_RESET_CONFIRM = "Put the three nameplate texts back in their default place and size?"
+L.DIAG_PLATE_LEVEL = "Nameplates: level box found on %d of %d (if not, \"Just above the level\" uses an approximate spot)"
+L.DIAG_PLATES = "Nameplates: %s · enemy plates watched: %d · your %% last combat: readable %d, secret %d, not on its list %d"

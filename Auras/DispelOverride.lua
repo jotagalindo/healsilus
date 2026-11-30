@@ -1,8 +1,9 @@
 -- Override de clics (como el SmartCast de HealBot, opcional), fuera de combate:
+--  · resurrección: si la unidad está muerta, cualquier clic lanza tu hechizo de resurrección.
 --  · dispel: si una barra tiene un debuff que puedes quitar, cualquier clic lanza el hechizo que lo quita.
 --  · buff: si a una barra le falta uno de tus buffs vigilados, cualquier clic se lo pone.
--- Si se cumplen los dos, manda el dispel. En combate no se pueden leer auras ni cambiar clics: al
--- empezar el combate todos los clics vuelven a lo normal.
+-- Manda la resurrección, luego el dispel y luego el buff. En combate no se pueden leer auras ni cambiar
+-- clics: al empezar el combate todos los clics vuelven a lo normal.
 local _, ns = ...
 
 local DispelOverride = { dirty = {}, flushScheduled = false }
@@ -10,6 +11,25 @@ ns.DispelOverride = DispelOverride
 
 local FLUSH_DELAY = 0.3
 local MAX_DEBUFFS = 40
+
+-- Hechizo de resurrección de cada clase (IDs de vanilla, rango 1: se lanza el rango más alto aprendido).
+-- El druida solo tiene Renacer (con reactivo y tiempo de reutilización largo).
+DispelOverride.RESURRECT_SPELLS = {
+  PRIEST = 2006, -- Resurrección
+  PALADIN = 7328, -- Redención
+  SHAMAN = 2008, -- Espíritu ancestral
+  DRUID = 20484, -- Renacer
+}
+
+-- Tu hechizo de resurrección si lo has aprendido; nil si tu clase no tiene o aún no lo conoces.
+function DispelOverride.ResurrectSpell()
+  local _, classToken = UnitClass("player")
+  local spellID = classToken and DispelOverride.RESURRECT_SPELLS[classToken]
+  if not spellID or not ns.Spells:IsKnown(spellID) then
+    return nil
+  end
+  return (ns.Spells:CastString(spellID))
+end
 
 function DispelOverride.CanRead()
   return ns.CanReadAuras() and C_UnitAuras.GetAuraDataByIndex ~= nil
@@ -62,10 +82,16 @@ function DispelOverride.BuffFor(missing)
   return missing and missing[1] or nil
 end
 
+local function Apply(button, castString)
+  if castString ~= button.healsilusOverride then
+    ns.ClickCast:SetDispelOverride(button, castString)
+  end
+end
+
 function DispelOverride:Evaluate(button)
   local profile = ns.Profiles.active
   local clicks = profile and profile.clicks
-  if not clicks or not (clicks.dispelOverride or clicks.buffOverride) or not button.unit then
+  if not clicks or not (clicks.dispelOverride or clicks.buffOverride or clicks.resurrectOverride) or not button.unit then
     if button.healsilusOverride then
       ns.ClickCast:SetDispelOverride(button, nil)
     end
@@ -73,6 +99,14 @@ function DispelOverride:Evaluate(button)
   end
   if not DispelOverride.CanRead() then
     return
+  end
+  -- healsilusState lo pone UnitButton:ReadStatus solo con el estado legible ("DEAD", "OFFLINE" o nil).
+  if clicks.resurrectOverride and button.healsilusState == "DEAD" then
+    local resurrect = DispelOverride.ResurrectSpell()
+    if resurrect then
+      Apply(button, resurrect)
+      return
+    end
   end
   local castString
   if clicks.dispelOverride then
@@ -85,9 +119,7 @@ function DispelOverride:Evaluate(button)
   if not castString and clicks.buffOverride then
     castString = DispelOverride.BuffFor(button.healsilusMissing)
   end
-  if castString ~= button.healsilusOverride then
-    ns.ClickCast:SetDispelOverride(button, castString)
-  end
+  Apply(button, castString)
 end
 
 function DispelOverride:Flush()

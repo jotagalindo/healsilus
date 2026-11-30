@@ -288,6 +288,7 @@ L.CLICKS_DISPEL_OVERRIDE = "Fuera de combate, cualquier clic quita el debuff que
 
 -- Override de buff y diagnóstico de auras
 L.CLICKS_BUFF_OVERRIDE = "Fuera de combate, cualquier clic pone el buff que le falta a la barra"
+L.CLICKS_RESURRECT_OVERRIDE = "Fuera de combate, cualquier clic sobre alguien muerto lo resucita"
 L.DIAG_AURAS = "Auras legibles ahora: %s · buffs vigilados: %d · barras sin algún buff: %d"
 L.DIAG_YES = "sí"
 L.DIAG_NO = "no"
@@ -399,3 +400,20 @@ L.BAR_LAYOUT_NAME_TAKEN = "Ya hay una plantilla con ese nombre."
 L.BAR_LAYOUT_BAD_NAME = "Escribe un nombre (hasta 40 letras)."
 L.BAR_LAYOUT_FULL = "Ya tienes 12 plantillas: borra alguna primero."
 L.APPEARANCE_NAME_WIDTH = "Ancho máximo del nombre"
+
+-- Placas de nombre: % de vida y aggro (Frames/NamePlateThreat.lua, pestaña Aggro)
+L.TAB_PLATES = "Aggro"
+L.PLATES_HEALTH_TITLE = "% de vida"
+L.PLATES_HEALTH_SHOW = "En todas las placas"
+L.PLATES_THREAT_TITLE = "Mi % de amenaza"
+L.PLATES_THREAT_SHOW = "En cada enemigo (en combate)"
+L.PLATES_TARGET_TITLE = "A quién pega el mob"
+L.PLATES_TARGET_SHOW = "En grupo, si no eres tú (en combate)"
+L.PLATES_SAMPLE = "Placa de ejemplo"
+L.PLATES_BACKGROUND = "Fondo oscuro detrás"
+L.PLATES_POSITION_ABOVE_LEVEL = "Justo encima del nivel"
+L.PLATES_NOTE = "Cada texto va dentro de la barra de vida o junto a ella (encima, debajo o a un lado) y cambia en cuanto lo mueves. Dentro, un texto a un lado llega como mucho hasta el del centro de su fila."
+L.PLATES_RESET = "Restablecer posiciones y tamaños"
+L.PLATES_RESET_CONFIRM = "¿Devolver los tres textos de las placas a su sitio y tamaño de serie?"
+L.DIAG_PLATE_LEVEL = "Placas: recuadro del nivel encontrado en %d de %d (si no, \"Justo encima del nivel\" usa un sitio aproximado)"
+L.DIAG_PLATES = "Placas de nombre: %s · placas de enemigo vigiladas: %d · tu %% en el último combate: legible %d, secreto %d, fuera de su lista %d"

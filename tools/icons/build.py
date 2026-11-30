@@ -12,7 +12,7 @@ from PIL import Image
 
 HERE = pathlib.Path(__file__).resolve().parent
 MEDIA = HERE.parent.parent / "Media"
-TAB_ICONS = ["clicks", "frames", "appearance", "auras", "debuffs", "buffs", "styles", "profiles"]
+TAB_ICONS = ["clicks", "frames", "appearance", "auras", "debuffs", "buffs", "plates", "styles", "profiles"]
 
 
 def render(svg, size, target):

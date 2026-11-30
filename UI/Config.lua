@@ -26,7 +26,7 @@ Config.SIZE = { width = WIDTH, height = HEIGHT, content = { CONTENT_WIDTH, CONTE
 -- blancos y la barra lateral los tiñe: gris, claro al pasar el ratón y verde la pestaña elegida.
 local LOGO = ns.MEDIA_PATH .. "Logo"
 Config.TAB_ICONS = {}
-for _, key in ipairs({ "clicks", "frames", "appearance", "auras", "debuffs", "buffs", "styles", "profiles" }) do
+for _, key in ipairs({ "clicks", "frames", "appearance", "auras", "debuffs", "buffs", "plates", "styles", "profiles" }) do
   Config.TAB_ICONS[key] = ns.MEDIA_PATH .. "Icons\\" .. key
 end
 

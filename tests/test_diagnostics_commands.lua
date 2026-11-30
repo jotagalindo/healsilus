@@ -6,7 +6,7 @@ local assertEquals, assertTrue = Harness.assertEquals, Harness.assertTrue
 
 local FILES = {
   "Core/Init.lua", "Locales/enUS.lua", "Core/Events.lua", "Core/CombatQueue.lua", "Core/Database.lua", "Core/StyleData.lua",
-  "Data/Spells.lua", "Data/Druid.lua", "Core/Diagnostics.lua", "Core/Commands.lua",
+  "Data/Spells.lua", "Data/Druid.lua", "Auras/DispelOverride.lua", "Core/Diagnostics.lua", "Core/Commands.lua",
 }
 
 local KNOWN = {
@@ -44,6 +44,12 @@ describe("Diagnostics", function()
     assertEquals(ns.Diagnostics.UnresolvedSpells(ns.Profiles.active), { "467" })
   end)
 
+  it("also checks the resurrection spell of your class", function()
+    local ns, environment = LoadTools()
+    environment.__state.classToken = "PRIEST"
+    assertEquals(ns.Diagnostics.UnresolvedSpells(ns.Profiles.active), { "2006", "467" })
+  end)
+
   it("says whether auras can be read now and how many bars miss a buff", function()
     local ns = LoadTools()
     local readable = true
@@ -68,6 +74,35 @@ describe("Diagnostics", function()
       end,
     }
     assertEquals(ns.Diagnostics.ThreatLine(), "Threat readable now: no")
+  end)
+
+  it("says whether nameplate aggro is on and how many enemy plates it watches", function()
+    local ns = LoadTools()
+    local count = 2
+    ns.NamePlateThreat = {
+      Count = function()
+        return count
+      end,
+      ReadSummary = function()
+        return { readable = count, secret = 1, none = 0 }
+      end,
+      LevelSummary = function()
+        return count - 1, count
+      end,
+    }
+    local tail = " · your % last combat: readable 2, secret 1, not on its list 0"
+    assertEquals(ns.Diagnostics.PlatesLine(), "Nameplates: yes · enemy plates watched: 2" .. tail)
+    ns.Profiles.active.plates.threat.show = false
+    ns.Profiles.active.plates.health.show = false
+    assertEquals(ns.Diagnostics.PlatesLine(), "Nameplates: yes · enemy plates watched: 2" .. tail)
+    ns.Profiles.active.plates.target.show = false
+    assertEquals(ns.Diagnostics.PlateLevelLine(),
+      'Nameplates: level box found on 1 of 2 (if not, "Just above the level" uses an approximate spot)')
+    count = 0
+    assertEquals(ns.Diagnostics.PlatesLine(),
+      "Nameplates: no · enemy plates watched: 0 · your % last combat: readable 0, secret 1, not on its list 0")
+    -- Si no se ha buscado el recuadro del nivel en ninguna placa, no hay línea.
+    assertEquals(ns.Diagnostics.PlateLevelLine(), nil)
   end)
 
   it("prints the client header first and the error summary last", function()

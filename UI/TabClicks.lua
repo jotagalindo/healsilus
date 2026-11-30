@@ -44,6 +44,7 @@ TabClicks.OPTIONS = {
   { key = "avoidBlueCursor", label = L.CLICKS_AVOID_BLUE_CURSOR },
   { key = "dispelOverride", label = L.CLICKS_DISPEL_OVERRIDE },
   { key = "buffOverride", label = L.CLICKS_BUFF_OVERRIDE },
+  { key = "resurrectOverride", label = L.CLICKS_RESURRECT_OVERRIDE },
 }
 
 local function Bindings()

@@ -4,7 +4,7 @@ local addonName, ns = ...
 
 ns.name = addonName
 -- Debe coincidir con "## Version" de Healsilus.toc (lo comprueba tests/test_init.lua).
-ns.version = "0.0.4"
+ns.version = "0.0.5"
 -- Carpeta de las texturas propias (logo e iconos de la ventana), con el nombre real de la carpeta.
 ns.MEDIA_PATH = "Interface\\AddOns\\" .. tostring(addonName) .. "\\Media\\"
 
@@ -31,6 +31,34 @@ ns.Diagnostics = { errors = {}, reported = {} }
 function ns.IsSecret(value)
   if issecretvalue then
     return issecretvalue(value) == true
+  end
+  return false
+end
+
+-- Un valor secreto no se puede comparar: cuenta como "no".
+function ns.IsSet(value)
+  return not ns.IsSecret(value) and value ~= nil and value ~= false
+end
+
+-- Rol asignado ("TANK", "HEALER", "DAMAGER", "NONE") o nil si no se sabe o llega secreto.
+function ns.ReadableRole(unit)
+  if not UnitGroupRolesAssigned then
+    return nil
+  end
+  local role = UnitGroupRolesAssigned(unit)
+  if ns.IsSecret(role) then
+    return nil
+  end
+  return role
+end
+
+-- Tanque: rol de tanque o tanque principal de la banda.
+function ns.IsTank(unit)
+  if ns.ReadableRole(unit) == "TANK" then
+    return true
+  end
+  if GetPartyAssignment and ns.IsSet(GetPartyAssignment("MAINTANK", unit)) then
+    return true
   end
   return false
 end

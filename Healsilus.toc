@@ -4,7 +4,7 @@
 ## Notes-esES: Marcos de curación con click-casting hechos para las restricciones de addons de WoW Forever.
 ## Notes-esMX: Marcos de curación con click-casting hechos para las restricciones de addons de WoW Forever.
 ## Author: jotagalindo
-## Version: 0.0.4
+## Version: 0.0.5
 ## SavedVariables: HealsilusDB
 ## IconTexture: Interface\AddOns\Healsilus\Media\Logo
 ## AddonCompartmentFunc: Healsilus_OnAddonCompartmentClick
@@ -36,6 +36,7 @@ Frames\UnitButton.lua
 Frames\Snapping.lua
 Frames\Headers.lua
 Frames\Preview.lua
+Frames\NamePlateThreat.lua
 UI\Widgets.lua
 UI\Config.lua
 UI\TabClicks.lua
@@ -44,6 +45,7 @@ UI\TabAppearance.lua
 UI\TabAuras.lua
 UI\TabDebuffs.lua
 UI\TabBuffs.lua
+UI\TabPlates.lua
 UI\TabStyles.lua
 UI\TabProfiles.lua
 UI\MoveMode.lua

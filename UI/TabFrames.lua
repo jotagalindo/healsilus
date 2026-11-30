@@ -60,7 +60,8 @@ TabFrames.CHECKBOXES = {
   { key = "hideBlizzard", label = L.FRAMES_HIDE_BLIZZARD, afterChange = WarnBlizzardRestore, group = "other" },
 }
 
--- Recuadros de la pestaña en tres columnas, en orden de arriba abajo.
+-- Recuadros de la pestaña en tres columnas, en orden de arriba abajo. Los textos de las placas de
+-- nombre tienen su propia pestaña (UI/TabPlates.lua).
 TabFrames.GROUPS = {
   { key = "size", title = L.FRAMES_GROUP_SIZE, column = 1 },
   { key = "layout", title = L.FRAMES_GROUP_LAYOUT, column = 1 },
