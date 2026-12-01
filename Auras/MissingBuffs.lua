@@ -1,5 +1,6 @@
 -- Buffs que faltan: las auras solo se leen cuando el cliente lo permite (fuera de combate y sin auras
--- secretas, ver ns.CanReadAuras). En combate o en zonas restringidas el último resultado se queda congelado.
+-- secretas, ver ns.CanReadAuras) y de unidades a la vista. Mientras no se puede, el último resultado se
+-- queda congelado si sigue siendo de la misma persona (ver KeepOrForget).
 local _, ns = ...
 
 local MissingBuffs = { dirty = {}, flushScheduled = false, resolved = {} }
@@ -78,8 +79,10 @@ function MissingBuffs.BuffMacro(missing)
 end
 
 -- Los buffs solo se vigilan fuera de combate: en combate no hay marca, ni color, ni línea en el tooltip.
+-- El estado sale de CombatQueue, que lo cambia antes de avisar: al salir de combate, RefreshAll ya ve
+-- "fuera de combate" aunque UnitButton (que va después en el TOC) aún no haya recibido el aviso.
 function MissingBuffs.InCombat()
-  return (ns.UnitButton ~= nil and ns.UnitButton.inCombat == true) or InCombatLockdown()
+  return ns.CombatQueue:InCombat()
 end
 
 function MissingBuffs:Render(button)
@@ -106,8 +109,41 @@ end
 
 function MissingBuffs:Clear(button)
   button.healsilusMissing = nil
+  button.healsilusMissingUnit = nil
+  button.healsilusMissingRoster = nil
   self:Render(button)
   UpdateOverride(button)
+end
+
+-- Lo que se guarda en una barra vale para la unidad y la banda con las que se leyó: en una banda el mismo
+-- token (raid3) pasa a ser otra persona cuando cambia el grupo, y las barras de las cabeceras cambian de
+-- token. Cada cambio de grupo o de zona sube rosterVersion.
+MissingBuffs.rosterVersion = 0
+
+local function NewRoster()
+  MissingBuffs.rosterVersion = MissingBuffs.rosterVersion + 1
+end
+ns.Events:RegisterGameEvent("GROUP_ROSTER_UPDATE", NewRoster)
+ns.Events:RegisterGameEvent("PLAYER_ENTERING_WORLD", NewRoster)
+
+-- Cuando no se puede leer (combate, auras secretas, unidad lejos), el resultado anterior se queda solo si
+-- sigue siendo de la misma persona; si no, la barra se queda sin aviso hasta que se pueda leer.
+function MissingBuffs:KeepOrForget(button)
+  if button.healsilusMissing == nil then
+    return
+  end
+  if button.healsilusMissingUnit ~= button.unit or button.healsilusMissingRoster ~= self.rosterVersion then
+    self:Clear(button)
+  end
+end
+
+-- Una unidad lejos (en un campo de batalla, en otra base) no está "a la vista": el cliente no tiene sus
+-- auras y GetAuraDataBySpellName devuelve nil aunque lleve el buff. Si no se sabe (secreto), tampoco.
+function MissingBuffs.IsVisible(unit)
+  if not UnitIsVisible then
+    return true
+  end
+  return ns.IsSet(UnitIsVisible(unit))
 end
 
 function MissingBuffs:Evaluate(button)
@@ -120,15 +156,21 @@ function MissingBuffs:Evaluate(button)
     return
   end
   if not MissingBuffs.CanRead() then
+    self:KeepOrForget(button)
     return
   end
   local connected = UnitIsConnected(unit)
   local dead = UnitIsDeadOrGhost(unit)
   if ns.IsSecret(connected) or ns.IsSecret(dead) then
+    self:KeepOrForget(button)
     return
   end
   if not UnitExists(unit) or not connected or dead then
     self:Clear(button)
+    return
+  end
+  if not MissingBuffs.IsVisible(unit) then
+    self:KeepOrForget(button)
     return
   end
   -- Fuera de combate los datos de auras suelen ser legibles: se puede mirar cuánto le queda al buff.
@@ -157,9 +199,12 @@ function MissingBuffs:Evaluate(button)
   }
   local missing = MissingBuffs.Compute(self.resolved, AuraPresent, who)
   if unreadable then
+    self:KeepOrForget(button)
     return
   end
   button.healsilusMissing = missing
+  button.healsilusMissingUnit = unit
+  button.healsilusMissingRoster = self.rosterVersion
   self:Render(button)
   UpdateOverride(button)
 end

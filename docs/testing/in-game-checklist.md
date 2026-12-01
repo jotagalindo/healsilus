@@ -209,3 +209,13 @@ Haz cada paso en un druida con Healsilus enlazado (`tools/link-addon.ps1`) y Hea
 
 ## 32. Barra de maná más clara
 - [ ] La barra de maná es de un azul claro que se distingue bien sobre el fondo oscuro; ira, energía y el resto conservan sus colores.
+
+## 34. Buffs que faltan en un campo de batalla
+(El 33 ya lo usan el PR de amenaza en las placas y el repaso de rendimiento.)
+- [ ] En grupo, fuera de combate: a quien no tiene Marca ni Don le sale el icono de la Marca con el marco naranja (y la barra naranja si está activado); al ponérsela, se quita en medio segundo.
+- [ ] Entra y sal de combate (pégale a un mob): en combate no hay marcas; **nada más salir** vuelven en todos los que siguen sin el buff, sin esperar a que les cambie ninguna aura. Pasa el ratón por encima: el tooltip dice qué buff falta.
+- [ ] En un campo de batalla (banda de 10), en la cueva antes de abrir las puertas: llevan marca exactamente los que no tienen Marca ni Don; los que la tienen, no.
+- [ ] Ya dentro, un compañero lejos (en otra base, fuera de la vista) que lleva la Marca **no** sale con marca. Si de lejos no se sabe nada de él, su barra no enseña aviso; al acercarse (a unos 40 m) el aviso se pone al día en menos de un segundo.
+- [ ] Cuando entra o sale gente de la banda (también en mitad de una pelea), ninguna barra enseña lo que le faltaba a otra persona: tras salir de combate, cada barra dice lo de quien está en ella.
+- [ ] En el campo de batalla, fuera de combate, `/hs diag`: apunta la línea "Auras legibles ahora". Si dice "no" estando fuera de combate, el juego vuelve secretas las auras ahí y Healsilus no puede saber quién tiene el buff: pásame esa línea.
+- [ ] Espinas solo se avisa en tanques (rol de tanque o tanque principal). En un campo de batalla nadie tiene rol, así que ahí no sale: es lo esperado.
