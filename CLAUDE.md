@@ -78,7 +78,7 @@ Repo: GitHub `jotagalindo/healsilus`. Versiones publicadas como beta (0.0.x, pre
   `/hs diag` que las cuenta. Va contra `main` y chocará con los cambios sin commit de
   `Frames/NamePlateThreat.lua`. Al juntarlos, el reloj de la pasada de rendimiento (`SetTicking`) debe
   encenderse desde `OnCombatStarted` del módulo (marco propio), no desde el bus.
-- **Arreglo de buffs que faltan en campos de batalla** (rama `claude/zealous-payne-d2ca96`, PR contra
+- **Arreglo de buffs que faltan en campos de batalla** (**PR #6**, rama `claude/zealous-payne-d2ca96`, contra
   `main`): ver Registro. Sin instalar en el juego; aplica limpio sobre los cambios sin commit salvo el
   final de `tests/test_missing_buffs.lua` (las dos tandas añaden pruebas al final).
 - **En el juego está instalada una copia combinada**: el checkout principal con sus cambios sin commit
@@ -122,7 +122,7 @@ Repo: GitHub `jotagalindo/healsilus`. Versiones publicadas como beta (0.0.x, pre
   "follows the inner frame Blizzard hands a plate…". Lección: nada de lo que hay dentro de
   `plate.UnitFrame` se puede guardar por placa.
 
-### 2026-12-01 — Buffs que faltan mal en un campo de batalla (rama `claude/zealous-payne-d2ca96`)
+### 2026-12-01 — Buffs que faltan mal en un campo de batalla (PR #6)
 
 - Síntoma, en un campo de batalla con banda de 10: no se veía a quién le faltaba tu buff, y una persona
   que sí lo llevaba salía como que le faltaba.
