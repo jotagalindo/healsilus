@@ -79,12 +79,14 @@ Repo: GitHub `jotagalindo/healsilus`. Versiones publicadas como beta (0.0.x, pre
   `Frames/NamePlateThreat.lua`. Al juntarlos, el reloj de la pasada de rendimiento (`SetTicking`) debe
   encenderse desde `OnCombatStarted` del módulo (marco propio), no desde el bus.
 - **Arreglo de buffs que faltan en campos de batalla** (**PR #6**, rama `claude/zealous-payne-d2ca96`, contra
-  `main`): ver Registro. Sin instalar en el juego; aplica limpio sobre los cambios sin commit salvo el
-  final de `tests/test_missing_buffs.lua` y de la checklist (las dos tandas añaden cosas al final).
+  `main`): ver Registro. Aplica limpio sobre los cambios sin commit salvo el final de
+  `tests/test_missing_buffs.lua` y de la checklist (las dos tandas añaden cosas al final).
 - **En el juego está instalada una copia combinada**: el checkout principal con sus cambios sin commit
   + todo el PR #5, incluido el arreglo del marco interior de las placas (conflictos resueltos, 397
-  pruebas OK). Copia de seguridad de lo que había antes:
-  `C:\Program Files (x86)\World of Warcraft\_forever_\Interface\Healsilus-backup-2026-12-01`.
+  pruebas OK), **+ el código del PR #6** (aplicado limpio sobre esa copia; mismos ficheros, basta
+  `/reload`). Copias de seguridad: sin el PR #6,
+  `C:\Program Files (x86)\World of Warcraft\_forever_\Interface\Healsilus-backup-2026-12-01-buffs`;
+  la anterior a todo, `...\Interface\Healsilus-backup-2026-12-01`.
 - El usuario tiene tu % de amenaza en "encima del nivel" con fondo (perfil activo, `plates.threat`).
 - Pendiente: que el usuario pruebe el apartado 33 de la checklist (3+ mobs pegándole y mobs que se suman
   a una pelea ya empezada: el % en todas las placas) y pase la línea de placas de `/hs diag`.
