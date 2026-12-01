@@ -146,30 +146,40 @@ function MissingBuffs.IsVisible(unit)
   return ns.IsSet(UnitIsVisible(unit))
 end
 
+-- Cómo acabó el último intento de leer los buffs de cada barra, para /hs diag (Diagnostics.AuraReadsLine):
+-- READ (leídos), FAR (unidad fuera de la vista), SECRET (el cliente devolvió un aura secreta), BLOCKED (no
+-- se podía leer: combate, auras secretas o estado secreto) o nil (sin unidad, muerta o desconectada).
+MissingBuffs.READ_OUTCOMES = { "READ", "FAR", "SECRET", "BLOCKED" }
+
 function MissingBuffs:Evaluate(button)
   if not button.healsilus then
     return
   end
   local unit = button.unit
   if #self.resolved == 0 or not unit then
+    button.healsilusBuffRead = nil
     self:Clear(button)
     return
   end
   if not MissingBuffs.CanRead() then
+    button.healsilusBuffRead = "BLOCKED"
     self:KeepOrForget(button)
     return
   end
   local connected = UnitIsConnected(unit)
   local dead = UnitIsDeadOrGhost(unit)
   if ns.IsSecret(connected) or ns.IsSecret(dead) then
+    button.healsilusBuffRead = "BLOCKED"
     self:KeepOrForget(button)
     return
   end
   if not UnitExists(unit) or not connected or dead then
+    button.healsilusBuffRead = nil
     self:Clear(button)
     return
   end
   if not MissingBuffs.IsVisible(unit) then
+    button.healsilusBuffRead = "FAR"
     self:KeepOrForget(button)
     return
   end
@@ -199,9 +209,11 @@ function MissingBuffs:Evaluate(button)
   }
   local missing = MissingBuffs.Compute(self.resolved, AuraPresent, who)
   if unreadable then
+    button.healsilusBuffRead = "SECRET"
     self:KeepOrForget(button)
     return
   end
+  button.healsilusBuffRead = "READ"
   button.healsilusMissing = missing
   button.healsilusMissingUnit = unit
   button.healsilusMissingRoster = self.rosterVersion

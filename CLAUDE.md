@@ -337,6 +337,11 @@ Repo: GitHub `jotagalindo/healsilus`. Versiones publicadas como beta (0.0.x, pre
   sin vista no se lee. `KeepOrForget`: lo guardado solo vale para el mismo token y la misma
   `rosterVersion` (sube con `GROUP_ROSTER_UPDATE` y `PLAYER_ENTERING_WORLD`); si no, la barra queda sin
   aviso. `UNIT_IN_RANGE_UPDATE` vuelve a mirar los buffs al acercarse. Checklist apartado 34.
-- Sin confirmar en el juego: si en un campo de batalla `C_Secrets.ShouldAurasBeSecret()` es cierto
-  fuera de combate, ahí no se puede leer ninguna aura y no habrá avisos; lo dice `/hs diag`
-  ("Auras legibles ahora"). Pendiente que el usuario lo mire en un campo de batalla.
+- Captura posterior del usuario (copia instalada, sin el arreglo): banda de 12 en un campo de batalla y
+  solo sus dos botones (él, druida en forma de gato) con marca; nadie más. Encaja con la causa 1: sus
+  auras cambian sin parar (formas), así que solo sus botones se volvían a evaluar tras el combate. Todos
+  llevaban el icono de rol DPS (círculo rojo arriba a la izquierda): el rol de los demás sí se lee.
+- Sin confirmar en el juego: que el juego no devuelva secretas en PvP las auras de los demás (eso daría la
+  misma captura). Para distinguirlo, `/hs diag` tiene una línea nueva, "Última lectura de buffs por
+  barra" (`Diagnostics.AuraReadsLine`, `button.healsilusBuffRead`: leídas, lejos, auras secretas, sin
+  poder leer), además de "Auras legibles ahora". Pendiente que el usuario las pase desde un campo de batalla.
