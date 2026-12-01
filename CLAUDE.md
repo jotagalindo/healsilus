@@ -75,9 +75,8 @@ Repo: GitHub `jotagalindo/healsilus`. Versiones publicadas como beta (0.0.x, pre
 - **PR #6 abierto** (rama `claude/zealous-payne-d2ca96`, otra sesión): buffs que faltan en grupos de BG.
 - **En el juego está instalada una copia combinada**: el checkout principal con sus cambios sin commit
   + todo el PR #5 (también el repaso de placas en cada vuelta del reloj y la línea nueva de `/hs diag`)
-  + el PR #6. 399 pruebas OK. Copias de seguridad, de la más vieja a la más nueva, en
-  `C:\Program Files (x86)\World of Warcraft\_forever_\Interface\`: `Healsilus-backup-2026-12-01`,
-  `Healsilus-backup-2026-12-01-buffs` y `Healsilus-backup-2026-12-01-joiners`.
+  + el PR #6. 399 pruebas OK. El usuario pidió borrar todas las copias de seguridad
+  (`Interface\Healsilus-backup-*`, mandadas a la papelera de Windows): ahora solo existe la instalada.
 - El usuario tiene tu % de amenaza en "encima del nivel" con fondo (perfil activo, `plates.threat`).
 - Pendiente: que el usuario pruebe el apartado 33 de la checklist (3+ mobs pegándole y mobs que se suman
   a una pelea ya empezada: el % en todas las placas) y, si a algún mob nuevo le falta el %, pase las
