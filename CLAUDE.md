@@ -70,14 +70,18 @@ Repo: GitHub `jotagalindo/healsilus`. Versiones publicadas como beta (0.0.x, pre
 - **PR #5 abierto** (rama `claude/vibrant-pare-c61fa8`): amenaza en todas las placas de enemigo y
   `/hs diag` que las cuenta. Va contra `main` y chocará con los cambios sin commit de
   `Frames/NamePlateThreat.lua`. Al juntarlos, el reloj de la pasada de rendimiento (`SetTicking`) debe
-  encenderse desde `OnCombatStarted` del módulo (marco propio), no desde el bus.
+  encenderse desde `OnCombatStarted` del módulo (marco propio), no desde el bus, y el `Tick` de esa
+  pasada debe llevar el `Resync` de cada repaso (sin cortar cuando no hay placas vigiladas).
+- **PR #6 abierto** (rama `claude/zealous-payne-d2ca96`, otra sesión): buffs que faltan en grupos de BG.
 - **En el juego está instalada una copia combinada**: el checkout principal con sus cambios sin commit
-  + todo el PR #5, incluido el arreglo del marco interior de las placas (conflictos resueltos, 397
-  pruebas OK). Copia de seguridad de lo que había antes:
-  `C:\Program Files (x86)\World of Warcraft\_forever_\Interface\Healsilus-backup-2026-12-01`.
+  + todo el PR #5 (también el repaso de placas en cada vuelta del reloj y la línea nueva de `/hs diag`)
+  + el PR #6. 399 pruebas OK. Copias de seguridad, de la más vieja a la más nueva, en
+  `C:\Program Files (x86)\World of Warcraft\_forever_\Interface\`: `Healsilus-backup-2026-12-01`,
+  `Healsilus-backup-2026-12-01-buffs` y `Healsilus-backup-2026-12-01-joiners`.
 - El usuario tiene tu % de amenaza en "encima del nivel" con fondo (perfil activo, `plates.threat`).
 - Pendiente: que el usuario pruebe el apartado 33 de la checklist (3+ mobs pegándole y mobs que se suman
-  a una pelea ya empezada: el % en todas las placas) y pase la línea de placas de `/hs diag`.
+  a una pelea ya empezada: el % en todas las placas) y, si a algún mob nuevo le falta el %, pase las
+  líneas "último combate" y "Placas que aparecieron a mitad del último combate" de `/hs diag`.
 
 ## Registro
 
@@ -111,3 +115,21 @@ Repo: GitHub `jotagalindo/healsilus`. Versiones publicadas como beta (0.0.x, pre
   de vida, si `plate.UnitFrame` cambió, se cogen su barra y su recuadro y se recoloca. Prueba nueva
   "follows the inner frame Blizzard hands a plate…". Lección: nada de lo que hay dentro de
   `plate.UnitFrame` se puede guardar por placa.
+
+### 2026-12-01 — "A veces" sigue sin salir el % en mobs que se suman (PR #5)
+
+- Síntoma, tras instalar el arreglo del marco interior: a veces los mobs que entran en una pelea ya
+  empezada siguen sin su %. Sin `/hs diag` ni captura de esa pelea.
+- Revisado sin encontrar la causa exacta: el código de Blizzard (`Blizzard_NamePlates`,
+  `CompactUnitFrame`) y todo el camino del módulo. El recuadro del nivel de Forever tiene dos textos:
+  `LevelFrame.LevelText` dice "55" a secas (es el que se busca) y `PlayerLevelDiffFrame` lo lleva con
+  código de color. El único hueco del código: un mob nuevo solo se vigilaba si llegaba el aviso de su
+  placa (`NAME_PLATE_UNIT_ADDED`); el repaso de placas solo se hacía al entrar en combate.
+- Arreglo: `Resync` antes de cada repaso de 0,3 s en combate (devuelve cuántas placas corrigió); el reloj
+  corre en combate aunque no haya placas vigiladas; fallos de `Resync` anotados una vez cada uno.
+- `/hs diag`, línea nueva "Placas que aparecieron a mitad del último combate": cómo llegó tu % en
+  ellas, placas recogidas sin aviso (`recovered`) y % sin sitio en pantalla (`GetBottom` nil). Con esa
+  línea se sabe si el fallo es de vigilancia, de la API (fuera de su lista) o de colocación.
+- Pruebas nuevas: "picks up in the middle of a fight the plate of a mob whose plate notice never
+  arrived" (falla sin el repaso) y "counts apart in /hs diag the plates of mobs that join…".
+- Si vuelve a fallar: pedir esas dos líneas del diag antes de tocar nada.

@@ -118,9 +118,17 @@ desplazamiento a 0.
   se veía (en el juego, 2026-12-01, con el % "encima del nivel"). Ahora, al añadir la placa y en cada
   repaso o cambio de vida, si la placa tiene otro marco se cogen su barra y su recuadro y se recolocan
   los textos (también si el aviso de placa nueva llega antes de que Blizzard le dé el marco).
-- Al entrar al mundo y al empezar cada combate se repasan las placas que hay
-  (`C_NamePlate.GetNamePlates` y `GetUnit` de cada una): se añaden las que no llegaron con
-  `NAME_PLATE_UNIT_ADDED` (por ejemplo tras `/reload`) y se quitan las que ya no son de su unidad.
+- Al entrar al mundo, al empezar cada combate y antes de cada repaso de 0,3 s en combate se repasan las
+  placas que hay (`C_NamePlate.GetNamePlates` y `GetUnit` de cada una): se añaden las que no llegaron
+  con `NAME_PLATE_UNIT_ADDED` (por ejemplo tras `/reload`) y se quitan las que ya no son de su unidad.
+  Antes solo se hacía al entrar en combate: un mob que se sumaba a la pelea dependía del aviso de su
+  placa y, si ese aviso se perdía o llegaba desordenado, se quedaba sin % hasta el siguiente combate
+  (en el juego, 2026-12-01, tras el arreglo del marco interior aún faltaba "a veces" en mobs nuevos). El
+  reloj corre en combate aunque no haya placas vigiladas.
+- `/hs diag` cuenta aparte las placas de enemigo que aparecieron con el combate ya empezado (cómo llegó
+  tu % en ellas), cuántas placas recogió o soltó el repaso sin aviso y en cuántas tu % se escribió pero
+  no tenía sitio en pantalla (`GetBottom` nil: anclado a un marco sin colocar). Así se sabe en qué paso
+  se pierde el % de un mob nuevo: sin vigilar, fuera de su lista o escrito en un sitio que no se ve.
 - Cada placa se repasa protegida (`pcall`): un fallo en una no deja sin repasar las demás (antes
   cortaba el bucle de cada 0,3 s siempre en la misma placa) y se anota una vez por mensaje
   (`NamePlateThreat:Update`).

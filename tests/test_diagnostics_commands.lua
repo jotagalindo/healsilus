@@ -89,7 +89,13 @@ describe("Diagnostics", function()
       LevelSummary = function()
         return count - 1, count
       end,
+      JoinedSummary = function()
+        return { readable = 1, secret = 2, none = 1, unread = 0 }, 3, 1
+      end,
     }
+    assertEquals(ns.Diagnostics.PlateJoinLine(), "Nameplates that showed up mid-fight in the last combat: 4,"
+      .. " your % readable on 1, secret on 2, not on its list on 1, never refreshed on 0"
+      .. " · plates picked up without notice: 3 · your % with no spot on screen on 1")
     local tail = " · last combat: 7 enemy plates, your % readable on 2, secret on 1, not on its list on 3,"
       .. " never refreshed on 1"
     assertEquals(ns.Diagnostics.PlatesLine(), "Nameplates: yes · enemy plates in sight: 2" .. tail)

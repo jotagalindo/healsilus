@@ -17,9 +17,13 @@ local _, ns = ...
 -- layoutVersion sube con cada cambio de posición o tamaño: una placa reciclada con otra versión se recoloca.
 -- combatReads: lo mejor que se supo de tu % en cada placa de enemigo del combate en curso o del último,
 -- por número de placa (serial, uno nuevo cada vez que una placa pasa a otra unidad); sobrevive a que se
--- quite la placa, como al morir el mob. updateFailures: fallos al repasar una placa ya anotados.
+-- quite la placa, como al morir el mob. updateFailures: fallos al repasar una placa (o todas) ya anotados.
+-- Para /hs diag, del combate en curso o del último: joined, las placas de enemigo que aparecieron con el
+-- combate ya empezado (por serial); recovered, cuántas placas tuvo que recoger o soltar el repaso porque no
+-- llegó su aviso; unplaced, las placas en las que tu % se escribió pero no tenía sitio en pantalla.
 local NamePlateThreat = {
   indicators = {}, elapsed = 0, layoutVersion = 1, combatReads = {}, serial = 0, updateFailures = {},
+  joined = {}, recovered = 0, unplaced = {},
 }
 ns.NamePlateThreat = NamePlateThreat
 
@@ -490,7 +494,7 @@ function NamePlateThreat:OnPlateAdded(unit)
     return
   end
   self.indicators[unit] = indicator
-  self:MarkSeen(indicator)
+  self:MarkSeen(indicator, previous ~= unit)
   self:SafeUpdate(indicator, self.GroupHasTank())
 end
 
@@ -515,14 +519,17 @@ end
 
 -- Repasa qué placas hay ahora mismo por si se perdió algún aviso de placa nueva o quitada (tras /reload
 -- con placas a la vista, o una placa reciclada sin aviso): quita las que ya no son de su unidad y añade
--- las que faltan. Se hace al entrar al mundo y al empezar cada combate.
+-- las que faltan. Se hace al entrar al mundo, al empezar cada combate y en cada repaso en combate.
+-- Devuelve cuántas placas tuvo que quitar o añadir.
 function NamePlateThreat:Resync()
   if not (C_NamePlate and C_NamePlate.GetNamePlates and C_NamePlate.GetNamePlateForUnit) then
-    return
+    return 0
   end
+  local fixed = 0
   for unit, indicator in pairs(self.indicators) do
     if C_NamePlate.GetNamePlateForUnit(unit) ~= indicator.plate then
       self:OnPlateRemoved(unit)
+      fixed = fixed + 1
     end
   end
   for _, plate in pairs(C_NamePlate.GetNamePlates() or {}) do
@@ -531,9 +538,11 @@ function NamePlateThreat:Resync()
       local indicator = self.indicators[unit]
       if not (indicator and indicator.plate == plate) then
         self:OnPlateAdded(unit)
+        fixed = fixed + 1
       end
     end
   end
+  return fixed
 end
 
 -- ¿Se le puede atacar? Si llega secreto se trata como enemigo: el % ya sale solo si estás en su lista.
@@ -558,14 +567,19 @@ end
 
 -- Una placa de enemigo a la vista en combate entra en la cuenta de /hs diag aunque nunca llegue a
 -- repasarse (se queda como "sin repasar"). Fuera de combate no hace nada. Si el cliente falla al decir si
--- es enemiga, también cuenta: su repaso fallará igual y así se ve en /hs diag.
-function NamePlateThreat:MarkSeen(indicator)
+-- es enemiga, también cuenta: su repaso fallará igual y así se ve en /hs diag. appeared: la placa acaba de
+-- pasar a esta unidad con el combate ya empezado (un mob que se suma a la pelea o vuelve a verse); en
+-- /hs diag cuenta además aparte.
+function NamePlateThreat:MarkSeen(indicator, appeared)
   if self.combatReads[indicator.serial] or not indicator.unit or not InCombat() then
     return
   end
   local ok, enemy = pcall(IsEnemy, indicator.unit)
   if not ok or enemy then
     self.combatReads[indicator.serial] = "unread"
+    if appeared then
+      self.joined[indicator.serial] = true
+    end
   end
 end
 
@@ -763,6 +777,25 @@ function NamePlateThreat:UpdateHealth(indicator)
   text:Show()
 end
 
+-- ¿Se ve en pantalla un texto que se acaba de mostrar? GetBottom da nil si no tiene sitio: anclado a un
+-- marco que no está colocado (como el marco interior de otra placa ya devuelto a Blizzard). Si el cliente
+-- no lo dice (secreto o falla), se da por colocado.
+local function HasNoSpot(text)
+  if not text.GetBottom then
+    return false
+  end
+  local ok, bottom = pcall(text.GetBottom, text)
+  return ok and not ns.IsSecret(bottom) and bottom == nil
+end
+
+-- Para /hs diag: placas en las que tu % se escribió pero no tenía sitio en pantalla.
+function NamePlateThreat:CheckSpot(indicator)
+  local text = indicator.percentText
+  if text:IsShown() and HasNoSpot(text) then
+    self.unplaced[indicator.serial] = true
+  end
+end
+
 function NamePlateThreat:Update(indicator, groupHasTank)
   self:Reanchor(indicator)
   self:UpdateHealth(indicator)
@@ -770,6 +803,7 @@ function NamePlateThreat:Update(indicator, groupHasTank)
   local active = settings ~= nil and InCombat() and IsEnemy(indicator.unit)
   if active and settings.threat.show then
     self:UpdatePercent(indicator)
+    self:CheckSpot(indicator)
   else
     indicator.percentText:Hide()
   end
@@ -859,19 +893,48 @@ function NamePlateThreat:ReadSummary()
   return summary
 end
 
--- Resync que, si falla, lo anota y no corta los demás receptores del mismo evento.
-function NamePlateThreat:ProtectedResync()
-  local ok, failure = pcall(self.Resync, self)
-  if not ok then
-    ns.RecordError("NamePlateThreat:Resync", failure)
+-- Para /hs diag, del combate en curso o del último: cómo llegó tu % en las placas que aparecieron con el
+-- combate ya empezado (mismas claves que ReadSummary), cuántas placas recogió o soltó el repaso porque
+-- no llegó su aviso y en cuántas placas tu % se escribió sin sitio en pantalla.
+function NamePlateThreat:JoinedSummary()
+  local summary = { readable = 0, secret = 0, none = 0, unread = 0 }
+  for serial in pairs(self.joined) do
+    local kind = self.combatReads[serial]
+    if kind then
+      summary[kind] = summary[kind] + 1
+    end
   end
+  local unplaced = 0
+  for _ in pairs(self.unplaced) do
+    unplaced = unplaced + 1
+  end
+  return summary, self.recovered, unplaced
+end
+
+-- Resync que, si falla, lo anota (una vez cada fallo distinto: en combate se repite cada 0,3 s) y no corta
+-- los demás receptores del mismo evento. Devuelve cuántas placas quitó o añadió.
+function NamePlateThreat:ProtectedResync()
+  local ok, result = pcall(self.Resync, self)
+  if ok then
+    return result
+  end
+  local message = tostring(result)
+  if not self.updateFailures[message] then
+    self.updateFailures[message] = true
+    ns.RecordError("NamePlateThreat:Resync", message)
+  end
+  return 0
 end
 
 -- Empieza un combate: se olvida lo del anterior, se repasan las placas que hay, todas las de enemigo
--- entran en la cuenta de /hs diag y el primer repaso se hace en el siguiente fotograma.
+-- entran en la cuenta de /hs diag y el primer repaso se hace en el siguiente fotograma. Las placas que
+-- recoge este repaso ya estaban a la vista: no cuentan como aparecidas a mitad del combate.
 function NamePlateThreat:OnCombatStarted()
   self.combatReads = {}
+  self.unplaced = {}
   self:ProtectedResync()
+  self.joined = {}
+  self.recovered = 0
   for _, indicator in pairs(self.indicators) do
     self:MarkSeen(indicator)
   end
@@ -880,9 +943,12 @@ end
 
 -- En combate se repasan las placas cada UPDATE_SECONDS: el % cambia con cada golpe y cura. Es lo que
 -- mantiene al día las placas de los mobs que te pegan pero a los que no pegas tú: su lista de amenaza
--- casi no cambia y UNIT_THREAT_LIST_UPDATE apenas llega para ellos.
+-- casi no cambia y UNIT_THREAT_LIST_UPDATE apenas llega para ellos. Antes de cada repaso se miran las
+-- placas a la vista (Resync): un mob que se suma a la pelea solo se vigilaba si llegaba el aviso de su
+-- placa, y si ese aviso se perdía o llegaba desordenado se quedaba sin % hasta el siguiente combate. Por
+-- eso el reloj corre también sin placas vigiladas.
 function NamePlateThreat:Tick(elapsed)
-  if not InCombat() or next(self.indicators) == nil then
+  if not InCombat() then
     self.elapsed = 0
     return
   end
@@ -891,6 +957,7 @@ function NamePlateThreat:Tick(elapsed)
     return
   end
   self.elapsed = 0
+  self.recovered = self.recovered + self:ProtectedResync()
   self:UpdateAll()
 end
 

@@ -42,6 +42,16 @@ local function FakeText()
   function text:IsShown()
     return self.shown
   end
+  -- Como el cliente: sin anclas, o anclado a algo sin sitio en pantalla (noSpot), no tiene posición.
+  function text:GetBottom()
+    for _, point in pairs(self.points) do
+      if type(point[1]) == "table" and point[1].noSpot then
+        return nil
+      end
+      return 10
+    end
+    return nil
+  end
   return text
 end
 
@@ -982,6 +992,77 @@ describe("NamePlateThreat plates", function()
     environment.__fireEvent("PLAYER_ENTERING_WORLD")
     assertEquals(ns.NamePlateThreat:Count(), 1)
     assertEquals(#ns.Diagnostics.errors, 0)
+  end)
+
+  -- Placa que sabe decir de qué unidad es, como las de Blizzard.
+  local function PlateOf(unit)
+    local plate = Plate()
+    function plate:GetUnit()
+      return unit
+    end
+    return plate
+  end
+
+  it("picks up in the middle of a fight the plate of a mob whose plate notice never arrived", function()
+    local ns, environment, world = LoadThreat()
+    world.inGroup = false
+    local first = PlateOf("nameplate1")
+    local onScreen = { first }
+    environment.C_NamePlate.GetNamePlates = function()
+      return onScreen
+    end
+    world.threat.nameplate1 = 100
+    AddPlate(environment, world, "nameplate1", first)
+    environment.__fireEvent("PLAYER_REGEN_DISABLED")
+    -- Se suma otro mob y te pega, pero el aviso de su placa no llega (o llega desordenado).
+    local joiner = PlateOf("nameplate2")
+    world.plates.nameplate2 = joiner
+    onScreen[2] = joiner
+    world.threat.nameplate2 = 100
+    local tick = ns.NamePlateThreat.ticker.scripts.OnUpdate
+    tick(ns.NamePlateThreat.ticker, 0.3)
+    local indicator = joiner.healsilusThreat
+    assertTrue(indicator ~= nil)
+    assertTrue(indicator.percentText.shown)
+    assertEquals(indicator.percentText.text, "100%")
+    local summary, recovered, unplaced = ns.NamePlateThreat:JoinedSummary()
+    assertEquals(summary, { readable = 1, secret = 0, none = 0, unread = 0 })
+    assertEquals(recovered, 1)
+    assertEquals(unplaced, 0)
+    assertEquals(ns.Diagnostics.PlateJoinLine(), "Nameplates that showed up mid-fight in the last combat: 1,"
+      .. " your % readable on 1, secret on 0, not on its list on 0, never refreshed on 0"
+      .. " · plates picked up without notice: 1 · your % with no spot on screen on 0")
+    -- Los siguientes repasos ya no tienen nada que recoger.
+    tick(ns.NamePlateThreat.ticker, 0.3)
+    assertEquals(select(2, ns.NamePlateThreat:JoinedSummary()), 1)
+    assertEquals(#ns.Diagnostics.errors, 0)
+  end)
+
+  it("counts apart in /hs diag the plates of mobs that join a fight already under way", function()
+    local ns, environment, world = LoadThreat()
+    world.inGroup = false
+    world.threat.nameplate1 = 100
+    AddPlate(environment, world, "nameplate1")
+    environment.__fireEvent("PLAYER_REGEN_DISABLED")
+    -- Se suman tres: uno te pega, otro aún no te tiene en su lista y el tercero tiene la barra sin sitio en
+    -- pantalla (tu % se escribe, pero no se vería).
+    world.threat.nameplate2, world.threat.nameplate4 = 60, 100
+    AddPlate(environment, world, "nameplate2")
+    AddPlate(environment, world, "nameplate3")
+    local hidden = Plate()
+    hidden.UnitFrame.healthBar.noSpot = true
+    AddPlate(environment, world, "nameplate4", hidden)
+    local summary, recovered, unplaced = ns.NamePlateThreat:JoinedSummary()
+    assertEquals(summary, { readable = 2, secret = 0, none = 1, unread = 0 })
+    assertEquals(recovered, 0)
+    assertEquals(unplaced, 1)
+    -- La de antes del combate aún no se ha repasado (el primer repaso llega en el siguiente fotograma).
+    assertEquals(ns.NamePlateThreat:ReadSummary(), { readable = 2, secret = 0, none = 1, unread = 1 })
+    -- Un combate nuevo empieza la cuenta de cero.
+    environment.__fireEvent("PLAYER_REGEN_DISABLED")
+    summary, recovered, unplaced = ns.NamePlateThreat:JoinedSummary()
+    assertEquals(summary, { readable = 0, secret = 0, none = 0, unread = 0 })
+    assertEquals(unplaced, 0)
   end)
 
   -- Marco interior de una placa, como los que Blizzard reparte: su barra de vida y un recuadro del nivel
