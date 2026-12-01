@@ -1,0 +1,97 @@
+# Healsilus — contexto para Claude
+
+Este fichero lo carga cada conversación de Claude en este proyecto. **Mantenlo al día:** al terminar
+cada tarea, añade en "Registro" qué se hizo, en qué rama o PR está y qué queda pendiente, y corrige
+"Estado actual".
+
+El usuario escribe en español: responde en español.
+
+## Qué es
+
+Addon de marcos de curación con click-casting, estilo HealBot, para **World of Warcraft: Forever**
+(modo de época vanilla de Blizzard, nivel 60). Hecho desde cero, no es un fork de HealBot.
+Repo: GitHub `jotagalindo/healsilus`. Versiones publicadas como beta (0.0.x, prerelease).
+
+- Cliente: `C:\Program Files (x86)\World of Warcraft\_forever_\`, TOC `## Interface: 16001`.
+- Referencia de la API: GitHub `Gethe/wow-ui-source`, rama `forever`
+  (`Interface/AddOns/Blizzard_APIDocumentationGenerated/*.lua`). Se consulta con `gh api`.
+- HealBot instalado (`AddOns\HealBot`, ficheros `HealBot_Forever*.lua`) sirve de referencia de técnicas que funcionan.
+- Personaje de pruebas: druida sanador.
+
+## Reglas de Forever (restricciones de Midnight)
+
+- En combate muchos valores son **secretos**: no se puede hacer aritmética, comparar ni indexar con
+  ellos, solo pasarlos a widgets nativos. Antes de usar un valor: `ns.IsSecret(valor)`.
+- Para saber si las auras son secretas: `C_Secrets.ShouldAurasBeSecret()` (+ `InCombatLockdown()`).
+  **Nunca** `C_Secrets.HasSecretRestrictions()`: en Forever siempre es cierto.
+- Amenaza: `UnitDetailedThreatSituation` puede llegar secreta (`ShouldUnitThreatValuesBeSecret`) y no
+  devuelve nada si no estás en la lista del mob.
+- `ColorCurve:Evaluate` con un secreto falla en código de addon; para colores con un booleano secreto,
+  `C_CurveUtil.EvaluateColorFromBoolean`.
+- Nada seguro (atributos, marcos protegidos) se toca en combate: pasa por `ns.CombatQueue`.
+- `PLAYER_REGEN_DISABLED` llega justo **antes** del bloqueo: en ese momento `InCombatLockdown()` aún es falso.
+- Los errores de Lua no se ven de serie en el juego: lo importante se anota con `ns.RecordError` y
+  sale en `/hs diag`.
+- El bus `ns.Events` (Core/Events.lua) no protege a los receptores: si uno falla, los siguientes del
+  mismo evento no se ejecutan. Lo crítico se escucha en un marco propio o protegido con `pcall`.
+
+## Cómo se trabaja
+
+- Comprobaciones (las mismas que el CI): `luajit tools/check.lua` (TOC, sintaxis, globales,
+  abreviaturas prohibidas, traducciones) y `luajit tests/run.lua`. LuaJIT está instalado con scoop.
+- Cada clave de `Locales/enUS.lua` tiene que estar en `Locales/esES.lua` y al revés.
+- Prohibido abreviar nombres (`buf`, `len`, `cnt`, `tmp`, `val`, `idx`): lo comprueba check.lua.
+- Comentarios del código en español; mensajes de commit en inglés (`fix: …`, `feat: …`).
+- Diseño en `docs/superpowers/specs/`, pruebas en el juego en `docs/testing/in-game-checklist.md`
+  (un apartado numerado por cambio), notas de release en `docs/releases/vX.Y.Z.md`.
+- PR contra `main`: título en español; cuerpo con una línea en inglés y secciones en español
+  ("Qué pasaba", "Arreglo", "Pruebas"...). El auto-merge está desactivado: se espera al CI y se hace
+  `gh pr merge --squash` **solo cuando el usuario lo pide**.
+- Release: al llegar a `main` una versión nueva del TOC (`## Version:`), el workflow `release.yml`
+  crea la etiqueta y la release con el zip. Subir la versión = TOC + `Core/Init.lua` + notas.
+- Las sesiones en worktrees (`.claude/worktrees/`) no pueden escribir en el checkout principal.
+
+## Instalar en el juego
+
+- `AddOns\Healsilus` es una **copia**, no el enlace (junction) al repo: los cambios del repo no llegan
+  solos al juego.
+- Para instalar: copiar `Healsilus.toc` y las carpetas `Core Data Frames Auras UI Locales Media` con
+  `robocopy <origen> "<AddOns>\Healsilus" /MIR`. Antes, copia de seguridad de la carpeta instalada.
+- Con el juego abierto basta `/reload` si no hay ficheros nuevos en el TOC; si los hay, cerrar y abrir el juego.
+- Volver al enlace con el repo: borrar la copia y
+  `cmd /c mklink /J "<AddOns>\Healsilus" "C:\Users\Jonás\Documents\Personal\repos\healsilus"`.
+
+## Estado actual (2026-12-01)
+
+- `main` = v0.0.5 (PR #4: pestaña Aggro, resucitar con un clic, maná más claro).
+- Checkout principal en la rama `feat/click-resurrect` con **cambios sin commit** en 20 ficheros
+  (pasada de rendimiento y arreglos: `Frames/NamePlateThreat.lua`, `UnitButton.lua`, `Curves.lua`,
+  `ClickCast.lua`, `Auras/*`...). No los toques sin preguntar: son trabajo pendiente del usuario.
+- **PR #5 abierto** (rama `claude/vibrant-pare-c61fa8`): amenaza en todas las placas de enemigo y
+  `/hs diag` que las cuenta. Va contra `main` y chocará con los cambios sin commit de
+  `Frames/NamePlateThreat.lua`. Al juntarlos, el reloj de la pasada de rendimiento (`SetTicking`) debe
+  encenderse desde `OnCombatStarted` del módulo (marco propio), no desde el bus.
+- **En el juego está instalada una copia combinada**: el checkout principal con sus cambios sin commit
+  + el arreglo del PR #5 (conflictos resueltos, 396 pruebas OK). Copia de seguridad de lo que había
+  antes: `C:\Program Files (x86)\World of Warcraft\_forever_\Interface\Healsilus-backup-2026-12-01`.
+- Pendiente: que el usuario pruebe el apartado 33 de la checklist (3+ mobs pegándole: el % en todas las
+  placas) y pase la línea de placas de `/hs diag`.
+
+## Registro
+
+### 2026-12-01 — Amenaza solo en 1 de 3 placas (PR #5)
+
+- Síntoma: 3 mobs pegando al usuario a la vez, el % de amenaza solo salía en una placa. `/hs diag`
+  después: "placas de enemigo vigiladas: 0", todo a 0, sin errores.
+- Primera hipótesis (equivocada, el usuario la corrigió): que no estaba en la lista de amenaza. Se
+  añadió y luego se quitó un "0%" en grupo.
+- Causa que encaja: una placa solo se pone al día con `UNIT_THREAT_LIST_UPDATE` de su mob o con el
+  repaso de cada 0,3 s. La lista de un mob que te pega pero al que no golpeas casi no cambia, así que
+  sin repaso solo el mob golpeado mantiene su %. En la copia instalada el repaso arrancaba con
+  `COMBAT_STARTED` por el bus, detrás de otros módulos sin protección. Además, el primer aviso de
+  amenaza puede llegar antes del bloqueo de combate y ocultaba el %. No está confirmado en el juego.
+- El diag daba 0 porque solo contaba placas a la vista, y al morir los mobs se quitan.
+- Arreglo: entrada en combate en el marco propio del módulo y protegida; "en combate" =
+  `InCombatLockdown()` o `UnitAffectingCombat("player")`; `SafeUpdate` por placa; protección contra el
+  REMOVED tardío de una placa reciclada; `Resync` al entrar al mundo y en combate; `/hs diag` cuenta por
+  combate (también mobs muertos): legible, secreto, fuera de su lista y **sin repasar**.
