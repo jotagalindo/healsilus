@@ -80,7 +80,7 @@ Repo: GitHub `jotagalindo/healsilus`. Versiones publicadas como beta (0.0.x, pre
   encenderse desde `OnCombatStarted` del módulo (marco propio), no desde el bus.
 - **Arreglo de buffs que faltan en campos de batalla** (**PR #6**, rama `claude/zealous-payne-d2ca96`, contra
   `main`): ver Registro. Sin instalar en el juego; aplica limpio sobre los cambios sin commit salvo el
-  final de `tests/test_missing_buffs.lua` (las dos tandas añaden pruebas al final).
+  final de `tests/test_missing_buffs.lua` y de la checklist (las dos tandas añaden cosas al final).
 - **En el juego está instalada una copia combinada**: el checkout principal con sus cambios sin commit
   + todo el PR #5, incluido el arreglo del marco interior de las placas (conflictos resueltos, 397
   pruebas OK). Copia de seguridad de lo que había antes:
