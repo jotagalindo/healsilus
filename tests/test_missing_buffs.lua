@@ -15,14 +15,31 @@ local SPELLS = {
   [467] = { name = "Espinas" },
 }
 
-local function LoadMissingBuffs()
+-- Con las barras de verdad (Frames/UnitButton.lua), en el orden del TOC: MissingBuffs se carga antes.
+local FILES_WITH_BARS = {
+  "Core/Init.lua", "Locales/enUS.lua", "Core/Events.lua", "Core/CombatQueue.lua", "Core/Database.lua", "Core/StyleData.lua",
+  "Data/Spells.lua", "Data/Druid.lua", "Frames/Media.lua", "Frames/Curves.lua", "Auras/MissingBuffs.lua",
+  "Frames/UnitButton.lua",
+}
+
+-- options.withBars: carga UnitButton de verdad en vez de un ShowMissing falso.
+local function LoadMissingBuffs(options)
+  options = options or {}
   local environment = Stubs.NewEnvironment({ spells = SPELLS })
+  -- visible = false: la unidad está lejos (otra parte del campo de batalla) y el cliente no tiene sus auras.
   local units = {
     party1 = { role = "TANK", auras = {} },
     party2 = { role = "DAMAGER", auras = { ["Don de lo Salvaje"] = true } },
   }
   environment.UnitExists = function(unit)
     return units[unit] ~= nil
+  end
+  environment.UnitIsVisible = function(unit)
+    local visible = units[unit].visible
+    if visible == nil then
+      return true
+    end
+    return visible
   end
   environment.UnitIsConnected = function()
     return true
@@ -35,6 +52,10 @@ local function LoadMissingBuffs()
   end
   environment.C_UnitAuras = {
     GetAuraDataBySpellName = function(unit, name)
+      -- Como el cliente: de una unidad que no está a la vista no hay auras, lleve el buff o no.
+      if units[unit].visible == false then
+        return nil
+      end
       local aura = units[unit].auras[name]
       if not aura then
         return nil
@@ -48,22 +69,49 @@ local function LoadMissingBuffs()
   environment.UnitIsUnit = function(unit, other)
     return unit == other
   end
-  local ns = Loader.Load(environment, FILES)
+  local ns = Loader.Load(environment, options.withBars and FILES_WITH_BARS or FILES)
   ns.Profiles = { active = ns.Database.NormalizeProfile(ns.ClassDefaults.DRUID(), {}) }
-  ns.UnitButton = { buttons = {}, ShowMissing = function(visual, shown, icon)
-    visual.missingMark:SetShown(shown)
-    visual.missingMark.icon = icon
-  end }
+  if options.withBars then
+    ns.Styles = { active = ns.StyleData.DefaultStyle() }
+    environment.UnitClass = function()
+      return "Warrior", "WARRIOR"
+    end
+  else
+    ns.UnitButton = { buttons = {}, ShowMissing = function(visual, shown, icon)
+      visual.missingMark:SetShown(shown)
+      visual.missingMark.icon = icon
+    end }
+  end
   ns.MissingBuffs:Resolve()
   return ns, environment, units
 end
 
-local function FakeButton(unit)
-  local mark = { shown = false }
-  function mark:SetShown(shown)
+local function FakeRegion()
+  local region = { shown = false }
+  function region:SetShown(shown)
     self.shown = shown
   end
-  return { unit = unit, healsilus = { missingMark = mark } }
+  function region:SetTexture(texture)
+    self.texture = texture
+  end
+  function region:SetTexCoord() end
+  function region:SetColorTexture() end
+  return region
+end
+
+local function FakeButton(unit)
+  local healthTexture = {}
+  function healthTexture:SetVertexColor(red, green, blue)
+    self.color = { red, green, blue }
+  end
+  local healthBar = {}
+  function healthBar:GetStatusBarTexture()
+    return healthTexture
+  end
+  return {
+    unit = unit,
+    healsilus = { missingMark = FakeRegion(), missingBorder = FakeRegion(), healthBar = healthBar },
+  }
 end
 
 describe("MissingBuffs.Compute", function()
@@ -255,5 +303,93 @@ describe("MissingBuffs", function()
     assertNil(tank.healsilusMissing)
     environment.__runTimers()
     assertEquals(tank.healsilusMissing, { "Marca de lo Salvaje", "Espinas" })
+  end)
+end)
+
+-- Campo de batalla (banda de 10): tras cada pelea no volvían las marcas, un compañero lejos salía sin
+-- buff aunque lo llevaba y una barra podía enseñar lo que le faltaba a quien estaba antes en ella.
+describe("MissingBuffs in a battleground raid", function()
+  it("shows the marks again when combat ends, with the bars loaded after it as in the TOC", function()
+    local ns, environment = LoadMissingBuffs({ withBars = true })
+    local tank = FakeButton("party1")
+    ns.UnitButton.buttons[tank] = true
+    ns.MissingBuffs:Evaluate(tank)
+    assertTrue(tank.healsilus.missingMark.shown)
+    environment.__fireEvent("PLAYER_REGEN_DISABLED")
+    environment.__state.inCombat = true
+    assertFalse(tank.healsilus.missingMark.shown)
+    environment.__state.inCombat = false
+    environment.__fireEvent("PLAYER_REGEN_ENABLED")
+    assertTrue(tank.healsilus.missingMark.shown)
+    assertTrue(tank.healsilus.missingBorder.shown)
+  end)
+
+  it("does not call a teammate out of sight unbuffed: the client has no auras for them", function()
+    local ns, environment, units = LoadMissingBuffs()
+    units.party2.visible = false
+    local damager = FakeButton("party2")
+    ns.MissingBuffs:Evaluate(damager)
+    assertNil(damager.healsilusMissing)
+    assertFalse(damager.healsilus.missingMark.shown)
+    environment.UnitIsVisible = function()
+      return Stubs.MakeSecret()
+    end
+    ns.MissingBuffs:Evaluate(damager)
+    assertNil(damager.healsilusMissing)
+  end)
+
+  it("keeps what it read while that same player is out of sight and reads again when they are back", function()
+    local ns, _, units = LoadMissingBuffs()
+    local tank = FakeButton("party1")
+    ns.MissingBuffs:Evaluate(tank)
+    units.party1.visible = false
+    units.party1.auras = { ["Marca de lo Salvaje"] = true, ["Espinas"] = true }
+    ns.MissingBuffs:Evaluate(tank)
+    assertEquals(tank.healsilusMissing, { "Marca de lo Salvaje", "Espinas" })
+    units.party1.visible = true
+    ns.MissingBuffs:Evaluate(tank)
+    assertEquals(tank.healsilusMissing, {})
+  end)
+
+  it("never leaves one player's missing buffs on a bar that now shows someone else", function()
+    local ns, environment, units = LoadMissingBuffs()
+    local bar = FakeButton("party1")
+    ns.MissingBuffs:Evaluate(bar)
+    assertTrue(bar.healsilus.missingMark.shown)
+    -- Cambia la banda: party1 es otra persona, que sí lleva la Marca, y ahora no se pueden leer auras.
+    units.party1 = { role = "DAMAGER", auras = { ["Marca de lo Salvaje"] = true } }
+    environment.C_Secrets = {
+      ShouldAurasBeSecret = function()
+        return true
+      end,
+    }
+    environment.__fireEvent("GROUP_ROSTER_UPDATE")
+    ns.MissingBuffs:Evaluate(bar)
+    assertNil(bar.healsilusMissing)
+    assertFalse(bar.healsilus.missingMark.shown)
+  end)
+
+  it("forgets the result of a bar that changes unit while auras cannot be read", function()
+    local ns, environment = LoadMissingBuffs()
+    local bar = FakeButton("party1")
+    ns.MissingBuffs:Evaluate(bar)
+    environment.__state.inCombat = true
+    bar.unit = "party2"
+    ns.MissingBuffs:Evaluate(bar)
+    assertNil(bar.healsilusMissing)
+    environment.__state.inCombat = false
+    ns.MissingBuffs:Evaluate(bar)
+    assertEquals(bar.healsilusMissing, {})
+  end)
+
+  -- Tras un cambio en la banda el mismo token puede ser otra persona: lo leído antes ya no vale.
+  it("forgets what it read of a unit out of sight once the raid changes", function()
+    local ns, environment, units = LoadMissingBuffs()
+    local tank = FakeButton("party1")
+    ns.MissingBuffs:Evaluate(tank)
+    units.party1.visible = false
+    environment.__fireEvent("GROUP_ROSTER_UPDATE")
+    ns.MissingBuffs:Evaluate(tank)
+    assertNil(tank.healsilusMissing)
   end)
 end)

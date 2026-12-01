@@ -171,6 +171,22 @@ describe("UnitButton range", function()
     assertEquals(party.alpha, 0.4)
   end)
 
+  -- Lejos (fuera de la vista) el cliente no tiene sus auras: al acercarse se vuelven a mirar los buffs.
+  it("reads the buffs again when a unit comes into range", function()
+    local ns = LoadUnitButton()
+    local marked = {}
+    ns.MissingBuffs = {
+      MarkDirty = function(_, button)
+        marked[#marked + 1] = button
+      end,
+    }
+    local party = FakeButton("party1")
+    ns.UnitButton:OnUnitEvent(party, "UNIT_IN_RANGE_UPDATE")
+    assertEquals(#marked, 1)
+    assertTrue(marked[1] == party)
+    assertEquals(party.alpha, 1)
+  end)
+
   it("hands a secret range flag to SetAlphaFromBoolean only when the probe confirmed it works", function()
     local ns, _, world = LoadUnitButton()
     local secret = Stubs.MakeSecret()

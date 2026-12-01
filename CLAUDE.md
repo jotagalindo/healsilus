@@ -36,10 +36,18 @@ Repo: GitHub `jotagalindo/healsilus`. Versiones publicadas como beta (0.0.x, pre
 - Antes de usar una función global de Blizzard, comprobar que existe en la rama `forever` (muchas pasaron a
   `C_*`). Ejemplo: `GetCoinTextureString` no existe, es `C_CurrencyInfo.GetCoinTextureString`. El mundo falso
   de las pruebas solo debe tener lo que tiene Forever.
+- `PLAYER_REGEN_DISABLED` llega justo **antes** del bloqueo: en ese momento `InCombatLockdown()` aún es falso.
 - Los errores de Lua no se ven de serie en el juego: lo importante se anota con `ns.RecordError` y
   sale en `/hs diag`.
 - El bus `ns.Events` (Core/Events.lua) no protege a los receptores: si uno falla, los siguientes del
   mismo evento no se ejecutan. Lo crítico se escucha en un marco propio o protegido con `pcall`.
+- Los receptores del bus van en el orden del TOC: un receptor no puede fiarse de un estado que cambia
+  otro módulo en el mismo aviso. "¿En combate?" se lee siempre de `ns.CombatQueue:InCombat()`, que
+  cambia antes de avisar `COMBAT_STARTED`/`COMBAT_ENDED`.
+- De una unidad que no está a la vista (`UnitIsVisible` falso: lejos en un campo de batalla, otro mapa)
+  no hay auras: `GetAuraDataBySpellName` devuelve nil aunque lleve el buff. Y en una banda el mismo token
+  (`raid3`) es otra persona tras un `GROUP_ROSTER_UPDATE`: nada leído de un token vale tras ese aviso.
+  `UnitGUID` puede llegar secreto en PvP (`UnitTokenPvPRestrictedForAddOns`): no sirve de identidad.
 
 ## Cómo se trabaja
 
@@ -69,6 +77,11 @@ Repo: GitHub `jotagalindo/healsilus`. Versiones publicadas como beta (0.0.x, pre
 - Con el juego abierto basta `/reload` si no hay ficheros nuevos en el TOC; si los hay, cerrar y abrir el juego.
 - `AddOns\Healsilus_Bags` (módulo de bolsas) es otra carpeta copiada aparte, desde `Healsilus_Bags/` del repo
   (su TOC y `Core Frames UI Locales Media`). Una carpeta de addon nueva siempre pide cerrar y abrir el juego.
+- `AddOns\Healsilus` es una **copia**, no el enlace (junction) al repo: los cambios del repo no llegan
+  solos al juego.
+- Para instalar: copiar `Healsilus.toc` y las carpetas `Core Data Frames Auras UI Locales Media` con
+  `robocopy <origen> "<AddOns>\Healsilus" /MIR`. Antes, copia de seguridad de la carpeta instalada.
+- Con el juego abierto basta `/reload` si no hay ficheros nuevos en el TOC; si los hay, cerrar y abrir el juego.
 - Volver al enlace con el repo: borrar la copia y
   `cmd /c mklink /J "<AddOns>\Healsilus" "C:\Users\Jonás\Documents\Personal\repos\healsilus"`.
 
@@ -96,6 +109,17 @@ Repo: GitHub `jotagalindo/healsilus`. Versiones publicadas como beta (0.0.x, pre
 - Pendiente: que el usuario pruebe el apartado 33 de la checklist (3+ mobs pegándole y mobs que se suman
   a una pelea ya empezada: el % en todas las placas) y, si a algún mob nuevo le falta el %, pase las
   líneas "último combate" y "Placas que aparecieron a mitad del último combate" de `/hs diag`.
+  encenderse desde `OnCombatStarted` del módulo (marco propio), no desde el bus.
+- **Arreglo de buffs que faltan en campos de batalla** (rama `claude/zealous-payne-d2ca96`, PR contra
+  `main`): ver Registro. Sin instalar en el juego; aplica limpio sobre los cambios sin commit salvo el
+  final de `tests/test_missing_buffs.lua` (las dos tandas añaden pruebas al final).
+- **En el juego está instalada una copia combinada**: el checkout principal con sus cambios sin commit
+  + todo el PR #5, incluido el arreglo del marco interior de las placas (conflictos resueltos, 397
+  pruebas OK). Copia de seguridad de lo que había antes:
+  `C:\Program Files (x86)\World of Warcraft\_forever_\Interface\Healsilus-backup-2026-12-01`.
+- El usuario tiene tu % de amenaza en "encima del nivel" con fondo (perfil activo, `plates.threat`).
+- Pendiente: que el usuario pruebe el apartado 33 de la checklist (3+ mobs pegándole y mobs que se suman
+  a una pelea ya empezada: el % en todas las placas) y pase la línea de placas de `/hs diag`.
 
 ## Registro
 
@@ -293,3 +317,25 @@ Repo: GitHub `jotagalindo/healsilus`. Versiones publicadas como beta (0.0.x, pre
 - 487 pruebas OK. Instalado (7 ficheros, uno nuevo en el TOC): **hay que cerrar y abrir el juego**. Copia anterior:
   `Interface\Healsilus_Bags-backup-2026-12-05-banktabs`. Checklist apartado 40 (línea nueva del banco). Sin probar en
   el juego: que el clic del botón seguro llegue al de Blizzard y la compra no salga bloqueada.
+### 2026-12-01 — Buffs que faltan mal en un campo de batalla (rama `claude/zealous-payne-d2ca96`)
+
+- Síntoma, en un campo de batalla con banda de 10: no se veía a quién le faltaba tu buff, y una persona
+  que sí lo llevaba salía como que le faltaba.
+- Causas (las tres en `main` y en la copia instalada; los cambios sin commit no tocan esta lógica):
+  1. Al salir de combate, `MissingBuffs` (antes en el TOC) repintaba con `RefreshAll` cuando
+     `UnitButton.inCombat` aún era cierto (lo apagaba `UnitButton` después, en el mismo aviso): las
+     marcas se pintaban ocultas y no volvían hasta que a esa unidad le cambiaba alguna aura. En un campo
+     de batalla, tras la primera pelea, casi nadie tenía marca. Reproducido con una prueba que carga
+     `MissingBuffs` y `UnitButton` en el orden del TOC.
+  2. Un compañero lejos (fuera de la vista) no tiene auras en el cliente: `GetAuraDataBySpellName`
+     devuelve nil y Healsilus decía "le falta" aunque llevara la Marca.
+  3. El resultado era de la barra, no de la persona: si no se podía leer (combate, auras secretas) tras
+     un cambio de banda o de token, la barra seguía enseñando lo que le faltaba a quien estaba antes.
+- Arreglo: `CombatQueue.inCombat` / `CombatQueue:InCombat()` como único estado de combate (cambia antes
+  de avisar; se quita `UnitButton.inCombat`). `MissingBuffs.IsVisible` (`UnitIsVisible`, secreto = no):
+  sin vista no se lee. `KeepOrForget`: lo guardado solo vale para el mismo token y la misma
+  `rosterVersion` (sube con `GROUP_ROSTER_UPDATE` y `PLAYER_ENTERING_WORLD`); si no, la barra queda sin
+  aviso. `UNIT_IN_RANGE_UPDATE` vuelve a mirar los buffs al acercarse. Checklist apartado 34.
+- Sin confirmar en el juego: si en un campo de batalla `C_Secrets.ShouldAurasBeSecret()` es cierto
+  fuera de combate, ahí no se puede leer ninguna aura y no habrá avisos; lo dice `/hs diag`
+  ("Auras legibles ahora"). Pendiente que el usuario lo mire en un campo de batalla.
