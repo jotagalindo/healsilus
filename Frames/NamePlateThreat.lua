@@ -3,8 +3,7 @@
 --   en el centro de la barra, el % de vida, en todas las placas y siempre;
 -- y en las de los enemigos, solo en combate:
 --   dentro, pegado a la derecha, tu % de amenaza con ese mob (100 % = lo tienes tú), con un color que
---   avisa de lo cerca que estás de quitárselo al tanque; en grupo, "0%" en los mobs que pelean sin
---   tenerte aún en su lista;
+--   avisa de lo cerca que estás de quitárselo al tanque;
 --   debajo de la barra, "» Nombre" de a quién pega el mob, en grupo y si no eres tú. Si alguien del
 --   grupo tiene rol de tanque, solo cuando no va a por un tanque.
 -- Cada texto se puede ocultar, llevar a uno de los nueve puntos de la barra o fuera de ella (encima,
@@ -99,9 +98,10 @@ NamePlateThreat.STATUS_COLORS = {
 }
 -- Si tampoco el estado se puede leer: blanco (no se sabe nada).
 NamePlateThreat.UNKNOWN_COLOR = { 1, 1, 1, 1 }
--- Cómo llegó tu % en una placa, de menos a más: fuera de su lista, secreto o legible. Para /hs diag
--- cuenta lo mejor que se vio en cada placa durante el combate.
-NamePlateThreat.READ_RANK = { none = 1, secret = 2, readable = 3 }
+-- Cómo llegó tu % en una placa, de menos a más: sin repasar en combate (la placa estaba pero nunca se
+-- leyó tu %), fuera de su lista, secreto o legible. Para /hs diag cuenta lo mejor que se vio en cada
+-- placa durante el combate.
+NamePlateThreat.READ_RANK = { unread = 0, none = 1, secret = 2, readable = 3 }
 
 -- Color de un % secreto: por el estado si es legible; si no, por "lo tienes tú" (isTanking), que si
 -- también es secreto lo elige el cliente con C_CurveUtil.EvaluateColorFromBoolean. Si eso falla, se
@@ -461,6 +461,7 @@ function NamePlateThreat:OnPlateAdded(unit)
     return
   end
   self.indicators[unit] = indicator
+  self:MarkSeen(indicator)
   self:SafeUpdate(indicator, self.GroupHasTank())
 end
 
@@ -513,6 +514,30 @@ local function IsEnemy(unit)
     return true
   end
   return canAttack == true
+end
+
+-- ¿Estás en combate? El bloqueo de combate (InCombatLockdown) empieza justo después del aviso de entrada
+-- en combate, y el primer aviso de amenaza de cada mob puede llegar antes: entonces también cuenta que
+-- el cliente ya te dé en combate (UnitAffectingCombat). Si no, ese primer aviso ocultaba el %.
+local function InCombat()
+  if InCombatLockdown() then
+    return true
+  end
+  local fighting = UnitAffectingCombat and UnitAffectingCombat("player")
+  return not ns.IsSecret(fighting) and fighting == true
+end
+
+-- Una placa de enemigo a la vista en combate entra en la cuenta de /hs diag aunque nunca llegue a
+-- repasarse (se queda como "sin repasar"). Fuera de combate no hace nada. Si el cliente falla al decir si
+-- es enemiga, también cuenta: su repaso fallará igual y así se ve en /hs diag.
+function NamePlateThreat:MarkSeen(indicator)
+  if self.combatReads[indicator.serial] or not indicator.unit or not InCombat() then
+    return
+  end
+  local ok, enemy = pcall(IsEnemy, indicator.unit)
+  if not ok or enemy then
+    self.combatReads[indicator.serial] = "unread"
+  end
 end
 
 -- ¿Hay alguien en el grupo con rol de tanque o de tanque principal?
@@ -641,18 +666,6 @@ function NamePlateThreat:RecordRead(indicator, kind)
   end
 end
 
--- ¿Pelea el mob con tu grupo sin tenerte aún en su lista? En grupo, un mob en combate que no te tiene en
--- su lista (el tanque lo lleva y tú aún no le has curado ni pegado) va a por alguien: tu amenaza con él
--- es 0 y se dice, para que todas las placas de la pelea tengan su %. En solitario no: los mobs que te
--- atacan ya te tienen en su lista, y los que pelean con otros jugadores no son cosa tuya.
-local function FightsYourGroup(unit)
-  if not (UnitAffectingCombat and IsInGroup and IsInGroup()) then
-    return false
-  end
-  local fighting = UnitAffectingCombat(unit)
-  return not ns.IsSecret(fighting) and fighting == true
-end
-
 function NamePlateThreat:UpdatePercent(indicator)
   local text = indicator.percentText
   if not UnitDetailedThreatSituation then
@@ -668,14 +681,10 @@ function NamePlateThreat:UpdatePercent(indicator)
   end
   if percent == nil then
     self:RecordRead(indicator, "none")
-    if not FightsYourGroup(indicator.unit) then
-      text:Hide()
-      return
-    end
-    percent = 0
-  else
-    self:RecordRead(indicator, "readable")
+    text:Hide()
+    return
   end
+  self:RecordRead(indicator, "readable")
   local color = NamePlateThreat.StepColor(percent)
   text:SetText(string.format("%.0f%%", percent))
   text:SetTextColor(color[1], color[2], color[3], color[4])
@@ -728,7 +737,7 @@ end
 function NamePlateThreat:Update(indicator, groupHasTank)
   self:UpdateHealth(indicator)
   local settings = Settings()
-  local active = settings ~= nil and InCombatLockdown() and IsEnemy(indicator.unit)
+  local active = settings ~= nil and InCombat() and IsEnemy(indicator.unit)
   if active and settings.threat.show then
     self:UpdatePercent(indicator)
   else
@@ -809,11 +818,11 @@ function NamePlateThreat:EnemyCount()
 end
 
 -- Para /hs diag: en cuántas placas de enemigo del combate en curso o del último tu % llegó alguna vez
--- legible, alguna vez secreto (y nunca legible) o siempre vacío (no estabas en su lista). Cuenta también
--- las placas que ya se quitaron (mobs muertos): antes solo contaba las que seguían a la vista y, al
--- mirarlo tras matar a todos, salía 0.
+-- legible, alguna vez secreto (y nunca legible), siempre vacío (no estabas en su lista) o nunca se
+-- llegó a leer (unread: la placa no se repasó en combate). Cuenta también las placas que ya se quitaron
+-- (mobs muertos): antes solo contaba las que seguían a la vista y, al mirarlo tras matar a todos, salía 0.
 function NamePlateThreat:ReadSummary()
-  local summary = { readable = 0, secret = 0, none = 0 }
+  local summary = { readable = 0, secret = 0, none = 0, unread = 0 }
   for _, kind in pairs(self.combatReads) do
     summary[kind] = summary[kind] + 1
   end
@@ -828,15 +837,22 @@ function NamePlateThreat:ProtectedResync()
   end
 end
 
--- Empieza un combate: se olvida lo del anterior y se repasan las placas.
+-- Empieza un combate: se olvida lo del anterior, se repasan las placas que hay, todas las de enemigo
+-- entran en la cuenta de /hs diag y el primer repaso se hace en el siguiente fotograma.
 function NamePlateThreat:OnCombatStarted()
   self.combatReads = {}
   self:ProtectedResync()
+  for _, indicator in pairs(self.indicators) do
+    self:MarkSeen(indicator)
+  end
+  self.elapsed = NamePlateThreat.UPDATE_SECONDS
 end
 
--- En combate se repasan las placas cada UPDATE_SECONDS: el % cambia con cada golpe y cura.
+-- En combate se repasan las placas cada UPDATE_SECONDS: el % cambia con cada golpe y cura. Es lo que
+-- mantiene al día las placas de los mobs que te pegan pero a los que no pegas tú: su lista de amenaza
+-- casi no cambia y UNIT_THREAT_LIST_UPDATE apenas llega para ellos.
 function NamePlateThreat:Tick(elapsed)
-  if not InCombatLockdown() or next(self.indicators) == nil then
+  if not InCombat() or next(self.indicators) == nil then
     self.elapsed = 0
     return
   end
@@ -852,6 +868,15 @@ local ticker = CreateFrame("Frame")
 NamePlateThreat.ticker = ticker
 ticker:SetScript("OnUpdate", function(_, elapsed)
   NamePlateThreat:Tick(elapsed)
+end)
+-- La entrada en combate se escucha en este marco y no en el bus de eventos (COMBAT_STARTED): allí van
+-- antes otros módulos sin protección y, si uno falla, los siguientes no se enteran. Un fallo aquí se anota.
+ticker:RegisterEvent("PLAYER_REGEN_DISABLED")
+ticker:SetScript("OnEvent", function()
+  local ok, failure = pcall(NamePlateThreat.OnCombatStarted, NamePlateThreat)
+  if not ok then
+    ns.RecordError("NamePlateThreat:CombatStart", failure)
+  end
 end)
 
 local function UpdateUnit(_, unit)
@@ -892,9 +917,6 @@ local function LayoutAndUpdateAll()
   NamePlateThreat:UpdateAll()
 end
 
-ns.Events:Register("COMBAT_STARTED", function()
-  NamePlateThreat:OnCombatStarted()
-end)
 ns.Events:Register("COMBAT_ENDED", UpdateAll)
 -- Tras /reload con placas a la vista, por si el cliente no vuelve a avisar de ellas.
 ns.Events:RegisterGameEvent("PLAYER_ENTERING_WORLD", function()

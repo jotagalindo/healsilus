@@ -94,14 +94,14 @@ end
 
 -- Textos en las placas: ¿está activada alguna casilla, cuántas placas de enemigo hay a la vista y, en el
 -- último combate (también las de mobs ya muertos), en cuántas placas de enemigo y cómo llegó tu % de
--- amenaza en ellas (legible, secreto o vacío)?
+-- amenaza en ellas (legible, secreto, vacío o sin repasar)?
 function Diagnostics.PlatesLine()
   local plates = ns.Profiles.active.plates
   local enabled = plates.health.show or plates.threat.show or plates.target.show
   local summary = ns.NamePlateThreat:ReadSummary()
-  local total = summary.readable + summary.secret + summary.none
+  local total = summary.readable + summary.secret + summary.none + summary.unread
   return string.format(L.DIAG_PLATES, enabled and L.DIAG_YES or L.DIAG_NO, ns.NamePlateThreat:EnemyCount(),
-    total, summary.readable, summary.secret, summary.none)
+    total, summary.readable, summary.secret, summary.none, summary.unread)
 end
 
 -- Si algún texto de las placas va encima del recuadro del nivel: en cuántas placas se encontró ese

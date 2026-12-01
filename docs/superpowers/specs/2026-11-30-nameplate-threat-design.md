@@ -11,11 +11,7 @@ del nivel y a la izquierda la calavera o el icono de élite (primera prueba en e
 - **Pegado a la derecha: tu % de amenaza** con ese mob (`scaledPercentage` de
   `UnitDetailedThreatSituation("player", placa)`; 100 % = lo tienes tú). Color por tramos:
   gris claro por debajo de 50 %, amarillo de 50 a 79 %, naranja de 80 a 99 % y rojo claro al
-  100 % (el rojo puro no se ve sobre la barra). Si no estás en su lista de amenaza, no sale nada,
-  salvo en grupo con el mob en combate (`UnitAffectingCombat`): entonces "0%" en gris. Así todas
-  las placas de una pelea llevan tu %, también las de los mobs que lleva el tanque y a los que aún no
-  has curado ni pegado (el usuario vio el % en solo 1 de 3 mobs, 2026-12-01). En solitario no hace
-  falta: los mobs que te atacan ya te tienen en su lista.
+  100 % (el rojo puro no se ve sobre la barra). Si no estás en su lista de amenaza, no sale nada.
 - **Debajo de la barra: a quién pega el mob.** Si es otro jugador de tu grupo, "» Nombre" con el
   color de su clase. Tanque = rol de tanque o tanque principal de la banda (la misma regla que los
   buffs). Si alguien del grupo es tanque, no se avisa cuando el mob va a por un tanque; si nadie
@@ -102,6 +98,16 @@ desplazamiento a 0.
   aviso; la vida se queda.
 - `ns.IsTank`, `ns.ReadableRole` e `ns.IsSet` pasan a Core/Init.lua para compartirlos con los
   buffs.
+- El repaso de cada 0,3 s es lo que mantiene al día las placas de los mobs que te pegan pero a los
+  que no pegas tú: su lista de amenaza casi no cambia y `UNIT_THREAT_LIST_UPDATE` apenas llega para
+  ellos. En el juego (2026-12-01), con 3 mobs pegándole, el usuario vio el % solo en el que golpeaba.
+  Por eso la entrada en combate (`PLAYER_REGEN_DISABLED`) se escucha en el propio marco del módulo y
+  no en el bus (`COMBAT_STARTED`), donde un fallo de otro módulo anterior deja sin aviso a los
+  siguientes; al entrar se repasan las placas en el siguiente fotograma. Un fallo ahí se anota
+  (`NamePlateThreat:CombatStart`).
+- "En combate" es `InCombatLockdown()` o `UnitAffectingCombat("player")` legible y cierto: el bloqueo
+  empieza justo después de `PLAYER_REGEN_DISABLED`, y el primer aviso de amenaza de cada mob puede
+  llegar antes y ocultaba el %.
 - Si el cliente recicla una placa para otro mob antes de avisar de que la quita del anterior, la
   unidad anterior deja de apuntar a ella y su REMOVED tardío no borra los textos del mob nuevo.
 - Al entrar al mundo y al empezar cada combate se repasan las placas que hay
@@ -112,7 +118,8 @@ desplazamiento a 0.
   (`NamePlateThreat:Update`).
 - `/hs diag` añade una línea: si está activado, cuántas placas de enemigo hay a la vista y, del
   combate en curso o del último, en cuántas placas de enemigo y cómo llegó tu % en cada una (lo
-  mejor que se vio: legible, secreto o siempre fuera de su lista). Cuenta también las placas ya
+  mejor que se vio: legible, secreto, siempre fuera de su lista o sin repasar, si la placa estaba en
+  combate pero nunca se leyó tu %). Cuenta también las placas ya
   quitadas: antes solo contaba las que seguían a la vista y, tras matar a todos, salía 0. Un mob
   nuevo en una placa reciclada cuenta aparte. Se pone a cero al empezar un combate.
 
@@ -120,8 +127,9 @@ desplazamiento a 0.
 
 Offline (tests/test_nameplate_threat.lua): % legible con sus colores, % secreto coloreado por el
 estado o por "lo tienes tú", reserva con `SetFormattedText` y con "100%", fallos del cliente
-anotados una vez, fuera de lista y fuera de combate ocultos, "0%" en grupo con el mob en combate,
-varios mobs a la vez (también tras morir, en /hs diag), un fallo en una placa sin cortar las demás,
+anotados una vez, fuera de lista y fuera de combate ocultos, varios mobs a la vez (también tras
+morir, en /hs diag), tres mobs que te pegan con sus placas a la vista desde antes y otro módulo que
+falla al empezar el combate, placas sin repasar, aviso de amenaza antes del bloqueo, un fallo en una placa sin cortar las demás,
 REMOVED tardío de una placa reciclada, placas recogidas al empezar el combate, aviso con tanque, sin tanque, nada si
 te pega a ti, secretos, casillas desactivadas, posiciones dentro y fuera de la barra y placas que
 se reciclan. En el juego: sección

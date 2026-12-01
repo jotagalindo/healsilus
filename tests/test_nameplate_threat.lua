@@ -213,7 +213,7 @@ describe("NamePlateThreat percent", function()
     environment.__fireEvent("UNIT_THREAT_LIST_UPDATE", "nameplate1")
     assertEquals(text.text, "100%")
     assertEquals(text.color, { 1, 0.45, 0.45, 1 })
-    assertEquals(ns.NamePlateThreat:ReadSummary(), { readable = 1, secret = 0, none = 0 })
+    assertEquals(ns.NamePlateThreat:ReadSummary(), { readable = 1, secret = 0, none = 0, unread = 0 })
     assertEquals(#ns.Diagnostics.errors, 0)
   end)
 
@@ -222,7 +222,7 @@ describe("NamePlateThreat percent", function()
     local indicator = AddPlate(environment, world, "nameplate1")
     local text = indicator.percentText
     assertFalse(text.shown)
-    assertEquals(ns.NamePlateThreat:ReadSummary(), { readable = 0, secret = 0, none = 1 })
+    assertEquals(ns.NamePlateThreat:ReadSummary(), { readable = 0, secret = 0, none = 1, unread = 0 })
     world.threat.nameplate1 = 70
     ns.NamePlateThreat:UpdateAll()
     assertTrue(text.shown)
@@ -285,7 +285,7 @@ describe("NamePlateThreat percent", function()
     world.tanking.nameplate1 = false
     ns.NamePlateThreat:UpdateAll()
     assertEquals(text.color, { 0.85, 0.85, 0.85, 0.85 })
-    assertEquals(ns.NamePlateThreat:ReadSummary(), { readable = 0, secret = 1, none = 0 })
+    assertEquals(ns.NamePlateThreat:ReadSummary(), { readable = 0, secret = 1, none = 0, unread = 0 })
     assertEquals(#ns.Diagnostics.errors, 0)
   end)
 
@@ -829,39 +829,91 @@ describe("NamePlateThreat plates", function()
     environment.__state.inCombat = false
     environment.__fireEvent("PLAYER_REGEN_ENABLED")
     assertEquals(ns.NamePlateThreat:EnemyCount(), 0)
-    assertEquals(ns.NamePlateThreat:ReadSummary(), { readable = 3, secret = 0, none = 0 })
+    assertEquals(ns.NamePlateThreat:ReadSummary(), { readable = 3, secret = 0, none = 0, unread = 0 })
     assertEquals(ns.Diagnostics.PlatesLine(), "Nameplates: yes · enemy plates in sight: 0"
-      .. " · last combat: 3 enemy plates, your % readable on 3, secret on 0, not on its list on 0")
+      .. " · last combat: 3 enemy plates, your % readable on 3, secret on 0, not on its list on 0,"
+      .. " never refreshed on 0")
     -- El siguiente combate empieza de cero.
     environment.__fireEvent("PLAYER_REGEN_DISABLED")
-    assertEquals(ns.NamePlateThreat:ReadSummary(), { readable = 0, secret = 0, none = 0 })
+    assertEquals(ns.NamePlateThreat:ReadSummary(), { readable = 0, secret = 0, none = 0, unread = 0 })
   end)
 
-  it("says 0% in a group on mobs that fight without having you on their list yet", function()
-    local ns, environment, world = LoadThreat()
-    local fighting = { nameplate1 = true, nameplate2 = false }
-    environment.UnitAffectingCombat = function(unit)
-      return fighting[unit]
+  -- Como el cliente: cada marco recibe el evento por separado y el fallo de uno no corta a los demás.
+  local function FireEachFrame(environment, event)
+    for _, frame in ipairs(environment.__state.frames) do
+      if frame.events[event] and frame.scripts.OnEvent then
+        pcall(frame.scripts.OnEvent, frame, event)
+      end
     end
-    local text = AddPlate(environment, world, "nameplate1").percentText
-    local idle = AddPlate(environment, world, "nameplate2").percentText
-    assertTrue(text.shown)
-    assertEquals(text.text, "0%")
-    assertEquals(text.color, { 0.85, 0.85, 0.85, 0.85 })
-    -- Un mob que no pelea no lleva %.
-    assertFalse(idle.shown)
-    -- Sin saber si pelea (secreto), tampoco.
-    fighting.nameplate1 = Stubs.MakeSecret()
-    ns.NamePlateThreat:UpdateAll()
-    assertFalse(text.shown)
-    -- En solitario, nada: los mobs que te atacan ya te tienen en su lista.
-    fighting.nameplate1 = true
+  end
+
+  it("shows 100% on three mobs hitting you whose plates were up before the pull", function()
+    local ns, environment, world = LoadThreat()
     world.inGroup = false
-    ns.NamePlateThreat:UpdateAll()
-    assertFalse(text.shown)
-    -- En /hs diag cuentan como fuera de su lista.
-    assertEquals(ns.NamePlateThreat:ReadSummary(), { readable = 0, secret = 0, none = 2 })
+    environment.__state.inCombat = false
+    local texts = {}
+    for _, unit in ipairs({ "nameplate1", "nameplate2", "nameplate3" }) do
+      texts[unit] = AddPlate(environment, world, unit).percentText
+      assertFalse(texts[unit].shown)
+      world.threat[unit], world.tanking[unit], world.status[unit] = 100, true, 3
+    end
+    -- Otro módulo falla al empezar el combate: el bus de eventos no llega a avisar a los siguientes.
+    ns.Events:Register("COMBAT_STARTED", function()
+      error("another module failed")
+    end)
+    -- Como en el juego: al llegar PLAYER_REGEN_DISABLED ya estás en combate, pero aún sin bloqueo.
+    environment.UnitAffectingCombat = function(unit)
+      return unit == "player"
+    end
+    FireEachFrame(environment, "PLAYER_REGEN_DISABLED")
+    environment.__state.inCombat = true
+    -- Solo cambia la lista de amenaza del mob al que pegas.
+    environment.__fireEvent("UNIT_THREAT_LIST_UPDATE", "nameplate1")
+    assertEquals(ns.NamePlateThreat:ReadSummary(), { readable = 1, secret = 0, none = 0, unread = 2 })
+    -- El repaso llega en el siguiente fotograma y pone al día los otros dos.
+    local tick = ns.NamePlateThreat.ticker.scripts.OnUpdate
+    tick(ns.NamePlateThreat.ticker, 0.01)
+    for _, unit in ipairs({ "nameplate1", "nameplate2", "nameplate3" }) do
+      assertTrue(texts[unit].shown)
+      assertEquals(texts[unit].text, "100%")
+    end
+    assertEquals(ns.NamePlateThreat:ReadSummary(), { readable = 3, secret = 0, none = 0, unread = 0 })
     assertEquals(#ns.Diagnostics.errors, 0)
+  end)
+
+  it("counts in /hs diag the enemy plates that were never refreshed in combat", function()
+    local ns, environment, world = LoadThreat()
+    environment.__state.inCombat = false
+    environment.UnitCanAttack = function(_, unit)
+      return unit ~= "nameplate3"
+    end
+    AddPlate(environment, world, "nameplate1")
+    AddPlate(environment, world, "nameplate2")
+    AddPlate(environment, world, "nameplate3")
+    environment.__state.inCombat = true
+    environment.__fireEvent("PLAYER_REGEN_DISABLED")
+    -- Dos de enemigo, ninguna repasada aún; la amiga no cuenta.
+    assertEquals(ns.NamePlateThreat:ReadSummary(), { readable = 0, secret = 0, none = 0, unread = 2 })
+  end)
+
+  it("shows the % when a threat update arrives just before the combat lockdown starts", function()
+    local _, environment, world = LoadThreat()
+    environment.__state.inCombat = false
+    local inCombat = false
+    environment.UnitAffectingCombat = function(unit)
+      return unit == "player" and inCombat
+    end
+    world.threat.nameplate1 = 100
+    local text = AddPlate(environment, world, "nameplate1").percentText
+    assertFalse(text.shown)
+    inCombat = true
+    environment.__fireEvent("UNIT_THREAT_LIST_UPDATE", "nameplate1")
+    assertTrue(text.shown)
+    assertEquals(text.text, "100%")
+    -- Si llega secreto, no se da por hecho.
+    inCombat = Stubs.MakeSecret()
+    environment.__fireEvent("UNIT_THREAT_LIST_UPDATE", "nameplate1")
+    assertFalse(text.shown)
   end)
 
   it("keeps refreshing the other plates when one of them fails, and notes the failure once", function()
@@ -900,7 +952,7 @@ describe("NamePlateThreat plates", function()
     assertTrue(indicator.percentText.shown)
     assertEquals(indicator.percentText.text, "90%")
     -- Dos mobs distintos en la misma placa cuentan como dos en /hs diag.
-    assertEquals(ns.NamePlateThreat:ReadSummary(), { readable = 2, secret = 0, none = 0 })
+    assertEquals(ns.NamePlateThreat:ReadSummary(), { readable = 2, secret = 0, none = 0, unread = 0 })
     assertEquals(#ns.Diagnostics.errors, 0)
   end)
 

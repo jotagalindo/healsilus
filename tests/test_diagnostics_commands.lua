@@ -84,13 +84,14 @@ describe("Diagnostics", function()
         return count
       end,
       ReadSummary = function()
-        return { readable = count, secret = 1, none = 3 }
+        return { readable = count, secret = 1, none = 3, unread = 1 }
       end,
       LevelSummary = function()
         return count - 1, count
       end,
     }
-    local tail = " · last combat: 6 enemy plates, your % readable on 2, secret on 1, not on its list on 3"
+    local tail = " · last combat: 7 enemy plates, your % readable on 2, secret on 1, not on its list on 3,"
+      .. " never refreshed on 1"
     assertEquals(ns.Diagnostics.PlatesLine(), "Nameplates: yes · enemy plates in sight: 2" .. tail)
     ns.Profiles.active.plates.threat.show = false
     ns.Profiles.active.plates.health.show = false
@@ -101,7 +102,8 @@ describe("Diagnostics", function()
     -- Sin placas a la vista (mobs muertos) sigue contando las del último combate.
     count = 0
     assertEquals(ns.Diagnostics.PlatesLine(), "Nameplates: no · enemy plates in sight: 0"
-      .. " · last combat: 4 enemy plates, your % readable on 0, secret on 1, not on its list on 3")
+      .. " · last combat: 5 enemy plates, your % readable on 0, secret on 1, not on its list on 3,"
+      .. " never refreshed on 1")
     -- Si no se ha buscado el recuadro del nivel en ninguna placa, no hay línea.
     assertEquals(ns.Diagnostics.PlateLevelLine(), nil)
   end)
