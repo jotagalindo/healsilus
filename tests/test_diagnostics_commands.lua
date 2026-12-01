@@ -65,6 +65,23 @@ describe("Diagnostics", function()
     assertEquals(ns.Diagnostics.AurasLine(), "Auras readable now: no · watched buffs: 1 · bars missing a buff: 1")
   end)
 
+  it("counts how the last buff read of each bar with a unit ended", function()
+    local ns = LoadTools()
+    ns.MissingBuffs = { READ_OUTCOMES = { "READ", "FAR", "SECRET", "BLOCKED" } }
+    ns.UnitButton = {
+      buttons = {
+        [{ unit = "raid1", healsilusBuffRead = "READ" }] = true,
+        [{ unit = "raid2", healsilusBuffRead = "READ" }] = true,
+        [{ unit = "raid3", healsilusBuffRead = "FAR" }] = true,
+        [{ unit = "raid4", healsilusBuffRead = "SECRET" }] = true,
+        [{ unit = "raid5" }] = true,
+        [{ healsilusBuffRead = "BLOCKED" }] = true,
+      },
+    }
+    assertEquals(ns.Diagnostics.AuraReadsLine(),
+      "Last buff check per bar: read 2 · out of sight 1 · secret auras 1 · could not read 0")
+  end)
+
   it("says whether threat can be read now", function()
     local ns, environment = LoadTools()
     assertEquals(ns.Diagnostics.ThreatLine(), "Threat readable now: yes")

@@ -382,6 +382,32 @@ describe("MissingBuffs in a battleground raid", function()
     assertEquals(bar.healsilusMissing, {})
   end)
 
+  -- Para /hs diag: distinguir en el juego "lejos" de "auras secretas" y de "no se podía leer".
+  it("notes how the last read of each bar ended", function()
+    local ns, environment, units = LoadMissingBuffs()
+    local tank = FakeButton("party1")
+    ns.MissingBuffs:Evaluate(tank)
+    assertEquals(tank.healsilusBuffRead, "READ")
+    units.party1.visible = false
+    ns.MissingBuffs:Evaluate(tank)
+    assertEquals(tank.healsilusBuffRead, "FAR")
+    units.party1.visible = true
+    local reader = environment.C_UnitAuras.GetAuraDataBySpellName
+    environment.C_UnitAuras.GetAuraDataBySpellName = function()
+      return Stubs.MakeSecret()
+    end
+    ns.MissingBuffs:Evaluate(tank)
+    assertEquals(tank.healsilusBuffRead, "SECRET")
+    environment.C_UnitAuras.GetAuraDataBySpellName = reader
+    environment.__state.inCombat = true
+    ns.MissingBuffs:Evaluate(tank)
+    assertEquals(tank.healsilusBuffRead, "BLOCKED")
+    environment.__state.inCombat = false
+    units.party1.dead = true
+    ns.MissingBuffs:Evaluate(tank)
+    assertNil(tank.healsilusBuffRead)
+  end)
+
   -- Tras un cambio en la banda el mismo token puede ser otra persona: lo leído antes ya no vale.
   it("forgets what it read of a unit out of sight once the raid changes", function()
     local ns, environment, units = LoadMissingBuffs()
