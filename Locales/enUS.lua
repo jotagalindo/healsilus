@@ -410,4 +410,4 @@ L.PLATES_NOTE = "Each text goes inside the health bar or next to it (above, belo
 L.PLATES_RESET = "Reset positions and sizes"
 L.PLATES_RESET_CONFIRM = "Put the three nameplate texts back in their default place and size?"
 L.DIAG_PLATE_LEVEL = "Nameplates: level box found on %d of %d (if not, \"Just above the level\" uses an approximate spot)"
-L.DIAG_PLATES = "Nameplates: %s · enemy plates watched: %d · your %% last combat: readable %d, secret %d, not on its list %d"
+L.DIAG_PLATES = "Nameplates: %s · enemy plates in sight: %d · last combat: %d enemy plates, your %% readable on %d, secret on %d, not on its list on %d"

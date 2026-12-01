@@ -3,7 +3,8 @@
 --   en el centro de la barra, el % de vida, en todas las placas y siempre;
 -- y en las de los enemigos, solo en combate:
 --   dentro, pegado a la derecha, tu % de amenaza con ese mob (100 % = lo tienes tú), con un color que
---   avisa de lo cerca que estás de quitárselo al tanque;
+--   avisa de lo cerca que estás de quitárselo al tanque; en grupo, "0%" en los mobs que pelean sin
+--   tenerte aún en su lista;
 --   debajo de la barra, "» Nombre" de a quién pega el mob, en grupo y si no eres tú. Si alguien del
 --   grupo tiene rol de tanque, solo cuando no va a por un tanque.
 -- Cada texto se puede ocultar, llevar a uno de los nueve puntos de la barra o fuera de ella (encima,
@@ -15,7 +16,12 @@
 local _, ns = ...
 
 -- layoutVersion sube con cada cambio de posición o tamaño: una placa reciclada con otra versión se recoloca.
-local NamePlateThreat = { indicators = {}, elapsed = 0, layoutVersion = 1 }
+-- combatReads: lo mejor que se supo de tu % en cada placa de enemigo del combate en curso o del último,
+-- por número de placa (serial, uno nuevo cada vez que una placa pasa a otra unidad); sobrevive a que se
+-- quite la placa, como al morir el mob. updateFailures: fallos al repasar una placa ya anotados.
+local NamePlateThreat = {
+  indicators = {}, elapsed = 0, layoutVersion = 1, combatReads = {}, serial = 0, updateFailures = {},
+}
 ns.NamePlateThreat = NamePlateThreat
 
 -- Cada cuánto se repasan las placas en combate (además de los eventos de amenaza y de objetivo).
@@ -93,6 +99,9 @@ NamePlateThreat.STATUS_COLORS = {
 }
 -- Si tampoco el estado se puede leer: blanco (no se sabe nada).
 NamePlateThreat.UNKNOWN_COLOR = { 1, 1, 1, 1 }
+-- Cómo llegó tu % en una placa, de menos a más: fuera de su lista, secreto o legible. Para /hs diag
+-- cuenta lo mejor que se vio en cada placa durante el combate.
+NamePlateThreat.READ_RANK = { none = 1, secret = 2, readable = 3 }
 
 -- Color de un % secreto: por el estado si es legible; si no, por "lo tienes tú" (isTanking), que si
 -- también es secreto lo elige el cliente con C_CurveUtil.EvaluateColorFromBoolean. Si eso falla, se
@@ -430,6 +439,19 @@ function NamePlateThreat:OnPlateAdded(unit)
     end
     indicator = result
   end
+  -- Con varios mobs el cliente recicla placas: si esta placa aún figuraba con otra unidad (su REMOVED no
+  -- ha llegado), esa unidad deja de apuntar a ella. Si no, al llegar ese REMOVED se borraba la unidad de
+  -- esta placa y su repaso fallaba.
+  local previous = indicator.unit
+  if previous ~= unit then
+    if previous and self.indicators[previous] == indicator then
+      self.indicators[previous] = nil
+    end
+    -- Otro mob en esta placa: cuenta aparte en /hs diag.
+    self.serial = self.serial + 1
+    indicator.serial = self.serial
+    indicator.lastRead = nil
+  end
   indicator.unit = unit
   -- Recolocar si cambiaron los ajustes o si hay que buscar el recuadro del nivel (en otra placa de la
   -- misma unidad, o con otro nivel, puede encontrarse).
@@ -439,12 +461,17 @@ function NamePlateThreat:OnPlateAdded(unit)
     return
   end
   self.indicators[unit] = indicator
-  self:Update(indicator, self.GroupHasTank())
+  self:SafeUpdate(indicator, self.GroupHasTank())
 end
 
 function NamePlateThreat:OnPlateRemoved(unit)
   local indicator = self.indicators[unit]
   if not indicator then
+    return
+  end
+  self.indicators[unit] = nil
+  -- La placa ya la usa otra unidad (llegó antes su ADDED): sus textos son de esa otra unidad.
+  if indicator.unit ~= unit then
     return
   end
   indicator.percentText:Hide()
@@ -454,7 +481,29 @@ function NamePlateThreat:OnPlateRemoved(unit)
     background:Hide()
   end
   indicator.unit = nil
-  self.indicators[unit] = nil
+end
+
+-- Repasa qué placas hay ahora mismo por si se perdió algún aviso de placa nueva o quitada (tras /reload
+-- con placas a la vista, o una placa reciclada sin aviso): quita las que ya no son de su unidad y añade
+-- las que faltan. Se hace al entrar al mundo y al empezar cada combate.
+function NamePlateThreat:Resync()
+  if not (C_NamePlate and C_NamePlate.GetNamePlates and C_NamePlate.GetNamePlateForUnit) then
+    return
+  end
+  for unit, indicator in pairs(self.indicators) do
+    if C_NamePlate.GetNamePlateForUnit(unit) ~= indicator.plate then
+      self:OnPlateRemoved(unit)
+    end
+  end
+  for _, plate in pairs(C_NamePlate.GetNamePlates() or {}) do
+    local unit = plate.GetUnit and plate:GetUnit()
+    if type(unit) == "string" then
+      local indicator = self.indicators[unit]
+      if not (indicator and indicator.plate == plate) then
+        self:OnPlateAdded(unit)
+      end
+    end
+  end
 end
 
 -- ¿Se le puede atacar? Si llega secreto se trata como enemigo: el % ya sale solo si estás en su lista.
@@ -583,25 +632,50 @@ function NamePlateThreat:ShowSecretPercent(text, percent, isTanking, status)
   text:Show()
 end
 
+-- Apunta cómo llegó tu % en la placa: lo último (lastRead) y, para /hs diag, lo mejor del combate.
+function NamePlateThreat:RecordRead(indicator, kind)
+  indicator.lastRead = kind
+  local best = self.combatReads[indicator.serial]
+  if not best or NamePlateThreat.READ_RANK[kind] > NamePlateThreat.READ_RANK[best] then
+    self.combatReads[indicator.serial] = kind
+  end
+end
+
+-- ¿Pelea el mob con tu grupo sin tenerte aún en su lista? En grupo, un mob en combate que no te tiene en
+-- su lista (el tanque lo lleva y tú aún no le has curado ni pegado) va a por alguien: tu amenaza con él
+-- es 0 y se dice, para que todas las placas de la pelea tengan su %. En solitario no: los mobs que te
+-- atacan ya te tienen en su lista, y los que pelean con otros jugadores no son cosa tuya.
+local function FightsYourGroup(unit)
+  if not (UnitAffectingCombat and IsInGroup and IsInGroup()) then
+    return false
+  end
+  local fighting = UnitAffectingCombat(unit)
+  return not ns.IsSecret(fighting) and fighting == true
+end
+
 function NamePlateThreat:UpdatePercent(indicator)
   local text = indicator.percentText
   if not UnitDetailedThreatSituation then
-    indicator.lastRead = "none"
+    self:RecordRead(indicator, "none")
     text:Hide()
     return
   end
   local isTanking, status, percent = UnitDetailedThreatSituation("player", indicator.unit)
   if ns.IsSecret(percent) then
-    indicator.lastRead = "secret"
+    self:RecordRead(indicator, "secret")
     self:ShowSecretPercent(text, percent, isTanking, status)
     return
   end
   if percent == nil then
-    indicator.lastRead = "none"
-    text:Hide()
-    return
+    self:RecordRead(indicator, "none")
+    if not FightsYourGroup(indicator.unit) then
+      text:Hide()
+      return
+    end
+    percent = 0
+  else
+    self:RecordRead(indicator, "readable")
   end
-  indicator.lastRead = "readable"
   local color = NamePlateThreat.StepColor(percent)
   text:SetText(string.format("%.0f%%", percent))
   text:SetTextColor(color[1], color[2], color[3], color[4])
@@ -668,6 +742,22 @@ function NamePlateThreat:Update(indicator, groupHasTank)
   self:SyncBackgrounds(indicator)
 end
 
+-- Update protegido: un fallo en una placa no deja sin repasar las demás. Antes un error cortaba el bucle
+-- de UpdateAll en la misma placa cada 0,3 s, y las que venían detrás no se repasaban nunca; el cliente no
+-- enseña los errores de Lua de serie y /hs diag no los veía. Cada fallo distinto se anota una vez.
+function NamePlateThreat:SafeUpdate(indicator, groupHasTank)
+  local ok, failure = pcall(self.Update, self, indicator, groupHasTank)
+  if ok then
+    return true
+  end
+  local message = tostring(failure)
+  if not self.updateFailures[message] then
+    self.updateFailures[message] = true
+    ns.RecordError("NamePlateThreat:Update", message)
+  end
+  return false
+end
+
 -- Cada fondo se ve si su texto se ve y tiene el fondo activado.
 function NamePlateThreat:SyncBackgrounds(indicator)
   local settings = Settings()
@@ -694,10 +784,11 @@ end
 function NamePlateThreat:UpdateAll()
   local groupHasTank = self.GroupHasTank()
   for _, indicator in pairs(self.indicators) do
-    self:Update(indicator, groupHasTank)
+    self:SafeUpdate(indicator, groupHasTank)
   end
 end
 
+-- Placas vigiladas ahora (de cualquier unidad).
 function NamePlateThreat:Count()
   local count = 0
   for _ in pairs(self.indicators) do
@@ -706,16 +797,41 @@ function NamePlateThreat:Count()
   return count
 end
 
--- Para /hs diag: en cuántas placas tu % llegó legible, secreto o vacío (no estás en su lista) la última
--- vez que se miró. Fuera de combate no se mira, así que cuenta lo del último combate.
-function NamePlateThreat:ReadSummary()
-  local summary = { readable = 0, secret = 0, none = 0 }
+-- Para /hs diag: placas de enemigo a la vista ahora.
+function NamePlateThreat:EnemyCount()
+  local count = 0
   for _, indicator in pairs(self.indicators) do
-    if indicator.lastRead then
-      summary[indicator.lastRead] = summary[indicator.lastRead] + 1
+    if indicator.unit and IsEnemy(indicator.unit) then
+      count = count + 1
     end
   end
+  return count
+end
+
+-- Para /hs diag: en cuántas placas de enemigo del combate en curso o del último tu % llegó alguna vez
+-- legible, alguna vez secreto (y nunca legible) o siempre vacío (no estabas en su lista). Cuenta también
+-- las placas que ya se quitaron (mobs muertos): antes solo contaba las que seguían a la vista y, al
+-- mirarlo tras matar a todos, salía 0.
+function NamePlateThreat:ReadSummary()
+  local summary = { readable = 0, secret = 0, none = 0 }
+  for _, kind in pairs(self.combatReads) do
+    summary[kind] = summary[kind] + 1
+  end
   return summary
+end
+
+-- Resync que, si falla, lo anota y no corta los demás receptores del mismo evento.
+function NamePlateThreat:ProtectedResync()
+  local ok, failure = pcall(self.Resync, self)
+  if not ok then
+    ns.RecordError("NamePlateThreat:Resync", failure)
+  end
+end
+
+-- Empieza un combate: se olvida lo del anterior y se repasan las placas.
+function NamePlateThreat:OnCombatStarted()
+  self.combatReads = {}
+  self:ProtectedResync()
 end
 
 -- En combate se repasan las placas cada UPDATE_SECONDS: el % cambia con cada golpe y cura.
@@ -741,7 +857,7 @@ end)
 local function UpdateUnit(_, unit)
   local indicator = unit and NamePlateThreat.indicators[unit]
   if indicator then
-    NamePlateThreat:Update(indicator, NamePlateThreat.GroupHasTank())
+    NamePlateThreat:SafeUpdate(indicator, NamePlateThreat.GroupHasTank())
   end
 end
 
@@ -776,7 +892,14 @@ local function LayoutAndUpdateAll()
   NamePlateThreat:UpdateAll()
 end
 
+ns.Events:Register("COMBAT_STARTED", function()
+  NamePlateThreat:OnCombatStarted()
+end)
 ns.Events:Register("COMBAT_ENDED", UpdateAll)
+-- Tras /reload con placas a la vista, por si el cliente no vuelve a avisar de ellas.
+ns.Events:RegisterGameEvent("PLAYER_ENTERING_WORLD", function()
+  NamePlateThreat:ProtectedResync()
+end)
 ns.Events:Register("PROFILE_CHANGED", LayoutAndUpdateAll)
 ns.Events:Register("SETTINGS_CHANGED", function(section)
   if section == "plates" then

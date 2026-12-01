@@ -5,7 +5,7 @@ local describe, it = Harness.describe, Harness.it
 local assertEquals, assertTrue, assertFalse = Harness.assertEquals, Harness.assertTrue, Harness.assertFalse
 
 local FILES = {
-  "Core/Init.lua", "Locales/enUS.lua", "Core/Events.lua", "Core/CombatQueue.lua", "Core/Database.lua",
+  "Core/Init.lua", "Locales/enUS.lua", "Core/Events.lua", "Core/CombatQueue.lua", "Core/Diagnostics.lua", "Core/Database.lua",
   "Core/StyleData.lua", "Frames/Media.lua", "Frames/Curves.lua", "Frames/NamePlateThreat.lua",
 }
 
@@ -807,6 +807,129 @@ describe("NamePlateThreat plates", function()
     AddPlate(environment, world, "nameplate1")
     assertEquals(ns.NamePlateThreat:Count(), 0)
     assertEquals(ns.Diagnostics.errors[1].context, "NamePlateThreat:Build")
+  end)
+
+  it("shows your % on every enemy plate of a pull and still counts them in /hs diag after they die", function()
+    local ns, environment, world = LoadThreat()
+    world.threat.nameplate1, world.threat.nameplate2, world.threat.nameplate3 = 100, 35, 60
+    local first = AddPlate(environment, world, "nameplate1")
+    local second = AddPlate(environment, world, "nameplate2")
+    local third = AddPlate(environment, world, "nameplate3")
+    assertEquals(first.percentText.text, "100%")
+    assertEquals(second.percentText.text, "35%")
+    assertEquals(third.percentText.text, "60%")
+    assertTrue(first.percentText.shown and second.percentText.shown and third.percentText.shown)
+    assertEquals(ns.NamePlateThreat:EnemyCount(), 3)
+    -- Al morir, el cliente quita las placas: lo que se vio en el combate no se pierde.
+    for _, unit in ipairs({ "nameplate1", "nameplate2", "nameplate3" }) do
+      world.threat[unit] = nil
+      ns.NamePlateThreat:UpdateAll()
+      environment.__fireEvent("NAME_PLATE_UNIT_REMOVED", unit)
+    end
+    environment.__state.inCombat = false
+    environment.__fireEvent("PLAYER_REGEN_ENABLED")
+    assertEquals(ns.NamePlateThreat:EnemyCount(), 0)
+    assertEquals(ns.NamePlateThreat:ReadSummary(), { readable = 3, secret = 0, none = 0 })
+    assertEquals(ns.Diagnostics.PlatesLine(), "Nameplates: yes · enemy plates in sight: 0"
+      .. " · last combat: 3 enemy plates, your % readable on 3, secret on 0, not on its list on 0")
+    -- El siguiente combate empieza de cero.
+    environment.__fireEvent("PLAYER_REGEN_DISABLED")
+    assertEquals(ns.NamePlateThreat:ReadSummary(), { readable = 0, secret = 0, none = 0 })
+  end)
+
+  it("says 0% in a group on mobs that fight without having you on their list yet", function()
+    local ns, environment, world = LoadThreat()
+    local fighting = { nameplate1 = true, nameplate2 = false }
+    environment.UnitAffectingCombat = function(unit)
+      return fighting[unit]
+    end
+    local text = AddPlate(environment, world, "nameplate1").percentText
+    local idle = AddPlate(environment, world, "nameplate2").percentText
+    assertTrue(text.shown)
+    assertEquals(text.text, "0%")
+    assertEquals(text.color, { 0.85, 0.85, 0.85, 0.85 })
+    -- Un mob que no pelea no lleva %.
+    assertFalse(idle.shown)
+    -- Sin saber si pelea (secreto), tampoco.
+    fighting.nameplate1 = Stubs.MakeSecret()
+    ns.NamePlateThreat:UpdateAll()
+    assertFalse(text.shown)
+    -- En solitario, nada: los mobs que te atacan ya te tienen en su lista.
+    fighting.nameplate1 = true
+    world.inGroup = false
+    ns.NamePlateThreat:UpdateAll()
+    assertFalse(text.shown)
+    -- En /hs diag cuentan como fuera de su lista.
+    assertEquals(ns.NamePlateThreat:ReadSummary(), { readable = 0, secret = 0, none = 2 })
+    assertEquals(#ns.Diagnostics.errors, 0)
+  end)
+
+  it("keeps refreshing the other plates when one of them fails, and notes the failure once", function()
+    local ns, environment, world = LoadThreat()
+    environment.UnitCanAttack = function(_, unit)
+      if unit == "nameplate2" then
+        error("plate refused")
+      end
+      return true
+    end
+    world.threat.nameplate1, world.threat.nameplate3 = 20, 30
+    local first = AddPlate(environment, world, "nameplate1").percentText
+    AddPlate(environment, world, "nameplate2")
+    local third = AddPlate(environment, world, "nameplate3").percentText
+    world.threat.nameplate1, world.threat.nameplate3 = 45, 70
+    ns.NamePlateThreat:UpdateAll()
+    ns.NamePlateThreat:UpdateAll()
+    assertEquals(first.text, "45%")
+    assertEquals(third.text, "70%")
+    assertEquals(#ns.Diagnostics.errors, 1)
+    assertEquals(ns.Diagnostics.errors[1].context, "NamePlateThreat:Update")
+  end)
+
+  it("keeps a plate recycled for another mob when the old mob's removal arrives late", function()
+    local ns, environment, world = LoadThreat()
+    local plate = Plate()
+    world.threat.nameplate1, world.threat.nameplate2 = 40, 75
+    local indicator = AddPlate(environment, world, "nameplate1", plate)
+    -- El cliente da la placa a otro mob antes de avisar de que la quita del primero.
+    AddPlate(environment, world, "nameplate2", plate)
+    environment.__fireEvent("NAME_PLATE_UNIT_REMOVED", "nameplate1")
+    assertEquals(indicator.unit, "nameplate2")
+    assertEquals(ns.NamePlateThreat:Count(), 1)
+    world.threat.nameplate2 = 90
+    ns.NamePlateThreat:UpdateAll()
+    assertTrue(indicator.percentText.shown)
+    assertEquals(indicator.percentText.text, "90%")
+    -- Dos mobs distintos en la misma placa cuentan como dos en /hs diag.
+    assertEquals(ns.NamePlateThreat:ReadSummary(), { readable = 2, secret = 0, none = 0 })
+    assertEquals(#ns.Diagnostics.errors, 0)
+  end)
+
+  it("picks up plates it was never told about and drops stale ones when combat starts", function()
+    local ns, environment, world = LoadThreat()
+    local seen, stale = Plate(), Plate()
+    function seen:GetUnit()
+      return "nameplate4"
+    end
+    world.threat.nameplate4 = 55
+    AddPlate(environment, world, "nameplate5", stale)
+    -- nameplate4 ya estaba a la vista (por ejemplo tras /reload) y no llegó su ADDED; nameplate5 se fue
+    -- sin REMOVED.
+    world.plates.nameplate4 = seen
+    world.plates.nameplate5 = nil
+    environment.C_NamePlate.GetNamePlates = function()
+      return { seen }
+    end
+    environment.__fireEvent("PLAYER_REGEN_DISABLED")
+    assertEquals(ns.NamePlateThreat:Count(), 1)
+    assertTrue(ns.NamePlateThreat.indicators.nameplate4 == seen.healsilusThreat)
+    ns.NamePlateThreat:UpdateAll()
+    assertEquals(seen.healsilusThreat.percentText.text, "55%")
+    assertFalse(stale.healsilusThreat.healthText.shown)
+    -- Y al entrar al mundo, igual.
+    ns.NamePlateThreat.indicators = {}
+    environment.__fireEvent("PLAYER_ENTERING_WORLD")
+    assertEquals(ns.NamePlateThreat:Count(), 1)
+    assertEquals(#ns.Diagnostics.errors, 0)
   end)
 
   it("refreshes every 0.3 s in combat", function()
