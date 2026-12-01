@@ -984,6 +984,76 @@ describe("NamePlateThreat plates", function()
     assertEquals(#ns.Diagnostics.errors, 0)
   end)
 
+  -- Marco interior de una placa, como los que Blizzard reparte: su barra de vida y un recuadro del nivel
+  -- que dice "50".
+  local function UnitFrameWithLevel()
+    local bar = { GetWidth = function()
+      return 130
+    end }
+    local levelBox = { GetWidth = function()
+      return 20
+    end }
+    local levelText = {
+      GetObjectType = function()
+        return "FontString"
+      end,
+      GetText = function()
+        return "50"
+      end,
+      GetParent = function()
+        return levelBox
+      end,
+    }
+    local unitFrame = { healthBar = bar }
+    unitFrame.GetRegions = function()
+      return levelText
+    end
+    return unitFrame, bar, levelBox
+  end
+
+  it("follows the inner frame Blizzard hands a plate each time a mob joins the fight", function()
+    local ns, environment, world = LoadThreat()
+    environment.UnitLevel = function()
+      return 50
+    end
+    ns.Profiles.active.plates.threat.position = "ABOVE_LEVEL"
+    ns.Events:Fire("SETTINGS_CHANGED", "plates")
+    world.threat.nameplate1, world.threat.nameplate2, world.threat.nameplate3 = 100, 100, 100
+    local plate = {}
+    local firstFrame, firstBar, firstBox = UnitFrameWithLevel()
+    plate.UnitFrame = firstFrame
+    local indicator = AddPlate(environment, world, "nameplate1", plate)
+    assertEquals(indicator.percentText.points.BOTTOM, { firstBox, "TOP", 0, 2 })
+    assertEquals(indicator.healthText.points.CENTER, { firstBar, "CENTER", 0, 0 })
+    -- Muere el mob y Blizzard devuelve el marco interior. Se suma otro mob a la pelea y la misma placa
+    -- recibe otro marco: los textos se anclan al nuevo (antes seguían en el viejo, escondido o en otra placa).
+    environment.__fireEvent("NAME_PLATE_UNIT_REMOVED", "nameplate1")
+    world.plates.nameplate1 = nil
+    local secondFrame, secondBar, secondBox = UnitFrameWithLevel()
+    plate.UnitFrame = secondFrame
+    AddPlate(environment, world, "nameplate2", plate)
+    assertEquals(indicator.percentText.points.BOTTOM, { secondBox, "TOP", 0, 2 })
+    assertEquals(indicator.healthText.points.CENTER, { secondBar, "CENTER", 0, 0 })
+    assertTrue(indicator.percentText.shown)
+    -- Si el aviso de placa nueva llega antes de que Blizzard le dé su marco, se coloca en el siguiente repaso.
+    environment.__fireEvent("NAME_PLATE_UNIT_REMOVED", "nameplate2")
+    world.plates.nameplate2 = nil
+    plate.UnitFrame = nil
+    AddPlate(environment, world, "nameplate3", plate)
+    local thirdFrame, thirdBar, thirdBox = UnitFrameWithLevel()
+    plate.UnitFrame = thirdFrame
+    ns.NamePlateThreat:UpdateAll()
+    assertEquals(indicator.percentText.points.BOTTOM, { thirdBox, "TOP", 0, 2 })
+    assertEquals(indicator.healthText.points.CENTER, { thirdBar, "CENTER", 0, 0 })
+    assertTrue(indicator.percentText.shown)
+    -- Fuera de combate, el cambio de vida también lo recoloca.
+    local fourthFrame, fourthBar = UnitFrameWithLevel()
+    plate.UnitFrame = fourthFrame
+    environment.__fireEvent("UNIT_HEALTH", "nameplate3")
+    assertEquals(indicator.healthText.points.CENTER, { fourthBar, "CENTER", 0, 0 })
+    assertEquals(#ns.Diagnostics.errors, 0)
+  end)
+
   it("refreshes every 0.3 s in combat", function()
     local ns, environment, world = LoadThreat()
     world.threat.nameplate1 = 20

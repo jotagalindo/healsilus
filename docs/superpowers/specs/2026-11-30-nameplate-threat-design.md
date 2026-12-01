@@ -110,6 +110,14 @@ desplazamiento a 0.
   llegar antes y ocultaba el %.
 - Si el cliente recicla una placa para otro mob antes de avisar de que la quita del anterior, la
   unidad anterior deja de apuntar a ella y su REMOVED tardío no borra los textos del mob nuevo.
+- El marco interior de la placa (`plate.UnitFrame`, con la barra de vida y el recuadro del nivel) no es
+  fijo: Blizzard lo saca de un conjunto compartido con cada `NAME_PLATE_UNIT_ADDED` y lo devuelve con el
+  REMOVED (`NamePlateBaseMixin:AcquireUnitFrame` en Blizzard_NamePlates). La barra y el recuadro del
+  nivel se guardaban una sola vez por placa; con mobs que se suman a una pelea ya empezada (placas
+  recicladas) tu % quedaba anclado al recuadro del nivel de otro marco, escondido o en otra placa, y no
+  se veía (en el juego, 2026-12-01, con el % "encima del nivel"). Ahora, al añadir la placa y en cada
+  repaso o cambio de vida, si la placa tiene otro marco se cogen su barra y su recuadro y se recolocan
+  los textos (también si el aviso de placa nueva llega antes de que Blizzard le dé el marco).
 - Al entrar al mundo y al empezar cada combate se repasan las placas que hay
   (`C_NamePlate.GetNamePlates` y `GetUnit` de cada una): se añaden las que no llegaron con
   `NAME_PLATE_UNIT_ADDED` (por ejemplo tras `/reload`) y se quitan las que ya no son de su unidad.

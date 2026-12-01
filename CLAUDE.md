@@ -72,10 +72,12 @@ Repo: GitHub `jotagalindo/healsilus`. Versiones publicadas como beta (0.0.x, pre
   `Frames/NamePlateThreat.lua`. Al juntarlos, el reloj de la pasada de rendimiento (`SetTicking`) debe
   encenderse desde `OnCombatStarted` del módulo (marco propio), no desde el bus.
 - **En el juego está instalada una copia combinada**: el checkout principal con sus cambios sin commit
-  + el arreglo del PR #5 (conflictos resueltos, 396 pruebas OK). Copia de seguridad de lo que había
-  antes: `C:\Program Files (x86)\World of Warcraft\_forever_\Interface\Healsilus-backup-2026-12-01`.
-- Pendiente: que el usuario pruebe el apartado 33 de la checklist (3+ mobs pegándole: el % en todas las
-  placas) y pase la línea de placas de `/hs diag`.
+  + todo el PR #5, incluido el arreglo del marco interior de las placas (conflictos resueltos, 397
+  pruebas OK). Copia de seguridad de lo que había antes:
+  `C:\Program Files (x86)\World of Warcraft\_forever_\Interface\Healsilus-backup-2026-12-01`.
+- El usuario tiene tu % de amenaza en "encima del nivel" con fondo (perfil activo, `plates.threat`).
+- Pendiente: que el usuario pruebe el apartado 33 de la checklist (3+ mobs pegándole y mobs que se suman
+  a una pelea ya empezada: el % en todas las placas) y pase la línea de placas de `/hs diag`.
 
 ## Registro
 
@@ -95,3 +97,17 @@ Repo: GitHub `jotagalindo/healsilus`. Versiones publicadas como beta (0.0.x, pre
   `InCombatLockdown()` o `UnitAffectingCombat("player")`; `SafeUpdate` por placa; protección contra el
   REMOVED tardío de una placa reciclada; `Resync` al entrar al mundo y en combate; `/hs diag` cuenta por
   combate (también mobs muertos): legible, secreto, fuera de su lista y **sin repasar**.
+
+### 2026-12-01 — Sin % en los mobs que se suman a una pelea ya empezada (PR #5)
+
+- Síntoma, tras instalar lo anterior: los mobs de antes del combate ya sacan el %, pero los que se suman
+  a mitad de pelea no (captura: placa con el 30 % de vida en el centro y nada encima del nivel).
+- Causa (vista en el código de Blizzard, rama `forever`, `Blizzard_NamePlates`): el marco interior de
+  cada placa (`plate.UnitFrame`, con la barra y el recuadro del nivel) sale de un conjunto compartido con
+  cada `NAME_PLATE_UNIT_ADDED` y vuelve con el REMOVED (`NamePlateBaseMixin:AcquireUnitFrame`).
+  Healsilus guardaba la barra al crear el indicador y el recuadro del nivel la primera vez; con placas
+  recicladas, el % quedaba anclado al recuadro del nivel de otro marco (escondido o en otra placa).
+- Arreglo: `NamePlateThreat.FollowUnitFrame` / `Reanchor`: al añadir la placa y en cada repaso o cambio
+  de vida, si `plate.UnitFrame` cambió, se cogen su barra y su recuadro y se recoloca. Prueba nueva
+  "follows the inner frame Blizzard hands a plate…". Lección: nada de lo que hay dentro de
+  `plate.UnitFrame` se puede guardar por placa.

@@ -372,7 +372,9 @@ function NamePlateThreat:Build(plate)
   if base.GetFrameLevel and base:GetFrameLevel() then
     frame:SetFrameLevel(base:GetFrameLevel() + 10)
   end
-  local indicator = { frame = frame, plate = plate, bar = HealthBarOf(plate), backgrounds = {} }
+  local indicator = {
+    frame = frame, plate = plate, unitFrame = plate.UnitFrame, bar = HealthBarOf(plate), backgrounds = {},
+  }
   local defaults = ns.Database.DefaultPlates()
   local color = NamePlateThreat.BACKGROUND_COLOR
   for _, key in ipairs(ns.Database.PLATE_TEXTS) do
@@ -417,6 +419,32 @@ function NamePlateThreat:Layout(indicator)
   return true
 end
 
+-- Blizzard no deja fijo el marco interior de cada placa (plate.UnitFrame, con la barra de vida y el
+-- recuadro del nivel): con cada mob que aparece se lo da sacándolo de un conjunto compartido y al quitarse
+-- lo devuelve (Blizzard_NamePlates, NamePlateBaseMixin:AcquireUnitFrame). Si la placa tiene otro marco,
+-- la barra y el recuadro del nivel guardados son de ese otro, escondido o en otra placa: se cogen los del
+-- nuevo. Antes se guardaban una sola vez, y con mobs que se suman a una pelea (placas recicladas) tu %
+-- quedaba anclado a otro marco y no se veía (en el juego, 2026-12-01). Devuelve true si cambió.
+function NamePlateThreat.FollowUnitFrame(indicator)
+  local unitFrame = indicator.plate.UnitFrame
+  if indicator.unitFrame == unitFrame then
+    return false
+  end
+  indicator.unitFrame = unitFrame
+  indicator.bar = HealthBarOf(indicator.plate)
+  indicator.levelRegion = nil
+  indicator.levelSearched = nil
+  return true
+end
+
+-- Recoloca los textos si Blizzard le dio a la placa otro marco interior desde la última vez. Se mira en
+-- cada repaso: el aviso de placa nueva puede llegar antes de que Blizzard le dé su marco.
+function NamePlateThreat:Reanchor(indicator)
+  if NamePlateThreat.FollowUnitFrame(indicator) then
+    self:Layout(indicator)
+  end
+end
+
 -- Tras cambiar posiciones o tamaños: se recolocan las placas visibles y las recicladas lo harán al volver.
 function NamePlateThreat:LayoutAll()
   self.layoutVersion = self.layoutVersion + 1
@@ -453,9 +481,10 @@ function NamePlateThreat:OnPlateAdded(unit)
     indicator.lastRead = nil
   end
   indicator.unit = unit
-  -- Recolocar si cambiaron los ajustes o si hay que buscar el recuadro del nivel (en otra placa de la
-  -- misma unidad, o con otro nivel, puede encontrarse).
-  local relayout = indicator.layoutVersion ~= self.layoutVersion
+  -- Recolocar si Blizzard le dio otro marco interior, si cambiaron los ajustes o si hay que buscar el
+  -- recuadro del nivel (en otra placa de la misma unidad, o con otro nivel, puede encontrarse).
+  local relayout = NamePlateThreat.FollowUnitFrame(indicator)
+    or indicator.layoutVersion ~= self.layoutVersion
     or (not indicator.levelRegion and UsesLevel(Settings()))
   if relayout and not self:Layout(indicator) then
     return
@@ -735,6 +764,7 @@ function NamePlateThreat:UpdateHealth(indicator)
 end
 
 function NamePlateThreat:Update(indicator, groupHasTank)
+  self:Reanchor(indicator)
   self:UpdateHealth(indicator)
   local settings = Settings()
   local active = settings ~= nil and InCombat() and IsEnemy(indicator.unit)
@@ -899,6 +929,7 @@ ns.Events:RegisterGameEvent("UNIT_TARGET", UpdateUnit)
 local function UpdateUnitHealth(_, unit)
   local indicator = unit and NamePlateThreat.indicators[unit]
   if indicator then
+    NamePlateThreat:Reanchor(indicator)
     NamePlateThreat:UpdateHealth(indicator)
     NamePlateThreat:SyncBackgrounds(indicator)
   end
