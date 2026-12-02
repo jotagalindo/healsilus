@@ -53,8 +53,11 @@ Repo: GitHub `jotagalindo/healsilus`. Versiones publicadas como beta (0.0.x, pre
 
 ## Instalar en el juego
 
+- **Cada arreglo se instala en el juego en cuanto está hecho**, sin esperar a que el usuario lo pida
+  (lo pidió el 2026-12-02), y se le dice si basta `/reload` o hay que reiniciar el juego.
 - `AddOns\Healsilus` es una **copia**, no el enlace (junction) al repo: los cambios del repo no llegan
-  solos al juego.
+  solos al juego. Suele ser una copia combinada (checkout principal + varios PR): se parchean solo los
+  ficheros del arreglo, sin `/MIR` de una sola rama encima.
 - Para instalar: copiar `Healsilus.toc` y las carpetas `Core Data Frames Auras UI Locales Media` con
   `robocopy <origen> "<AddOns>\Healsilus" /MIR`. Antes, copia de seguridad de la carpeta instalada.
 - Con el juego abierto basta `/reload` si no hay ficheros nuevos en el TOC; si los hay, cerrar y abrir el juego.
