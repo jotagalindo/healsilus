@@ -85,6 +85,35 @@ function Diagnostics.AurasLine()
   return string.format(L.DIAG_AURAS, readable, #ns.MissingBuffs.resolved, bars)
 end
 
+-- Cómo acabó la última lectura de buffs de cada barra con unidad (MissingBuffs:Evaluate): leída, unidad
+-- fuera de la vista, aura secreta o sin poder leer. Distingue en un campo de batalla "lejos" de "secreto".
+function Diagnostics.AuraReadsLine()
+  local counts = {}
+  for _, outcome in ipairs(ns.MissingBuffs.READ_OUTCOMES) do
+    counts[outcome] = 0
+  end
+  for button in pairs(ns.UnitButton.buttons) do
+    local outcome = button.unit and button.healsilusBuffRead
+    if outcome and counts[outcome] then
+      counts[outcome] = counts[outcome] + 1
+    end
+  end
+  return string.format(L.DIAG_AURA_READS, counts.READ, counts.FAR, counts.SECRET, counts.BLOCKED, counts.NATIVE or 0)
+end
+
+-- En una partida PvP las auras son secretas toda la partida: solo los buffs que el juego marca como
+-- nunca secretos se pueden vigilar ahí. Esta línea dice cuáles.
+function Diagnostics.NeverSecretBuffsLine()
+  local parts = {}
+  for _, entry in ipairs(ns.MissingBuffs:AlwaysReadable()) do
+    parts[#parts + 1] = entry.label .. ": " .. (entry.readable and L.DIAG_YES or L.DIAG_NO)
+  end
+  if #parts == 0 then
+    return nil
+  end
+  return string.format(L.DIAG_NEVER_SECRET_BUFFS, table.concat(parts, " · "))
+end
+
 -- Si la amenaza llega como secreto no se puede pintar el aggro (borde y puntos rojos).
 function Diagnostics.ThreatLine()
   local readable = not (C_Secrets and C_Secrets.ShouldUnitThreatStateBeSecret
@@ -125,6 +154,11 @@ function Diagnostics:Run()
   ns.Print(string.format(L.DIAG_ALPHA_BOOLEAN, Status(ns.UnitButton.alphaFromBooleanWorks)))
   if ns.MissingBuffs then
     ns.Print(Diagnostics.AurasLine())
+    ns.Print(Diagnostics.AuraReadsLine())
+    local neverSecretLine = Diagnostics.NeverSecretBuffsLine()
+    if neverSecretLine then
+      ns.Print(neverSecretLine)
+    end
   end
   ns.Print(Diagnostics.ThreatLine())
   if ns.NamePlateThreat then

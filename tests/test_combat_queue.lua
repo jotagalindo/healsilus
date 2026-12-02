@@ -79,4 +79,30 @@ describe("CombatQueue", function()
     assertEquals(#ns.Diagnostics.errors, 1)
     assertEquals(ns.Diagnostics.errors[1].context, "CombatQueue:broken")
   end)
+
+  -- Los receptores del bus van en el orden del TOC: todos tienen que ver ya el estado nuevo.
+  it("changes its combat state before telling the listeners", function()
+    local ns, environment = LoadQueue()
+    local seen = {}
+    ns.Events:Register("COMBAT_STARTED", function()
+      seen[#seen + 1] = ns.CombatQueue:InCombat()
+    end)
+    ns.Events:Register("COMBAT_ENDED", function()
+      seen[#seen + 1] = ns.CombatQueue:InCombat()
+    end)
+    assertFalse(ns.CombatQueue:InCombat())
+    environment.__fireEvent("PLAYER_REGEN_DISABLED")
+    environment.__state.inCombat = true
+    assertTrue(ns.CombatQueue:InCombat())
+    environment.__state.inCombat = false
+    environment.__fireEvent("PLAYER_REGEN_ENABLED")
+    assertEquals(seen, { true, false })
+    assertFalse(ns.CombatQueue:InCombat())
+  end)
+
+  it("counts the lockdown as combat even without the warning", function()
+    local ns, environment = LoadQueue()
+    environment.__state.inCombat = true
+    assertTrue(ns.CombatQueue:InCombat())
+  end)
 end)

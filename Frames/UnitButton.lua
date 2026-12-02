@@ -3,7 +3,7 @@
 local _, ns = ...
 local L = ns.L
 
-local UnitButton = { buttons = {}, alphaFromBooleanWorks = false, inCombat = false }
+local UnitButton = { buttons = {}, alphaFromBooleanWorks = false }
 ns.UnitButton = UnitButton
 
 local UNIT_EVENTS = {
@@ -697,7 +697,7 @@ function UnitButton:UpdateColor(button)
   -- Le falta un buff tuyo: solo fuera de combate, como HealBot (en combate manda la vida).
   local buffs = ns.Profiles.active.buffs
   local missing = button.healsilusMissing
-  if buffs.colorBar and missing and #missing > 0 and not UnitButton.inCombat and not InCombatLockdown() then
+  if buffs.colorBar and missing and #missing > 0 and not ns.CombatQueue:InCombat() then
     local color = buffs.barColor
     UnitButton.PaintFill(visual, color.r, color.g, color.b)
     return
@@ -926,7 +926,7 @@ function UnitButton:ShowTooltip(button)
   GameTooltip_SetDefaultAnchor(GameTooltip, button)
   GameTooltip:SetUnit(button.unit)
   local missing = button.healsilusMissing
-  if missing and #missing > 0 and not UnitButton.inCombat and not InCombatLockdown() then
+  if missing and #missing > 0 and not ns.CombatQueue:InCombat() then
     GameTooltip:AddLine(string.format(L.TOOLTIP_MISSING_BUFFS, table.concat(missing, ", ")),
       MISSING_COLOR[1], MISSING_COLOR[2], MISSING_COLOR[3])
   end
@@ -962,8 +962,11 @@ local HANDLERS = {
   UNIT_THREAT_LIST_UPDATE = function(button)
     UnitButton:UpdateThreat(button)
   end,
+  -- Al acercarse, la unidad vuelve a estar a la vista: lejos el cliente no tiene sus auras y no se
+  -- sabía si le faltaba algún buff (ver MissingBuffs.IsVisible).
   UNIT_IN_RANGE_UPDATE = function(button)
     UnitButton:UpdateRange(button)
+    ns.MissingBuffs:MarkDirty(button)
   end,
   UNIT_HEAL_PREDICTION = function(button)
     ns.Prediction:Update(button)
@@ -1103,15 +1106,9 @@ local function RecolorAll()
   end
 end
 
-ns.Events:Register("COMBAT_STARTED", function()
-  UnitButton.inCombat = true
-  RecolorAll()
-end)
-
-ns.Events:Register("COMBAT_ENDED", function()
-  UnitButton.inCombat = false
-  RecolorAll()
-end)
+-- El estado de combate lo lleva CombatQueue (cambia antes de estos avisos).
+ns.Events:Register("COMBAT_STARTED", RecolorAll)
+ns.Events:Register("COMBAT_ENDED", RecolorAll)
 
 ns.Events:Register("SETTINGS_CHANGED", function(section)
   if section == "frames" then
