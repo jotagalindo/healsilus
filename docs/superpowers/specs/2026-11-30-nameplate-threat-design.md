@@ -11,7 +11,10 @@ del nivel y a la izquierda la calavera o el icono de élite (primera prueba en e
 - **Pegado a la derecha: tu % de amenaza** con ese mob (`scaledPercentage` de
   `UnitDetailedThreatSituation("player", placa)`; 100 % = lo tienes tú). Color por tramos:
   gris claro por debajo de 50 %, amarillo de 50 a 79 %, naranja de 80 a 99 % y rojo claro al
-  100 % (el rojo puro no se ve sobre la barra). Si no estás en su lista de amenaza, no sale nada.
+  100 % (el rojo puro no se ve sobre la barra). Si no estás en su lista de amenaza (el cliente no da
+  nada): "100%" si el mob va a por ti, "0%" si pelea (con tu grupo o con otro) y nada si no pelea o
+  no se puede saber (secreto). Antes no salía nada y, de nueve mobs iguales peleando con el grupo,
+  solo llevaban % los que te tenían en su lista (2026-12-02).
 - **Debajo de la barra: a quién pega el mob.** Si es otro jugador de tu grupo, "» Nombre" con el
   color de su clase. Tanque = rol de tanque o tanque principal de la banda (la misma regla que los
   buffs). Si alguien del grupo es tanque, no se avisa cuando el mob va a por un tanque; si nadie
