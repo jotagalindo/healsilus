@@ -188,7 +188,7 @@ Haz cada paso en un druida con Healsilus enlazado (`tools/link-addon.ps1`) y Hea
 - [ ] **Cierra y abre el juego** (la pestaña es un archivo nuevo: con `/reload` no aparece). En la barra lateral sale "Aggro" entre Buffs y Estilos. Pestaña "Aggro": los tres textos ("% de vida", "Mi % de amenaza" y "A quién pega el mob") vienen marcados, con la vida en el centro de la barra, tu % dentro a la derecha y el nombre debajo de la barra. El selector de cada texto tiene los nueve puntos de dentro, cuatro casillas por fuera (encima, debajo, izquierda y derecha) y una pequeña encima de la de la derecha ("Justo encima del nivel"). Cada texto tiene además la casilla "Fondo oscuro detrás", desmarcada de serie. En Marcos ya no hay casillas de placas.
 - [ ] En todas las placas (enemigos y amigos que tengan barra) sale el % de vida en el centro de la barra, también fuera de combate, y baja al momento con cada golpe. En Opciones de Blizzard → Placas de nombre deja desmarcado su "% de salud actual" para no verlo dos veces.
 - [ ] Solo contra un mob (sin grupo), tu % sale entero dentro de la barra, a la derecha: "100%" en rojo claro mientras te pega a ti. No una marquita en el borde.
-- [ ] En combate, dentro de la barra de cada enemigo, pegado a la derecha, sale tu % de amenaza: gris por debajo de 50 %, amarillo de 50 a 79 %, naranja de 80 a 99 % y rojo claro al 100 % (lo tienes tú). No lo tapa el recuadro del nivel. Con mobs con los que no estás en su lista no sale nada.
+- [ ] En combate, dentro de la barra de cada enemigo, pegado a la derecha, sale tu % de amenaza: gris por debajo de 50 %, amarillo de 50 a 79 %, naranja de 80 a 99 % y rojo claro al 100 % (lo tienes tú). No lo tapa el recuadro del nivel. Con mobs que pelean sin tenerte en su lista sale "0%" (ver apartado 35).
 - [ ] Al curar mucho, el % sube en menos de medio segundo. Al salir de combate desaparece.
 - [ ] En grupo sin roles: debajo de la barra, centrado, sale "» Nombre" (color de su clase) de a quién pega cada mob. Dentro de la barra ya no hay nada a la izquierda. Mira que no choque con la barra de lanzamiento del mob; si choca, prueba "Encima" o un lado.
 - [ ] En grupo con alguien con rol de tanque: si el mob va a por el tanque no sale nada; si va a por otro, "» Nombre".
@@ -226,6 +226,12 @@ Haz cada paso en un druida con Healsilus enlazado (`tools/link-addon.ps1`) y Hea
 - [ ] Cuando entra o sale gente de la banda (también en mitad de una pelea), ninguna barra enseña lo que le faltaba a otra persona: tras salir de combate, cada barra dice lo de quien está en ella.
 - [ ] En el campo de batalla, fuera de combate, `/hs diag`: pásame las líneas "Auras legibles ahora" y "Última lectura de buffs por barra". Lo normal es casi todo en "leídas" y algunas en "lejos". Si "Auras legibles ahora" dice "no" fuera de combate, o hay muchas en "auras secretas", el juego no deja leer las auras de los demás ahí y Healsilus no puede saber quién tiene el buff.
 - [ ] Espinas solo se avisa en tanques (rol de tanque o tanque principal). En un campo de batalla nadie tiene rol, así que ahí no sale: es lo esperado.
+
+## 35. % en todos los mobs que pelean, aunque no estés en su lista
+- [ ] En grupo, contra muchos mobs iguales que pegan a otros (como las Cresas de baba): **todas** sus placas llevan tu %, en su sitio. Los que no has tocado dicen "0%" en gris; los que has golpeado (o cuyo objetivo has curado), tu % real.
+- [ ] Un mob que va a por ti dice "100%" en rojo claro aunque aún no le hayas pegado.
+- [ ] Un mob que no está peleando (de otro grupo que aún no se ha unido) no lleva nada, ni dentro ni fuera de combate.
+- [ ] Si aun así a algún mob que pelea le falta el %, `/hs diag` tras la pelea y pasa las líneas "Placas de nombre" y "Placas que aparecieron a mitad del último combate". "fuera de su lista" sigue contando estos mobs aunque enseñen 0 % o 100 %.
 
 ## 36. Buffs que faltan durante una partida PvP
 (El 35 ya lo usa el PR de amenaza en mobs sin %.) Con la partida empezada (puertas abiertas), el juego vuelve secretas todas las auras hasta que acaba, también fuera de combate. Healsilus solo puede vigilar ahí los buffs que el juego marca como nunca secretos.

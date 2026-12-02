@@ -709,6 +709,22 @@ function NamePlateThreat:RecordRead(indicator, kind)
   end
 end
 
+-- Tu % con un mob que no te tiene en su lista de amenaza (el cliente no da nada). Si va a por ti, te tiene
+-- a ti: 100 % (el cliente puede tardar en listarte). Si pelea sin tenerte en su lista, tu amenaza con él
+-- es 0. Antes no salía nada, y en el juego (2026-12-02) de nueve mobs iguales peleando con el grupo solo
+-- llevaban % los que te tenían en su lista. nil si el mob no pelea o no se puede saber (secreto).
+function NamePlateThreat.OffListPercent(unit)
+  local targetsYou = UnitIsUnit(unit .. "target", "player")
+  if not ns.IsSecret(targetsYou) and targetsYou == true then
+    return 100
+  end
+  local fighting = UnitAffectingCombat and UnitAffectingCombat(unit)
+  if not ns.IsSecret(fighting) and fighting == true then
+    return 0
+  end
+  return nil
+end
+
 function NamePlateThreat:UpdatePercent(indicator)
   local text = indicator.percentText
   if not UnitDetailedThreatSituation then
@@ -723,11 +739,16 @@ function NamePlateThreat:UpdatePercent(indicator)
     return
   end
   if percent == nil then
+    -- /hs diag la sigue contando como fuera de su lista, aunque se enseñe 0 % o 100 %.
     self:RecordRead(indicator, "none")
-    text:Hide()
-    return
+    percent = NamePlateThreat.OffListPercent(indicator.unit)
+    if percent == nil then
+      text:Hide()
+      return
+    end
+  else
+    self:RecordRead(indicator, "readable")
   end
-  self:RecordRead(indicator, "readable")
   local color = NamePlateThreat.StepColor(percent)
   text:SetText(string.format("%.0f%%", percent))
   text:SetTextColor(color[1], color[2], color[3], color[4])
