@@ -253,6 +253,46 @@ describe("NamePlateThreat percent", function()
     assertFalse(text.shown)
   end)
 
+  -- En el juego (2026-12-02, captura con nueve mobs iguales peleando con el grupo): solo salía el % en los
+  -- mobs que te tenían en su lista; en los demás, nada. Un mob que pelea sin tenerte en su lista: 0 %.
+  -- Uno que va a por ti: es tuyo (100 %), aunque el cliente aún no te liste.
+  it("shows 0% on a fighting mob that has you off its list and 100% on one that goes for you", function()
+    local ns, environment, world = LoadThreat()
+    local fighting = { nameplate1 = true, nameplate2 = true }
+    environment.UnitAffectingCombat = function(unit)
+      return unit == "player" or fighting[unit] == true
+    end
+    world.targets.nameplate1 = "party1"
+    world.targets.nameplate2 = "player"
+    local first = AddPlate(environment, world, "nameplate1").percentText
+    local second = AddPlate(environment, world, "nameplate2").percentText
+    local idle = AddPlate(environment, world, "nameplate3").percentText
+    assertTrue(first.shown)
+    assertEquals(first.text, "0%")
+    assertEquals(first.color, { 0.85, 0.85, 0.85, 0.85 })
+    assertTrue(second.shown)
+    assertEquals(second.text, "100%")
+    assertEquals(second.color, { 1, 0.45, 0.45, 1 })
+    -- Un mob que no pelea no lleva nada.
+    assertFalse(idle.shown)
+    -- En cuanto el cliente te pone en su lista, manda su número.
+    world.threat.nameplate1 = 12
+    ns.NamePlateThreat:UpdateAll()
+    assertEquals(first.text, "12%")
+    -- Lo que llega secreto no se da por hecho: sin saber si pelea, nada; sin saber a quién va pero
+    -- peleando, 0 %.
+    world.threat.nameplate1 = nil
+    fighting.nameplate1 = Stubs.MakeSecret()
+    world.secretIdentity = true
+    ns.NamePlateThreat:UpdateAll()
+    assertFalse(first.shown)
+    assertTrue(second.shown)
+    assertEquals(second.text, "0%")
+    -- /hs diag sigue contando esas placas como fuera de su lista.
+    assertEquals(ns.NamePlateThreat:ReadSummary(), { readable = 1, secret = 0, none = 2, unread = 0 })
+    assertEquals(#ns.Diagnostics.errors, 0)
+  end)
+
   -- string.format falso que, como el cliente, devuelve un secreto si le pasan uno.
   local function SecretFormat(environment)
     environment.string = setmetatable({
