@@ -170,3 +170,17 @@ Repo: GitHub `jotagalindo/healsilus`. Versiones publicadas como beta (0.0.x, pre
   `Auras/MissingBuffs.lua`, `Core/Diagnostics.lua` y `Locales/enUS.lua`/`esES.lua`, basta `/reload`.
   Copia de seguridad anterior: `Interface\Healsilus-backup-2026-12-02-pvp`. Sobre esa copia fallan 7
   pruebas de placas, igual que sin el arreglo (son las pruebas de `main`, no las de los PR #5 y #7).
+- El usuario pasó `/hs diag` desde el campo de batalla: "Auras legibles ahora: no" y "Marca de lo Salvaje:
+  no · Espinas: no". La Marca no es nunca secreta: no se puede leer en la partida. Captura: nadie con
+  aviso, tampoco él (las barras naranjas son el color de clase de druida, no el aviso). HealBot tampoco
+  avisa ahí (`HealBot_Aura_CheckGeneralBuff` no mira nada con la lectura incompleta).
+- Salida (commit 8ed2ca7, sin probar en el juego): **marca nativa**. Los contenedores nativos sí pueden
+  filtrar buffs por ID en miembros del grupo aunque sean secretos (`Blizzard_AuraContainerUtil.lua`,
+  `CanApplyIdentityCandidateFilters`). `MissingBuffs:NativeMode()` (auras secretas, fuera de combate,
+  contenedores, un buff vigilado para todos): la marca sale en todas las barras a la vista y el
+  contenedor `buffCover` (Auras/Containers.lua; `includeSpellIDs` = rangos de Marca y Don, mismo sitio y
+  tamaño que el aviso, nivel +10) pinta encima un cuadrado oscuro con un visto en quien la lleva. Sin
+  color de barra, tooltip ni clic de buff (`healsilusMissingNative`, no `healsilusMissing`). Se vuelve a
+  mirar con `ADDON_RESTRICTION_STATE_CHANGED`. Del contenedor no se puede leer nada (su recuento de marcos
+  va en tandas de 10 y los botones se cierran al código del addon). Checklist apartado 36. Instalado (5
+  ficheros, basta `/reload`); copia anterior: `Interface\Healsilus-backup-2026-12-02-native`.
