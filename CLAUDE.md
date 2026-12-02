@@ -160,3 +160,9 @@ Repo: GitHub `jotagalindo/healsilus`. Versiones publicadas como beta (0.0.x, pre
   única salida posible: que el juego marque esos buffs como nunca secretos
   (`C_Secrets.ShouldSpellAuraBeSecret`). HealBot tampoco lee buffs en "pvp"/"arena" (usa sus marcos
   nativos). Pedido al usuario un `/run` que imprime las tres cosas dentro de un campo de batalla.
+- Arreglo (PR #6, sin confirmar en el juego): `MissingBuffs:ReadableWatched()`. Si las auras se pueden
+  leer, se vigilan todos los buffs; con las auras secretas fuera de combate, solo los buffs cuyas
+  versiones (Marca y Don) son todas nunca secretas (`SpellNeverSecret`, con `pcall` y `RecordError`);
+  en combate, ninguno. Si el juego marca la Marca como secreta, en una partida PvP no sale ninguna marca
+  y no hay manera de arreglarlo. Línea nueva en `/hs diag`: "Buffs legibles aunque las auras sean
+  secretas (partida PvP)" (`Diagnostics.NeverSecretBuffsLine`). Checklist apartado 36.

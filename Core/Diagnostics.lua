@@ -101,6 +101,19 @@ function Diagnostics.AuraReadsLine()
   return string.format(L.DIAG_AURA_READS, counts.READ, counts.FAR, counts.SECRET, counts.BLOCKED)
 end
 
+-- En una partida PvP las auras son secretas toda la partida: solo los buffs que el juego marca como
+-- nunca secretos se pueden vigilar ahí. Esta línea dice cuáles.
+function Diagnostics.NeverSecretBuffsLine()
+  local parts = {}
+  for _, entry in ipairs(ns.MissingBuffs:AlwaysReadable()) do
+    parts[#parts + 1] = entry.label .. ": " .. (entry.readable and L.DIAG_YES or L.DIAG_NO)
+  end
+  if #parts == 0 then
+    return nil
+  end
+  return string.format(L.DIAG_NEVER_SECRET_BUFFS, table.concat(parts, " · "))
+end
+
 -- Si la amenaza llega como secreto no se puede pintar el aggro (borde y puntos rojos).
 function Diagnostics.ThreatLine()
   local readable = not (C_Secrets and C_Secrets.ShouldUnitThreatStateBeSecret
@@ -142,6 +155,10 @@ function Diagnostics:Run()
   if ns.MissingBuffs then
     ns.Print(Diagnostics.AurasLine())
     ns.Print(Diagnostics.AuraReadsLine())
+    local neverSecretLine = Diagnostics.NeverSecretBuffsLine()
+    if neverSecretLine then
+      ns.Print(neverSecretLine)
+    end
   end
   ns.Print(Diagnostics.ThreatLine())
   if ns.NamePlateThreat then
