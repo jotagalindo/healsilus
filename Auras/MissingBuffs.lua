@@ -55,7 +55,29 @@ function MissingBuffs:Resolve()
     end
   end
   self.resolved = resolved
+  self.cover = self:CoverInfo()
   return resolved
+end
+
+-- Buff que se vigila "a la manera nativa" en una partida PvP: el primero que va para todos (la Marca),
+-- con todos los rangos suyos y de su versión de grupo, para el contenedor que la dibuja encima de la marca
+-- (Auras/Containers.lua). nil si no se vigila ninguno para todos.
+function MissingBuffs:CoverInfo()
+  local buffs = ns.Profiles.active and ns.Profiles.active.buffs
+  if not buffs or not buffs.enabled then
+    return nil
+  end
+  for _, entry in ipairs(buffs.watched) do
+    local name = ns.Spells:GetName(entry.spellID)
+    if entry.targets == "ALL" and name then
+      local spellIDs = { [entry.spellID] = true }
+      if entry.groupSpellID then
+        spellIDs[entry.groupSpellID] = true
+      end
+      return { label = name, icon = ns.Spells:GetIcon(entry.spellID), spellIDs = ns.Spells:ExpandRanks(spellIDs) }
+    end
+  end
+  return nil
 end
 
 function MissingBuffs.CanRead()
@@ -120,6 +142,20 @@ function MissingBuffs:ReadableWatched()
   return readable
 end
 
+-- Modo nativo (partida PvP con la Marca secreta): fuera de combate y con las auras secretas, la marca sale
+-- en todas las barras a la vista y un contenedor nativo dibuja encima la Marca de quien la lleva, así que
+-- solo se ve en quien no la tiene. Healsilus no sabe a quién le falta: no hay color de barra, ni tooltip,
+-- ni clic de buff.
+function MissingBuffs:NativeMode()
+  if self.cover == nil or MissingBuffs.InCombat() then
+    return false
+  end
+  if not C_Secrets or not C_Secrets.ShouldAurasBeSecret or C_Secrets.ShouldAurasBeSecret() ~= true then
+    return false
+  end
+  return ns.Containers ~= nil and ns.Containers:IsSupported() == true
+end
+
 -- Rol, tanque y "¿es verdad?" a prueba de secretos: compartidos con el aggro de las placas (Core/Init.lua).
 local IsSet, Role, IsTank = ns.IsSet, ns.ReadableRole, ns.IsTank
 
@@ -147,8 +183,17 @@ end
 
 function MissingBuffs:Render(button)
   local missing = button.healsilusMissing
-  local shown = missing ~= nil and #missing > 0 and not MissingBuffs.InCombat()
-  ns.UnitButton.ShowMissing(button.healsilus, shown, shown and MissingBuffs:IconOf(missing[1]) or nil)
+  local inCombat = MissingBuffs.InCombat()
+  local native = button.healsilusMissingNative == true and self.cover ~= nil and not inCombat
+  local shown = missing ~= nil and #missing > 0 and not inCombat
+  local icon = shown and MissingBuffs:IconOf(missing[1]) or nil
+  if native then
+    shown, icon = true, self.cover.icon
+  end
+  ns.UnitButton.ShowMissing(button.healsilus, shown, icon)
+  if ns.Containers and ns.Containers.ShowCover then
+    ns.Containers:ShowCover(button, native)
+  end
   if ns.ClickCast and ns.ClickCast.SetBuffMacro then
     ns.ClickCast:SetBuffMacro(button, MissingBuffs.BuffMacro(missing))
   end
@@ -169,6 +214,7 @@ end
 
 function MissingBuffs:Clear(button)
   button.healsilusMissing = nil
+  button.healsilusMissingNative = nil
   button.healsilusMissingUnit = nil
   button.healsilusMissingRoster = nil
   self:Render(button)
@@ -189,6 +235,11 @@ ns.Events:RegisterGameEvent("PLAYER_ENTERING_WORLD", NewRoster)
 -- Cuando no se puede leer (combate, auras secretas, unidad lejos), el resultado anterior se queda solo si
 -- sigue siendo de la misma persona; si no, la barra se queda sin aviso hasta que se pueda leer.
 function MissingBuffs:KeepOrForget(button)
+  -- La marca nativa solo vale mientras se puede pintar (fuera de combate, unidad a la vista).
+  if button.healsilusMissingNative then
+    button.healsilusMissingNative = nil
+    self:Render(button)
+  end
   if button.healsilusMissing == nil then
     return
   end
@@ -208,8 +259,9 @@ end
 
 -- Cómo acabó el último intento de leer los buffs de cada barra, para /hs diag (Diagnostics.AuraReadsLine):
 -- READ (leídos), FAR (unidad fuera de la vista), SECRET (el cliente devolvió un aura secreta), BLOCKED (no
--- se podía leer: combate, auras secretas o estado secreto) o nil (sin unidad, muerta o desconectada).
-MissingBuffs.READ_OUTCOMES = { "READ", "FAR", "SECRET", "BLOCKED" }
+-- se podía leer: combate, auras secretas o estado secreto), NATIVE (marca nativa en una partida PvP, ver
+-- NativeMode) o nil (sin unidad, muerta o desconectada).
+MissingBuffs.READ_OUTCOMES = { "READ", "FAR", "SECRET", "BLOCKED", "NATIVE" }
 
 function MissingBuffs:Evaluate(button)
   if not button.healsilus then
@@ -222,7 +274,8 @@ function MissingBuffs:Evaluate(button)
     return
   end
   local watched = self:ReadableWatched()
-  if not watched then
+  local native = not watched and self:NativeMode()
+  if not watched and not native then
     button.healsilusBuffRead = "BLOCKED"
     self:KeepOrForget(button)
     return
@@ -242,6 +295,16 @@ function MissingBuffs:Evaluate(button)
   if not MissingBuffs.IsVisible(unit) then
     button.healsilusBuffRead = "FAR"
     self:KeepOrForget(button)
+    return
+  end
+  if native then
+    button.healsilusBuffRead = "NATIVE"
+    button.healsilusMissing = nil
+    button.healsilusMissingUnit = nil
+    button.healsilusMissingRoster = nil
+    button.healsilusMissingNative = true
+    self:Render(button)
+    UpdateOverride(button)
     return
   end
   -- Fuera de combate los datos de auras suelen ser legibles: se puede mirar cuánto le queda al buff.
@@ -275,6 +338,7 @@ function MissingBuffs:Evaluate(button)
     return
   end
   button.healsilusBuffRead = "READ"
+  button.healsilusMissingNative = nil
   button.healsilusMissing = missing
   button.healsilusMissingUnit = unit
   button.healsilusMissingRoster = self.rosterVersion
@@ -292,7 +356,7 @@ function MissingBuffs:Flush()
 end
 
 function MissingBuffs:MarkDirty(button)
-  if not self:ReadableWatched() then
+  if not self:ReadableWatched() and not self:NativeMode() then
     return
   end
   self.dirty[button] = true
@@ -327,6 +391,9 @@ function MissingBuffs:HideAllMarks()
   for button in pairs(ns.UnitButton.buttons) do
     if button.healsilus then
       ns.UnitButton.ShowMissing(button.healsilus, false)
+      if ns.Containers and ns.Containers.ShowCover then
+        ns.Containers:ShowCover(button, false)
+      end
     end
   end
 end
@@ -352,3 +419,5 @@ local function RefreshSoon()
 end
 ns.Events:RegisterGameEvent("GROUP_ROSTER_UPDATE", RefreshSoon)
 ns.Events:RegisterGameEvent("PLAYER_ENTERING_WORLD", RefreshSoon)
+-- Empieza o acaba una partida PvP (o un encuentro): cambia qué se puede leer y si va la marca nativa.
+ns.Events:RegisterGameEvent("ADDON_RESTRICTION_STATE_CHANGED", RefreshSoon)
