@@ -362,3 +362,7 @@ Repo: GitHub `jotagalindo/healsilus`. Versiones publicadas como beta (0.0.x, pre
   en combate, ninguno. Si el juego marca la Marca como secreta, en una partida PvP no sale ninguna marca
   y no hay manera de arreglarlo. Línea nueva en `/hs diag`: "Buffs legibles aunque las auras sean
   secretas (partida PvP)" (`Diagnostics.NeverSecretBuffsLine`). Checklist apartado 36.
+- Instalado el 2026-12-02 sobre la copia combinada (cambios sin commit + PR #5, #6 y #7): solo
+  `Auras/MissingBuffs.lua`, `Core/Diagnostics.lua` y `Locales/enUS.lua`/`esES.lua`, basta `/reload`.
+  Copia de seguridad anterior: `Interface\Healsilus-backup-2026-12-02-pvp`. Sobre esa copia fallan 7
+  pruebas de placas, igual que sin el arreglo (son las pruebas de `main`, no las de los PR #5 y #7).
