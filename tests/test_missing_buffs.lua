@@ -492,6 +492,111 @@ describe("MissingBuffs during a PvP match", function()
     assertEquals(ns.Diagnostics.errors[1].context, "MissingBuffs.ShouldSpellAuraBeSecret")
   end)
 
+  -- Si ni la Marca se puede leer, Healsilus pone la marca en todas las barras a la vista y el contenedor
+  -- nativo (Auras/Containers.lua) dibuja encima la Marca de quien la lleva: solo queda a la vista en
+  -- quien no la tiene. Nada de color de barra, tooltip ni clic de buff: Healsilus no sabe a quién le falta.
+  local function WithCovers(ns)
+    local covers = {}
+    ns.Containers = {
+      IsSupported = function()
+        return true
+      end,
+      ShowCover = function(_, button, shown)
+        covers[button] = shown
+      end,
+    }
+    return covers
+  end
+
+  it("marks every bar in sight and lets the game cover the bars of those who have the Mark", function()
+    local ns, _, units = LoadPvPMatch({})
+    local covers = WithCovers(ns)
+    ns.MissingBuffs:Resolve()
+    units.party2.visible = false
+    local tank, damager = FakeButton("party1"), FakeButton("party2")
+    ns.MissingBuffs:Evaluate(tank)
+    ns.MissingBuffs:Evaluate(damager)
+    assertTrue(tank.healsilus.missingMark.shown)
+    assertEquals(tank.healsilus.missingMark.icon, 136041)
+    assertTrue(covers[tank])
+    assertNil(tank.healsilusMissing)
+    assertEquals(tank.healsilusBuffRead, "NATIVE")
+    assertFalse(damager.healsilus.missingMark.shown)
+    assertFalse(covers[damager] == true)
+    assertEquals(damager.healsilusBuffRead, "FAR")
+  end)
+
+  it("keeps the native marks out of combat only", function()
+    local ns, environment = LoadPvPMatch({})
+    local covers = WithCovers(ns)
+    ns.MissingBuffs:Resolve()
+    local tank = FakeButton("party1")
+    ns.UnitButton.buttons[tank] = true
+    ns.MissingBuffs:Evaluate(tank)
+    environment.__fireEvent("PLAYER_REGEN_DISABLED")
+    assertFalse(tank.healsilus.missingMark.shown)
+    assertFalse(covers[tank])
+    environment.__state.inCombat = true
+    ns.MissingBuffs:Evaluate(tank)
+    assertFalse(tank.healsilus.missingMark.shown)
+    environment.__state.inCombat = false
+    environment.__fireEvent("PLAYER_REGEN_ENABLED")
+    assertTrue(tank.healsilus.missingMark.shown)
+    assertTrue(covers[tank])
+  end)
+
+  it("goes back to reading the buffs when the match ends", function()
+    local ns, environment = LoadPvPMatch({})
+    local covers = WithCovers(ns)
+    ns.MissingBuffs:Resolve()
+    local damager = FakeButton("party2")
+    ns.MissingBuffs:Evaluate(damager)
+    assertTrue(covers[damager])
+    environment.C_Secrets.ShouldAurasBeSecret = function()
+      return false
+    end
+    environment.C_UnitAuras.GetAuraDataBySpellName = function(_, name)
+      if name == "Don de lo Salvaje" then
+        return { name = name, expirationTime = 0 }
+      end
+      return nil
+    end
+    ns.MissingBuffs:Evaluate(damager)
+    assertFalse(covers[damager])
+    assertFalse(damager.healsilus.missingMark.shown)
+    assertEquals(damager.healsilusBuffRead, "READ")
+  end)
+
+  it("does nothing natively without aura containers or a buff watched on everyone", function()
+    local ns = LoadPvPMatch({})
+    local tank = FakeButton("party1")
+    ns.MissingBuffs:Evaluate(tank)
+    assertEquals(tank.healsilusBuffRead, "BLOCKED")
+    WithCovers(ns)
+    ns.Profiles.active.buffs.watched = { { spellID = 467, targets = "TANKS" } }
+    ns.MissingBuffs:Resolve()
+    ns.MissingBuffs:Evaluate(tank)
+    assertEquals(tank.healsilusBuffRead, "BLOCKED")
+    assertFalse(tank.healsilus.missingMark.shown)
+  end)
+
+  it("gives the containers the Mark and Gift spells to draw over the mark", function()
+    local ns = LoadPvPMatch({})
+    local cover = ns.MissingBuffs:CoverInfo()
+    assertEquals(cover.label, "Marca de lo Salvaje")
+    assertTrue(cover.spellIDs[1126] and cover.spellIDs[21849])
+    assertNil(cover.spellIDs[467])
+  end)
+
+  it("queues aura and range changes while the native marks are on", function()
+    local ns, environment = LoadPvPMatch({})
+    WithCovers(ns)
+    ns.MissingBuffs:Resolve()
+    local tank = FakeButton("party1")
+    ns.MissingBuffs:MarkDirty(tank)
+    assertEquals(#environment.__state.timers, 1)
+  end)
+
   it("lists which watched buffs can be read while auras are secret", function()
     local ns = LoadPvPMatch({ ["Marca de lo Salvaje"] = true, ["Don de lo Salvaje"] = true })
     assertEquals(ns.MissingBuffs:AlwaysReadable(), {

@@ -98,7 +98,7 @@ function Diagnostics.AuraReadsLine()
       counts[outcome] = counts[outcome] + 1
     end
   end
-  return string.format(L.DIAG_AURA_READS, counts.READ, counts.FAR, counts.SECRET, counts.BLOCKED)
+  return string.format(L.DIAG_AURA_READS, counts.READ, counts.FAR, counts.SECRET, counts.BLOCKED, counts.NATIVE or 0)
 end
 
 -- En una partida PvP las auras son secretas toda la partida: solo los buffs que el juego marca como

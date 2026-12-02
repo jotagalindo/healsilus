@@ -233,3 +233,8 @@ Haz cada paso en un druida con Healsilus enlazado (`tools/link-addon.ps1`) y Hea
 - [ ] Si la Marca sale con "no": durante la partida las marcas no se ponen al día (el juego no deja saber quién la lleva). Las de la cueva se quedan hasta que alguien entra o sale de la banda, y entonces se quitan. En "Última lectura de buffs por barra" salen como "sin poder leer".
 - [ ] En combate no sale ninguna marca, como siempre, y vuelven al salir.
 - [ ] Si `/hs diag` anota un error "MissingBuffs.ShouldSpellAuraBeSecret", pásamelo.
+- [ ] **Marca nativa** (la Marca sale "no" en esa línea): en la partida, fuera de combate, cada barra a la vista enseña el aviso de la Marca (icono con marco naranja) y, en quien sí la lleva, el juego lo tapa con un cuadrado oscuro con un visto verde. Así, el aviso naranja solo queda en quien no la tiene. Ponle la Marca a alguien: en menos de un segundo su aviso pasa a visto. La barra no cambia de color y el tooltip no dice nada del buff (Healsilus no sabe a quién le falta).
+- [ ] El visto tapa el aviso entero (mismo sitio y tamaño). Si se ve descolocado o el aviso asoma por debajo, haz una captura.
+- [ ] En combate no sale ni aviso ni visto; al salir vuelven. Los compañeros lejos no enseñan nada.
+- [ ] Al acabar la partida (o al salir), vuelve el aviso normal: solo en quien le falta, sin vistos.
+- [ ] `/hs diag` en la partida: "Última lectura de buffs por barra" cuenta las barras con "marca nativa".

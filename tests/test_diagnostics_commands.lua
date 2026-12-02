@@ -67,9 +67,10 @@ describe("Diagnostics", function()
 
   it("counts how the last buff read of each bar with a unit ended", function()
     local ns = LoadTools()
-    ns.MissingBuffs = { READ_OUTCOMES = { "READ", "FAR", "SECRET", "BLOCKED" } }
+    ns.MissingBuffs = { READ_OUTCOMES = { "READ", "FAR", "SECRET", "BLOCKED", "NATIVE" } }
     ns.UnitButton = {
       buttons = {
+        [{ unit = "raid6", healsilusBuffRead = "NATIVE" }] = true,
         [{ unit = "raid1", healsilusBuffRead = "READ" }] = true,
         [{ unit = "raid2", healsilusBuffRead = "READ" }] = true,
         [{ unit = "raid3", healsilusBuffRead = "FAR" }] = true,
@@ -79,7 +80,7 @@ describe("Diagnostics", function()
       },
     }
     assertEquals(ns.Diagnostics.AuraReadsLine(),
-      "Last buff check per bar: read 2 · out of sight 1 · secret auras 1 · could not read 0")
+      "Last buff check per bar: read 2 · out of sight 1 · secret auras 1 · could not read 0 · native mark 1")
   end)
 
   it("lists which watched buffs can be read during a PvP match", function()
