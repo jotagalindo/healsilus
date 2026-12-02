@@ -82,6 +82,20 @@ describe("Diagnostics", function()
       "Last buff check per bar: read 2 · out of sight 1 · secret auras 1 · could not read 0")
   end)
 
+  it("lists which watched buffs can be read during a PvP match", function()
+    local ns = LoadTools()
+    local list = {}
+    ns.MissingBuffs = {
+      AlwaysReadable = function()
+        return list
+      end,
+    }
+    assertEquals(ns.Diagnostics.NeverSecretBuffsLine(), nil)
+    list = { { label = "Marca de lo Salvaje", readable = true }, { label = "Espinas", readable = false } }
+    assertEquals(ns.Diagnostics.NeverSecretBuffsLine(),
+      "Buffs readable even when auras are secret (PvP match): Marca de lo Salvaje: yes · Espinas: no")
+  end)
+
   it("says whether threat can be read now", function()
     local ns, environment = LoadTools()
     assertEquals(ns.Diagnostics.ThreatLine(), "Threat readable now: yes")

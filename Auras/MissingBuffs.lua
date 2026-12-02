@@ -1,6 +1,8 @@
 -- Buffs que faltan: las auras solo se leen cuando el cliente lo permite (fuera de combate y sin auras
--- secretas, ver ns.CanReadAuras) y de unidades a la vista. Mientras no se puede, el último resultado se
--- queda congelado si sigue siendo de la misma persona (ver KeepOrForget).
+-- secretas, ver ns.CanReadAuras) y de unidades a la vista. Con las auras secretas fuera de combate
+-- (partida PvP) solo se leen los buffs que el juego marca como nunca secretos (ver ReadableWatched).
+-- Mientras no se puede, el último resultado se queda congelado si sigue siendo de la misma persona (ver
+-- KeepOrForget).
 local _, ns = ...
 
 local MissingBuffs = { dirty = {}, flushScheduled = false, resolved = {} }
@@ -58,6 +60,64 @@ end
 
 function MissingBuffs.CanRead()
   return ns.CanReadAuras() and C_UnitAuras.GetAuraDataBySpellName ~= nil
+end
+
+-- En una partida PvP las auras son secretas toda la partida, también fuera de combate, y
+-- GetAuraDataBySpellName no devuelve nada de un aura secreta: no se distingue "lo lleva" de "no lo
+-- lleva". Solo se puede leer un buff que el juego marca como nunca secreto. Si el juego rechaza la
+-- pregunta, se anota en /hs diag y el buff cuenta como secreto.
+function MissingBuffs.SpellNeverSecret(name)
+  local check = C_Secrets and C_Secrets.ShouldSpellAuraBeSecret
+  if not check then
+    return false
+  end
+  local ok, secret = pcall(check, name)
+  if not ok then
+    ns.RecordError("MissingBuffs.ShouldSpellAuraBeSecret", secret)
+    return false
+  end
+  return not ns.IsSecret(secret) and secret == false
+end
+
+-- Un buff vigilado se lee con las auras secretas solo si todas sus versiones (la Marca y el Don) son
+-- nunca secretas: si el Don pudiera ocultarse, quien lo lleva saldría como que le falta la Marca.
+local function EntryNeverSecret(entry)
+  for _, name in ipairs(entry.names) do
+    if not MissingBuffs.SpellNeverSecret(name) then
+      return false
+    end
+  end
+  return true
+end
+
+-- Qué buffs vigilados se pueden leer aunque las auras sean secretas, para /hs diag.
+function MissingBuffs:AlwaysReadable()
+  local list = {}
+  for _, entry in ipairs(self.resolved) do
+    list[#list + 1] = { label = entry.label, readable = EntryNeverSecret(entry) }
+  end
+  return list
+end
+
+-- Los buffs vigilados que se pueden leer ahora: todos si las auras se leen; con las auras secretas fuera
+-- de combate (partida PvP), solo los nunca secretos; nil si no se puede leer ninguno (en combate, nunca).
+function MissingBuffs:ReadableWatched()
+  if MissingBuffs.CanRead() then
+    return self.resolved
+  end
+  if not C_UnitAuras or not C_UnitAuras.GetAuraDataBySpellName or InCombatLockdown() then
+    return nil
+  end
+  local readable = {}
+  for _, entry in ipairs(self.resolved) do
+    if EntryNeverSecret(entry) then
+      readable[#readable + 1] = entry
+    end
+  end
+  if #readable == 0 then
+    return nil
+  end
+  return readable
 end
 
 -- Rol, tanque y "¿es verdad?" a prueba de secretos: compartidos con el aggro de las placas (Core/Init.lua).
@@ -161,7 +221,8 @@ function MissingBuffs:Evaluate(button)
     self:Clear(button)
     return
   end
-  if not MissingBuffs.CanRead() then
+  local watched = self:ReadableWatched()
+  if not watched then
     button.healsilusBuffRead = "BLOCKED"
     self:KeepOrForget(button)
     return
@@ -207,7 +268,7 @@ function MissingBuffs:Evaluate(button)
     healer = Role(unit) == "HEALER",
     self = UnitIsUnit ~= nil and IsSet(UnitIsUnit(unit, "player")),
   }
-  local missing = MissingBuffs.Compute(self.resolved, AuraPresent, who)
+  local missing = MissingBuffs.Compute(watched, AuraPresent, who)
   if unreadable then
     button.healsilusBuffRead = "SECRET"
     self:KeepOrForget(button)
@@ -231,7 +292,7 @@ function MissingBuffs:Flush()
 end
 
 function MissingBuffs:MarkDirty(button)
-  if not MissingBuffs.CanRead() then
+  if not self:ReadableWatched() then
     return
   end
   self.dirty[button] = true

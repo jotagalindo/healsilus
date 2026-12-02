@@ -285,6 +285,7 @@ L.CLICKS_BUFF_OVERRIDE = "Out of combat, any click casts the buff a bar is missi
 L.CLICKS_RESURRECT_OVERRIDE = "Out of combat, any click on a dead player resurrects them"
 L.DIAG_AURAS = "Auras readable now: %s · watched buffs: %d · bars missing a buff: %d"
 L.DIAG_AURA_READS = "Last buff check per bar: read %d · out of sight %d · secret auras %d · could not read %d"
+L.DIAG_NEVER_SECRET_BUFFS = "Buffs readable even when auras are secret (PvP match): %s"
 L.DIAG_YES = "yes"
 L.DIAG_NO = "no"
 

@@ -225,3 +225,11 @@ Haz cada paso en un druida con Healsilus enlazado (`tools/link-addon.ps1`) y Hea
 - [ ] Cuando entra o sale gente de la banda (también en mitad de una pelea), ninguna barra enseña lo que le faltaba a otra persona: tras salir de combate, cada barra dice lo de quien está en ella.
 - [ ] En el campo de batalla, fuera de combate, `/hs diag`: pásame las líneas "Auras legibles ahora" y "Última lectura de buffs por barra". Lo normal es casi todo en "leídas" y algunas en "lejos". Si "Auras legibles ahora" dice "no" fuera de combate, o hay muchas en "auras secretas", el juego no deja leer las auras de los demás ahí y Healsilus no puede saber quién tiene el buff.
 - [ ] Espinas solo se avisa en tanques (rol de tanque o tanque principal). En un campo de batalla nadie tiene rol, así que ahí no sale: es lo esperado.
+
+## 36. Buffs que faltan durante una partida PvP
+(El 35 ya lo usa el PR de amenaza en mobs sin %.) Con la partida empezada (puertas abiertas), el juego vuelve secretas todas las auras hasta que acaba, también fuera de combate. Healsilus solo puede vigilar ahí los buffs que el juego marca como nunca secretos.
+- [ ] En el campo de batalla, con la partida empezada y fuera de combate, `/hs diag`: la línea "Buffs legibles aunque las auras sean secretas (partida PvP)" dice, por cada buff vigilado, "sí" o "no". Pásame esa línea.
+- [ ] Si la Marca sale con "sí": fuera de combate, a quien no tiene Marca ni Don le sale la marca, y a quien la lleva no. En "Última lectura de buffs por barra" casi todas salen como "leídas".
+- [ ] Si la Marca sale con "no": durante la partida las marcas no se ponen al día (el juego no deja saber quién la lleva). Las de la cueva se quedan hasta que alguien entra o sale de la banda, y entonces se quitan. En "Última lectura de buffs por barra" salen como "sin poder leer".
+- [ ] En combate no sale ninguna marca, como siempre, y vuelven al salir.
+- [ ] Si `/hs diag` anota un error "MissingBuffs.ShouldSpellAuraBeSecret", pásamelo.

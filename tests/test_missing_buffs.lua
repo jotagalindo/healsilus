@@ -419,3 +419,84 @@ describe("MissingBuffs in a battleground raid", function()
     assertNil(tank.healsilusMissing)
   end)
 end)
+
+-- Partida PvP en curso: las auras son secretas toda la partida, también fuera de combate, y
+-- GetAuraDataBySpellName no devuelve nada de un aura secreta. Solo se leen los buffs que el juego marca
+-- como nunca secretos (C_Secrets.ShouldSpellAuraBeSecret).
+describe("MissingBuffs during a PvP match", function()
+  local function LoadPvPMatch(neverSecret)
+    local ns, environment, units = LoadMissingBuffs()
+    local reader = environment.C_UnitAuras.GetAuraDataBySpellName
+    environment.C_UnitAuras.GetAuraDataBySpellName = function(unit, name)
+      if not neverSecret[name] then
+        return nil
+      end
+      return reader(unit, name)
+    end
+    environment.C_Secrets = {
+      ShouldAurasBeSecret = function()
+        return true
+      end,
+      ShouldSpellAuraBeSecret = function(name)
+        return not neverSecret[name]
+      end,
+    }
+    return ns, environment, units
+  end
+
+  it("reads the buffs the game never hides and skips the rest", function()
+    local ns = LoadPvPMatch({ ["Marca de lo Salvaje"] = true, ["Don de lo Salvaje"] = true })
+    local tank, damager = FakeButton("party1"), FakeButton("party2")
+    ns.MissingBuffs:Evaluate(tank)
+    ns.MissingBuffs:Evaluate(damager)
+    assertEquals(tank.healsilusMissing, { "Marca de lo Salvaje" })
+    assertTrue(tank.healsilus.missingMark.shown)
+    assertEquals(tank.healsilusBuffRead, "READ")
+    assertEquals(damager.healsilusMissing, {})
+  end)
+
+  it("does not read a buff whose group version can be hidden", function()
+    local ns = LoadPvPMatch({ ["Marca de lo Salvaje"] = true })
+    local damager = FakeButton("party2")
+    ns.MissingBuffs:Evaluate(damager)
+    assertNil(damager.healsilusMissing)
+    assertEquals(damager.healsilusBuffRead, "BLOCKED")
+  end)
+
+  it("reads nothing in combat even if the buff is never hidden", function()
+    local ns, environment = LoadPvPMatch({ ["Marca de lo Salvaje"] = true, ["Don de lo Salvaje"] = true })
+    environment.__state.inCombat = true
+    local tank = FakeButton("party1")
+    ns.MissingBuffs:Evaluate(tank)
+    assertNil(tank.healsilusMissing)
+    ns.MissingBuffs:MarkDirty(tank)
+    assertEquals(#environment.__state.timers, 0)
+  end)
+
+  it("queues aura changes when a watched buff can still be read", function()
+    local ns, environment = LoadPvPMatch({ ["Marca de lo Salvaje"] = true, ["Don de lo Salvaje"] = true })
+    local tank = FakeButton("party1")
+    ns.MissingBuffs:MarkDirty(tank)
+    environment.__runTimers()
+    assertEquals(tank.healsilusMissing, { "Marca de lo Salvaje" })
+  end)
+
+  it("records the error and reads nothing if the game refuses the secrecy question", function()
+    local ns, environment = LoadPvPMatch({ ["Marca de lo Salvaje"] = true, ["Don de lo Salvaje"] = true })
+    environment.C_Secrets.ShouldSpellAuraBeSecret = function()
+      error("bad spell")
+    end
+    local tank = FakeButton("party1")
+    ns.MissingBuffs:Evaluate(tank)
+    assertNil(tank.healsilusMissing)
+    assertEquals(ns.Diagnostics.errors[1].context, "MissingBuffs.ShouldSpellAuraBeSecret")
+  end)
+
+  it("lists which watched buffs can be read while auras are secret", function()
+    local ns = LoadPvPMatch({ ["Marca de lo Salvaje"] = true, ["Don de lo Salvaje"] = true })
+    assertEquals(ns.MissingBuffs:AlwaysReadable(), {
+      { label = "Marca de lo Salvaje", readable = true },
+      { label = "Espinas", readable = false },
+    })
+  end)
+end)
