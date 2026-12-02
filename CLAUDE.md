@@ -151,3 +151,12 @@ Repo: GitHub `jotagalindo/healsilus`. Versiones publicadas como beta (0.0.x, pre
   misma captura). Para distinguirlo, `/hs diag` tiene una línea nueva, "Última lectura de buffs por
   barra" (`Diagnostics.AuraReadsLine`, `button.healsilusBuffRead`: leídas, lejos, auras secretas, sin
   poder leer), además de "Auras legibles ahora". Pendiente que el usuario las pase desde un campo de batalla.
+- 2026-12-02, con el PR #6 instalado: "sigen sin verse en bgs los bufos". En la documentación de Blizzard
+  (rama `forever`, `SecretPredicatesDocumentation.lua`), las auras se vuelven secretas también con la
+  restricción de partida PvP (`Enum.AddOnRestrictionType.PvPMatch` = 3, "partida PvP activa e
+  incompleta"), no solo en combate. `GetAuraDataBySpellName` lleva `RequiresNonSecretAura`: con un aura
+  secreta devuelve nil, así que no se distingue "lo lleva" de "no lo lleva". Si `ShouldAurasBeSecret()`
+  es cierto toda la partida, `CanRead` es falso y no sale ninguna marca en todo el campo de batalla. La
+  única salida posible: que el juego marque esos buffs como nunca secretos
+  (`C_Secrets.ShouldSpellAuraBeSecret`). HealBot tampoco lee buffs en "pvp"/"arena" (usa sus marcos
+  nativos). Pedido al usuario un `/run` que imprime las tres cosas dentro de un campo de batalla.
