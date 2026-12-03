@@ -385,7 +385,7 @@ describe("Containers cover for the missing-buff mark", function()
     assertEquals(LastCall(cover, "Show", "Hide"), "Hide")
   end)
 
-  it("paints an opaque square with a tick over the whole mark", function()
+  it("paints the buff's own icon on an opaque square over the whole mark", function()
     local ns, _, containers = LoadContainers()
     WithCover(ns)
     local button = FakeButton("party1")
@@ -401,18 +401,21 @@ describe("Containers cover for the missing-buff mark", function()
       function texture:SetColorTexture(red, green, blue, alpha)
         self.color = { red, green, blue, alpha }
       end
-      function texture:SetTexture(path)
-        self.path = path
-      end
+      function texture:SetTexCoord() end
       self.textures[#self.textures + 1] = texture
       return texture
     end
+    function auraButton:SetIcon(texture)
+      self.icon = texture
+    end
     options.initializeFrame(auraButton)
+    assertEquals(ns.Diagnostics.errors, {})
     assertEquals(#auraButton.textures, 2)
     assertTrue(auraButton.textures[1].allPoints == auraButton)
     assertTrue(auraButton.textures[2].allPoints == auraButton)
     assertEquals(auraButton.textures[1].color[4], 1)
-    assertTrue(auraButton.textures[2].path ~= nil)
+    -- El icono lo pone el juego: el del buff que lleva, no un visto.
+    assertTrue(auraButton.icon == auraButton.textures[2])
     assertTrue(#containers > 0)
   end)
 

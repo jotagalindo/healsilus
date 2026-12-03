@@ -160,9 +160,9 @@ local function MakeBarTintInitializer(unitButton)
   end
 end
 
--- Tapa del aviso de buff que falta (partida PvP, ver MissingBuffs:NativeMode): un cuadrado opaco con un
--- visto, del tamaño del aviso. El juego solo lo enseña en quien lleva la Marca, y lo pone encima del aviso.
-local COVER_TICK = "Interface\\RaidFrame\\ReadyCheck-Ready"
+-- Tapa del aviso de buff que falta (partida PvP, ver MissingBuffs:NativeMode): el icono del buff que lleva
+-- (la Marca o el Don, lo pone el juego) sobre un cuadrado opaco del tamaño del aviso. El juego solo lo
+-- enseña en quien lo lleva y lo pone encima del aviso: el aviso naranja solo queda en quien no lo tiene.
 local COVER_BACKGROUND = { 0.05, 0.05, 0.05, 1 }
 
 local function MakeCoverInitializer(size)
@@ -176,9 +176,10 @@ local function MakeCoverInitializer(size)
       local background = auraButton:CreateTexture(nil, "BACKGROUND")
       background:SetAllPoints(auraButton)
       background:SetColorTexture(COVER_BACKGROUND[1], COVER_BACKGROUND[2], COVER_BACKGROUND[3], COVER_BACKGROUND[4])
-      local tick = auraButton:CreateTexture(nil, "ARTWORK")
-      tick:SetAllPoints(auraButton)
-      tick:SetTexture(COVER_TICK)
+      local icon = auraButton:CreateTexture(nil, "ARTWORK")
+      icon:SetAllPoints(auraButton)
+      icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+      auraButton:SetIcon(icon)
       auraButton.healsilusReady = true
     end)
     if not ok then
