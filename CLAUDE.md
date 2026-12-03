@@ -404,3 +404,8 @@ Repo: GitHub `jotagalindo/healsilus`. Versiones publicadas como beta (0.0.x, pre
   `SetDispelOverride(button, castString, groupCastString)`: con el override de buff, los clics `buffGroup`
   lanzan el Don y el resto la Marca (`healsilusOverrideGroup`). Pestaña Buffs: dos selectores de clic
   (`TabBuffs.KeyFor` / `SetKey`: un clic por tipo, sustituye lo que hubiera). Checklist apartado 37.
+  PR #8 (base: la rama del PR #6).
+- Instalado el 2026-12-03 sobre la copia combinada (8 ficheros, basta `/reload`). En esa copia,
+  `ClickCast.lua` es el de la pasada de rendimiento (huellas y `healsilusBuffMacro`): ahí la caché de
+  `SetBuffMacro` guarda las dos macros juntas. Copia anterior: `Interface\Healsilus-backup-2026-12-03-groupclick`.
+  Sin probar en el juego.
