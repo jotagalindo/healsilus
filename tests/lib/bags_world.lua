@@ -84,7 +84,7 @@ function BagsWorld.New(options)
   local state = environment.__state
   local world = setmetatable({
     environment = environment, state = state, bags = {}, money = 12345, menus = {}, confirmations = {},
-    tooltipLines = {}, bankCloses = 0, altDown = false,
+    tooltipLines = {}, bankCloses = 0, altDown = false, cooldowns = {},
   }, World)
 
   environment.CreateFrame = function(kind, name, parent, template)
@@ -124,6 +124,14 @@ function BagsWorld.New(options)
   environment.SetItemButtonDesaturated = function(button, desaturated)
     button.desaturated = desaturated
   end
+  environment.SetItemButtonTexture = function(button, texture)
+    button.icon:SetTexture(texture)
+  end
+  -- Como el de Blizzard, no acepta secretos (los compararía).
+  environment.CooldownFrame_Set = function(cooldown, start, duration, enable)
+    assert(not Stubs.IsSecret(start) and not Stubs.IsSecret(duration), "CooldownFrame_Set compares secrets")
+    cooldown.cooldownSet = { start, duration, enable }
+  end
   environment.C_Container = {
     GetContainerNumSlots = function(bag)
       local container = world.bags[bag]
@@ -153,7 +161,12 @@ function BagsWorld.New(options)
         isReadable = false,
       }
     end,
-    GetContainerItemCooldown = function()
+    -- world.cooldowns["bolsa:hueco"] = { inicio, duración, activo }; sin entrada, sin enfriamiento.
+    GetContainerItemCooldown = function(bag, slot)
+      local cooldown = world.cooldowns[bag .. ":" .. slot]
+      if cooldown then
+        return cooldown[1], cooldown[2], cooldown[3]
+      end
       return 0, 0, 1
     end,
   }
