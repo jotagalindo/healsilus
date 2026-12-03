@@ -160,12 +160,45 @@ local function MakeBarTintInitializer(unitButton)
   end
 end
 
--- Tapa del aviso de buff que falta (partida PvP, ver MissingBuffs:NativeMode): el icono del buff que lleva
--- (la Marca o el Don, lo pone el juego) sobre un cuadrado opaco del tamaño del aviso. El juego solo lo
--- enseña en quien lo lleva y lo pone encima del aviso: el aviso naranja solo queda en quien no lo tiene.
+-- Tapa del aviso de buff que falta (partida PvP, ver MissingBuffs:NativeMode). El juego solo la enseña en
+-- quien lleva el buff y la pone encima del aviso: el aviso solo queda en quien no lo tiene.
+--   * Aviso dentro de la barra ("window"): la tapa es una ventana a la propia barra, copias del fondo del
+--     botón y del relleno de vida recortadas por una máscara al sitio del aviso, pintadas igual que la
+--     barra (UnitButton.PaintCover). En quien lleva el buff no se ve nada.
+--   * Aviso fuera del botón ("icon"): ahí detrás no hay barra que copiar; la tapa es el icono del buff que
+--     lleva (lo pone el juego) sobre un cuadrado opaco.
 local COVER_BACKGROUND = { 0.05, 0.05, 0.05, 1 }
+local COVER_WINDOW_MASK = "Interface\\Buttons\\WHITE8X8"
 
-local function MakeCoverInitializer(size)
+function Containers.CoverMode(group)
+  return Containers.Anchor(group).relativeTo == "BAR" and "window" or "icon"
+end
+
+local function BuildCoverWindow(auraButton, unitButton)
+  local visual = unitButton.healsilus
+  local window = auraButton:CreateMaskTexture()
+  window:SetTexture(COVER_WINDOW_MASK, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+  window:SetAllPoints(auraButton)
+  local background = auraButton:CreateTexture(nil, "ARTWORK", nil, 0)
+  background:SetAllPoints(unitButton)
+  background:AddMaskTexture(window)
+  local fill = auraButton:CreateTexture(nil, "ARTWORK", nil, 1)
+  fill:SetAllPoints(visual.healthBar:GetStatusBarTexture())
+  fill:AddMaskTexture(window)
+  ns.UnitButton.AddCoverPatch(visual, background, fill)
+end
+
+local function BuildCoverIcon(auraButton)
+  local background = auraButton:CreateTexture(nil, "BACKGROUND")
+  background:SetAllPoints(auraButton)
+  background:SetColorTexture(COVER_BACKGROUND[1], COVER_BACKGROUND[2], COVER_BACKGROUND[3], COVER_BACKGROUND[4])
+  local icon = auraButton:CreateTexture(nil, "ARTWORK")
+  icon:SetAllPoints(auraButton)
+  icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  auraButton:SetIcon(icon)
+end
+
+local function MakeCoverInitializer(unitButton, size, mode)
   return function(auraButton)
     if auraButton.healsilusReady then
       return
@@ -173,13 +206,11 @@ local function MakeCoverInitializer(size)
     local ok, failure = pcall(function()
       auraButton:SetSize(size, size)
       DisableMouse(auraButton)
-      local background = auraButton:CreateTexture(nil, "BACKGROUND")
-      background:SetAllPoints(auraButton)
-      background:SetColorTexture(COVER_BACKGROUND[1], COVER_BACKGROUND[2], COVER_BACKGROUND[3], COVER_BACKGROUND[4])
-      local icon = auraButton:CreateTexture(nil, "ARTWORK")
-      icon:SetAllPoints(auraButton)
-      icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-      auraButton:SetIcon(icon)
+      if mode == "window" then
+        BuildCoverWindow(auraButton, unitButton)
+      else
+        BuildCoverIcon(auraButton)
+      end
       auraButton.healsilusReady = true
     end)
     if not ok then
@@ -224,6 +255,10 @@ function Containers.Signature(spec)
   end
   if spec.dispelColors then
     parts[#parts + 1] = spec.dispelColors
+  end
+  -- La tapa del aviso de buff se hace al crear el icono: si cambia de forma, hace falta otra.
+  if spec.coverMode then
+    parts[#parts + 1] = spec.coverMode
   end
   return table.concat(parts, "|")
 end
@@ -344,10 +379,11 @@ function Containers:Specs(button)
   local cover = ns.MissingBuffs and ns.MissingBuffs:CoverInfo()
   if cover then
     local size = look.buffs.iconSize
+    local mode = Containers.CoverMode(look.buffs)
     specs.buffCover = {
       key = "healsilusBuffCover", filter = "HELPFUL", maxCount = 1, size = size,
-      initializer = MakeCoverInitializer(size), group = look.buffs, levelOffset = 10,
-      candidateFilters = { includeSpellIDs = cover.spellIDs },
+      initializer = MakeCoverInitializer(button, size, mode), group = look.buffs, levelOffset = 10,
+      candidateFilters = { includeSpellIDs = cover.spellIDs }, coverMode = mode,
     }
   end
   return specs

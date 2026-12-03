@@ -420,3 +420,16 @@ Repo: GitHub `jotagalindo/healsilus`. Versiones publicadas como beta (0.0.x, pre
   tapa (`MakeCoverInitializer`) pinta el icono del aura con `SetIcon` (Marca o Don, lo pone el juego)
   sobre el cuadrado opaco. Quitar el aviso del todo en quien lo lleva no se puede: algo nativo tiene que
   taparlo. Instalado (`Auras/Containers.lua`); copia anterior: `Interface\Healsilus-backup-2026-12-03-covericon`.
+- Con el icono, en BG **todas** las barras enseñaban el icono de la Marca (aviso y tapa eran el mismo
+  icono) y el usuario quiere que en quien lleva el buff no salga **nada**. La API de Forever no tiene un
+  "mostrar si falta" ni un booleano secreto de "lleva el aura" para una unidad (repasados `C_UnitAuras`,
+  `AuraContainer`, `GroupBuffVisualAlerts`, que es del visor de reutilizaciones). Arreglo: con el aviso
+  dentro de la barra, la tapa es una **ventana a la propia barra** (`BuildCoverWindow`): copias del fondo
+  del botón y del relleno de vida, recortadas con una máscara (`CreateMaskTexture`, `WHITE8X8`,
+  `CLAMPTOBLACKADDITIVE`) al sitio del aviso y pintadas como la barra (`UnitButton.AddCoverPatch`,
+  `StyleCover` en `ApplyStyle`, `PaintCover` en `PaintFill` y `PaintFade`). Con el aviso fuera del botón
+  sigue el icono (`Containers.CoverMode`; va en la huella del contenedor). Si en el juego se nota el
+  parche (otra textura, color o tamaño), pedir captura.
+- Otra queja en BG: "solo le pongo el bufo al primero". Sus clics guardados (10:39) no tenían clic de
+  buff: en la partida solo los clics `buff` / `buffGroup` ponen la Marca (se le recomendó Alt + Izquierdo
+  y Alt + Derecho). El primero salió seguramente antes de empezar la partida, con el override.
