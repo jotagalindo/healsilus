@@ -29,6 +29,9 @@ Repo: GitHub `jotagalindo/healsilus`. Versiones publicadas como beta (0.0.x, pre
 - `ColorCurve:Evaluate` con un secreto falla en código de addon; para colores con un booleano secreto,
   `C_CurveUtil.EvaluateColorFromBoolean`.
 - Nada seguro (atributos, marcos protegidos) se toca en combate: pasa por `ns.CombatQueue`.
+- En mazmorras y bandas, comparar una unidad compuesta (`nameplate3target`, `boss1target`) con otra da
+  siempre un secreto, y su nombre y su clase también. Para saber a quién va un mob: la amenaza de cada uno
+  del grupo con él (`UnitThreatSituation(miembro, placa)`), que no es secreta.
 - `PLAYER_REGEN_DISABLED` llega justo **antes** del bloqueo: en ese momento `InCombatLockdown()` aún es falso.
 - Los errores de Lua no se ven de serie en el juego: lo importante se anota con `ns.RecordError` y
   sale en `/hs diag`.
@@ -76,6 +79,8 @@ Repo: GitHub `jotagalindo/healsilus`. Versiones publicadas como beta (0.0.x, pre
   encenderse desde `OnCombatStarted` del módulo (marco propio), no desde el bus, y el `Tick` de esa
   pasada debe llevar el `Resync` de cada repaso (sin cortar cuando no hay placas vigiladas).
 - **PR #6 abierto** (rama `claude/zealous-payne-d2ca96`, otra sesión): buffs que faltan en grupos de BG.
+- **PR #10 abierto** (rama `claude/target-in-dungeon`, contra la rama del PR #7): "» Nombre" de a quién pega
+  el mob también en mazmorras. Instalado en el juego.
 - **En el juego está instalada una copia combinada**: el checkout principal con sus cambios sin commit
   + todo el PR #5 (también el repaso de placas en cada vuelta del reloj y la línea nueva de `/hs diag`)
   + el PR #6. 399 pruebas OK. El usuario pidió borrar todas las copias de seguridad
@@ -147,3 +152,18 @@ Repo: GitHub `jotagalindo/healsilus`. Versiones publicadas como beta (0.0.x, pre
 - Instalado (5 ficheros; las dos líneas de traducción, a mano), basta `/reload`. Copia anterior:
   `Interface\Healsilus-backup-2026-12-03-revive`. Sin probar en el juego: si Revivir no sale, buscar su ID
   (`/hs diag`, línea de IDs que no existen).
+
+### 2026-12-03 — En mazmorra no salía a quién pega el mob (PR #10)
+
+- Síntoma: en mazmorra el % de amenaza salía bien en todas las placas, pero nunca el "» Nombre" de a quién
+  pega el mob, y el usuario confirmó que los mobs pegaban a jugadores que no eran el tanque.
+- Causa (documentación de Forever, `SecretPredicatesDocumentation`): en mapas restringidos (mazmorras y
+  bandas), `UnitIsUnit("nameplateNtarget", "player")` es siempre secreto (`SecretWhenUnitComparisonRestricted`),
+  y `UnitName`/`UnitClass` del objetivo de un mob también (`SecretWhenUnitIdentityRestricted`).
+  `LooseTarget` veía el secreto y se callaba.
+- Arreglo (rama `claude/target-in-dungeon`, PR #10 contra la rama del PR #7): `NamePlateThreat.AttackedMember`
+  busca quién del grupo tiene al mob (`UnitThreatSituation(miembro, placa)` 2 o 3): primero tú y luego
+  `party1..4` o `raid1..40`. Nombre y clase de esa unidad del grupo. Pruebas nuevas en mazmorra y en banda.
+  Checklist apartado 39.
+- Instalado (solo `Frames/NamePlateThreat.lua`, portado a mano a la versión de la pasada de rendimiento),
+  basta `/reload`. Copia anterior: `Interface\Healsilus-backup-2026-12-03-dungeontarget`. Sin probar en el juego.
