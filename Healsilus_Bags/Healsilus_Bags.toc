@@ -15,3 +15,5 @@ Locales\esES.lua
 Core\Categories.lua
 Core\Database.lua
 Core\Inventory.lua
+Core\CharacterStore.lua
+Core\Search.lua
