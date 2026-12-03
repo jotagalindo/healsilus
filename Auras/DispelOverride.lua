@@ -12,23 +12,28 @@ ns.DispelOverride = DispelOverride
 local FLUSH_DELAY = 0.3
 local MAX_DEBUFFS = 40
 
--- Hechizo de resurrección de cada clase (IDs de vanilla, rango 1: se lanza el rango más alto aprendido).
--- El druida solo tiene Renacer (con reactivo y tiempo de reutilización largo).
+-- Hechizo de resurrección de fuera de combate de cada clase (rango 1: se lanza el rango más alto
+-- aprendido); vale el primero que conozcas. El druida usa Revivir (en Forever lo tiene: 437138, el de
+-- HealBot para Forever, o 50769, el de las versiones modernas). **Nunca Renacer**: es la resurrección de
+-- combate (reactivo y 30 min de espera) y no se gasta con cualquier clic; se lanza con su clic propio.
 DispelOverride.RESURRECT_SPELLS = {
-  PRIEST = 2006, -- Resurrección
-  PALADIN = 7328, -- Redención
-  SHAMAN = 2008, -- Espíritu ancestral
-  DRUID = 20484, -- Renacer
+  PRIEST = { 2006 }, -- Resurrección
+  PALADIN = { 7328 }, -- Redención
+  SHAMAN = { 2008 }, -- Espíritu ancestral
+  DRUID = { 437138, 50769 }, -- Revivir
 }
 
--- Tu hechizo de resurrección si lo has aprendido; nil si tu clase no tiene o aún no lo conoces.
+-- Tu hechizo de resurrección de fuera de combate si lo has aprendido; nil si tu clase no tiene o aún no
+-- lo conoces.
 function DispelOverride.ResurrectSpell()
   local _, classToken = UnitClass("player")
-  local spellID = classToken and DispelOverride.RESURRECT_SPELLS[classToken]
-  if not spellID or not ns.Spells:IsKnown(spellID) then
-    return nil
+  local spellIDs = classToken and DispelOverride.RESURRECT_SPELLS[classToken]
+  for _, spellID in ipairs(spellIDs or {}) do
+    if ns.Spells:IsKnown(spellID) then
+      return (ns.Spells:CastString(spellID))
+    end
   end
-  return (ns.Spells:CastString(spellID))
+  return nil
 end
 
 function DispelOverride.CanRead()

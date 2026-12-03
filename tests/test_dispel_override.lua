@@ -21,12 +21,16 @@ local function LoadOverride()
       [1126] = { name = "Marca de lo Salvaje" },
       [21849] = { name = "Don de lo Salvaje" },
       [20484] = { name = "Renacer" },
+      [2006] = { name = "Resurrección" },
+      [437138] = { name = "Revivir" },
     },
     spellbook = {
       { spellID = 5185, name = "Toque de sanación", subName = "" },
       { spellID = 2782, name = "Quitar maldición", subName = "" },
       { spellID = 8946, name = "Curar envenenamiento", subName = "" },
       { spellID = 20484, name = "Renacer", subName = "Rango 1" },
+      { spellID = 2006, name = "Resurrección", subName = "Rango 1" },
+      { spellID = 437138, name = "Revivir", subName = "" },
     },
   })
   local debuffs = { party1 = {} }
@@ -292,6 +296,11 @@ describe("Buff override", function()
 end)
 
 describe("Resurrect override", function()
+  -- Las pruebas de resucitar van con un sacerdote: el druida no tiene resurrección fuera de combate.
+  local function AsPriest(environment)
+    environment.__state.classToken = "PRIEST"
+  end
+
   local function DeadButton(ns)
     local button = FakeSecureButton("party1")
     button.healsilusState = "DEAD"
@@ -301,28 +310,56 @@ describe("Resurrect override", function()
   end
 
   it("makes every click on a dead bar cast your resurrection out of combat", function()
-    local ns = LoadOverride()
+    local ns, environment = LoadOverride()
+    AsPriest(environment)
     ns.Profiles.active.clicks.resurrectOverride = true
     local button = DeadButton(ns)
     ns.DispelOverride:Evaluate(button)
-    assertEquals(button.healsilusOverride, "Renacer")
-    assertEquals(button.attributes.spell1, "Renacer")
-    assertEquals(button.attributes["alt-ctrl-shift-spell5"], "Renacer")
+    assertEquals(button.healsilusOverride, "Resurrección")
+    assertEquals(button.attributes.spell1, "Resurrección")
+    assertEquals(button.attributes["alt-ctrl-shift-spell5"], "Resurrección")
     button.healsilusState = nil
     ns.DispelOverride:Evaluate(button)
     assertNil(button.healsilusOverride)
     assertEquals(button.attributes.spell1, "Toque de sanación")
   end)
 
-  it("wins over the dispel and the missing buff", function()
+  -- Renacer es la resurrección de combate del druida (reactivo y 30 min de espera): nunca con cualquier
+  -- clic. Fuera de combate, el druida resucita con Revivir; si no lo conoce, sus clics no cambian.
+  it("makes a druid revive with Revive and never with Rebirth", function()
+    local ns = LoadOverride()
+    ns.Profiles.active.clicks.resurrectOverride = true
+    local button = DeadButton(ns)
+    ns.DispelOverride:Evaluate(button)
+    assertEquals(button.healsilusOverride, "Revivir")
+    assertEquals(button.attributes.spell1, "Revivir")
+  end)
+
+  it("leaves a druid's clicks alone when Revive is not known, without falling back to Rebirth", function()
     local ns, _, debuffs = LoadOverride()
+    ns.Spells.byName["Revivir"] = nil
+    local clicks = ns.Profiles.active.clicks
+    clicks.resurrectOverride, clicks.dispelOverride = true, true
+    local button = DeadButton(ns)
+    assertNil(ns.DispelOverride.ResurrectSpell())
+    ns.DispelOverride:Evaluate(button)
+    assertNil(button.healsilusOverride)
+    assertEquals(button.attributes.spell1, "Toque de sanación")
+    debuffs.party1 = { "Curse" }
+    ns.DispelOverride:Evaluate(button)
+    assertEquals(button.healsilusOverride, "Quitar maldición")
+  end)
+
+  it("wins over the dispel and the missing buff", function()
+    local ns, environment, debuffs = LoadOverride()
+    AsPriest(environment)
     local clicks = ns.Profiles.active.clicks
     clicks.resurrectOverride, clicks.dispelOverride, clicks.buffOverride = true, true, true
     local button = DeadButton(ns)
     debuffs.party1 = { "Curse" }
     button.healsilusMissing = { "Marca de lo Salvaje" }
     ns.DispelOverride:Evaluate(button)
-    assertEquals(button.healsilusOverride, "Renacer")
+    assertEquals(button.healsilusOverride, "Resurrección")
   end)
 
   it("keeps the other overrides when you know no resurrection or the option is off", function()
@@ -341,8 +378,9 @@ describe("Resurrect override", function()
   end)
 
   it("needs the resurrection in your spellbook", function()
-    local ns = LoadOverride()
-    ns.Spells.byName["Renacer"] = nil
+    local ns, environment = LoadOverride()
+    AsPriest(environment)
+    ns.Spells.byName["Resurrección"] = nil
     assertNil(ns.DispelOverride.ResurrectSpell())
     ns.Profiles.active.clicks.resurrectOverride = true
     local button = DeadButton(ns)

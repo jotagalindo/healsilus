@@ -173,7 +173,7 @@ Haz cada paso en un druida con Healsilus enlazado (`tools/link-addon.ps1`) y Hea
 
 ## 29. Resucitar con un clic
 - [ ] Clics → "Fuera de combate, cualquier clic sobre alguien muerto lo resucita" viene marcada.
-- [ ] Fuera de combate, con alguien del grupo muerto: cualquier clic sobre su barra (izquierdo, derecho, con Mayús…) lanza tu resurrección (druida: Renacer; sacerdote: Resurrección; paladín: Redención; chamán: Espíritu ancestral). Al revivir, sus clics vuelven a ser los de siempre.
+- [ ] Fuera de combate, con alguien del grupo muerto: cualquier clic sobre su barra (izquierdo, derecho, con Mayús…) lanza tu resurrección (druida: Revivir, nunca Renacer; sacerdote: Resurrección; paladín: Redención; chamán: Espíritu ancestral). Al revivir, sus clics vuelven a ser los de siempre.
 - [ ] Si además tenía un debuff o le faltaba un buff, manda la resurrección.
 - [ ] En combate, los clics sobre un muerto hacen lo de siempre (por ejemplo, tu Renacer de Ctrl + Derecho).
 - [ ] Con la opción desmarcada, los clics sobre un muerto hacen lo de siempre.
@@ -209,3 +209,9 @@ Haz cada paso en un druida con Healsilus enlazado (`tools/link-addon.ps1`) y Hea
 
 ## 32. Barra de maná más clara
 - [ ] La barra de maná es de un azul claro que se distingue bien sobre el fondo oscuro; ira, energía y el resto conservan sus colores.
+
+## 38. El druida resucita con Revivir, no con Renacer
+(33 a 37 los usan los PR #5 a #8.) Con "Fuera de combate, cualquier clic sobre alguien muerto lo resucita" activado y jugando druida:
+- [ ] Fuera de combate, clic normal, derecho o con Mayús sobre la barra de alguien muerto: lanza **Revivir**, nunca Renacer (Renacer no se gasta y su reutilización no se pone en marcha).
+- [ ] Tu clic de Renacer (Ctrl + Derecho de serie) en combate sí lo lanza.
+- [ ] Si Revivir no sale (el addon no lo encuentra), los clics sobre un muerto hacen lo de siempre y nada lanza Renacer; dímelo para buscar su ID en `/hs diag`.

@@ -288,7 +288,7 @@ L.CLICKS_DISPEL_OVERRIDE = "Fuera de combate, cualquier clic quita el debuff que
 
 -- Override de buff y diagnóstico de auras
 L.CLICKS_BUFF_OVERRIDE = "Fuera de combate, cualquier clic pone el buff que le falta a la barra"
-L.CLICKS_RESURRECT_OVERRIDE = "Fuera de combate, cualquier clic sobre alguien muerto lo resucita"
+L.CLICKS_RESURRECT_OVERRIDE = "Fuera de combate, cualquier clic sobre alguien muerto lo resucita (druida: Revivir, nunca Renacer)"
 L.DIAG_AURAS = "Auras legibles ahora: %s · buffs vigilados: %d · barras sin algún buff: %d"
 L.DIAG_YES = "sí"
 L.DIAG_NO = "no"
