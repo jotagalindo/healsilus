@@ -184,3 +184,47 @@ Repo: GitHub `jotagalindo/healsilus`. Versiones publicadas como beta (0.0.x, pre
   mirar con `ADDON_RESTRICTION_STATE_CHANGED`. Del contenedor no se puede leer nada (su recuento de marcos
   va en tandas de 10 y los botones se cierran al código del addon). Checklist apartado 36. Instalado (5
   ficheros, basta `/reload`); copia anterior: `Interface\Healsilus-backup-2026-12-02-native`.
+
+### 2026-12-03 — Clic para la versión de grupo del buff (rama `claude/buff-group-click`, encima del PR #6)
+
+- Petición: en la pestaña Buffs, elegir clics: el normal pone la Marca y Shift + clic el Regalo (Don).
+- Antes: el clic "Poner el buff que falta" y el override de buff solo lanzaban la versión normal; la
+  versión de grupo (`groupSpellID`) solo servía para contar como "lo lleva".
+- Hecho: tipo de clic nuevo `buffGroup` ("Poner la versión de grupo del buff que falta"):
+  `MissingBuffs.GroupSpellFor` / `GroupBuffMacro` (versión de grupo del primer buff que falta, o el
+  normal si no tiene); `ClickCast:SetBuffMacro(button, macro, groupMacro)` y
+  `SetDispelOverride(button, castString, groupCastString)`: con el override de buff, los clics `buffGroup`
+  lanzan el Don y el resto la Marca (`healsilusOverrideGroup`). Pestaña Buffs: dos selectores de clic
+  (`TabBuffs.KeyFor` / `SetKey`: un clic por tipo, sustituye lo que hubiera). Checklist apartado 37.
+  PR #8 (base: la rama del PR #6).
+- Instalado el 2026-12-03 sobre la copia combinada (8 ficheros, basta `/reload`). En esa copia,
+  `ClickCast.lua` es el de la pasada de rendimiento (huellas y `healsilusBuffMacro`): ahí la caché de
+  `SetBuffMacro` guarda las dos macros juntas. Copia anterior: `Interface\Healsilus-backup-2026-12-03-groupclick`.
+  Sin probar en el juego.
+- Captura del usuario en BG (marca nativa): el aviso sale bien (visto en quien la lleva), pero sin color de
+  barra y el clic no ponía la Marca. Es lo que hacía el modo nativo: Healsilus no sabe a quién le falta,
+  así que ni color ni override (cualquier clic pondría la Marca a todos y no se podría curar). Color: no
+  hay forma (solo el contenedor nativo sabe quién la lleva). Clic (commit ed5552b): con la marca nativa,
+  los clics propios `buff` / `buffGroup` lanzan la Marca / el Don en cualquier barra con la marca
+  (`MissingBuffs.NativeMacros`, `cover.groupLabel`). Instalado (`Auras/MissingBuffs.lua`, basta
+  `/reload`); copia anterior: `Interface\Healsilus-backup-2026-12-03-nativeclicks`.
+- Al usuario no le gustan los vistos: quiere ver el icono del buff en quien lo lleva. Commit 90f5c97: la
+  tapa (`MakeCoverInitializer`) pinta el icono del aura con `SetIcon` (Marca o Don, lo pone el juego)
+  sobre el cuadrado opaco. Quitar el aviso del todo en quien lo lleva no se puede: algo nativo tiene que
+  taparlo. Instalado (`Auras/Containers.lua`); copia anterior: `Interface\Healsilus-backup-2026-12-03-covericon`.
+- Intento de que en quien lleva el buff no salga **nada** (commit 4b477a7, **revertido** en 617d494): la
+  tapa copiaba la barra (fondo y relleno recortados con una máscara al sitio del aviso) y Healsilus la
+  repintaba con cada cambio de color u opacidad. En el juego, spam de errores: "UnitButton:FullHealthFade:
+  calling 'SetVertexColor' on bad self (Attempt to access forbidden object from code tainted by an
+  AddOn)". **Lección:** lo que se crea en el inicializador de un botón de aura (`initializeFrame` de un
+  `AuraContainer`) queda prohibido para el addon después: solo se puede configurar dentro del
+  inicializador, nunca tocarlo más tarde. Se devolvió al juego la versión anterior (copia
+  `Interface\Healsilus-backup-2026-12-03-coverwindow`). Una tapa que imite la barra solo podría llevar los
+  colores del momento en que se crea (no seguiría la atenuación por distancia ni los cambios de unidad).
+- Segundo intento (sin tocar nada del botón después de crearlo): el aviso de la marca nativa va en su
+  propio marco (`visual.nativeFrame` / `nativeMark` / `nativeBorder`, `ShowMissing(..., native)`), y el
+  inicializador de la tapa solo crea una **máscara** (`CreateMaskTexture`, `Media/Transparent.tga`,
+  `CLAMPTOWHITE`) del tamaño del aviso y se la añade a esas dos texturas. El juego solo enseña el botón
+  en quien lleva el buff: ahí el aviso queda agujereado. Sin probar si una máscara de un botón escondido
+  deja de agujerear (si no, el aviso no saldría en nadie que la haya llevado). Fichero nuevo: hay que
+  reiniciar el juego.

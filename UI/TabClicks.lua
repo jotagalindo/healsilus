@@ -80,6 +80,8 @@ function TabClicks.Describe(binding, key)
     return L.BINDING_TARGET, nil, true
   elseif binding.kind == "buff" then
     return L.BINDING_BUFF, nil, true
+  elseif binding.kind == "buffGroup" then
+    return L.BINDING_BUFF_GROUP, nil, true
   end
   return L.BINDING_MENU, nil, true
 end
@@ -145,6 +147,9 @@ function TabClicks:OpenMenu(cell)
     end)
     root:CreateButton(L.BINDING_BUFF, function()
       SetBinding(cell.key, { kind = "buff" })
+    end)
+    root:CreateButton(L.BINDING_BUFF_GROUP, function()
+      SetBinding(cell.key, { kind = "buffGroup" })
     end)
     root:CreateButton(L.MENU_CLEAR, function()
       SetBinding(cell.key, nil)

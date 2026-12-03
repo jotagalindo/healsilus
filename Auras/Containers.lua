@@ -160,12 +160,15 @@ local function MakeBarTintInitializer(unitButton)
   end
 end
 
--- Tapa del aviso de buff que falta (partida PvP, ver MissingBuffs:NativeMode): un cuadrado opaco con un
--- visto, del tamaño del aviso. El juego solo lo enseña en quien lleva la Marca, y lo pone encima del aviso.
-local COVER_TICK = "Interface\\RaidFrame\\ReadyCheck-Ready"
-local COVER_BACKGROUND = { 0.05, 0.05, 0.05, 1 }
+-- Agujero en el aviso de buff que falta (partida PvP, ver MissingBuffs:NativeMode). El juego solo enseña
+-- este botón en quien lleva el buff (la Marca o el Don): su máscara, del tamaño y en el sitio del aviso,
+-- es transparente por dentro y blanca por fuera (CLAMPTOWHITE), así que borra el aviso de la marca nativa
+-- (UnitButton: nativeMark y nativeBorder) solo en esas barras. En quien lo lleva no se ve nada.
+-- Todo se hace aquí dentro: lo que se crea en un botón de aura queda prohibido para el addon después
+-- (repintarlo más tarde llenaba el juego de errores "forbidden object").
+local COVER_HOLE_TEXTURE = ns.MEDIA_PATH .. "Transparent"
 
-local function MakeCoverInitializer(size)
+local function MakeCoverInitializer(unitButton, size)
   return function(auraButton)
     if auraButton.healsilusReady then
       return
@@ -173,12 +176,12 @@ local function MakeCoverInitializer(size)
     local ok, failure = pcall(function()
       auraButton:SetSize(size, size)
       DisableMouse(auraButton)
-      local background = auraButton:CreateTexture(nil, "BACKGROUND")
-      background:SetAllPoints(auraButton)
-      background:SetColorTexture(COVER_BACKGROUND[1], COVER_BACKGROUND[2], COVER_BACKGROUND[3], COVER_BACKGROUND[4])
-      local tick = auraButton:CreateTexture(nil, "ARTWORK")
-      tick:SetAllPoints(auraButton)
-      tick:SetTexture(COVER_TICK)
+      local hole = auraButton:CreateMaskTexture()
+      hole:SetTexture(COVER_HOLE_TEXTURE, "CLAMPTOWHITE", "CLAMPTOWHITE")
+      hole:SetAllPoints(auraButton)
+      local visual = unitButton.healsilus
+      visual.nativeMark:AddMaskTexture(hole)
+      visual.nativeBorder:AddMaskTexture(hole)
       auraButton.healsilusReady = true
     end)
     if not ok then
@@ -345,7 +348,7 @@ function Containers:Specs(button)
     local size = look.buffs.iconSize
     specs.buffCover = {
       key = "healsilusBuffCover", filter = "HELPFUL", maxCount = 1, size = size,
-      initializer = MakeCoverInitializer(size), group = look.buffs, levelOffset = 10,
+      initializer = MakeCoverInitializer(button, size), group = look.buffs, levelOffset = 10,
       candidateFilters = { includeSpellIDs = cover.spellIDs },
     }
   end

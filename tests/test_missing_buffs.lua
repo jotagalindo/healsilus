@@ -110,7 +110,10 @@ local function FakeButton(unit)
   end
   return {
     unit = unit,
-    healsilus = { missingMark = FakeRegion(), missingBorder = FakeRegion(), healthBar = healthBar },
+    healsilus = {
+      missingMark = FakeRegion(), missingBorder = FakeRegion(), healthBar = healthBar,
+      nativeFrame = FakeRegion(), nativeMark = FakeRegion(), nativeBorder = FakeRegion(),
+    },
   }
 end
 
@@ -141,6 +144,30 @@ describe("MissingBuffs.Compute", function()
     assertEquals(ns.MissingBuffs.BuffMacro({ "Marca de lo Salvaje", "Espinas" }), "/cast [@mouseover] Marca de lo Salvaje")
     assertEquals(ns.MissingBuffs.BuffMacro({}), "")
     assertEquals(ns.MissingBuffs.BuffMacro(nil), "")
+  end)
+
+  it("builds the group click macro with the group version of the first missing buff", function()
+    local ns = LoadMissingBuffs()
+    assertEquals(ns.MissingBuffs.GroupBuffMacro({ "Marca de lo Salvaje", "Espinas" }), "/cast [@mouseover] Don de lo Salvaje")
+    -- Espinas no tiene versión de grupo: se pone la normal.
+    assertEquals(ns.MissingBuffs.GroupBuffMacro({ "Espinas" }), "/cast [@mouseover] Espinas")
+    assertEquals(ns.MissingBuffs.GroupBuffMacro({}), "")
+    assertEquals(ns.MissingBuffs.GroupBuffMacro(nil), "")
+    assertNil(ns.MissingBuffs.GroupSpellFor({}))
+  end)
+
+  it("fills the group clicks of a bar with the group version and the normal clicks with the buff", function()
+    local ns = LoadMissingBuffs()
+    local macros = {}
+    ns.ClickCast = {
+      SetBuffMacro = function(_, _, macro, groupMacro)
+        macros.normal, macros.group = macro, groupMacro
+      end,
+    }
+    local button = FakeButton("party1")
+    ns.MissingBuffs:Evaluate(button)
+    assertEquals(macros.normal, "/cast [@mouseover] Marca de lo Salvaje")
+    assertEquals(macros.group, "/cast [@mouseover] Don de lo Salvaje")
   end)
 end)
 
@@ -524,6 +551,31 @@ describe("MissingBuffs during a PvP match", function()
     assertFalse(damager.healsilus.missingMark.shown)
     assertFalse(covers[damager] == true)
     assertEquals(damager.healsilusBuffRead, "FAR")
+  end)
+
+  it("lets the buff clicks cast the Mark and the group click the Gift on every bar with the native mark", function()
+    local ns, _, units = LoadPvPMatch({})
+    WithCovers(ns)
+    local macros = {}
+    ns.ClickCast = {
+      SetBuffMacro = function(_, button, macro, groupMacro)
+        macros[button] = { macro, groupMacro }
+      end,
+    }
+    ns.MissingBuffs:Resolve()
+    units.party2.visible = false
+    local tank, damager = FakeButton("party1"), FakeButton("party2")
+    ns.MissingBuffs:Evaluate(tank)
+    ns.MissingBuffs:Evaluate(damager)
+    assertEquals(macros[tank], { "/cast [@mouseover] Marca de lo Salvaje", "/cast [@mouseover] Don de lo Salvaje" })
+    -- Lejos no hay marca: sus clics de buff se quedan vacíos (no se les escribe nada).
+    assertNil(macros[damager])
+    -- Si la barra se aleja, pierde la marca y sus clics de buff vuelven a no poner nada.
+    units.party1.visible = false
+    ns.MissingBuffs:Evaluate(tank)
+    assertEquals(macros[tank], { "", "" })
+    -- Sin override: los clics normales siguen curando.
+    assertNil(tank.healsilusMissing)
   end)
 
   it("keeps the native marks out of combat only", function()

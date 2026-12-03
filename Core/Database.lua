@@ -90,6 +90,8 @@ local BINDING_FIELDS = {
   menu = { kind = true },
   -- Lanza sobre esa barra el primer buff vigilado que le falta (se decide fuera de combate).
   buff = { kind = true },
+  -- Igual, pero con su versión de grupo (el Don de lo Salvaje si falta la Marca).
+  buffGroup = { kind = true },
 }
 
 local WATCHED_FIELDS = { spellID = true, groupSpellID = true, targets = true }

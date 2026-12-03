@@ -385,34 +385,48 @@ describe("Containers cover for the missing-buff mark", function()
     assertEquals(LastCall(cover, "Show", "Hide"), "Hide")
   end)
 
-  it("paints an opaque square with a tick over the whole mark", function()
+  -- En quien lleva el buff el juego enseña el botón, y su máscara agujerea el aviso de la marca nativa: no se
+  -- ve nada. Todo se prepara al crear el botón; después, el addon no puede tocar lo que hay dentro.
+  it("cuts a hole in the native mark with a mask made only while the game builds the button", function()
     local ns, _, containers = LoadContainers()
     WithCover(ns)
     local button = FakeButton("party1")
+    local function Masked()
+      local texture = { masks = {} }
+      function texture:AddMaskTexture(mask)
+        self.masks[#self.masks + 1] = mask
+      end
+      return texture
+    end
+    button.healsilus.nativeMark, button.healsilus.nativeBorder = Masked(), Masked()
     ns.Containers:Attach(button)
     local options = GroupCall(button.healsilusAuras.buffCover)[4]
     local auraButton = FakeAuraButton()
-    auraButton.textures = {}
-    function auraButton:CreateTexture()
-      local texture = { points = {} }
-      function texture:SetAllPoints(relative)
+    auraButton.textures, auraButton.masks = {}, {}
+    function auraButton:CreateMaskTexture()
+      local mask = {}
+      function mask:SetTexture(file, horizontalWrap, verticalWrap)
+        self.file, self.wrap = file, { horizontalWrap, verticalWrap }
+      end
+      function mask:SetAllPoints(relative)
         self.allPoints = relative
       end
-      function texture:SetColorTexture(red, green, blue, alpha)
-        self.color = { red, green, blue, alpha }
-      end
-      function texture:SetTexture(path)
-        self.path = path
-      end
-      self.textures[#self.textures + 1] = texture
-      return texture
+      self.masks[#self.masks + 1] = mask
+      return mask
     end
     options.initializeFrame(auraButton)
-    assertEquals(#auraButton.textures, 2)
-    assertTrue(auraButton.textures[1].allPoints == auraButton)
-    assertTrue(auraButton.textures[2].allPoints == auraButton)
-    assertEquals(auraButton.textures[1].color[4], 1)
-    assertTrue(auraButton.textures[2].path ~= nil)
+    assertEquals(ns.Diagnostics.errors, {})
+    assertEquals(#auraButton.textures, 0)
+    assertEquals(#auraButton.masks, 1)
+    local hole = auraButton.masks[1]
+    assertTrue(hole.allPoints == auraButton)
+    assertEquals(hole.file, ns.MEDIA_PATH .. "Transparent")
+    assertEquals(hole.wrap, { "CLAMPTOWHITE", "CLAMPTOWHITE" })
+    assertTrue(button.healsilus.nativeMark.masks[1] == hole)
+    assertTrue(button.healsilus.nativeBorder.masks[1] == hole)
+    -- Una segunda llamada con el mismo botón no repite nada.
+    options.initializeFrame(auraButton)
+    assertEquals(#auraButton.masks, 1)
     assertTrue(#containers > 0)
   end)
 
