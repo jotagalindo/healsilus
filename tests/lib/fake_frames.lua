@@ -195,21 +195,9 @@ function Methods:Click(mouseButton)
   self:RunScript("PostClick", mouseButton)
 end
 
--- Métodos de la plantilla de botón de objeto (ContainerFrameItemButtonMixin) que usa el módulo.
-function Methods:SetHasItem(hasItem)
-  self.hasItem = hasItem and 1 or nil
-end
-
-function Methods:SetItemButtonTexture(texture)
-  self.icon:SetTexture(texture)
-end
-
-function Methods:UpdateCooldown(hasItem)
-  self.cooldownChecked = hasItem
-end
-
-function Methods:SetReadable(readable)
-  self.readable = readable
+-- Enfriamiento con valores secretos (CooldownFrame_Set no los acepta; el marco sí).
+function Methods:SetCooldown(start, duration)
+  self.cooldown = { start, duration }
 end
 
 local function DoNothing()
@@ -244,6 +232,8 @@ function FakeFrames.New(state, kind, name, parent, template)
     object.Cooldown = FakeFrames.New(state, "Cooldown", nil, object)
     object.IconBorder = FakeFrames.New(state, "Texture", nil, object)
     object.EmptyBagIcon = FakeFrames.New(state, "Texture", nil, object)
+    object.NewItemTexture = FakeFrames.New(state, "Texture", nil, object)
+    object.BattlepayItemTexture = FakeFrames.New(state, "Texture", nil, object)
   end
   if state then
     state.frames[#state.frames + 1] = object

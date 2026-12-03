@@ -328,7 +328,6 @@ function Window:LiveButton(bag, slot)
   local button = self.liveButtons[key]
   if not button then
     button = ns.ItemButton.CreateLive(self:Holder(bag), slot, ns.db.settings.itemSize)
-    button.healsilusBag = bag
     ns.ItemButton.HookMove(button, function(clicked)
       self:OpenMoveMenu(clicked)
     end)

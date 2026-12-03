@@ -562,21 +562,9 @@ function Methods:Click(mouseButton)
   self:RunScript("PostClick", mouseButton)
 end
 
--- Métodos de la plantilla de botón de objeto (ContainerFrameItemButtonMixin) que usa el módulo.
-function Methods:SetHasItem(hasItem)
-  self.hasItem = hasItem and 1 or nil
-end
-
-function Methods:SetItemButtonTexture(texture)
-  self.icon:SetTexture(texture)
-end
-
-function Methods:UpdateCooldown(hasItem)
-  self.cooldownChecked = hasItem
-end
-
-function Methods:SetReadable(readable)
-  self.readable = readable
+-- Enfriamiento con valores secretos (CooldownFrame_Set no los acepta; el marco sí).
+function Methods:SetCooldown(start, duration)
+  self.cooldown = { start, duration }
 end
 
 local function DoNothing()
@@ -611,6 +599,8 @@ function FakeFrames.New(state, kind, name, parent, template)
     object.Cooldown = FakeFrames.New(state, "Cooldown", nil, object)
     object.IconBorder = FakeFrames.New(state, "Texture", nil, object)
     object.EmptyBagIcon = FakeFrames.New(state, "Texture", nil, object)
+    object.NewItemTexture = FakeFrames.New(state, "Texture", nil, object)
+    object.BattlepayItemTexture = FakeFrames.New(state, "Texture", nil, object)
   end
   if state then
     state.frames[#state.frames + 1] = object
@@ -714,7 +704,7 @@ function BagsWorld.New(options)
   local state = environment.__state
   local world = setmetatable({
     environment = environment, state = state, bags = {}, money = 12345, menus = {}, confirmations = {},
-    tooltipLines = {}, bankCloses = 0, altDown = false,
+    tooltipLines = {}, bankCloses = 0, altDown = false, cooldowns = {},
   }, World)
 
   environment.CreateFrame = function(kind, name, parent, template)
@@ -754,6 +744,14 @@ function BagsWorld.New(options)
   environment.SetItemButtonDesaturated = function(button, desaturated)
     button.desaturated = desaturated
   end
+  environment.SetItemButtonTexture = function(button, texture)
+    button.icon:SetTexture(texture)
+  end
+  -- Como el de Blizzard, no acepta secretos (los compararía).
+  environment.CooldownFrame_Set = function(cooldown, start, duration, enable)
+    assert(not Stubs.IsSecret(start) and not Stubs.IsSecret(duration), "CooldownFrame_Set compares secrets")
+    cooldown.cooldownSet = { start, duration, enable }
+  end
   environment.C_Container = {
     GetContainerNumSlots = function(bag)
       local container = world.bags[bag]
@@ -783,7 +781,12 @@ function BagsWorld.New(options)
         isReadable = false,
       }
     end,
-    GetContainerItemCooldown = function()
+    -- world.cooldowns["bolsa:hueco"] = { inicio, duración, activo }; sin entrada, sin enfriamiento.
+    GetContainerItemCooldown = function(bag, slot)
+      local cooldown = world.cooldowns[bag .. ":" .. slot]
+      if cooldown then
+        return cooldown[1], cooldown[2], cooldown[3]
+      end
       return 0, 0, 1
     end,
   }
@@ -2650,6 +2653,7 @@ git commit -m "feat(bags): item counts of every character in tooltips"
 <!-- file: tests/bags/test_item_button.lua -->
 ```lua
 local Harness = require("harness")
+local Stubs = require("wow_stubs")
 local BagsWorld = require("bags_world")
 local describe, it = Harness.describe, Harness.it
 local assertEquals, assertTrue, assertNil = Harness.assertEquals, Harness.assertTrue, Harness.assertNil
@@ -2690,14 +2694,17 @@ describe("Bags item buttons", function()
     local ns, world = Load()
     local button = NewLive(ns, world, 0, 1)
     world:Put(0, 1, 2140, 1, { locked = true })
+    world.cooldowns["0:1"] = { 100, 30, 1 }
     ns.ItemButton.UpdateLive(button, ns.Inventory.ReadSlot(0, 1))
-    assertEquals(button.hasItem, 1)
+    assertEquals(button.hasItem, true)
+    assertNil(button.readable)
     assertEquals(button.icon.texture, 135641)
     assertEquals(button.shownCount, 1)
     assertEquals(button.desaturated, true)
-    assertEquals(button.cooldownChecked, 135641)
+    assertEquals(button.Cooldown.cooldownSet, { 100, 30, 1 })
     assertEquals(button.healsilusBorder.borderColor, { 0.12, 1, 0 })
     assertEquals(button.healsilusItem.itemID, 2140)
+    assertEquals(button.healsilusBag, 0)
 
     world:Put(0, 1, 2589, 20)
     ns.ItemButton.UpdateLive(button, ns.Inventory.ReadSlot(0, 1))
@@ -2710,7 +2717,22 @@ describe("Bags item buttons", function()
     assertNil(button.hasItem)
     assertNil(button.icon.texture)
     assertEquals(button.shownCount, 0)
+    assertEquals(button.Cooldown.cooldownSet, { 0, 0, 0 })
     assertNil(button.healsilusItem)
+  end)
+
+  it("hands a secret cooldown straight to the cooldown frame without comparing it", function()
+    local ns, world = Load()
+    local button = NewLive(ns, world, 3, 2)
+    world:SetBag(3, 4)
+    world:Put(3, 2, 118)
+    local secretStart, secretDuration = Stubs.MakeSecret(), Stubs.MakeSecret()
+    world.cooldowns["3:2"] = { secretStart, secretDuration, 1 }
+    ns.ItemButton.UpdateLive(button, ns.Inventory.ReadSlot(3, 2))
+    assertTrue(button.Cooldown.cooldown[1] == secretStart)
+    assertTrue(button.Cooldown.cooldown[2] == secretDuration)
+    assertNil(button.Cooldown.cooldownSet)
+    assertEquals(#world.core.Diagnostics.errors, 0)
   end)
 
   it("dims items that do not match the search", function()
@@ -2849,27 +2871,55 @@ function ItemButton.CreateLive(holder, slot, size)
   button:SetSize(size, size)
   button:SetScript("OnEvent", nil)
   button:SetScript("OnShow", nil)
+  button.healsilusBag = holder:GetID()
+  button.healsilusCooldown = button.Cooldown or _G[button:GetName() .. "Cooldown"]
   if button.ClearNormalTexture then
     button:ClearNormalTexture()
   end
   if button.IconBorder then
     button.IconBorder:SetAlpha(0)
   end
+  if button.NewItemTexture then
+    button.NewItemTexture:Hide()
+  end
+  if button.BattlepayItemTexture then
+    button.BattlepayItemTexture:Hide()
+  end
   FitIcon(button)
   AddStyle(button)
   return button
 end
 
+-- Enfriamiento del objeto de su hueco, como Bagnon (CooldownFrame_Set). Si el cliente lo da como
+-- secreto no se puede comparar: se pasa tal cual al marco de enfriamiento, que sí lo acepta.
+local function UpdateCooldown(button, hasItem)
+  local cooldown = button.healsilusCooldown
+  if not cooldown then
+    return
+  end
+  if not hasItem then
+    CooldownFrame_Set(cooldown, 0, 0, 0)
+    return
+  end
+  local start, duration, enable = C_Container.GetContainerItemCooldown(button.healsilusBag, button:GetID())
+  local IsSecret = ns.Core.IsSecret
+  if IsSecret(start) or IsSecret(duration) or IsSecret(enable) then
+    cooldown:SetCooldown(start, duration)
+    return
+  end
+  CooldownFrame_Set(cooldown, start, duration, enable)
+end
+
 -- item: el de Inventory.ReadSlot, o nil si el hueco está vacío. Solo pinta: vale en combate.
+-- hasItem y readable son los campos que lee la plantilla de Blizzard (como hace Bagnon).
 function ItemButton.UpdateLive(button, item)
   button.healsilusItem = item
-  local icon = item and item.icon or nil
-  button:SetHasItem(icon)
-  button:SetItemButtonTexture(icon)
+  button.hasItem = item ~= nil or nil
+  button.readable = item ~= nil and item.readable == true or nil
+  SetItemButtonTexture(button, item and item.icon or nil)
   SetItemButtonCount(button, item and item.count or 0)
   SetItemButtonDesaturated(button, item ~= nil and item.locked == true)
-  button:SetReadable(item ~= nil and item.readable == true)
-  button:UpdateCooldown(icon)
+  UpdateCooldown(button, item ~= nil)
   ItemButton.PaintBorder(button, item and item.quality)
 end
 
@@ -3620,7 +3670,6 @@ function Window:LiveButton(bag, slot)
   local button = self.liveButtons[key]
   if not button then
     button = ns.ItemButton.CreateLive(self:Holder(bag), slot, ns.db.settings.itemSize)
-    button.healsilusBag = bag
     ns.ItemButton.HookMove(button, function(clicked)
       self:OpenMoveMenu(clicked)
     end)

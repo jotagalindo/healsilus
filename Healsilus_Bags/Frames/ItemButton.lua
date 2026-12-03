@@ -73,27 +73,55 @@ function ItemButton.CreateLive(holder, slot, size)
   button:SetSize(size, size)
   button:SetScript("OnEvent", nil)
   button:SetScript("OnShow", nil)
+  button.healsilusBag = holder:GetID()
+  button.healsilusCooldown = button.Cooldown or _G[button:GetName() .. "Cooldown"]
   if button.ClearNormalTexture then
     button:ClearNormalTexture()
   end
   if button.IconBorder then
     button.IconBorder:SetAlpha(0)
   end
+  if button.NewItemTexture then
+    button.NewItemTexture:Hide()
+  end
+  if button.BattlepayItemTexture then
+    button.BattlepayItemTexture:Hide()
+  end
   FitIcon(button)
   AddStyle(button)
   return button
 end
 
+-- Enfriamiento del objeto de su hueco, como Bagnon (CooldownFrame_Set). Si el cliente lo da como
+-- secreto no se puede comparar: se pasa tal cual al marco de enfriamiento, que sí lo acepta.
+local function UpdateCooldown(button, hasItem)
+  local cooldown = button.healsilusCooldown
+  if not cooldown then
+    return
+  end
+  if not hasItem then
+    CooldownFrame_Set(cooldown, 0, 0, 0)
+    return
+  end
+  local start, duration, enable = C_Container.GetContainerItemCooldown(button.healsilusBag, button:GetID())
+  local IsSecret = ns.Core.IsSecret
+  if IsSecret(start) or IsSecret(duration) or IsSecret(enable) then
+    cooldown:SetCooldown(start, duration)
+    return
+  end
+  CooldownFrame_Set(cooldown, start, duration, enable)
+end
+
 -- item: el de Inventory.ReadSlot, o nil si el hueco está vacío. Solo pinta: vale en combate.
+-- hasItem y readable son los campos que lee la plantilla de Blizzard (como hace Bagnon).
 function ItemButton.UpdateLive(button, item)
   button.healsilusItem = item
-  local icon = item and item.icon or nil
-  button:SetHasItem(icon)
-  button:SetItemButtonTexture(icon)
+  button.hasItem = item ~= nil or nil
+  button.readable = item ~= nil and item.readable == true or nil
+  SetItemButtonTexture(button, item and item.icon or nil)
   SetItemButtonCount(button, item and item.count or 0)
   SetItemButtonDesaturated(button, item ~= nil and item.locked == true)
-  button:SetReadable(item ~= nil and item.readable == true)
-  button:UpdateCooldown(icon)
+  UpdateCooldown(button, item ~= nil)
   ItemButton.PaintBorder(button, item and item.quality)
 end
 
