@@ -416,3 +416,7 @@ Repo: GitHub `jotagalindo/healsilus`. Versiones publicadas como beta (0.0.x, pre
   los clics propios `buff` / `buffGroup` lanzan la Marca / el Don en cualquier barra con la marca
   (`MissingBuffs.NativeMacros`, `cover.groupLabel`). Instalado (`Auras/MissingBuffs.lua`, basta
   `/reload`); copia anterior: `Interface\Healsilus-backup-2026-12-03-nativeclicks`.
+- Al usuario no le gustan los vistos: quiere ver el icono del buff en quien lo lleva. Commit 90f5c97: la
+  tapa (`MakeCoverInitializer`) pinta el icono del aura con `SetIcon` (Marca o Don, lo pone el juego)
+  sobre el cuadrado opaco. Quitar el aviso del todo en quien lo lleva no se puede: algo nativo tiene que
+  taparlo. Instalado (`Auras/Containers.lua`); copia anterior: `Interface\Healsilus-backup-2026-12-03-covericon`.
