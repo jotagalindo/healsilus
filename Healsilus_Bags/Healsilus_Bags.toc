@@ -19,3 +19,4 @@ Core\CharacterStore.lua
 Core\Search.lua
 Frames\TooltipCounts.lua
 Frames\ItemButton.lua
+Frames\BagWindow.lua

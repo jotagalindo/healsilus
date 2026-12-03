@@ -48,6 +48,7 @@ local TEST_FILES = {
   "tests/bags/test_search.lua",
   "tests/bags/test_tooltip_counts.lua",
   "tests/bags/test_item_button.lua",
+  "tests/bags/test_bag_window.lua",
 }
 
 for _, path in ipairs(TEST_FILES) do
