@@ -806,6 +806,36 @@ describe("UnitButton opacity at full health", function()
     assertEquals(visual.background.vertex, { 1, 1, 1, 1 })
   end)
 
+  -- La tapa del aviso de buff en una partida PvP (Auras/Containers.lua) copia el fondo y el relleno de la
+  -- barra: tiene que llevar su textura, sus colores y su opacidad para que no se note.
+  it("paints the buff cover patches exactly like the bar under them", function()
+    local current = 100
+    local ns = LoadFade(function()
+      return current
+    end, function()
+      return 100
+    end)
+    local button = FadeButton("party1")
+    local visual = button.healsilus
+    ns.UnitButton.PaintFill(visual, 1, 0.5, 0)
+    local background, fill = Colored(), Colored()
+    function fill:SetTexture(file)
+      self.file = file
+    end
+    ns.UnitButton.AddCoverPatch(visual, background, fill)
+    local bar = ns.Styles.active.bar
+    assertEquals(fill.file, ns.Media.Texture(bar.texture))
+    assertEquals(fill.vertex, { 1, 0.5, 0, 1 })
+    assertEquals(background.color, { bar.background.r, bar.background.g, bar.background.b, bar.background.a })
+    assertEquals(background.vertex, { 1, 1, 1, 1 })
+    ns.UnitButton.PaintFill(visual, 0.2, 0.4, 0.6)
+    assertEquals(fill.vertex, { 0.2, 0.4, 0.6, 1 })
+    bar.fullHealthAlpha = 0.3
+    ns.UnitButton:UpdateFade(button)
+    assertEquals(fill.vertex, { 0.2, 0.4, 0.6, 0.3 })
+    assertEquals(background.vertex, { 1, 1, 1, 0.3 })
+  end)
+
   it("keeps dead and offline units and the default style fully opaque", function()
     local ns = LoadFade(function()
       return 100
