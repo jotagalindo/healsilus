@@ -21,3 +21,5 @@ Frames\TooltipCounts.lua
 Frames\ItemButton.lua
 Frames\BagWindow.lua
 Frames\BlizzardBags.lua
+UI\TabBags.lua
+Core\Bootstrap.lua
