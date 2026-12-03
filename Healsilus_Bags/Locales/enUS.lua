@@ -1,0 +1,48 @@
+-- Textos en inglés del módulo de bolsas: se cargan siempre y sirven de respaldo para cualquier idioma.
+local _, ns = ...
+local L = ns.L
+
+-- Ventanas
+L.BAGS_TITLE = "Bags"
+L.BANK_TITLE = "Bank"
+L.TITLE_OTHER = "%s · %s"
+L.SEARCH_HINT = "Search"
+L.CHARACTERS_BUTTON = "Characters"
+L.BANK_BUTTON = "Bank"
+L.DELETE_CHARACTER = "Delete character…"
+L.DELETE_CONFIRM = "Delete the saved bags and bank of %s?"
+L.NO_BANK_SAVED = "No bank saved for %s yet: visit a banker with that character."
+L.FOOTER_SLOTS = "%d/%d free"
+L.FOOTER_SAVED = "%d items (saved)"
+L.MOVE_MENU_TITLE = "Show in section"
+
+-- Apartados
+L.CATEGORY_EQUIPMENT = "Equipment"
+L.CATEGORY_CONSUMABLES = "Consumables"
+L.CATEGORY_MATERIALS = "Materials"
+L.CATEGORY_QUEST = "Quest"
+L.CATEGORY_OTHER = "Other"
+L.CATEGORY_JUNK = "Junk"
+L.CATEGORY_FREE = "Free"
+L.CATEGORY_AUTOMATIC = "Automatic"
+
+-- Tooltips
+L.TOOLTIP_LINE = "%d (bags %d, bank %d)"
+L.TOOLTIP_TOTAL = "Total"
+
+-- Pestaña de opciones
+L.TAB_LABEL = "Bags"
+L.TAB_SECTION = "Bags window"
+L.OPTION_REPLACE = "Use these bags instead of Blizzard's"
+L.OPTION_COLUMNS = "Items per row"
+L.OPTION_SIZE = "Item size"
+L.OPTION_TOOLTIPS = "Show how many your characters have in item tooltips"
+L.TAB_HELP = "B, the backpack button and \"open all bags\" open this window. Alt + right-click an item to move it to another section; \"Automatic\" puts it back."
+L.OPEN_BAGS = "Open the bags"
+
+-- Comando y diagnóstico
+L.COMMAND_HELP = "/hs bags (open or close the bags)"
+L.DIAG_LINE = "Bags: replaces Blizzard's %s, saved characters %d, items the client could not classify %d, item buttons %d for %d slots"
+L.DIAG_NOT_LOADED = "Bags: saved data not loaded yet"
+L.YES = "yes"
+L.NO = "no"

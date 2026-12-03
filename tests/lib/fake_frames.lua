@@ -1,0 +1,257 @@
+-- Marcos falsos para las pruebas del módulo de bolsas: recuerdan puntos, tamaño, texto, textura,
+-- visibilidad, padre, ID, scripts y eventos. Show y Hide lanzan OnShow y OnHide como en el juego, y
+-- SetText de una caja de texto lanza OnTextChanged. Cualquier otro método (nombre en PascalCase)
+-- existe y no hace nada; un campo que nadie ha puesto vale nil.
+local FakeFrames = {}
+
+local Methods = {}
+
+function Methods:SetPoint(point, relativeTo, relativePoint, x, y)
+  self.points[#self.points + 1] = { point = point, relativeTo = relativeTo, relativePoint = relativePoint, x = x, y = y }
+end
+
+function Methods:ClearAllPoints()
+  self.points = {}
+end
+
+function Methods:SetAllPoints(target)
+  self.points = { { point = "ALL", relativeTo = target } }
+end
+
+function Methods:GetPoint(index)
+  local point = self.points[index or 1]
+  if not point then
+    return nil
+  end
+  return point.point, point.relativeTo, point.relativePoint, point.x, point.y
+end
+
+function Methods:SetSize(width, height)
+  self.width, self.height = width, height
+end
+
+function Methods:SetWidth(width)
+  self.width = width
+end
+
+function Methods:SetHeight(height)
+  self.height = height
+end
+
+function Methods:GetWidth()
+  return self.width
+end
+
+function Methods:GetHeight()
+  return self.height
+end
+
+function Methods:RunScript(kind, ...)
+  local handler = self.scripts[kind]
+  if handler then
+    return handler(self, ...)
+  end
+end
+
+function Methods:Show()
+  if not self.shown then
+    self.shown = true
+    self:RunScript("OnShow")
+  end
+end
+
+function Methods:Hide()
+  if self.shown then
+    self.shown = false
+    self:RunScript("OnHide")
+  end
+end
+
+function Methods:SetShown(shown)
+  if shown then
+    self:Show()
+  else
+    self:Hide()
+  end
+end
+
+function Methods:IsShown()
+  return self.shown
+end
+
+function Methods:SetAlpha(alpha)
+  self.alpha = alpha
+end
+
+function Methods:GetAlpha()
+  return self.alpha
+end
+
+function Methods:SetID(id)
+  self.id = id
+end
+
+function Methods:GetID()
+  return self.id
+end
+
+function Methods:SetParent(parent)
+  self.parent = parent
+end
+
+function Methods:GetParent()
+  return self.parent
+end
+
+function Methods:GetName()
+  return self.name
+end
+
+function Methods:SetScript(kind, handler)
+  self.scripts[kind] = handler
+end
+
+function Methods:GetScript(kind)
+  return self.scripts[kind]
+end
+
+function Methods:HookScript(kind, handler)
+  local previous = self.scripts[kind]
+  self.scripts[kind] = function(...)
+    if previous then
+      previous(...)
+    end
+    handler(...)
+  end
+end
+
+function Methods:RegisterEvent(event)
+  self.events[event] = true
+end
+
+function Methods:UnregisterEvent(event)
+  self.events[event] = nil
+end
+
+function Methods:SetText(text)
+  self.text = text
+  if self.kind == "EditBox" then
+    self:RunScript("OnTextChanged", true)
+  end
+end
+
+function Methods:GetText()
+  return self.text
+end
+
+function Methods:SetTexture(texture)
+  self.texture = texture
+end
+
+function Methods:GetFrameLevel()
+  return self.frameLevel
+end
+
+function Methods:SetFrameLevel(level)
+  self.frameLevel = level
+end
+
+function Methods:SetBackdropBorderColor(red, green, blue)
+  self.borderColor = { red, green, blue }
+end
+
+function Methods:SetChecked(checked)
+  self.checked = checked
+end
+
+function Methods:GetChecked()
+  return self.checked
+end
+
+function Methods:SetValue(value)
+  self.value = value
+  self:RunScript("OnValueChanged", value)
+end
+
+function Methods:GetValue()
+  return self.value
+end
+
+function Methods:GetStringWidth()
+  return 50
+end
+
+function Methods:CreateTexture()
+  return FakeFrames.New(self.state, "Texture", nil, self)
+end
+
+function Methods:CreateFontString()
+  return FakeFrames.New(self.state, "FontString", nil, self)
+end
+
+-- Clic de ratón: OnClick y después PostClick, como el cliente.
+function Methods:Click(mouseButton)
+  self:RunScript("OnClick", mouseButton)
+  self:RunScript("PostClick", mouseButton)
+end
+
+-- Métodos de la plantilla de botón de objeto (ContainerFrameItemButtonMixin) que usa el módulo.
+function Methods:SetHasItem(hasItem)
+  self.hasItem = hasItem and 1 or nil
+end
+
+function Methods:SetItemButtonTexture(texture)
+  self.icon:SetTexture(texture)
+end
+
+function Methods:UpdateCooldown(hasItem)
+  self.cooldownChecked = hasItem
+end
+
+function Methods:SetReadable(readable)
+  self.readable = readable
+end
+
+local function DoNothing()
+  return nil
+end
+
+local Meta = {
+  __index = function(_, key)
+    local method = Methods[key]
+    if method then
+      return method
+    end
+    if type(key) == "string" and string.match(key, "^%u") then
+      return DoNothing
+    end
+    return nil
+  end,
+}
+
+-- state: el de wow_stubs (para que __fireEvent llegue a los marcos y los nombres sean globales).
+function FakeFrames.New(state, kind, name, parent, template)
+  local object = {
+    state = state, kind = kind, name = name, parent = parent, template = template,
+    shown = true, alpha = 1, id = 0, width = 0, height = 0, frameLevel = 1,
+    points = {}, scripts = {}, events = {},
+  }
+  setmetatable(object, Meta)
+  if template and string.find(template, "ItemButton", 1, true) then
+    object.shown = false
+    object.icon = FakeFrames.New(state, "Texture", nil, object)
+    object.Count = FakeFrames.New(state, "FontString", nil, object)
+    object.Cooldown = FakeFrames.New(state, "Cooldown", nil, object)
+    object.IconBorder = FakeFrames.New(state, "Texture", nil, object)
+    object.EmptyBagIcon = FakeFrames.New(state, "Texture", nil, object)
+  end
+  if state then
+    state.frames[#state.frames + 1] = object
+    if name then
+      state.environment[name] = object
+    end
+  end
+  return object
+end
+
+return FakeFrames

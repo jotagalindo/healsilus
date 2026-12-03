@@ -1,0 +1,54 @@
+-- Textos en español del módulo de bolsas (clientes esES y esMX).
+local _, ns = ...
+
+local locale = GetLocale()
+if locale ~= "esES" and locale ~= "esMX" then
+  return
+end
+
+local L = ns.L
+
+-- Ventanas
+L.BAGS_TITLE = "Bolsas"
+L.BANK_TITLE = "Banco"
+L.TITLE_OTHER = "%s · %s"
+L.SEARCH_HINT = "Buscar"
+L.CHARACTERS_BUTTON = "Personajes"
+L.BANK_BUTTON = "Banco"
+L.DELETE_CHARACTER = "Borrar personaje…"
+L.DELETE_CONFIRM = "¿Borrar las bolsas y el banco guardados de %s?"
+L.NO_BANK_SAVED = "Aún no hay banco guardado de %s: visita a un banquero con ese personaje."
+L.FOOTER_SLOTS = "%d/%d libres"
+L.FOOTER_SAVED = "%d objetos (guardados)"
+L.MOVE_MENU_TITLE = "Mostrar en el apartado"
+
+-- Apartados
+L.CATEGORY_EQUIPMENT = "Equipo"
+L.CATEGORY_CONSUMABLES = "Consumibles"
+L.CATEGORY_MATERIALS = "Materiales"
+L.CATEGORY_QUEST = "Misión"
+L.CATEGORY_OTHER = "Otros"
+L.CATEGORY_JUNK = "Basura"
+L.CATEGORY_FREE = "Libres"
+L.CATEGORY_AUTOMATIC = "Automático"
+
+-- Tooltips
+L.TOOLTIP_LINE = "%d (bolsas %d, banco %d)"
+L.TOOLTIP_TOTAL = "Total"
+
+-- Pestaña de opciones
+L.TAB_LABEL = "Bolsas"
+L.TAB_SECTION = "Ventana de bolsas"
+L.OPTION_REPLACE = "Usar estas bolsas en vez de las de Blizzard"
+L.OPTION_COLUMNS = "Objetos por fila"
+L.OPTION_SIZE = "Tamaño de los objetos"
+L.OPTION_TOOLTIPS = "Cuántos tienen tus personajes en los tooltips de objeto"
+L.TAB_HELP = "La B, el botón de la mochila y \"abrir todas las bolsas\" abren esta ventana. Alt + clic derecho en un objeto lo cambia de apartado; \"Automático\" lo devuelve a su sitio."
+L.OPEN_BAGS = "Abrir las bolsas"
+
+-- Comando y diagnóstico
+L.COMMAND_HELP = "/hs bags (abrir o cerrar las bolsas)"
+L.DIAG_LINE = "Bolsas: sustituye a las de Blizzard %s, personajes guardados %d, objetos que el cliente no supo clasificar %d, botones de objeto %d para %d huecos"
+L.DIAG_NOT_LOADED = "Bolsas: los datos guardados aún no se han cargado"
+L.YES = "sí"
+L.NO = "no"
