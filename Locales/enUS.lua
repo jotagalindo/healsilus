@@ -282,7 +282,7 @@ L.CLICKS_DISPEL_OVERRIDE = "Out of combat, any click removes a debuff you can re
 
 -- Override de buff y diagnóstico de auras
 L.CLICKS_BUFF_OVERRIDE = "Out of combat, any click casts the buff a bar is missing"
-L.CLICKS_RESURRECT_OVERRIDE = "Out of combat, any click on a dead player resurrects them"
+L.CLICKS_RESURRECT_OVERRIDE = "Out of combat, any click on a dead player resurrects them (druid: Revive, never Rebirth)"
 L.DIAG_AURAS = "Auras readable now: %s · watched buffs: %d · bars missing a buff: %d"
 L.DIAG_AURA_READS = "Last buff check per bar: read %d · out of sight %d · secret auras %d · could not read %d · native mark %d"
 L.DIAG_NEVER_SECRET_BUFFS = "Buffs readable even when auras are secret (PvP match): %s"

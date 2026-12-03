@@ -40,10 +40,18 @@ function Diagnostics.UnresolvedSpells(profile)
   for _, spellID in pairs(ns.DRUID_SPELLS) do
     spellIDs[spellID] = true
   end
+  -- La resurrección de tu clase puede tener varios IDs (el Revivir del druida): solo falta si no se
+  -- reconoce ninguno, y entonces se nombra el primero.
   local _, classToken = UnitClass("player")
   local resurrect = classToken and ns.DispelOverride.RESURRECT_SPELLS[classToken]
-  if resurrect then
-    spellIDs[resurrect] = true
+  if resurrect and resurrect[1] then
+    local known = false
+    for _, spellID in ipairs(resurrect) do
+      known = known or ns.Spells:GetName(spellID) ~= nil
+    end
+    if not known then
+      spellIDs[resurrect[1]] = true
+    end
   end
   for _, binding in pairs(profile.bindings) do
     if binding.kind == "spell" then
