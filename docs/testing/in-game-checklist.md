@@ -252,6 +252,11 @@ Haz cada paso en un druida con Healsilus enlazado (`tools/link-addon.ps1`) y Hea
 - [ ] Tu clic de Renacer (Ctrl + Derecho de serie) en combate sí lo lanza.
 - [ ] Si Revivir no sale (el addon no lo encuentra), los clics sobre un muerto hacen lo de siempre y nada lanza Renacer; dímelo para buscar su ID en `/hs diag`.
 
+## 39. A quién pega el mob, también en mazmorras
+- [ ] En una mazmorra, en grupo, cuando un mob pega a otro jugador que no es el tanque: debajo de su placa sale "» Nombre" con el color de su clase. Si pega al tanque o a ti, no sale nada.
+- [ ] Lo mismo fuera de mazmorras (mundo abierto en grupo).
+- [ ] Un mob que va a por una mascota no lleva nombre.
+
 ## 40. Bolsas (Healsilus_Bags)
 - [ ] La primera vez, tras cerrar y abrir el juego: "Healsilus Bags" sale en la lista de AddOns y se activa sin errores.
 - [ ] La B, el botón de la mochila y "abrir todas las bolsas" abren y cierran la ventana de bolsas; las de Blizzard no se ven. Esc y la X la cierran, y la B la vuelve a abrir a la primera.

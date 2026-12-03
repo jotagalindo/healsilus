@@ -161,8 +161,13 @@ local function LoadThreat()
     local resolved = Resolve(unit)
     return resolved ~= nil and world.players[resolved] ~= false
   end
+  -- Como en mazmorras y bandas (secretIdentity): comparar el objetivo de un mob ("nameplate1target") da
+  -- un secreto, y también su nombre.
+  local function SecretTarget(unit)
+    return world.secretIdentity and string.match(unit, "^nameplate%d+target$") ~= nil
+  end
   environment.UnitIsUnit = function(unit, other)
-    if world.secretIdentity then
+    if SecretTarget(unit) or SecretTarget(other) then
       return Stubs.MakeSecret()
     end
     return Resolve(unit) == Resolve(other)
@@ -175,7 +180,22 @@ local function LoadThreat()
     return nil
   end
   environment.UnitName = function(unit)
+    if SecretTarget(unit) then
+      return Stubs.MakeSecret()
+    end
     return world.names[Resolve(unit)]
+  end
+  -- Estado de amenaza de un miembro del grupo con el mob de una placa: 3 si el mob va a por él, 0 si el
+  -- mob pelea con otro y nil si no pelea. secretThreat: llega secreto.
+  environment.UnitThreatSituation = function(member, mob)
+    if world.secretThreat then
+      return Stubs.MakeSecret()
+    end
+    local target = world.targets[mob]
+    if target == nil then
+      return nil
+    end
+    return target == member and 3 or 0
   end
   environment.UnitClass = function(unit)
     local token = world.classes[Resolve(unit)]
@@ -590,10 +610,43 @@ describe("NamePlateThreat loose mob", function()
     ns.NamePlateThreat:UpdateAll()
     assertFalse(text.shown)
     ns.Profiles.active.plates.target.show = true
-    world.secretIdentity = true
+    world.secretThreat = true
     ns.NamePlateThreat:UpdateAll()
     assertFalse(text.shown)
     assertEquals(#ns.Diagnostics.errors, 0)
+  end)
+
+  -- En el juego (2026-12-03, mazmorra): los mobs pegaban a otros del grupo que no eran el tanque y no salía
+  -- ningún nombre. En mazmorras comparar el objetivo del mob contigo da un secreto, y su nombre también.
+  it("names who a mob hits in a dungeon, where the mob's target and its name come secret", function()
+    local _, environment, world = LoadThreat()
+    world.secretIdentity = true
+    world.targets.nameplate1 = "party2"
+    local text = AddPlate(environment, world, "nameplate1").targetText
+    assertTrue(text.shown)
+    assertEquals(text.text, "» Velenna")
+    assertEquals(text.color, { 1, 1, 1, 1 })
+    world.targets.nameplate1 = "party1"
+    environment.__fireEvent("UNIT_TARGET", "nameplate1")
+    assertFalse(text.shown)
+    world.targets.nameplate1 = "player"
+    environment.__fireEvent("UNIT_TARGET", "nameplate1")
+    assertFalse(text.shown)
+  end)
+
+  it("names who a mob hits in a raid, among the raid units", function()
+    local _, environment, world = LoadThreat()
+    world.secretIdentity = true
+    world.inRaid, world.members = true, 5
+    world.roles = { raid1 = "TANK" }
+    world.names.raid4, world.classes.raid4 = "Tirande", "PRIEST"
+    world.targets.nameplate1 = "raid4"
+    local text = AddPlate(environment, world, "nameplate1").targetText
+    assertTrue(text.shown)
+    assertEquals(text.text, "» Tirande")
+    world.targets.nameplate1 = "raid1"
+    environment.__fireEvent("UNIT_TARGET", "nameplate1")
+    assertFalse(text.shown)
   end)
 
   it("finds the tank in a raid by role", function()
