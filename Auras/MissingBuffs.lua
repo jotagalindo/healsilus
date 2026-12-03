@@ -74,7 +74,11 @@ function MissingBuffs:CoverInfo()
       if entry.groupSpellID then
         spellIDs[entry.groupSpellID] = true
       end
-      return { label = name, icon = ns.Spells:GetIcon(entry.spellID), spellIDs = ns.Spells:ExpandRanks(spellIDs) }
+      local groupLabel = entry.groupSpellID and ns.Spells:GetName(entry.groupSpellID) or nil
+      return {
+        label = name, groupLabel = groupLabel, icon = ns.Spells:GetIcon(entry.spellID),
+        spellIDs = ns.Spells:ExpandRanks(spellIDs),
+      }
     end
   end
   return nil
@@ -145,7 +149,8 @@ end
 -- Modo nativo (partida PvP con la Marca secreta): fuera de combate y con las auras secretas, la marca sale
 -- en todas las barras a la vista y un contenedor nativo dibuja encima la Marca de quien la lleva, así que
 -- solo se ve en quien no la tiene. Healsilus no sabe a quién le falta: no hay color de barra, ni tooltip,
--- ni clic de buff.
+-- ni override de clics (cualquier clic pondría la Marca a todos y no se podría curar). Los clics propios
+-- "Poner el buff que falta" y "su versión de grupo" sí la ponen en cualquier barra (ver NativeMacros).
 function MissingBuffs:NativeMode()
   if self.cover == nil or MissingBuffs.InCombat() then
     return false
@@ -192,6 +197,13 @@ function MissingBuffs.GroupBuffMacro(missing)
   return ""
 end
 
+-- Macros de los clics de buff con la marca nativa: Healsilus no sabe a quién le falta, así que en todas las
+-- barras con la marca el clic normal pone el buff vigilado (la Marca) y el de grupo su versión de grupo.
+function MissingBuffs.NativeMacros(cover)
+  local groupLabel = cover.groupLabel or cover.label
+  return "/cast [@mouseover] " .. cover.label, "/cast [@mouseover] " .. groupLabel
+end
+
 -- Los buffs solo se vigilan fuera de combate: en combate no hay marca, ni color, ni línea en el tooltip.
 -- El estado sale de CombatQueue, que lo cambia antes de avisar: al salir de combate, RefreshAll ya ve
 -- "fuera de combate" aunque UnitButton (que va después en el TOC) aún no haya recibido el aviso.
@@ -213,7 +225,11 @@ function MissingBuffs:Render(button)
     ns.Containers:ShowCover(button, native)
   end
   if ns.ClickCast and ns.ClickCast.SetBuffMacro then
-    ns.ClickCast:SetBuffMacro(button, MissingBuffs.BuffMacro(missing), MissingBuffs.GroupBuffMacro(missing))
+    if native then
+      ns.ClickCast:SetBuffMacro(button, MissingBuffs.NativeMacros(self.cover))
+    else
+      ns.ClickCast:SetBuffMacro(button, MissingBuffs.BuffMacro(missing), MissingBuffs.GroupBuffMacro(missing))
+    end
   end
   if ns.UnitButton and ns.UnitButton.UpdateColor and button.unit then
     ns.UnitButton:UpdateColor(button)
