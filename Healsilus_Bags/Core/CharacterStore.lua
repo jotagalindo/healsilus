@@ -25,9 +25,9 @@ function CharacterStore.DisplayName(key)
   return string.match(key, "^([^%-]+)") or key
 end
 
--- info: { class, money }. kind: "bags" o "bank". items: los de Inventory.Read (con link y count);
--- los que no tienen enlace legible no se guardan.
-function CharacterStore.Save(characters, key, info, kind, items)
+-- info: { class, money }. Solo clase y oro (los recuentos no dependen de ellos). Crea el personaje si
+-- aún no está guardado.
+function CharacterStore.SaveInfo(characters, key, info)
   local character = characters[key]
   if not character then
     character = { bags = {} }
@@ -35,14 +35,38 @@ function CharacterStore.Save(characters, key, info, kind, items)
   end
   character.class = info.class or character.class
   character.money = info.money or character.money or 0
+  return character
+end
+
+-- ¿Las dos listas de huecos guardados tienen lo mismo, en el mismo orden? saved puede ser nil.
+local function SameSlots(saved, slots)
+  if saved == nil or #saved ~= #slots then
+    return false
+  end
+  for position, entry in ipairs(slots) do
+    local other = saved[position]
+    if other.link ~= entry.link or other.count ~= entry.count then
+      return false
+    end
+  end
+  return true
+end
+
+-- info: { class, money }. kind: "bags" o "bank". items: los de Inventory.Read (con link y count);
+-- los que no tienen enlace legible no se guardan. Si los huecos no cambiaron, el índice de los
+-- recuentos no se rehace.
+function CharacterStore.Save(characters, key, info, kind, items)
+  local character = CharacterStore.SaveInfo(characters, key, info)
   local slots = {}
   for _, item in ipairs(items) do
     if type(item.link) == "string" then
       slots[#slots + 1] = { link = item.link, count = item.count or 1 }
     end
   end
-  character[kind] = slots
-  Touch()
+  if not SameSlots(character[kind], slots) then
+    character[kind] = slots
+    Touch()
+  end
   return character
 end
 

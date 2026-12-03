@@ -1,18 +1,28 @@
 -- Arranque del módulo de bolsas. ADDON_LOADED: datos guardados. PLAYER_LOGIN: ventanas, sustitución de
 -- las bolsas de Blizzard, tooltips, pestaña de opciones, /hs bags y la línea de /hs diag. Guarda lo que
 -- lleva el personaje cada vez que cambia (como mucho una vez por fotograma) y su banco mientras habla
--- con el banquero. Tiene su propio marco de eventos y cada manejador va protegido (ns.Protect).
+-- con el banquero. Cada evento hace solo su parte (Bags.EVENT_WORK): un candado repinta su hueco, un
+-- enfriamiento los enfriamientos y el oro el pie; solo los cambios de objetos leen, guardan y recolocan.
+-- Las ventanas cerradas se rehacen al abrirse o al entrar en combate (PLAYER_REGEN_DISABLED llega
+-- antes del bloqueo). Tiene su propio marco de eventos y cada manejador va protegido (ns.Protect).
 local _, ns = ...
 local L = ns.L
 
-local Bags = { windows = {}, started = false, updateScheduled = false }
+-- Lo que queda por hacer en el siguiente fotograma: todo (full), el oro, los enfriamientos y los huecos
+-- ("bolsa:hueco") con el candado cambiado.
+local function NewPending()
+  return { full = false, money = false, cooldowns = false, slots = {} }
+end
+
+local Bags = { windows = {}, started = false, updateScheduled = false, pending = NewPending() }
 ns.Bags = Bags
 ns.bankOpen = false
 
--- Eventos tras los que se guarda y se repinta.
-Bags.UPDATE_EVENTS = {
-  "BAG_UPDATE_DELAYED", "BAG_CONTAINER_UPDATE", "ITEM_LOCK_CHANGED", "BAG_UPDATE_COOLDOWN", "PLAYER_MONEY",
-  "PLAYERBANKSLOTS_CHANGED", "GET_ITEM_INFO_RECEIVED",
+-- Trabajo de cada evento: full (leer, guardar y recolocar), slot (repintar ese hueco), cooldowns o money.
+Bags.EVENT_WORK = {
+  BAG_UPDATE_DELAYED = "full", BAG_CONTAINER_UPDATE = "full", PLAYERBANKSLOTS_CHANGED = "full",
+  GET_ITEM_INFO_RECEIVED = "full", ITEM_LOCK_CHANGED = "slot", BAG_UPDATE_COOLDOWN = "cooldowns",
+  PLAYER_MONEY = "money",
 }
 
 local function CloseBankVisit()
@@ -28,40 +38,109 @@ function Bags.CharacterInfo()
   return { class = class, money = GetMoney() }
 end
 
+-- Devuelven lo leído (Inventory.Read) para pintarlo sin volver a leer.
 function Bags:SaveBags()
-  local items = ns.Inventory.Read(ns.Inventory.BagIDs()).items
-  ns.CharacterStore.Save(ns.db.characters, ns.Core.CharacterKey(), Bags.CharacterInfo(), "bags", items)
+  local read = ns.Inventory.Read(ns.Inventory.BagIDs())
+  ns.CharacterStore.Save(ns.db.characters, ns.Core.CharacterKey(), Bags.CharacterInfo(), "bags", read.items)
+  return read
 end
 
--- Solo mientras se habla con el banquero (lejos de él, el banco no se puede leer).
+-- Solo mientras se habla con el banquero (lejos de él, el banco no se puede leer); nil si no.
 function Bags:SaveBank()
-  if ns.bankOpen then
-    local items = ns.Inventory.Read(ns.Inventory.BankIDs()).items
-    ns.CharacterStore.Save(ns.db.characters, ns.Core.CharacterKey(), Bags.CharacterInfo(), "bank", items)
+  if not ns.bankOpen then
+    return nil
+  end
+  local read = ns.Inventory.Read(ns.Inventory.BankIDs())
+  ns.CharacterStore.Save(ns.db.characters, ns.Core.CharacterKey(), Bags.CharacterInfo(), "bank", read.items)
+  return read
+end
+
+-- reads: { bags, bank } de SaveBags y SaveBank, opcional. Las ventanas cerradas solo se marcan.
+function Bags:RefreshAll(reads)
+  for _, window in pairs(self.windows) do
+    if window:IsOpen() then
+      window:Refresh(reads and reads[window.kind])
+    else
+      window.dirty = true
+    end
   end
 end
 
-function Bags:RefreshAll()
+-- Rehace las ventanas cerradas que se quedaron atrás, para que se abran ya hechas (al entrar y justo
+-- antes de entrar en combate, cuando aún se pueden crear y colocar botones).
+function Bags:RefreshClosed()
   for _, window in pairs(self.windows) do
-    window:Refresh()
+    if window.dirty and not window:IsOpen() then
+      window:Refresh()
+    end
   end
 end
 
 function Bags:Update()
-  self:SaveBags()
-  self:SaveBank()
-  self:RefreshAll()
+  local reads = { bags = self:SaveBags(), bank = self:SaveBank() }
+  self:RefreshAll(reads)
 end
 
-function Bags:ScheduleUpdate()
+-- Lo que no mueve objetos: oro, enfriamientos y candados. Las ventanas cerradas solo se marcan.
+function Bags:UpdateLight(pending)
+  if pending.money then
+    ns.CharacterStore.SaveInfo(ns.db.characters, ns.Core.CharacterKey(), Bags.CharacterInfo())
+  end
+  local hasSlots = next(pending.slots) ~= nil
+  for _, window in pairs(self.windows) do
+    if window:IsOpen() then
+      if hasSlots then
+        window:RepaintSlots(pending.slots)
+      end
+      if pending.cooldowns then
+        window:RefreshCooldowns()
+      end
+      if pending.money then
+        window:UpdateMoney()
+      end
+    else
+      window.dirty = true
+    end
+  end
+end
+
+function Bags:RunPending()
+  local pending = self.pending
+  self.pending = NewPending()
+  if pending.full then
+    self:Update()
+  else
+    self:UpdateLight(pending)
+  end
+end
+
+-- work: el de EVENT_WORK ("full" si no se dice). bag y slot: el hueco de un candado; sin hueco (un
+-- objeto equipado) no hay nada que repintar. Todo junto se hace una vez, en el siguiente fotograma.
+function Bags:ScheduleUpdate(work, bag, slot)
+  work = work or "full"
+  if work == "slot" then
+    if bag == nil or slot == nil then
+      return
+    end
+    self.pending.slots[bag .. ":" .. slot] = true
+  else
+    self.pending[work] = true
+  end
   if self.updateScheduled then
     return
   end
   self.updateScheduled = true
   C_Timer.After(0, function()
     Bags.updateScheduled = false
-    ns.Protect("Update", Bags.Update, Bags)
+    ns.Protect("Update", Bags.RunPending, Bags)
   end)
+end
+
+-- Todas las ventanas a su sitio de serie.
+function Bags:ResetPositions()
+  for _, window in pairs(self.windows) do
+    window:ResetPosition()
+  end
 end
 
 function Bags:ToggleBags()
@@ -92,7 +171,7 @@ function Bags:BankClosed()
   ns.bankOpen = false
   local bank = self.windows.bank
   bank:Close()
-  bank:Refresh()
+  bank.dirty = true
 end
 
 -- Cerrar nuestra ventana de banco junto al banquero termina la visita, como la de Blizzard.
@@ -159,6 +238,8 @@ function Bags:Start()
     Bags:SettingChanged(key)
   end, function()
     Bags:ToggleBags()
+  end, function()
+    Bags:ResetPositions()
   end)
   ns.Core.Commands.Register("bags", function()
     Bags:ToggleBags()
@@ -168,6 +249,7 @@ function Bags:Start()
   end)
   self.started = true
   self:Update()
+  self:RefreshClosed()
 end
 
 function Bags:OnEvent(event, ...)
@@ -184,15 +266,17 @@ function Bags:OnEvent(event, ...)
     self:BankOpened()
   elseif event == "BANKFRAME_CLOSED" then
     self:BankClosed()
-  else
-    self:ScheduleUpdate()
+  elseif event == "PLAYER_REGEN_DISABLED" then
+    self:RefreshClosed()
+  elseif Bags.EVENT_WORK[event] then
+    self:ScheduleUpdate(Bags.EVENT_WORK[event], ...)
   end
 end
 
 local eventFrame = CreateFrame("Frame")
 Bags.eventFrame = eventFrame
-local events = { "ADDON_LOADED", "PLAYER_LOGIN", "BANKFRAME_OPENED", "BANKFRAME_CLOSED" }
-for _, event in ipairs(Bags.UPDATE_EVENTS) do
+local events = { "ADDON_LOADED", "PLAYER_LOGIN", "BANKFRAME_OPENED", "BANKFRAME_CLOSED", "PLAYER_REGEN_DISABLED" }
+for event in pairs(Bags.EVENT_WORK) do
   events[#events + 1] = event
 end
 for _, event in ipairs(events) do

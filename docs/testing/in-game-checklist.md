@@ -248,6 +248,7 @@ Haz cada paso en un druida con Healsilus enlazado (`tools/link-addon.ps1`) y Hea
 ## 40. Bolsas (Healsilus_Bags)
 - [ ] La primera vez, tras cerrar y abrir el juego: "Healsilus Bags" sale en la lista de AddOns y se activa sin errores.
 - [ ] La B, el botón de la mochila y "abrir todas las bolsas" abren y cierran la ventana de bolsas; las de Blizzard no se ven. Esc y la X la cierran, y la B la vuelve a abrir a la primera.
+- [ ] Arrastrar la ventana de bolsas (y la del banco) por la cabecera, el pie o cualquier hueco sin objeto la mueve a cualquier sitio de la pantalla, también en combate; encima de esas zonas sale el cursor de mover. Tras `/reload` y al volver a entrar sigue donde la dejaste. El banco, mientras no lo muevas, sigue a las bolsas. "Recolocar las ventanas" en la pestaña Bolsas las devuelve a su sitio.
 - [ ] Apartados en orden (Equipo, Consumibles, Materiales, Misión, Otros, Basura) con su número, y Libres al final con cuántos huecos quedan. Los grises van a Basura.
 - [ ] Clic derecho usa o equipa; arrastrar mueve; Mayús + clic enlaza en el chat; Mayús + arrastrar parte un montón; en el vendedor, clic derecho vende. Enfriamientos y tooltips como en Blizzard.
 - [ ] Soltar un objeto en el hueco de Libres lo deja en tus bolsas.
