@@ -222,3 +222,8 @@ Haz cada paso en un druida con Healsilus enlazado (`tools/link-addon.ps1`) y Hea
 - [ ] Un mob que va a por ti dice "100%" en rojo claro aunque aún no le hayas pegado.
 - [ ] Un mob que no está peleando (de otro grupo que aún no se ha unido) no lleva nada, ni dentro ni fuera de combate.
 - [ ] Si aun así a algún mob que pelea le falta el %, `/hs diag` tras la pelea y pasa las líneas "Placas de nombre" y "Placas que aparecieron a mitad del último combate". "fuera de su lista" sigue contando estos mobs aunque enseñen 0 % o 100 %.
+
+## 39. A quién pega el mob, también en mazmorras
+- [ ] En una mazmorra, en grupo, cuando un mob pega a otro jugador que no es el tanque: debajo de su placa sale "» Nombre" con el color de su clase. Si pega al tanque o a ti, no sale nada.
+- [ ] Lo mismo fuera de mazmorras (mundo abierto en grupo).
+- [ ] Un mob que va a por una mascota no lleva nombre.

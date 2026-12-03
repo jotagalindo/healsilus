@@ -22,6 +22,10 @@ del nivel y a la izquierda la calavera o el icono de élite (primera prueba en e
   pega a ti tampoco: ya lo dice tu %. Al principio iba dentro de la barra, a la izquierda, y decía
   "¡A ti!" cuando eras tú; tras probarlo, el usuario lo quitó ("quitar eso de a ti") y pidió el
   nombre fuera de la barra (2026-11-30).
+  A quién pega se saca de la amenaza de cada uno del grupo con el mob (`UnitThreatSituation(miembro,
+  placa)`, 2 o 3 = va a por él), no del objetivo del mob: en mazmorras y bandas comparar
+  `nameplateNtarget` contigo da siempre un secreto, y su nombre también, y el nombre no salía nunca
+  (2026-12-03).
 
 - **En el centro: el % de vida**, en todas las placas (también amigas) y siempre, también fuera
   de combate. Lo pidió el usuario después de la primera prueba. Blizzard tiene su propia opción
