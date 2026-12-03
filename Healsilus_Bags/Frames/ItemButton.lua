@@ -1,0 +1,161 @@
+-- Botones de objeto de las ventanas de bolsas.
+-- Vivos: los de Blizzard (ContainerFrameItemButtonTemplate), con todo lo de siempre: usar, arrastrar,
+-- vender, equipar, partir montones, enfriamiento y tooltip. Cada uno es de un hueco fijo: cuelga de un
+-- marco por bolsa con el número de la bolsa como ID y lleva el hueco como su propio ID, como Bagnon (la
+-- plantilla saca la bolsa del ID del padre; nunca se escribe button.bagID). Se les quitan OnEvent y
+-- OnShow: los repinta el módulo. Estilo de Healsilus: fondo del tema, borde de 1 px del color de la
+-- calidad y sin el marco ni el borde de calidad de Blizzard.
+-- De solo lectura: botones propios para lo guardado (otros personajes, tu banco lejos del banquero):
+-- icono, borde, número y tooltip del enlace. No se usan ni se arrastran.
+-- Nuestros campos en los botones llevan el prefijo healsilus.
+local _, ns = ...
+
+local ItemButton = { created = 0 }
+ns.ItemButton = ItemButton
+
+ItemButton.TEMPLATE = "ContainerFrameItemButtonTemplate"
+ItemButton.DIMMED_ALPHA = 0.25
+local WHITE = "Interface\\Buttons\\WHITE8X8"
+local BORDER_BACKDROP = { edgeFile = WHITE, edgeSize = 1 }
+local COMMON_QUALITY = 1
+-- Recorte del icono para quitarle el borde que ya trae la textura.
+local ICON_CROP = 0.08
+
+local function Theme()
+  return ns.Core.Widgets.THEME
+end
+
+-- Color del borde: el de la calidad si es poco común o mejor; el gris del tema si es común, pobre o
+-- el cliente aún no la sabe.
+function ItemButton.BorderColor(quality)
+  if type(quality) == "number" and quality > COMMON_QUALITY and C_Item and C_Item.GetItemQualityColor then
+    local red, green, blue = C_Item.GetItemQualityColor(quality)
+    if red then
+      return red, green, blue
+    end
+  end
+  local border = Theme().border
+  return border[1], border[2], border[3]
+end
+
+function ItemButton.PaintBorder(button, quality)
+  button.healsilusBorder:SetBackdropBorderColor(ItemButton.BorderColor(quality))
+end
+
+-- Fondo del tema debajo del icono y borde de 1 px por encima.
+local function AddStyle(button)
+  local control = Theme().control
+  local background = button:CreateTexture(nil, "BACKGROUND", nil, -8)
+  background:SetAllPoints(button)
+  background:SetColorTexture(control[1], control[2], control[3], control[4])
+  local border = CreateFrame("Frame", nil, button, "BackdropTemplate")
+  border:SetAllPoints(button)
+  border:SetFrameLevel(button:GetFrameLevel() + 2)
+  border:SetBackdrop(BORDER_BACKDROP)
+  button.healsilusBackground = background
+  button.healsilusBorder = border
+  ItemButton.PaintBorder(button, nil)
+end
+
+local function FitIcon(button)
+  local icon = button.icon
+  icon:ClearAllPoints()
+  icon:SetPoint("TOPLEFT", button, "TOPLEFT", 1, -1)
+  icon:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -1, 1)
+  icon:SetTexCoord(ICON_CROP, 1 - ICON_CROP, ICON_CROP, 1 - ICON_CROP)
+end
+
+-- holder: marco de la bolsa (su ID es el número de la bolsa). Solo fuera de combate.
+function ItemButton.CreateLive(holder, slot, size)
+  ItemButton.created = ItemButton.created + 1
+  local button = CreateFrame("ItemButton", "HealsilusBagsItem" .. ItemButton.created, holder, ItemButton.TEMPLATE)
+  button:SetID(slot)
+  button:SetSize(size, size)
+  button:SetScript("OnEvent", nil)
+  button:SetScript("OnShow", nil)
+  if button.ClearNormalTexture then
+    button:ClearNormalTexture()
+  end
+  if button.IconBorder then
+    button.IconBorder:SetAlpha(0)
+  end
+  FitIcon(button)
+  AddStyle(button)
+  return button
+end
+
+-- item: el de Inventory.ReadSlot, o nil si el hueco está vacío. Solo pinta: vale en combate.
+function ItemButton.UpdateLive(button, item)
+  button.healsilusItem = item
+  local icon = item and item.icon or nil
+  button:SetHasItem(icon)
+  button:SetItemButtonTexture(icon)
+  SetItemButtonCount(button, item and item.count or 0)
+  SetItemButtonDesaturated(button, item ~= nil and item.locked == true)
+  button:SetReadable(item ~= nil and item.readable == true)
+  button:UpdateCooldown(icon)
+  ItemButton.PaintBorder(button, item and item.quality)
+end
+
+-- Los objetos que no coinciden con el buscador se apagan; no se mueven.
+function ItemButton.SetMatched(button, matched)
+  button:SetAlpha(matched and 1 or ItemButton.DIMMED_ALPHA)
+end
+
+-- onMove(button) con Alt + clic derecho. La plantilla de Blizzard no hace nada con ese clic (va a
+-- OnModifiedClick); el gancho corre después de su OnClick.
+function ItemButton.HookMove(button, onMove)
+  button:HookScript("OnClick", function(self, mouseButton)
+    if mouseButton == "RightButton" and IsAltKeyDown() then
+      onMove(self)
+    end
+  end)
+end
+
+local function ShowSavedTooltip(button)
+  local item = button.healsilusItem
+  if item and item.link then
+    GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
+    GameTooltip:SetHyperlink(item.link)
+    GameTooltip:Show()
+  end
+end
+
+local function HideTooltip()
+  GameTooltip:Hide()
+end
+
+-- Botón de solo lectura: tooltip del enlace, Mayús + clic lo enlaza en el chat (o lo que diga el
+-- clic modificado del cliente) y Alt + clic derecho abre el menú de apartados (onMove).
+function ItemButton.CreateSaved(parent, size, onMove)
+  local button = CreateFrame("Button", nil, parent)
+  button:SetSize(size, size)
+  button.icon = button:CreateTexture(nil, "ARTWORK")
+  FitIcon(button)
+  button.Count = button:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
+  button.Count:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -2, 2)
+  AddStyle(button)
+  button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+  button:SetScript("OnEnter", ShowSavedTooltip)
+  button:SetScript("OnLeave", HideTooltip)
+  button:SetScript("OnClick", function(self, mouseButton)
+    local item = self.healsilusItem
+    if not item then
+      return
+    end
+    if mouseButton == "RightButton" and IsAltKeyDown() then
+      onMove(self)
+    elseif item.link and IsModifiedClick() then
+      HandleModifiedItemClick(item.link)
+    end
+  end)
+  return button
+end
+
+-- item: uno de Inventory.FromSaved.
+function ItemButton.UpdateSaved(button, item)
+  button.healsilusItem = item
+  button.icon:SetTexture(item.icon)
+  button.Count:SetText(item.count > 1 and tostring(item.count) or "")
+  ItemButton.PaintBorder(button, item.quality)
+end
