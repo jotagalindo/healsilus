@@ -385,10 +385,9 @@ describe("Containers cover for the missing-buff mark", function()
     assertEquals(LastCall(cover, "Show", "Hide"), "Hide")
   end)
 
-  it("paints the buff's own icon on an opaque square over a mark outside the button", function()
+  it("paints the buff's own icon on an opaque square over the whole mark", function()
     local ns, _, containers = LoadContainers()
     WithCover(ns)
-    ns.Styles.active.auras.buffs.position = "OUTSIDE_LEFT"
     local button = FakeButton("party1")
     ns.Containers:Attach(button)
     local options = GroupCall(button.healsilusAuras.buffCover)[4]
@@ -418,91 +417,6 @@ describe("Containers cover for the missing-buff mark", function()
     -- El icono lo pone el juego: el del buff que lleva, no un visto.
     assertTrue(auraButton.icon == auraButton.textures[2])
     assertTrue(#containers > 0)
-  end)
-
-  -- Con el aviso dentro de la barra, la tapa es una ventana a la propia barra (fondo y relleno recortados
-  -- al sitio del aviso): en quien lleva el buff no se ve nada, ni icono ni cuadrado.
-  it("covers a mark inside the bar with a window onto the bar itself, not with an icon", function()
-    local ns = LoadContainers()
-    WithCover(ns)
-    local patches = {}
-    ns.UnitButton.AddCoverPatch = function(visual, background, fill)
-      patches[#patches + 1] = { visual = visual, background = background, fill = fill }
-    end
-    local fillTexture = {}
-    local button = FakeButton("party1")
-    button.healsilus.healthBar = { GetStatusBarTexture = function()
-      return fillTexture
-    end }
-    ns.Containers:Attach(button)
-    local options = GroupCall(button.healsilusAuras.buffCover)[4]
-    local auraButton = FakeAuraButton()
-    auraButton.textures, auraButton.masks = {}, {}
-    function auraButton:CreateTexture(_, layer, _, sublevel)
-      local texture = { layer = layer, sublevel = sublevel, masks = {} }
-      function texture:SetAllPoints(relative)
-        self.allPoints = relative
-      end
-      function texture:AddMaskTexture(mask)
-        self.masks[#self.masks + 1] = mask
-      end
-      function texture:SetTexCoord() end
-      self.textures[#self.textures + 1] = texture
-      return texture
-    end
-    function auraButton:CreateMaskTexture()
-      local mask = {}
-      function mask:SetTexture(file, horizontalWrap, verticalWrap)
-        self.file, self.wrap = file, { horizontalWrap, verticalWrap }
-      end
-      function mask:SetAllPoints(relative)
-        self.allPoints = relative
-      end
-      self.masks[#self.masks + 1] = mask
-      return mask
-    end
-    function auraButton:SetIcon(texture)
-      self.icon = texture
-    end
-    options.initializeFrame(auraButton)
-    assertEquals(ns.Diagnostics.errors, {})
-    assertNil(auraButton.icon)
-    assertEquals(#auraButton.masks, 1)
-    local window = auraButton.masks[1]
-    assertTrue(window.allPoints == auraButton)
-    assertEquals(window.wrap, { "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE" })
-    assertEquals(#patches, 1)
-    assertTrue(patches[1].visual == button.healsilus)
-    assertTrue(patches[1].background.allPoints == button)
-    assertTrue(patches[1].fill.allPoints == fillTexture)
-    assertTrue(patches[1].background.masks[1] == window)
-    assertTrue(patches[1].fill.masks[1] == window)
-    assertTrue(patches[1].background.sublevel < patches[1].fill.sublevel)
-  end)
-
-  it("keeps the icon cover for a mark outside the button and rebuilds when the mark moves", function()
-    local ns = LoadContainers()
-    WithCover(ns)
-    ns.Styles.active.auras.buffs.position = "ABOVE"
-    local button = FakeButton("party1")
-    ns.Containers:Attach(button)
-    local outside = button.healsilusAuras.buffCover
-    local auraButton = FakeAuraButton()
-    function auraButton:SetIcon(texture)
-      self.icon = texture
-    end
-    function auraButton:CreateTexture()
-      local texture = {}
-      function texture:SetAllPoints() end
-      function texture:SetColorTexture() end
-      function texture:SetTexCoord() end
-      return texture
-    end
-    GroupCall(outside)[4].initializeFrame(auraButton)
-    assertTrue(auraButton.icon ~= nil)
-    ns.Styles.active.auras.buffs.position = "BOTTOM"
-    ns.Containers:Attach(button)
-    assertTrue(button.healsilusAuras.buffCover ~= outside)
   end)
 
   it("builds no cover when no buff is watched on everyone", function()

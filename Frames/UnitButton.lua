@@ -207,7 +207,6 @@ function UnitButton:ApplyStyle(frame)
   PlaceText(visual.healthText, visual.healthBar, fontPath, style.text.health)
   PlaceText(visual.statusText, visual.healthBar, fontPath, style.text.status)
   UnitButton.PlaceMissingMark(visual, style.auras.buffs)
-  UnitButton.StyleCover(visual)
   local role = style.role
   visual.roleIcon:ClearAllPoints()
   visual.roleIcon:SetSize(role.size, role.size)
@@ -314,48 +313,6 @@ end
 function UnitButton.PaintFill(visual, red, green, blue)
   visual.fillColor = { red, green, blue }
   visual.healthBar:GetStatusBarTexture():SetVertexColor(red, green, blue, visual.fadeAlpha or 1)
-  UnitButton.PaintCover(visual)
-end
-
--- Tapa del aviso de buff en una partida PvP (Auras/Containers.lua, BuildCoverWindow): copias del fondo del
--- botón (background) y del relleno de vida (fill) recortadas al sitio del aviso. Llevan la textura, los
--- colores y la opacidad de la barra para que en quien lleva el buff no se vea nada.
-function UnitButton.AddCoverPatch(visual, background, fill)
-  visual.coverPatches = visual.coverPatches or {}
-  visual.coverPatches[#visual.coverPatches + 1] = { background = background, fill = fill }
-  UnitButton.StyleCover(visual)
-  UnitButton.PaintCover(visual)
-end
-
--- Textura del relleno y color del fondo: los del estilo activo (ApplyStyle).
-function UnitButton.StyleCover(visual)
-  local patches = visual.coverPatches
-  if not patches then
-    return
-  end
-  local bar = Style().bar
-  local texture = ns.Media.Texture(bar.texture)
-  local background = bar.background
-  for _, patch in ipairs(patches) do
-    patch.fill:SetTexture(texture)
-    patch.background:SetColorTexture(background.r, background.g, background.b, background.a)
-  end
-end
-
--- Color del relleno y opacidad: los mismos que la barra (pueden ser secretos: solo se pasan al widget).
-function UnitButton.PaintCover(visual)
-  local patches = visual.coverPatches
-  if not patches then
-    return
-  end
-  local alpha = visual.fadeAlpha or 1
-  local fill = visual.fillColor
-  for _, patch in ipairs(patches) do
-    patch.background:SetVertexColor(1, 1, 1, alpha)
-    if fill then
-      patch.fill:SetVertexColor(fill[1], fill[2], fill[3], alpha)
-    end
-  end
 end
 
 -- Color del nombre (blanco, o el de visual.nameColor: verde si le están resucitando) con la opacidad
@@ -386,7 +343,6 @@ function UnitButton.PaintFade(visual, alpha)
     visual.powerBar:GetStatusBarTexture():SetVertexColor(power.r, power.g, power.b, alpha)
     visual.powerBackground:SetVertexColor(1, 1, 1, alpha)
   end
-  UnitButton.PaintCover(visual)
 end
 
 -- Alfa de "vida llena" de una unidad: fullHealthAlpha si está a tope y 1 si no. Con la vida legible se
