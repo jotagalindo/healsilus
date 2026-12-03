@@ -212,3 +212,12 @@ Repo: GitHub `jotagalindo/healsilus`. Versiones publicadas como beta (0.0.x, pre
   tapa (`MakeCoverInitializer`) pinta el icono del aura con `SetIcon` (Marca o Don, lo pone el juego)
   sobre el cuadrado opaco. Quitar el aviso del todo en quien lo lleva no se puede: algo nativo tiene que
   taparlo. Instalado (`Auras/Containers.lua`); copia anterior: `Interface\Healsilus-backup-2026-12-03-covericon`.
+- Intento de que en quien lleva el buff no salga **nada** (commit 4b477a7, **revertido** en 617d494): la
+  tapa copiaba la barra (fondo y relleno recortados con una máscara al sitio del aviso) y Healsilus la
+  repintaba con cada cambio de color u opacidad. En el juego, spam de errores: "UnitButton:FullHealthFade:
+  calling 'SetVertexColor' on bad self (Attempt to access forbidden object from code tainted by an
+  AddOn)". **Lección:** lo que se crea en el inicializador de un botón de aura (`initializeFrame` de un
+  `AuraContainer`) queda prohibido para el addon después: solo se puede configurar dentro del
+  inicializador, nunca tocarlo más tarde. Se devolvió al juego la versión anterior (copia
+  `Interface\Healsilus-backup-2026-12-03-coverwindow`). Una tapa que imite la barra solo podría llevar los
+  colores del momento en que se crea (no seguiría la atenuación por distancia ni los cambios de unidad).
