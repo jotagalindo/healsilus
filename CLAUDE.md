@@ -135,3 +135,15 @@ Repo: GitHub `jotagalindo/healsilus`. Versiones publicadas como beta (0.0.x, pre
 - Pruebas nuevas: "picks up in the middle of a fight the plate of a mob whose plate notice never
   arrived" (falla sin el repaso) y "counts apart in /hs diag the plates of mobs that join…".
 - Si vuelve a fallar: pedir esas dos líneas del diag antes de tocar nada.
+
+### 2026-12-03 — El druida gastaba Renacer con cualquier clic (PR #9)
+
+- Queja del usuario: fuera de combate, cualquier clic sobre un muerto lanzaba **Renacer** (opción
+  "cualquier clic sobre alguien muerto lo resucita", de v0.0.5). En Forever el druida tiene además
+  **Revivir** (resurrección de fuera de combate); Renacer lo elige él en combate con su clic.
+- Arreglo (rama `claude/no-rebirth-click`, contra `main`, PR #9): `DispelOverride.RESURRECT_SPELLS` es una
+  lista de IDs por clase y el druida usa Revivir (437138, el de HealBot para Forever; 50769 de reserva).
+  Renacer no está nunca. `/hs diag` solo avisa si no reconoce ninguno de los IDs. Checklist apartado 38.
+- Instalado (5 ficheros; las dos líneas de traducción, a mano), basta `/reload`. Copia anterior:
+  `Interface\Healsilus-backup-2026-12-03-revive`. Sin probar en el juego: si Revivir no sale, buscar su ID
+  (`/hs diag`, línea de IDs que no existen).
