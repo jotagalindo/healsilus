@@ -52,6 +52,24 @@ describe("Bags character store", function()
     assertEquals(CharacterStore.Count(characters, 2589)[1].total, 4)
   end)
 
+  it("keeps the counts index when a save brings the same slots, and saves money and class apart", function()
+    local CharacterStore = Load().CharacterStore
+    local characters = {}
+    CharacterStore.Save(characters, "Arsilus-Bah", { class = "DRUID", money = 0 }, "bags", { { link = LINEN, count = 10 } })
+    local version = CharacterStore.version
+    CharacterStore.Save(characters, "Arsilus-Bah", { class = "DRUID", money = 50 }, "bags", { { link = LINEN, count = 10 } })
+    assertEquals(CharacterStore.version, version)
+    assertEquals(characters["Arsilus-Bah"].money, 50)
+    CharacterStore.SaveInfo(characters, "Arsilus-Bah", { class = "DRUID", money = 80 })
+    assertEquals(characters["Arsilus-Bah"].money, 80)
+    assertEquals(CharacterStore.version, version)
+    CharacterStore.Save(characters, "Arsilus-Bah", { class = "DRUID", money = 80 }, "bank", {})
+    assertTrue(CharacterStore.version > version)
+    assertEquals(characters["Arsilus-Bah"].bank, {})
+    CharacterStore.SaveInfo(characters, "Nuevo-Bah", { class = "MAGE", money = 1 })
+    assertEquals(characters["Nuevo-Bah"], { class = "MAGE", money = 1, bags = {} })
+  end)
+
   it("deletes another character but never the current one", function()
     local CharacterStore = Load().CharacterStore
     local characters = { ["Arsilus-Bah"] = { bags = {} }, ["Otro-Bah"] = { bags = {} } }

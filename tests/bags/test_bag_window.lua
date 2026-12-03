@@ -287,6 +287,93 @@ describe("Bags window", function()
     assertEquals(Position(bank.frame, window.frame), { "TOPRIGHT", "TOPLEFT", -12, 0 })
   end)
 
+  it("moves when dragged by its background, with the move cursor, and drops where it is if closed mid drag", function()
+    local ns, world = Load()
+    local environment = world.environment
+    local cursors = {}
+    environment.SetCursor = function(cursor)
+      cursors[#cursors + 1] = cursor
+    end
+    environment.ResetCursor = function()
+      cursors[#cursors + 1] = "reset"
+    end
+    local window = ns.BagWindow.New("bags", {})
+    local frame = window.frame
+    local moves = {}
+    frame.StartMoving = function()
+      moves[#moves + 1] = "start"
+    end
+    frame.StopMovingOrSizing = function()
+      moves[#moves + 1] = "stop"
+    end
+    frame:RunScript("OnEnter")
+    frame:RunScript("OnLeave")
+    assertEquals(cursors, { "UI_MOVE_CURSOR", "reset" })
+    window:Open()
+    frame:RunScript("OnDragStart")
+    assertTrue(window.moving)
+    frame:ClearAllPoints()
+    frame:SetPoint("TOPLEFT", environment.UIParent, "TOPLEFT", 200, -150)
+    window:Close()
+    assertEquals(moves, { "start", "stop" })
+    assertFalse(window.moving)
+    assertEquals(ns.db.positions.bags, { point = "TOPLEFT", relativePoint = "TOPLEFT", x = 200, y = -150 })
+  end)
+
+  it("goes back to its default place and forgets the saved one", function()
+    local ns, world = Load({ positions = { bags = { point = "CENTER", relativePoint = "CENTER", x = 5, y = 6 } } })
+    local window = ns.BagWindow.New("bags", {})
+    local UIParent = world.environment.UIParent
+    assertEquals(Position(window.frame, UIParent), { "CENTER", "CENTER", 5, 6 })
+    window:ResetPosition()
+    assertNil(ns.db.positions.bags)
+    assertEquals(Position(window.frame, UIParent), { "BOTTOMRIGHT", "BOTTOMRIGHT", -60, 110 })
+  end)
+
+  it("repaints only the asked slots, the cooldowns or the money, without laying out again", function()
+    local ns, world = Load()
+    world:Put(0, 1, 2589, 2)
+    world:Put(0, 2, 118)
+    local window = ns.BagWindow.New("bags", {})
+    window:Open()
+    local cloth, potion = window.liveButtons["0:1"], window.liveButtons["0:2"]
+    local before = Position(potion, window.frame)
+    world:Put(0, 1, 2589, 2, { locked = true })
+    world:Put(0, 2, 118, 1, { locked = true })
+    window:RepaintSlots({ ["0:1"] = true })
+    assertEquals(cloth.desaturated, true)
+    assertEquals(potion.desaturated, false)
+    world.cooldowns["0:2"] = { 50, 120, 1 }
+    window:RefreshCooldowns()
+    assertEquals(potion.Cooldown.cooldownSet, { 50, 120, 1 })
+    world.money = 777
+    window:UpdateMoney()
+    assertEquals(window.footerMoney.text, "777c")
+    assertEquals(Position(potion, window.frame), before)
+  end)
+
+  it("lays out when opened only if something changed while it was closed", function()
+    local ns, world = Load()
+    world:Put(0, 1, 2589)
+    local window = ns.BagWindow.New("bags", {})
+    assertTrue(window.dirty)
+    window:Open()
+    assertFalse(window.dirty)
+    window:Close()
+    local reads = 0
+    local read = ns.Inventory.Read
+    ns.Inventory.Read = function(...)
+      reads = reads + 1
+      return read(...)
+    end
+    window:Open()
+    assertEquals(reads, 0)
+    window:Close()
+    window.dirty = true
+    window:Open()
+    assertEquals(reads, 1)
+  end)
+
   it("tells its owner when it closes and forgets the character it was showing", function()
     local ns = Load(SAVED_CHARACTERS)
     local closed = {}

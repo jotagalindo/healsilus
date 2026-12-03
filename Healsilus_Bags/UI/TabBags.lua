@@ -1,6 +1,7 @@
 -- Pestaña "Bolsas" de la ventana de opciones de Healsilus. Sus opciones son de la cuenta
 -- (HealsilusBagsDB.settings), no del perfil de curación: sustituir las bolsas de Blizzard, objetos por
--- fila, tamaño de los objetos y recuentos en los tooltips.
+-- fila, tamaño de los objetos y recuentos en los tooltips. También abre las bolsas y devuelve las
+-- ventanas a su sitio de serie.
 local _, ns = ...
 local L = ns.L
 
@@ -41,10 +42,15 @@ function TabBags.Build(panel)
   local help = Widgets.Label(frame, L.TAB_HELP, "GameFontHighlightSmall")
   help:SetWidth(TabBags.SECTION_WIDTH - 2 * Widgets.SECTION_PADDING)
   help:SetWordWrap(true)
-  section:Add(help, 44)
+  section:Add(help, 60)
   controls.open = section:Add(Widgets.Button(frame, L.OPEN_BAGS, 140, function()
     if TabBags.openBags then
       TabBags.openBags()
+    end
+  end), 30)
+  controls.resetPositions = section:Add(Widgets.Button(frame, L.RESET_POSITIONS, 180, function()
+    if TabBags.resetPositions then
+      TabBags.resetPositions()
     end
   end), 30)
   TabBags.column = column
@@ -56,9 +62,11 @@ function TabBags.Refresh()
   end
 end
 
--- onChanged(clave de la opción) tras cada cambio; openBags() para el botón "Abrir las bolsas".
-function TabBags.Register(onChanged, openBags)
+-- onChanged(clave de la opción) tras cada cambio; openBags() para el botón "Abrir las bolsas";
+-- resetPositions() para "Recolocar las ventanas".
+function TabBags.Register(onChanged, openBags, resetPositions)
   TabBags.onChanged = onChanged
   TabBags.openBags = openBags
+  TabBags.resetPositions = resetPositions
   ns.Core.Config:RegisterTab("bags", L.TAB_LABEL, TabBags.Build, TabBags.Refresh, TabBags.ICON)
 end

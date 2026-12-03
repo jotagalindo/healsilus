@@ -1107,8 +1107,9 @@ L.OPTION_REPLACE = "Use these bags instead of Blizzard's"
 L.OPTION_COLUMNS = "Items per row"
 L.OPTION_SIZE = "Item size"
 L.OPTION_TOOLTIPS = "Show how many your characters have in item tooltips"
-L.TAB_HELP = "B, the backpack button and \"open all bags\" open this window. Alt + right-click an item to move it to another section; \"Automatic\" puts it back."
+L.TAB_HELP = "B, the backpack button and \"open all bags\" open this window. Drag it by any part that is not an item or a button to move it, also in combat. Alt + right-click an item to move it to another section; \"Automatic\" puts it back."
 L.OPEN_BAGS = "Open the bags"
+L.RESET_POSITIONS = "Put the windows back in place"
 
 -- Comando y diagnóstico
 L.COMMAND_HELP = "/hs bags (open or close the bags)"
@@ -1165,8 +1166,9 @@ L.OPTION_REPLACE = "Usar estas bolsas en vez de las de Blizzard"
 L.OPTION_COLUMNS = "Objetos por fila"
 L.OPTION_SIZE = "Tamaño de los objetos"
 L.OPTION_TOOLTIPS = "Cuántos tienen tus personajes en los tooltips de objeto"
-L.TAB_HELP = "La B, el botón de la mochila y \"abrir todas las bolsas\" abren esta ventana. Alt + clic derecho en un objeto lo cambia de apartado; \"Automático\" lo devuelve a su sitio."
+L.TAB_HELP = "La B, el botón de la mochila y \"abrir todas las bolsas\" abren esta ventana. Para moverla, arrástrala por cualquier parte que no sea un objeto o un botón, también en combate. Alt + clic derecho en un objeto lo cambia de apartado; \"Automático\" lo devuelve a su sitio."
 L.OPEN_BAGS = "Abrir las bolsas"
+L.RESET_POSITIONS = "Recolocar las ventanas"
 
 -- Comando y diagnóstico
 L.COMMAND_HELP = "/hs bags (abrir o cerrar las bolsas)"
@@ -2215,6 +2217,24 @@ describe("Bags character store", function()
     assertEquals(CharacterStore.Count(characters, 2589)[1].total, 4)
   end)
 
+  it("keeps the counts index when a save brings the same slots, and saves money and class apart", function()
+    local CharacterStore = Load().CharacterStore
+    local characters = {}
+    CharacterStore.Save(characters, "Arsilus-Bah", { class = "DRUID", money = 0 }, "bags", { { link = LINEN, count = 10 } })
+    local version = CharacterStore.version
+    CharacterStore.Save(characters, "Arsilus-Bah", { class = "DRUID", money = 50 }, "bags", { { link = LINEN, count = 10 } })
+    assertEquals(CharacterStore.version, version)
+    assertEquals(characters["Arsilus-Bah"].money, 50)
+    CharacterStore.SaveInfo(characters, "Arsilus-Bah", { class = "DRUID", money = 80 })
+    assertEquals(characters["Arsilus-Bah"].money, 80)
+    assertEquals(CharacterStore.version, version)
+    CharacterStore.Save(characters, "Arsilus-Bah", { class = "DRUID", money = 80 }, "bank", {})
+    assertTrue(CharacterStore.version > version)
+    assertEquals(characters["Arsilus-Bah"].bank, {})
+    CharacterStore.SaveInfo(characters, "Nuevo-Bah", { class = "MAGE", money = 1 })
+    assertEquals(characters["Nuevo-Bah"], { class = "MAGE", money = 1, bags = {} })
+  end)
+
   it("deletes another character but never the current one", function()
     local CharacterStore = Load().CharacterStore
     local characters = { ["Arsilus-Bah"] = { bags = {} }, ["Otro-Bah"] = { bags = {} } }
@@ -2325,9 +2345,9 @@ function CharacterStore.DisplayName(key)
   return string.match(key, "^([^%-]+)") or key
 end
 
--- info: { class, money }. kind: "bags" o "bank". items: los de Inventory.Read (con link y count);
--- los que no tienen enlace legible no se guardan.
-function CharacterStore.Save(characters, key, info, kind, items)
+-- info: { class, money }. Solo clase y oro (los recuentos no dependen de ellos). Crea el personaje si
+-- aún no está guardado.
+function CharacterStore.SaveInfo(characters, key, info)
   local character = characters[key]
   if not character then
     character = { bags = {} }
@@ -2335,14 +2355,38 @@ function CharacterStore.Save(characters, key, info, kind, items)
   end
   character.class = info.class or character.class
   character.money = info.money or character.money or 0
+  return character
+end
+
+-- ¿Las dos listas de huecos guardados tienen lo mismo, en el mismo orden? saved puede ser nil.
+local function SameSlots(saved, slots)
+  if saved == nil or #saved ~= #slots then
+    return false
+  end
+  for position, entry in ipairs(slots) do
+    local other = saved[position]
+    if other.link ~= entry.link or other.count ~= entry.count then
+      return false
+    end
+  end
+  return true
+end
+
+-- info: { class, money }. kind: "bags" o "bank". items: los de Inventory.Read (con link y count);
+-- los que no tienen enlace legible no se guardan. Si los huecos no cambiaron, el índice de los
+-- recuentos no se rehace.
+function CharacterStore.Save(characters, key, info, kind, items)
+  local character = CharacterStore.SaveInfo(characters, key, info)
   local slots = {}
   for _, item in ipairs(items) do
     if type(item.link) == "string" then
       slots[#slots + 1] = { link = item.link, count = item.count or 1 }
     end
   end
-  character[kind] = slots
-  Touch()
+  if not SameSlots(character[kind], slots) then
+    character[kind] = slots
+    Touch()
+  end
   return character
 end
 
@@ -2891,13 +2935,14 @@ function ItemButton.CreateLive(holder, slot, size)
 end
 
 -- Enfriamiento del objeto de su hueco, como Bagnon (CooldownFrame_Set). Si el cliente lo da como
--- secreto no se puede comparar: se pasa tal cual al marco de enfriamiento, que sí lo acepta.
-local function UpdateCooldown(button, hasItem)
+-- secreto no se puede comparar: se pasa tal cual al marco de enfriamiento, que sí lo acepta. Usa
+-- button.hasItem, que pone UpdateLive; vale en combate.
+function ItemButton.UpdateCooldown(button)
   local cooldown = button.healsilusCooldown
   if not cooldown then
     return
   end
-  if not hasItem then
+  if not button.hasItem then
     CooldownFrame_Set(cooldown, 0, 0, 0)
     return
   end
@@ -2919,7 +2964,7 @@ function ItemButton.UpdateLive(button, item)
   SetItemButtonTexture(button, item and item.icon or nil)
   SetItemButtonCount(button, item and item.count or 0)
   SetItemButtonDesaturated(button, item ~= nil and item.locked == true)
-  UpdateCooldown(button, item ~= nil)
+  ItemButton.UpdateCooldown(button)
   ItemButton.PaintBorder(button, item and item.quality)
 end
 
@@ -3308,6 +3353,93 @@ describe("Bags window", function()
     assertEquals(Position(bank.frame, window.frame), { "TOPRIGHT", "TOPLEFT", -12, 0 })
   end)
 
+  it("moves when dragged by its background, with the move cursor, and drops where it is if closed mid drag", function()
+    local ns, world = Load()
+    local environment = world.environment
+    local cursors = {}
+    environment.SetCursor = function(cursor)
+      cursors[#cursors + 1] = cursor
+    end
+    environment.ResetCursor = function()
+      cursors[#cursors + 1] = "reset"
+    end
+    local window = ns.BagWindow.New("bags", {})
+    local frame = window.frame
+    local moves = {}
+    frame.StartMoving = function()
+      moves[#moves + 1] = "start"
+    end
+    frame.StopMovingOrSizing = function()
+      moves[#moves + 1] = "stop"
+    end
+    frame:RunScript("OnEnter")
+    frame:RunScript("OnLeave")
+    assertEquals(cursors, { "UI_MOVE_CURSOR", "reset" })
+    window:Open()
+    frame:RunScript("OnDragStart")
+    assertTrue(window.moving)
+    frame:ClearAllPoints()
+    frame:SetPoint("TOPLEFT", environment.UIParent, "TOPLEFT", 200, -150)
+    window:Close()
+    assertEquals(moves, { "start", "stop" })
+    assertFalse(window.moving)
+    assertEquals(ns.db.positions.bags, { point = "TOPLEFT", relativePoint = "TOPLEFT", x = 200, y = -150 })
+  end)
+
+  it("goes back to its default place and forgets the saved one", function()
+    local ns, world = Load({ positions = { bags = { point = "CENTER", relativePoint = "CENTER", x = 5, y = 6 } } })
+    local window = ns.BagWindow.New("bags", {})
+    local UIParent = world.environment.UIParent
+    assertEquals(Position(window.frame, UIParent), { "CENTER", "CENTER", 5, 6 })
+    window:ResetPosition()
+    assertNil(ns.db.positions.bags)
+    assertEquals(Position(window.frame, UIParent), { "BOTTOMRIGHT", "BOTTOMRIGHT", -60, 110 })
+  end)
+
+  it("repaints only the asked slots, the cooldowns or the money, without laying out again", function()
+    local ns, world = Load()
+    world:Put(0, 1, 2589, 2)
+    world:Put(0, 2, 118)
+    local window = ns.BagWindow.New("bags", {})
+    window:Open()
+    local cloth, potion = window.liveButtons["0:1"], window.liveButtons["0:2"]
+    local before = Position(potion, window.frame)
+    world:Put(0, 1, 2589, 2, { locked = true })
+    world:Put(0, 2, 118, 1, { locked = true })
+    window:RepaintSlots({ ["0:1"] = true })
+    assertEquals(cloth.desaturated, true)
+    assertEquals(potion.desaturated, false)
+    world.cooldowns["0:2"] = { 50, 120, 1 }
+    window:RefreshCooldowns()
+    assertEquals(potion.Cooldown.cooldownSet, { 50, 120, 1 })
+    world.money = 777
+    window:UpdateMoney()
+    assertEquals(window.footerMoney.text, "777c")
+    assertEquals(Position(potion, window.frame), before)
+  end)
+
+  it("lays out when opened only if something changed while it was closed", function()
+    local ns, world = Load()
+    world:Put(0, 1, 2589)
+    local window = ns.BagWindow.New("bags", {})
+    assertTrue(window.dirty)
+    window:Open()
+    assertFalse(window.dirty)
+    window:Close()
+    local reads = 0
+    local read = ns.Inventory.Read
+    ns.Inventory.Read = function(...)
+      reads = reads + 1
+      return read(...)
+    end
+    window:Open()
+    assertEquals(reads, 0)
+    window:Close()
+    window.dirty = true
+    window:Open()
+    assertEquals(reads, 1)
+  end)
+
   it("tells its owner when it closes and forgets the character it was showing", function()
     local ns = Load(SAVED_CHARACTERS)
     local closed = {}
@@ -3343,9 +3475,12 @@ Expected: FAIL ("cannot open Healsilus_Bags/Frames/BagWindow.lua").
 -- Ventanas de bolsas y de banco: cabecera (título, buscador, personajes, banco y cerrar), los objetos en
 -- apartados apilados, el apartado Libres y el pie (huecos y oro). Muestran lo que lleva el personaje
 -- ahora mismo (botones de Blizzard, uno por hueco) o lo guardado (botones de solo lectura): otro
--- personaje, o tu banco lejos del banquero. Se repintan aunque estén cerradas, para abrirse ya hechas.
+-- personaje, o tu banco lejos del banquero. Cerradas no se rehacen: se marcan (dirty) y se rehacen al
+-- abrirse o justo antes de entrar en combate, para abrirse ya hechas en combate.
 -- En combate no se crean ni se mueven botones: cada uno se repinta en su sitio con lo que haya en su
 -- hueco y todo se reordena al salir (Core.CombatQueue).
+-- Cada ventana se mueve arrastrando cualquier parte que no sea un botón, un objeto o el buscador (el
+-- cursor lo avisa), también en combate: la plantilla de los botones de objeto no es protegida.
 local _, ns = ...
 local L = ns.L
 
@@ -3406,13 +3541,26 @@ end
 local Window = {}
 Window.__index = Window
 
+-- Cursor de mover sobre las partes de la ventana que se pueden arrastrar.
+local function ShowMoveCursor()
+  if SetCursor then
+    SetCursor("UI_MOVE_CURSOR")
+  end
+end
+
+local function ResetMoveCursor()
+  if ResetCursor then
+    ResetCursor()
+  end
+end
+
 -- kind: "bags" o "bank". options (todo opcional): onClosed(window), onShowBank(characterKey o nil),
 -- onChanged() (algo cambió para todas las ventanas: apartados, personajes) y anchor (marco al que se
 -- pega la ventana del banco mientras no tenga posición guardada). Necesita ns.db.
 function BagWindow.New(kind, options)
   local window = setmetatable({
     kind = kind, options = options or {}, characterKey = nil, query = "", holders = {}, liveButtons = {},
-    liveCount = 0, savedButtons = {}, sectionTitles = {}, showingLive = false,
+    liveCount = 0, savedButtons = {}, sectionTitles = {}, showingLive = false, dirty = true, moving = false,
   }, Window)
   window:Build()
   return window
@@ -3432,15 +3580,24 @@ function Window:Build()
   Widgets.AccentStrip(frame)
   frame:EnableMouse(true)
   frame:SetMovable(true)
+  -- La posición la guarda el módulo (HealsilusBagsDB), no la caché de marcos del cliente.
+  if frame.SetDontSavePosition then
+    frame:SetDontSavePosition(true)
+  end
   frame:RegisterForDrag("LeftButton")
-  frame:SetScript("OnDragStart", frame.StartMoving)
-  frame:SetScript("OnDragStop", function(moved)
-    moved:StopMovingOrSizing()
-    self:SavePosition()
+  frame:SetScript("OnDragStart", function()
+    self:StartMoving()
   end)
+  frame:SetScript("OnDragStop", function()
+    self:StopMoving()
+  end)
+  frame:SetScript("OnEnter", ShowMoveCursor)
+  frame:SetScript("OnLeave", ResetMoveCursor)
   frame:Hide()
   frame:SetScript("OnShow", function()
-    ns.Protect("Window:Show", self.Refresh, self)
+    if self.dirty then
+      ns.Protect("Window:Show", self.Refresh, self)
+    end
   end)
   frame:SetScript("OnHide", function()
     ns.Protect("Window:Hide", self.OnClosed, self)
@@ -3517,11 +3674,29 @@ function Window:BuildSearch()
   self.searchHint = hint
 end
 
+function Window:StartMoving()
+  self.moving = true
+  self.frame:StartMoving()
+end
+
+-- Suelta la ventana donde esté y guarda el sitio.
+function Window:StopMoving()
+  self.moving = false
+  self.frame:StopMovingOrSizing()
+  self:SavePosition()
+end
+
 function Window:SavePosition()
   local point, _, relativePoint, x, y = self.frame:GetPoint(1)
   if point then
     ns.db.positions[self.kind] = { point = point, relativePoint = relativePoint, x = x, y = y }
   end
+end
+
+-- Olvida el sitio guardado y vuelve al de serie.
+function Window:ResetPosition()
+  ns.db.positions[self.kind] = nil
+  self:RestorePosition()
 end
 
 function Window:RestorePosition()
@@ -3559,7 +3734,15 @@ function Window:Toggle()
   self:SetOpen(not self:IsOpen())
 end
 
+-- Cerrada a mitad de arrastre (Esc), se suelta donde esté. Si mostraba otro personaje, al abrirse
+-- vuelve al actual.
 function Window:OnClosed()
+  if self.moving then
+    self:StopMoving()
+  end
+  if self.characterKey ~= nil then
+    self.dirty = true
+  end
   self.characterKey = nil
   if self.options.onClosed then
     self.options.onClosed(self)
@@ -3603,12 +3786,23 @@ function Window:TitleText()
   return base
 end
 
--- { live, items, bagIDs, total, freeCount, firstFree, money } de lo de ahora, o
+-- Oro del pie: el tuyo de ahora o el guardado del personaje que se muestra.
+function Window:Money()
+  if self:IsLive() then
+    return GetMoney()
+  end
+  local character = ns.db.characters[self.characterKey or ns.Core.CharacterKey()]
+  return character and character.money or 0
+end
+
+-- read: lo que ya leyó Inventory.Read de estas bolsas (Bags:Update lo lee una vez para guardar y pintar);
+-- sin él, se leen aquí.
+-- Devuelve { live, items, bagIDs, total, freeCount, firstFree, money } de lo de ahora, o
 -- { live = false, items, money, key, missing } de lo guardado (missing: ese banco no se ha guardado).
-function Window:ReadData()
+function Window:ReadData(read)
   if self:IsLive() then
     local bagIDs = self.kind == "bank" and ns.Inventory.BankIDs() or ns.Inventory.BagIDs()
-    local read = ns.Inventory.Read(bagIDs)
+    read = read or ns.Inventory.Read(bagIDs)
     return {
       live = true, bagIDs = bagIDs, items = read.items, total = read.total, freeCount = read.freeCount,
       firstFree = read.firstFree, money = GetMoney(),
@@ -3617,18 +3811,20 @@ function Window:ReadData()
   local key = self.characterKey or ns.Core.CharacterKey()
   local character = ns.db.characters[key]
   local saved = character and character[self.kind]
-  local money = character and character.money or 0
+  local money = self:Money()
   if saved == nil then
     return { live = false, items = {}, money = money, key = key, missing = true }
   end
   return { live = false, items = ns.Inventory.FromSaved(saved), money = money, key = key }
 end
 
-function Window:Refresh()
+-- read: opcional, el de ReadData.
+function Window:Refresh(read)
   if not ns.db then
     return
   end
-  local data = self:ReadData()
+  self.dirty = false
+  local data = self:ReadData(read)
   self.title:SetText(self:TitleText())
   if InCombatLockdown() and (data.live or self.showingLive) then
     if data.live then
@@ -3651,6 +3847,31 @@ function Window:RepaintInPlace()
     end
   end
   self:ApplySearch()
+end
+
+-- Solo esos huecos (claves "bolsa:hueco"), sin mover nada: un objeto cogido o soltado (candado).
+function Window:RepaintSlots(keys)
+  for key in pairs(keys) do
+    local button = self.liveButtons[key]
+    if button and button:IsShown() then
+      ns.ItemButton.UpdateLive(button, ns.Inventory.ReadSlot(button.healsilusBag, button:GetID()))
+      ns.ItemButton.SetMatched(button, self:Matches(button.healsilusItem))
+    end
+  end
+end
+
+-- Solo los enfriamientos de los botones a la vista.
+function Window:RefreshCooldowns()
+  for _, button in pairs(self.liveButtons) do
+    if button:IsShown() then
+      ns.ItemButton.UpdateCooldown(button)
+    end
+  end
+end
+
+-- Solo el oro del pie.
+function Window:UpdateMoney()
+  self.footerMoney:SetText(GetCoinTextureString(self:Money()))
 end
 
 function Window:Holder(bag)
@@ -3812,10 +4033,13 @@ function Window:SetSearch(text)
   self:ApplySearch()
 end
 
--- Un hueco vacío (Libres) solo se ve encendido sin búsqueda.
+-- Sin búsqueda todo coincide (sin sacar ningún nombre); con búsqueda, un hueco vacío (Libres) no.
 function Window:Matches(item)
+  if self.query == "" then
+    return true
+  end
   if item == nil then
-    return self.query == ""
+    return false
   end
   return ns.Search.Matches(self.query, ns.Search.ItemName(item))
 end
@@ -4298,6 +4522,22 @@ describe("Bags options tab", function()
     controls.open:Click()
     assertTrue(world.environment.HealsilusBagsFrame:IsShown())
   end)
+
+  it("puts both windows back in their default place", function()
+    local ns, world, controls = Load()
+    local UIParent = world.environment.UIParent
+    local bags = ns.Bags.windows.bags
+    bags.frame:ClearAllPoints()
+    bags.frame:SetPoint("CENTER", UIParent, "CENTER", 1, 2)
+    bags.frame:RunScript("OnDragStop")
+    ns.Bags.windows.bank.frame:RunScript("OnDragStop")
+    assertTrue(ns.db.positions.bags ~= nil)
+    controls.resetPositions:Click()
+    assertEquals(ns.db.positions, {})
+    local point = bags.frame.points[1]
+    assertEquals({ point.point, point.relativePoint, point.x, point.y }, { "BOTTOMRIGHT", "BOTTOMRIGHT", -60, 110 })
+    assertTrue(ns.Bags.windows.bank.frame.points[1].relativeTo == bags.frame)
+  end)
 end)
 ```
 
@@ -4364,6 +4604,67 @@ describe("Bags start", function()
     assertEquals(world.tooltipLines, {
       { left = "Arsilus:", right = "3 (bags 3, bank 0)", color = { 1, 0.49, 0.04 } },
     })
+  end)
+
+  it("reads the bags once per change to save and paint them", function()
+    local ns, world = Load()
+    ns.Bags.windows.bags:Open()
+    local reads = 0
+    local read = ns.Inventory.Read
+    ns.Inventory.Read = function(...)
+      reads = reads + 1
+      return read(...)
+    end
+    world:Put(0, 1, 2589, 3)
+    world:Fire("BAG_UPDATE_DELAYED")
+    world:RunTimers()
+    assertEquals(reads, 1)
+    assertTrue(ns.Bags.windows.bags.liveButtons["0:1"].healsilusItem ~= nil)
+  end)
+
+  it("repaints a locked slot, the cooldowns and the money without reading, saving or laying out", function()
+    local ns, world = Load()
+    local window = ns.Bags.windows.bags
+    window:Open()
+    world:Put(0, 1, 2589, 3)
+    world:Fire("BAG_UPDATE_DELAYED")
+    world:RunTimers()
+    local version = ns.CharacterStore.version
+    local reads = 0
+    local read = ns.Inventory.Read
+    ns.Inventory.Read = function(...)
+      reads = reads + 1
+      return read(...)
+    end
+    world:Put(0, 1, 2589, 3, { locked = true })
+    world.cooldowns["0:1"] = { 10, 30, 1 }
+    world.money = 500
+    world:Fire("ITEM_LOCK_CHANGED", 0, 1)
+    world:Fire("ITEM_LOCK_CHANGED", 16)
+    world:Fire("BAG_UPDATE_COOLDOWN")
+    world:Fire("PLAYER_MONEY")
+    world:RunTimers()
+    local cloth = window.liveButtons["0:1"]
+    assertEquals(cloth.desaturated, true)
+    assertEquals(cloth.Cooldown.cooldownSet, { 10, 30, 1 })
+    assertEquals(window.footerMoney.text, "500c")
+    assertEquals(ns.db.characters["Arsilus-Bah"].money, 500)
+    assertEquals(reads, 0)
+    assertEquals(ns.CharacterStore.version, version)
+  end)
+
+  it("only marks a closed window, and lays it out just before combat so it opens ready", function()
+    local ns, world = Load()
+    local window = ns.Bags.windows.bags
+    assertFalse(window.dirty)
+    world:Put(0, 1, 2589, 3)
+    world:Fire("BAG_UPDATE_DELAYED")
+    world:RunTimers()
+    assertTrue(window.dirty)
+    assertTrue(window.liveButtons["0:1"].healsilusItem == nil)
+    world:Fire("PLAYER_REGEN_DISABLED")
+    assertFalse(window.dirty)
+    assertEquals(window.liveButtons["0:1"].healsilusItem.itemID, 2589)
   end)
 
   it("follows Blizzard's bags, and closing ours closes theirs", function()
@@ -4468,7 +4769,8 @@ Expected: FAIL (ficheros sin crear).
 ```lua
 -- Pestaña "Bolsas" de la ventana de opciones de Healsilus. Sus opciones son de la cuenta
 -- (HealsilusBagsDB.settings), no del perfil de curación: sustituir las bolsas de Blizzard, objetos por
--- fila, tamaño de los objetos y recuentos en los tooltips.
+-- fila, tamaño de los objetos y recuentos en los tooltips. También abre las bolsas y devuelve las
+-- ventanas a su sitio de serie.
 local _, ns = ...
 local L = ns.L
 
@@ -4509,10 +4811,15 @@ function TabBags.Build(panel)
   local help = Widgets.Label(frame, L.TAB_HELP, "GameFontHighlightSmall")
   help:SetWidth(TabBags.SECTION_WIDTH - 2 * Widgets.SECTION_PADDING)
   help:SetWordWrap(true)
-  section:Add(help, 44)
+  section:Add(help, 60)
   controls.open = section:Add(Widgets.Button(frame, L.OPEN_BAGS, 140, function()
     if TabBags.openBags then
       TabBags.openBags()
+    end
+  end), 30)
+  controls.resetPositions = section:Add(Widgets.Button(frame, L.RESET_POSITIONS, 180, function()
+    if TabBags.resetPositions then
+      TabBags.resetPositions()
     end
   end), 30)
   TabBags.column = column
@@ -4524,10 +4831,12 @@ function TabBags.Refresh()
   end
 end
 
--- onChanged(clave de la opción) tras cada cambio; openBags() para el botón "Abrir las bolsas".
-function TabBags.Register(onChanged, openBags)
+-- onChanged(clave de la opción) tras cada cambio; openBags() para el botón "Abrir las bolsas";
+-- resetPositions() para "Recolocar las ventanas".
+function TabBags.Register(onChanged, openBags, resetPositions)
   TabBags.onChanged = onChanged
   TabBags.openBags = openBags
+  TabBags.resetPositions = resetPositions
   ns.Core.Config:RegisterTab("bags", L.TAB_LABEL, TabBags.Build, TabBags.Refresh, TabBags.ICON)
 end
 ```
@@ -4537,18 +4846,28 @@ end
 -- Arranque del módulo de bolsas. ADDON_LOADED: datos guardados. PLAYER_LOGIN: ventanas, sustitución de
 -- las bolsas de Blizzard, tooltips, pestaña de opciones, /hs bags y la línea de /hs diag. Guarda lo que
 -- lleva el personaje cada vez que cambia (como mucho una vez por fotograma) y su banco mientras habla
--- con el banquero. Tiene su propio marco de eventos y cada manejador va protegido (ns.Protect).
+-- con el banquero. Cada evento hace solo su parte (Bags.EVENT_WORK): un candado repinta su hueco, un
+-- enfriamiento los enfriamientos y el oro el pie; solo los cambios de objetos leen, guardan y recolocan.
+-- Las ventanas cerradas se rehacen al abrirse o al entrar en combate (PLAYER_REGEN_DISABLED llega
+-- antes del bloqueo). Tiene su propio marco de eventos y cada manejador va protegido (ns.Protect).
 local _, ns = ...
 local L = ns.L
 
-local Bags = { windows = {}, started = false, updateScheduled = false }
+-- Lo que queda por hacer en el siguiente fotograma: todo (full), el oro, los enfriamientos y los huecos
+-- ("bolsa:hueco") con el candado cambiado.
+local function NewPending()
+  return { full = false, money = false, cooldowns = false, slots = {} }
+end
+
+local Bags = { windows = {}, started = false, updateScheduled = false, pending = NewPending() }
 ns.Bags = Bags
 ns.bankOpen = false
 
--- Eventos tras los que se guarda y se repinta.
-Bags.UPDATE_EVENTS = {
-  "BAG_UPDATE_DELAYED", "BAG_CONTAINER_UPDATE", "ITEM_LOCK_CHANGED", "BAG_UPDATE_COOLDOWN", "PLAYER_MONEY",
-  "PLAYERBANKSLOTS_CHANGED", "GET_ITEM_INFO_RECEIVED",
+-- Trabajo de cada evento: full (leer, guardar y recolocar), slot (repintar ese hueco), cooldowns o money.
+Bags.EVENT_WORK = {
+  BAG_UPDATE_DELAYED = "full", BAG_CONTAINER_UPDATE = "full", PLAYERBANKSLOTS_CHANGED = "full",
+  GET_ITEM_INFO_RECEIVED = "full", ITEM_LOCK_CHANGED = "slot", BAG_UPDATE_COOLDOWN = "cooldowns",
+  PLAYER_MONEY = "money",
 }
 
 local function CloseBankVisit()
@@ -4564,40 +4883,109 @@ function Bags.CharacterInfo()
   return { class = class, money = GetMoney() }
 end
 
+-- Devuelven lo leído (Inventory.Read) para pintarlo sin volver a leer.
 function Bags:SaveBags()
-  local items = ns.Inventory.Read(ns.Inventory.BagIDs()).items
-  ns.CharacterStore.Save(ns.db.characters, ns.Core.CharacterKey(), Bags.CharacterInfo(), "bags", items)
+  local read = ns.Inventory.Read(ns.Inventory.BagIDs())
+  ns.CharacterStore.Save(ns.db.characters, ns.Core.CharacterKey(), Bags.CharacterInfo(), "bags", read.items)
+  return read
 end
 
--- Solo mientras se habla con el banquero (lejos de él, el banco no se puede leer).
+-- Solo mientras se habla con el banquero (lejos de él, el banco no se puede leer); nil si no.
 function Bags:SaveBank()
-  if ns.bankOpen then
-    local items = ns.Inventory.Read(ns.Inventory.BankIDs()).items
-    ns.CharacterStore.Save(ns.db.characters, ns.Core.CharacterKey(), Bags.CharacterInfo(), "bank", items)
+  if not ns.bankOpen then
+    return nil
+  end
+  local read = ns.Inventory.Read(ns.Inventory.BankIDs())
+  ns.CharacterStore.Save(ns.db.characters, ns.Core.CharacterKey(), Bags.CharacterInfo(), "bank", read.items)
+  return read
+end
+
+-- reads: { bags, bank } de SaveBags y SaveBank, opcional. Las ventanas cerradas solo se marcan.
+function Bags:RefreshAll(reads)
+  for _, window in pairs(self.windows) do
+    if window:IsOpen() then
+      window:Refresh(reads and reads[window.kind])
+    else
+      window.dirty = true
+    end
   end
 end
 
-function Bags:RefreshAll()
+-- Rehace las ventanas cerradas que se quedaron atrás, para que se abran ya hechas (al entrar y justo
+-- antes de entrar en combate, cuando aún se pueden crear y colocar botones).
+function Bags:RefreshClosed()
   for _, window in pairs(self.windows) do
-    window:Refresh()
+    if window.dirty and not window:IsOpen() then
+      window:Refresh()
+    end
   end
 end
 
 function Bags:Update()
-  self:SaveBags()
-  self:SaveBank()
-  self:RefreshAll()
+  local reads = { bags = self:SaveBags(), bank = self:SaveBank() }
+  self:RefreshAll(reads)
 end
 
-function Bags:ScheduleUpdate()
+-- Lo que no mueve objetos: oro, enfriamientos y candados. Las ventanas cerradas solo se marcan.
+function Bags:UpdateLight(pending)
+  if pending.money then
+    ns.CharacterStore.SaveInfo(ns.db.characters, ns.Core.CharacterKey(), Bags.CharacterInfo())
+  end
+  local hasSlots = next(pending.slots) ~= nil
+  for _, window in pairs(self.windows) do
+    if window:IsOpen() then
+      if hasSlots then
+        window:RepaintSlots(pending.slots)
+      end
+      if pending.cooldowns then
+        window:RefreshCooldowns()
+      end
+      if pending.money then
+        window:UpdateMoney()
+      end
+    else
+      window.dirty = true
+    end
+  end
+end
+
+function Bags:RunPending()
+  local pending = self.pending
+  self.pending = NewPending()
+  if pending.full then
+    self:Update()
+  else
+    self:UpdateLight(pending)
+  end
+end
+
+-- work: el de EVENT_WORK ("full" si no se dice). bag y slot: el hueco de un candado; sin hueco (un
+-- objeto equipado) no hay nada que repintar. Todo junto se hace una vez, en el siguiente fotograma.
+function Bags:ScheduleUpdate(work, bag, slot)
+  work = work or "full"
+  if work == "slot" then
+    if bag == nil or slot == nil then
+      return
+    end
+    self.pending.slots[bag .. ":" .. slot] = true
+  else
+    self.pending[work] = true
+  end
   if self.updateScheduled then
     return
   end
   self.updateScheduled = true
   C_Timer.After(0, function()
     Bags.updateScheduled = false
-    ns.Protect("Update", Bags.Update, Bags)
+    ns.Protect("Update", Bags.RunPending, Bags)
   end)
+end
+
+-- Todas las ventanas a su sitio de serie.
+function Bags:ResetPositions()
+  for _, window in pairs(self.windows) do
+    window:ResetPosition()
+  end
 end
 
 function Bags:ToggleBags()
@@ -4628,7 +5016,7 @@ function Bags:BankClosed()
   ns.bankOpen = false
   local bank = self.windows.bank
   bank:Close()
-  bank:Refresh()
+  bank.dirty = true
 end
 
 -- Cerrar nuestra ventana de banco junto al banquero termina la visita, como la de Blizzard.
@@ -4695,6 +5083,8 @@ function Bags:Start()
     Bags:SettingChanged(key)
   end, function()
     Bags:ToggleBags()
+  end, function()
+    Bags:ResetPositions()
   end)
   ns.Core.Commands.Register("bags", function()
     Bags:ToggleBags()
@@ -4704,6 +5094,7 @@ function Bags:Start()
   end)
   self.started = true
   self:Update()
+  self:RefreshClosed()
 end
 
 function Bags:OnEvent(event, ...)
@@ -4720,15 +5111,17 @@ function Bags:OnEvent(event, ...)
     self:BankOpened()
   elseif event == "BANKFRAME_CLOSED" then
     self:BankClosed()
-  else
-    self:ScheduleUpdate()
+  elseif event == "PLAYER_REGEN_DISABLED" then
+    self:RefreshClosed()
+  elseif Bags.EVENT_WORK[event] then
+    self:ScheduleUpdate(Bags.EVENT_WORK[event], ...)
   end
 end
 
 local eventFrame = CreateFrame("Frame")
 Bags.eventFrame = eventFrame
-local events = { "ADDON_LOADED", "PLAYER_LOGIN", "BANKFRAME_OPENED", "BANKFRAME_CLOSED" }
-for _, event in ipairs(Bags.UPDATE_EVENTS) do
+local events = { "ADDON_LOADED", "PLAYER_LOGIN", "BANKFRAME_OPENED", "BANKFRAME_CLOSED", "PLAYER_REGEN_DISABLED" }
+for event in pairs(Bags.EVENT_WORK) do
   events[#events + 1] = event
 end
 for _, event in ipairs(events) do

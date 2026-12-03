@@ -93,13 +93,14 @@ function ItemButton.CreateLive(holder, slot, size)
 end
 
 -- Enfriamiento del objeto de su hueco, como Bagnon (CooldownFrame_Set). Si el cliente lo da como
--- secreto no se puede comparar: se pasa tal cual al marco de enfriamiento, que sí lo acepta.
-local function UpdateCooldown(button, hasItem)
+-- secreto no se puede comparar: se pasa tal cual al marco de enfriamiento, que sí lo acepta. Usa
+-- button.hasItem, que pone UpdateLive; vale en combate.
+function ItemButton.UpdateCooldown(button)
   local cooldown = button.healsilusCooldown
   if not cooldown then
     return
   end
-  if not hasItem then
+  if not button.hasItem then
     CooldownFrame_Set(cooldown, 0, 0, 0)
     return
   end
@@ -121,7 +122,7 @@ function ItemButton.UpdateLive(button, item)
   SetItemButtonTexture(button, item and item.icon or nil)
   SetItemButtonCount(button, item and item.count or 0)
   SetItemButtonDesaturated(button, item ~= nil and item.locked == true)
-  UpdateCooldown(button, item ~= nil)
+  ItemButton.UpdateCooldown(button)
   ItemButton.PaintBorder(button, item and item.quality)
 end
 

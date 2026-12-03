@@ -1,9 +1,12 @@
 -- Ventanas de bolsas y de banco: cabecera (título, buscador, personajes, banco y cerrar), los objetos en
 -- apartados apilados, el apartado Libres y el pie (huecos y oro). Muestran lo que lleva el personaje
 -- ahora mismo (botones de Blizzard, uno por hueco) o lo guardado (botones de solo lectura): otro
--- personaje, o tu banco lejos del banquero. Se repintan aunque estén cerradas, para abrirse ya hechas.
+-- personaje, o tu banco lejos del banquero. Cerradas no se rehacen: se marcan (dirty) y se rehacen al
+-- abrirse o justo antes de entrar en combate, para abrirse ya hechas en combate.
 -- En combate no se crean ni se mueven botones: cada uno se repinta en su sitio con lo que haya en su
 -- hueco y todo se reordena al salir (Core.CombatQueue).
+-- Cada ventana se mueve arrastrando cualquier parte que no sea un botón, un objeto o el buscador (el
+-- cursor lo avisa), también en combate: la plantilla de los botones de objeto no es protegida.
 local _, ns = ...
 local L = ns.L
 
@@ -64,13 +67,26 @@ end
 local Window = {}
 Window.__index = Window
 
+-- Cursor de mover sobre las partes de la ventana que se pueden arrastrar.
+local function ShowMoveCursor()
+  if SetCursor then
+    SetCursor("UI_MOVE_CURSOR")
+  end
+end
+
+local function ResetMoveCursor()
+  if ResetCursor then
+    ResetCursor()
+  end
+end
+
 -- kind: "bags" o "bank". options (todo opcional): onClosed(window), onShowBank(characterKey o nil),
 -- onChanged() (algo cambió para todas las ventanas: apartados, personajes) y anchor (marco al que se
 -- pega la ventana del banco mientras no tenga posición guardada). Necesita ns.db.
 function BagWindow.New(kind, options)
   local window = setmetatable({
     kind = kind, options = options or {}, characterKey = nil, query = "", holders = {}, liveButtons = {},
-    liveCount = 0, savedButtons = {}, sectionTitles = {}, showingLive = false,
+    liveCount = 0, savedButtons = {}, sectionTitles = {}, showingLive = false, dirty = true, moving = false,
   }, Window)
   window:Build()
   return window
@@ -90,15 +106,24 @@ function Window:Build()
   Widgets.AccentStrip(frame)
   frame:EnableMouse(true)
   frame:SetMovable(true)
+  -- La posición la guarda el módulo (HealsilusBagsDB), no la caché de marcos del cliente.
+  if frame.SetDontSavePosition then
+    frame:SetDontSavePosition(true)
+  end
   frame:RegisterForDrag("LeftButton")
-  frame:SetScript("OnDragStart", frame.StartMoving)
-  frame:SetScript("OnDragStop", function(moved)
-    moved:StopMovingOrSizing()
-    self:SavePosition()
+  frame:SetScript("OnDragStart", function()
+    self:StartMoving()
   end)
+  frame:SetScript("OnDragStop", function()
+    self:StopMoving()
+  end)
+  frame:SetScript("OnEnter", ShowMoveCursor)
+  frame:SetScript("OnLeave", ResetMoveCursor)
   frame:Hide()
   frame:SetScript("OnShow", function()
-    ns.Protect("Window:Show", self.Refresh, self)
+    if self.dirty then
+      ns.Protect("Window:Show", self.Refresh, self)
+    end
   end)
   frame:SetScript("OnHide", function()
     ns.Protect("Window:Hide", self.OnClosed, self)
@@ -175,11 +200,29 @@ function Window:BuildSearch()
   self.searchHint = hint
 end
 
+function Window:StartMoving()
+  self.moving = true
+  self.frame:StartMoving()
+end
+
+-- Suelta la ventana donde esté y guarda el sitio.
+function Window:StopMoving()
+  self.moving = false
+  self.frame:StopMovingOrSizing()
+  self:SavePosition()
+end
+
 function Window:SavePosition()
   local point, _, relativePoint, x, y = self.frame:GetPoint(1)
   if point then
     ns.db.positions[self.kind] = { point = point, relativePoint = relativePoint, x = x, y = y }
   end
+end
+
+-- Olvida el sitio guardado y vuelve al de serie.
+function Window:ResetPosition()
+  ns.db.positions[self.kind] = nil
+  self:RestorePosition()
 end
 
 function Window:RestorePosition()
@@ -217,7 +260,15 @@ function Window:Toggle()
   self:SetOpen(not self:IsOpen())
 end
 
+-- Cerrada a mitad de arrastre (Esc), se suelta donde esté. Si mostraba otro personaje, al abrirse
+-- vuelve al actual.
 function Window:OnClosed()
+  if self.moving then
+    self:StopMoving()
+  end
+  if self.characterKey ~= nil then
+    self.dirty = true
+  end
   self.characterKey = nil
   if self.options.onClosed then
     self.options.onClosed(self)
@@ -261,12 +312,23 @@ function Window:TitleText()
   return base
 end
 
--- { live, items, bagIDs, total, freeCount, firstFree, money } de lo de ahora, o
+-- Oro del pie: el tuyo de ahora o el guardado del personaje que se muestra.
+function Window:Money()
+  if self:IsLive() then
+    return GetMoney()
+  end
+  local character = ns.db.characters[self.characterKey or ns.Core.CharacterKey()]
+  return character and character.money or 0
+end
+
+-- read: lo que ya leyó Inventory.Read de estas bolsas (Bags:Update lo lee una vez para guardar y pintar);
+-- sin él, se leen aquí.
+-- Devuelve { live, items, bagIDs, total, freeCount, firstFree, money } de lo de ahora, o
 -- { live = false, items, money, key, missing } de lo guardado (missing: ese banco no se ha guardado).
-function Window:ReadData()
+function Window:ReadData(read)
   if self:IsLive() then
     local bagIDs = self.kind == "bank" and ns.Inventory.BankIDs() or ns.Inventory.BagIDs()
-    local read = ns.Inventory.Read(bagIDs)
+    read = read or ns.Inventory.Read(bagIDs)
     return {
       live = true, bagIDs = bagIDs, items = read.items, total = read.total, freeCount = read.freeCount,
       firstFree = read.firstFree, money = GetMoney(),
@@ -275,18 +337,20 @@ function Window:ReadData()
   local key = self.characterKey or ns.Core.CharacterKey()
   local character = ns.db.characters[key]
   local saved = character and character[self.kind]
-  local money = character and character.money or 0
+  local money = self:Money()
   if saved == nil then
     return { live = false, items = {}, money = money, key = key, missing = true }
   end
   return { live = false, items = ns.Inventory.FromSaved(saved), money = money, key = key }
 end
 
-function Window:Refresh()
+-- read: opcional, el de ReadData.
+function Window:Refresh(read)
   if not ns.db then
     return
   end
-  local data = self:ReadData()
+  self.dirty = false
+  local data = self:ReadData(read)
   self.title:SetText(self:TitleText())
   if InCombatLockdown() and (data.live or self.showingLive) then
     if data.live then
@@ -309,6 +373,31 @@ function Window:RepaintInPlace()
     end
   end
   self:ApplySearch()
+end
+
+-- Solo esos huecos (claves "bolsa:hueco"), sin mover nada: un objeto cogido o soltado (candado).
+function Window:RepaintSlots(keys)
+  for key in pairs(keys) do
+    local button = self.liveButtons[key]
+    if button and button:IsShown() then
+      ns.ItemButton.UpdateLive(button, ns.Inventory.ReadSlot(button.healsilusBag, button:GetID()))
+      ns.ItemButton.SetMatched(button, self:Matches(button.healsilusItem))
+    end
+  end
+end
+
+-- Solo los enfriamientos de los botones a la vista.
+function Window:RefreshCooldowns()
+  for _, button in pairs(self.liveButtons) do
+    if button:IsShown() then
+      ns.ItemButton.UpdateCooldown(button)
+    end
+  end
+end
+
+-- Solo el oro del pie.
+function Window:UpdateMoney()
+  self.footerMoney:SetText(GetCoinTextureString(self:Money()))
 end
 
 function Window:Holder(bag)
@@ -470,10 +559,13 @@ function Window:SetSearch(text)
   self:ApplySearch()
 end
 
--- Un hueco vacío (Libres) solo se ve encendido sin búsqueda.
+-- Sin búsqueda todo coincide (sin sacar ningún nombre); con búsqueda, un hueco vacío (Libres) no.
 function Window:Matches(item)
+  if self.query == "" then
+    return true
+  end
   if item == nil then
-    return self.query == ""
+    return false
   end
   return ns.Search.Matches(self.query, ns.Search.ItemName(item))
 end

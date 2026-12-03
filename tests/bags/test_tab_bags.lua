@@ -74,4 +74,20 @@ describe("Bags options tab", function()
     controls.open:Click()
     assertTrue(world.environment.HealsilusBagsFrame:IsShown())
   end)
+
+  it("puts both windows back in their default place", function()
+    local ns, world, controls = Load()
+    local UIParent = world.environment.UIParent
+    local bags = ns.Bags.windows.bags
+    bags.frame:ClearAllPoints()
+    bags.frame:SetPoint("CENTER", UIParent, "CENTER", 1, 2)
+    bags.frame:RunScript("OnDragStop")
+    ns.Bags.windows.bank.frame:RunScript("OnDragStop")
+    assertTrue(ns.db.positions.bags ~= nil)
+    controls.resetPositions:Click()
+    assertEquals(ns.db.positions, {})
+    local point = bags.frame.points[1]
+    assertEquals({ point.point, point.relativePoint, point.x, point.y }, { "BOTTOMRIGHT", "BOTTOMRIGHT", -60, 110 })
+    assertTrue(ns.Bags.windows.bank.frame.points[1].relativeTo == bags.frame)
+  end)
 end)

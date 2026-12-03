@@ -61,6 +61,67 @@ describe("Bags start", function()
     })
   end)
 
+  it("reads the bags once per change to save and paint them", function()
+    local ns, world = Load()
+    ns.Bags.windows.bags:Open()
+    local reads = 0
+    local read = ns.Inventory.Read
+    ns.Inventory.Read = function(...)
+      reads = reads + 1
+      return read(...)
+    end
+    world:Put(0, 1, 2589, 3)
+    world:Fire("BAG_UPDATE_DELAYED")
+    world:RunTimers()
+    assertEquals(reads, 1)
+    assertTrue(ns.Bags.windows.bags.liveButtons["0:1"].healsilusItem ~= nil)
+  end)
+
+  it("repaints a locked slot, the cooldowns and the money without reading, saving or laying out", function()
+    local ns, world = Load()
+    local window = ns.Bags.windows.bags
+    window:Open()
+    world:Put(0, 1, 2589, 3)
+    world:Fire("BAG_UPDATE_DELAYED")
+    world:RunTimers()
+    local version = ns.CharacterStore.version
+    local reads = 0
+    local read = ns.Inventory.Read
+    ns.Inventory.Read = function(...)
+      reads = reads + 1
+      return read(...)
+    end
+    world:Put(0, 1, 2589, 3, { locked = true })
+    world.cooldowns["0:1"] = { 10, 30, 1 }
+    world.money = 500
+    world:Fire("ITEM_LOCK_CHANGED", 0, 1)
+    world:Fire("ITEM_LOCK_CHANGED", 16)
+    world:Fire("BAG_UPDATE_COOLDOWN")
+    world:Fire("PLAYER_MONEY")
+    world:RunTimers()
+    local cloth = window.liveButtons["0:1"]
+    assertEquals(cloth.desaturated, true)
+    assertEquals(cloth.Cooldown.cooldownSet, { 10, 30, 1 })
+    assertEquals(window.footerMoney.text, "500c")
+    assertEquals(ns.db.characters["Arsilus-Bah"].money, 500)
+    assertEquals(reads, 0)
+    assertEquals(ns.CharacterStore.version, version)
+  end)
+
+  it("only marks a closed window, and lays it out just before combat so it opens ready", function()
+    local ns, world = Load()
+    local window = ns.Bags.windows.bags
+    assertFalse(window.dirty)
+    world:Put(0, 1, 2589, 3)
+    world:Fire("BAG_UPDATE_DELAYED")
+    world:RunTimers()
+    assertTrue(window.dirty)
+    assertTrue(window.liveButtons["0:1"].healsilusItem == nil)
+    world:Fire("PLAYER_REGEN_DISABLED")
+    assertFalse(window.dirty)
+    assertEquals(window.liveButtons["0:1"].healsilusItem.itemID, 2589)
+  end)
+
   it("follows Blizzard's bags, and closing ours closes theirs", function()
     local _, world = Load()
     local environment = world.environment

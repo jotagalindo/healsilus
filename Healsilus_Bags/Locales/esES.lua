@@ -43,8 +43,9 @@ L.OPTION_REPLACE = "Usar estas bolsas en vez de las de Blizzard"
 L.OPTION_COLUMNS = "Objetos por fila"
 L.OPTION_SIZE = "Tamaño de los objetos"
 L.OPTION_TOOLTIPS = "Cuántos tienen tus personajes en los tooltips de objeto"
-L.TAB_HELP = "La B, el botón de la mochila y \"abrir todas las bolsas\" abren esta ventana. Alt + clic derecho en un objeto lo cambia de apartado; \"Automático\" lo devuelve a su sitio."
+L.TAB_HELP = "La B, el botón de la mochila y \"abrir todas las bolsas\" abren esta ventana. Para moverla, arrástrala por cualquier parte que no sea un objeto o un botón, también en combate. Alt + clic derecho en un objeto lo cambia de apartado; \"Automático\" lo devuelve a su sitio."
 L.OPEN_BAGS = "Abrir las bolsas"
+L.RESET_POSITIONS = "Recolocar las ventanas"
 
 -- Comando y diagnóstico
 L.COMMAND_HELP = "/hs bags (abrir o cerrar las bolsas)"

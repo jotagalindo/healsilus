@@ -37,8 +37,9 @@ L.OPTION_REPLACE = "Use these bags instead of Blizzard's"
 L.OPTION_COLUMNS = "Items per row"
 L.OPTION_SIZE = "Item size"
 L.OPTION_TOOLTIPS = "Show how many your characters have in item tooltips"
-L.TAB_HELP = "B, the backpack button and \"open all bags\" open this window. Alt + right-click an item to move it to another section; \"Automatic\" puts it back."
+L.TAB_HELP = "B, the backpack button and \"open all bags\" open this window. Drag it by any part that is not an item or a button to move it, also in combat. Alt + right-click an item to move it to another section; \"Automatic\" puts it back."
 L.OPEN_BAGS = "Open the bags"
+L.RESET_POSITIONS = "Put the windows back in place"
 
 -- Comando y diagnóstico
 L.COMMAND_HELP = "/hs bags (open or close the bags)"
