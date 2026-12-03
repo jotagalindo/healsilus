@@ -87,9 +87,10 @@ function DispelOverride.BuffFor(missing)
   return missing and missing[1] or nil
 end
 
-local function Apply(button, castString)
-  if castString ~= button.healsilusOverride then
-    ns.ClickCast:SetDispelOverride(button, castString)
+-- groupCastString: lo que lanzan los clics "Poner la versión de grupo" (solo con el override de buff).
+local function Apply(button, castString, groupCastString)
+  if castString ~= button.healsilusOverride or groupCastString ~= button.healsilusOverrideGroup then
+    ns.ClickCast:SetDispelOverride(button, castString, groupCastString)
   end
 end
 
@@ -121,10 +122,12 @@ function DispelOverride:Evaluate(button)
     end
     castString = DispelOverride.CureFor(types, profile.bindings)
   end
+  local groupCastString
   if not castString and clicks.buffOverride then
     castString = DispelOverride.BuffFor(button.healsilusMissing)
+    groupCastString = castString and ns.MissingBuffs.GroupSpellFor(button.healsilusMissing)
   end
-  Apply(button, castString)
+  Apply(button, castString, groupCastString)
 end
 
 function DispelOverride:Flush()

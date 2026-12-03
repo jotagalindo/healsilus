@@ -142,6 +142,30 @@ describe("MissingBuffs.Compute", function()
     assertEquals(ns.MissingBuffs.BuffMacro({}), "")
     assertEquals(ns.MissingBuffs.BuffMacro(nil), "")
   end)
+
+  it("builds the group click macro with the group version of the first missing buff", function()
+    local ns = LoadMissingBuffs()
+    assertEquals(ns.MissingBuffs.GroupBuffMacro({ "Marca de lo Salvaje", "Espinas" }), "/cast [@mouseover] Don de lo Salvaje")
+    -- Espinas no tiene versión de grupo: se pone la normal.
+    assertEquals(ns.MissingBuffs.GroupBuffMacro({ "Espinas" }), "/cast [@mouseover] Espinas")
+    assertEquals(ns.MissingBuffs.GroupBuffMacro({}), "")
+    assertEquals(ns.MissingBuffs.GroupBuffMacro(nil), "")
+    assertNil(ns.MissingBuffs.GroupSpellFor({}))
+  end)
+
+  it("fills the group clicks of a bar with the group version and the normal clicks with the buff", function()
+    local ns = LoadMissingBuffs()
+    local macros = {}
+    ns.ClickCast = {
+      SetBuffMacro = function(_, _, macro, groupMacro)
+        macros.normal, macros.group = macro, groupMacro
+      end,
+    }
+    local button = FakeButton("party1")
+    ns.MissingBuffs:Evaluate(button)
+    assertEquals(macros.normal, "/cast [@mouseover] Marca de lo Salvaje")
+    assertEquals(macros.group, "/cast [@mouseover] Don de lo Salvaje")
+  end)
 end)
 
 describe("MissingBuffs", function()

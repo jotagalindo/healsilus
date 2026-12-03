@@ -2,7 +2,7 @@ local Harness = require("harness")
 local Stubs = require("wow_stubs")
 local Loader = require("loader")
 local describe, it = Harness.describe, Harness.it
-local assertEquals, assertTrue = Harness.assertEquals, Harness.assertTrue
+local assertEquals, assertTrue, assertNil = Harness.assertEquals, Harness.assertTrue, Harness.assertNil
 
 local function LoadTabs()
   local environment = Stubs.NewEnvironment({
@@ -17,6 +17,7 @@ local function LoadTabs()
   local ns = Loader.Load(environment, {
     "Core/Init.lua", "Locales/enUS.lua", "Core/Events.lua", "Core/CombatQueue.lua", "Core/Database.lua", "Core/StyleData.lua",
     "Data/Spells.lua", "Data/Druid.lua", "UI/Widgets.lua", "UI/Config.lua", "UI/TabAuras.lua", "UI/TabBuffs.lua",
+    "UI/TabClicks.lua",
   })
   ns.Profiles = { active = ns.Database.NormalizeProfile(ns.ClassDefaults.DRUID(), {}) }
   return ns
@@ -65,5 +66,28 @@ describe("TabBuffs", function()
     for target in pairs(ns.Database.WATCH_TARGETS) do
       assertTrue(ns.TabBuffs.TARGET_LABELS[target] ~= nil, target)
     end
+  end)
+
+  it("picks one click for the missing buff and one for its group version", function()
+    local ns = LoadTabs()
+    local bindings = ns.Profiles.active.bindings
+    local changed = {}
+    ns.Events:Register("SETTINGS_CHANGED", function(section)
+      changed[#changed + 1] = section
+    end)
+    assertNil(ns.TabBuffs.KeyFor("buffGroup"))
+    bindings["alt-3"] = { kind = "buff" }
+    ns.TabBuffs.SetKey("buffGroup", "shift-1")
+    assertEquals(bindings["shift-1"], { kind = "buffGroup" })
+    assertEquals(ns.TabBuffs.KeyFor("buffGroup"), "shift-1")
+    assertEquals(ns.TabBuffs.KeyFor("buff"), "alt-3")
+    -- Elegir otro clic lo mueve: solo queda uno de cada tipo y los demás clics no se tocan.
+    ns.TabBuffs.SetKey("buffGroup", "shift-2")
+    assertNil(bindings["shift-1"])
+    assertEquals(bindings["shift-2"], { kind = "buffGroup" })
+    assertEquals(bindings["alt-3"], { kind = "buff" })
+    ns.TabBuffs.SetKey("buffGroup", nil)
+    assertNil(ns.TabBuffs.KeyFor("buffGroup"))
+    assertEquals(changed, { "bindings", "bindings", "bindings" })
   end)
 end)

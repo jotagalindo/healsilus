@@ -246,6 +246,13 @@ Haz cada paso en un druida con Healsilus enlazado (`tools/link-addon.ps1`) y Hea
 - [ ] Al acabar la partida (o al salir), vuelve el aviso normal: solo en quien le falta, sin vistos.
 - [ ] `/hs diag` en la partida: "Última lectura de buffs por barra" cuenta las barras con "marca nativa".
 
+## 37. Clic para la versión de grupo del buff que falta
+- [ ] Pestaña Buffs: bajo "Fuera de combate, cualquier clic pone el buff…" salen "Clic para el buff que falta" y "Clic para su versión de grupo", cada uno con su botón. Elige "Shift + Izquierdo" para la versión de grupo: el menú enseña lo que tiene ahora cada clic. En la pestaña Clics, esa casilla dice "Poner la versión de grupo del buff que falta".
+- [ ] Con la opción "cualquier clic pone el buff" activada, fuera de combate y a alguien sin Marca: clic normal pone la **Marca**; Shift + clic pone el **Regalo de lo salvaje** (necesita su componente).
+- [ ] A un tanque que tiene la Marca pero no Espinas, Shift + clic le pone Espinas (no tiene versión de grupo).
+- [ ] Con la opción desactivada: el clic elegido para el buff pone la Marca y el de la versión de grupo, el Regalo; los demás clics hacen lo suyo.
+- [ ] Elegir otro clic para la versión de grupo lo quita del anterior (que vuelve a estar vacío). "Ninguno" lo quita.
+
 ## 38. El druida resucita con Revivir, no con Renacer
 (33 a 37 los usan los PR #5 a #8.) Con "Fuera de combate, cualquier clic sobre alguien muerto lo resucita" activado y jugando druida:
 - [ ] Fuera de combate, clic normal, derecho o con Mayús sobre la barra de alguien muerto: lanza **Revivir**, nunca Renacer (Renacer no se gasta y su reutilización no se pone en marcha).

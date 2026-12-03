@@ -174,6 +174,24 @@ function MissingBuffs.BuffMacro(missing)
   return ""
 end
 
+-- Hechizo del clic "Poner la versión de grupo": la versión de grupo del primer buff que le falta (el Don
+-- de lo Salvaje si falta la Marca) o, si ese buff no tiene, el buff normal. nil si no le falta ninguno.
+function MissingBuffs.GroupSpellFor(missing)
+  if not missing or not missing[1] then
+    return nil
+  end
+  return MissingBuffs:GroupNameOf(missing[1]) or missing[1]
+end
+
+-- Macro del clic "Poner la versión de grupo", sobre la barra pulsada.
+function MissingBuffs.GroupBuffMacro(missing)
+  local spell = MissingBuffs.GroupSpellFor(missing)
+  if spell then
+    return "/cast [@mouseover] " .. spell
+  end
+  return ""
+end
+
 -- Los buffs solo se vigilan fuera de combate: en combate no hay marca, ni color, ni línea en el tooltip.
 -- El estado sale de CombatQueue, que lo cambia antes de avisar: al salir de combate, RefreshAll ya ve
 -- "fuera de combate" aunque UnitButton (que va después en el TOC) aún no haya recibido el aviso.
@@ -195,7 +213,7 @@ function MissingBuffs:Render(button)
     ns.Containers:ShowCover(button, native)
   end
   if ns.ClickCast and ns.ClickCast.SetBuffMacro then
-    ns.ClickCast:SetBuffMacro(button, MissingBuffs.BuffMacro(missing))
+    ns.ClickCast:SetBuffMacro(button, MissingBuffs.BuffMacro(missing), MissingBuffs.GroupBuffMacro(missing))
   end
   if ns.UnitButton and ns.UnitButton.UpdateColor and button.unit then
     ns.UnitButton:UpdateColor(button)
@@ -207,6 +225,16 @@ function MissingBuffs:IconOf(label)
   for _, entry in ipairs(self.resolved) do
     if entry.label == label then
       return entry.icon
+    end
+  end
+  return nil
+end
+
+-- Nombre de la versión de grupo del buff vigilado con ese nombre; nil si no tiene (o no la conoces).
+function MissingBuffs:GroupNameOf(label)
+  for _, entry in ipairs(self.resolved) do
+    if entry.label == label then
+      return entry.names[2]
     end
   end
   return nil
