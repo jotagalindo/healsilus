@@ -1,10 +1,11 @@
 -- Pestaña Buffs (como en HealBot): qué buffs tuyos vigilar, a quién, su versión de grupo, colorear la
--- barra de quien no los tenga y avisar antes de que se acaben. Todo se revisa fuera de combate.
+-- barra de quien no los tenga, avisar antes de que se acaben y con qué clic se pone cada versión. Todo se
+-- revisa fuera de combate.
 local _, ns = ...
 local L = ns.L
 local Widgets = ns.Widgets
 
-local TabBuffs = { options = nil, pool = nil, overrideCheckbox = nil }
+local TabBuffs = { options = nil, pool = nil, overrideCheckbox = nil, clickButtons = {} }
 ns.TabBuffs = TabBuffs
 
 local LIST_TOP, ROW_HEIGHT = -170, 26
@@ -24,6 +25,71 @@ end
 
 local function Watched()
   return ns.Profiles.active.buffs.watched
+end
+
+local function Bindings()
+  return ns.Profiles.active.bindings
+end
+
+-- Los dos clics que se eligen aquí: el que pone el buff que falta (la Marca) y el que pone su versión de
+-- grupo (el Don). Son las mismas asignaciones que la pestaña Clics.
+TabBuffs.CLICK_KINDS = {
+  { kind = "buff", label = L.BUFFS_CLICK_BUFF },
+  { kind = "buffGroup", label = L.BUFFS_CLICK_GROUP },
+}
+
+-- Primer clic, en el orden de la pestaña Clics, que tiene ese tipo; nil si ninguno.
+function TabBuffs.KeyFor(kind)
+  local bindings = Bindings()
+  for _, prefix in ipairs(ns.BINDING_PREFIXES) do
+    for _, button in ipairs(ns.MOUSE_BUTTONS) do
+      local binding = bindings[prefix .. button]
+      if binding and binding.kind == kind then
+        return prefix .. button
+      end
+    end
+  end
+  return nil
+end
+
+-- Pone ese tipo en el clic elegido (sustituye lo que tuviera) y lo quita de los demás clics; con key nil
+-- solo lo quita.
+function TabBuffs.SetKey(kind, key)
+  local bindings = Bindings()
+  for bindingKey, binding in pairs(bindings) do
+    if binding.kind == kind then
+      bindings[bindingKey] = nil
+    end
+  end
+  if key then
+    bindings[key] = { kind = kind }
+  end
+  ns.Config:Changed("bindings")
+end
+
+-- Menú de clics: cada uno con lo que tiene ahora, para que se vea qué se va a sustituir.
+local function OpenKeyChoices(owner, kind)
+  local bindings = Bindings()
+  Widgets.OpenMenu(owner, function(root)
+    if root.SetScrollMode then
+      root:SetScrollMode(400)
+    end
+    root:CreateButton(L.NONE, function()
+      TabBuffs.SetKey(kind, nil)
+    end)
+    for _, prefix in ipairs(ns.BINDING_PREFIXES) do
+      for _, button in ipairs(ns.MOUSE_BUTTONS) do
+        local key = prefix .. button
+        local label = ns.TabClicks.KeyLabel(key)
+        if bindings[key] then
+          label = label .. " · " .. (ns.TabClicks.Describe(bindings[key], key))
+        end
+        root:CreateButton(label, function()
+          TabBuffs.SetKey(kind, key)
+        end)
+      end
+    end
+  end)
 end
 
 function TabBuffs.Items()
@@ -111,6 +177,19 @@ function TabBuffs.Build(panel)
     Widgets.SectionSetter("clicks", "buffOverride"))
   override:SetPoint("TOPLEFT", help, "BOTTOMLEFT", 0, -8)
   TabBuffs.overrideCheckbox = override
+  TabBuffs.clickButtons = {}
+  local previous = override
+  for _, spec in ipairs(TabBuffs.CLICK_KINDS) do
+    local label = Widgets.Label(panel, spec.label, "GameFontHighlightSmall")
+    label:SetPoint("TOPLEFT", previous, "BOTTOMLEFT", 0, -14)
+    label:SetWidth(200)
+    local button = Widgets.Button(panel, "", 200, function(self)
+      OpenKeyChoices(self, spec.kind)
+    end)
+    button:SetPoint("LEFT", label, "RIGHT", 8, 0)
+    TabBuffs.clickButtons[spec.kind] = button
+    previous = label
+  end
   local title = Widgets.Label(panel, L.BUFFS_LIST, "GameFontNormal")
   title:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -122)
   local add = Widgets.Button(panel, L.ADD_SPELL, 140, function(self)
@@ -131,6 +210,10 @@ end
 function TabBuffs.Refresh()
   TabBuffs.options:Refresh()
   TabBuffs.overrideCheckbox:Refresh()
+  for kind, button in pairs(TabBuffs.clickButtons) do
+    local key = TabBuffs.KeyFor(kind)
+    button:SetText(key and ns.TabClicks.KeyLabel(key) or L.NONE)
+  end
   TabBuffs.pool:Render(TabBuffs.Items(), PaintRow, 0, LIST_TOP, ROW_HEIGHT)
 end
 

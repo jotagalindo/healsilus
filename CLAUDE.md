@@ -184,3 +184,15 @@ Repo: GitHub `jotagalindo/healsilus`. Versiones publicadas como beta (0.0.x, pre
   mirar con `ADDON_RESTRICTION_STATE_CHANGED`. Del contenedor no se puede leer nada (su recuento de marcos
   va en tandas de 10 y los botones se cierran al código del addon). Checklist apartado 36. Instalado (5
   ficheros, basta `/reload`); copia anterior: `Interface\Healsilus-backup-2026-12-02-native`.
+
+### 2026-12-03 — Clic para la versión de grupo del buff (rama `claude/buff-group-click`, encima del PR #6)
+
+- Petición: en la pestaña Buffs, elegir clics: el normal pone la Marca y Shift + clic el Regalo (Don).
+- Antes: el clic "Poner el buff que falta" y el override de buff solo lanzaban la versión normal; la
+  versión de grupo (`groupSpellID`) solo servía para contar como "lo lleva".
+- Hecho: tipo de clic nuevo `buffGroup` ("Poner la versión de grupo del buff que falta"):
+  `MissingBuffs.GroupSpellFor` / `GroupBuffMacro` (versión de grupo del primer buff que falta, o el
+  normal si no tiene); `ClickCast:SetBuffMacro(button, macro, groupMacro)` y
+  `SetDispelOverride(button, castString, groupCastString)`: con el override de buff, los clics `buffGroup`
+  lanzan el Don y el resto la Marca (`healsilusOverrideGroup`). Pestaña Buffs: dos selectores de clic
+  (`TabBuffs.KeyFor` / `SetKey`: un clic por tipo, sustituye lo que hubiera). Checklist apartado 37.
