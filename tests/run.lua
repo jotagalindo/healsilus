@@ -41,6 +41,8 @@ local TEST_FILES = {
   "tests/test_nameplate_threat.lua",
   "tests/test_tab_plates.lua",
   "tests/bags/test_init.lua",
+  "tests/bags/test_categories.lua",
+  "tests/bags/test_database.lua",
 }
 
 for _, path in ipairs(TEST_FILES) do
