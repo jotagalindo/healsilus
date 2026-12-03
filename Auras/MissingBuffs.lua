@@ -220,7 +220,7 @@ function MissingBuffs:Render(button)
   if native then
     shown, icon = true, self.cover.icon
   end
-  ns.UnitButton.ShowMissing(button.healsilus, shown, icon)
+  ns.UnitButton.ShowMissing(button.healsilus, shown, icon, native)
   if ns.Containers and ns.Containers.ShowCover then
     ns.Containers:ShowCover(button, native)
   end

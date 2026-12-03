@@ -429,3 +429,10 @@ Repo: GitHub `jotagalindo/healsilus`. Versiones publicadas como beta (0.0.x, pre
   inicializador, nunca tocarlo más tarde. Se devolvió al juego la versión anterior (copia
   `Interface\Healsilus-backup-2026-12-03-coverwindow`). Una tapa que imite la barra solo podría llevar los
   colores del momento en que se crea (no seguiría la atenuación por distancia ni los cambios de unidad).
+- Segundo intento (sin tocar nada del botón después de crearlo): el aviso de la marca nativa va en su
+  propio marco (`visual.nativeFrame` / `nativeMark` / `nativeBorder`, `ShowMissing(..., native)`), y el
+  inicializador de la tapa solo crea una **máscara** (`CreateMaskTexture`, `Media/Transparent.tga`,
+  `CLAMPTOWHITE`) del tamaño del aviso y se la añade a esas dos texturas. El juego solo enseña el botón
+  en quien lleva el buff: ahí el aviso queda agujereado. Sin probar si una máscara de un botón escondido
+  deja de agujerear (si no, el aviso no saldría en nadie que la haya llevado). Fichero nuevo: hay que
+  reiniciar el juego.
