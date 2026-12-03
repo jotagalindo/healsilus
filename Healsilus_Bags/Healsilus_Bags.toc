@@ -12,3 +12,5 @@
 Core\Init.lua
 Locales\enUS.lua
 Locales\esES.lua
+Core\Categories.lua
+Core\Database.lua
