@@ -245,3 +245,18 @@ Haz cada paso en un druida con Healsilus enlazado (`tools/link-addon.ps1`) y Hea
 - [ ] Fuera de combate, clic normal, derecho o con Mayús sobre la barra de alguien muerto: lanza **Revivir**, nunca Renacer (Renacer no se gasta y su reutilización no se pone en marcha).
 - [ ] Tu clic de Renacer (Ctrl + Derecho de serie) en combate sí lo lanza.
 - [ ] Si Revivir no sale (el addon no lo encuentra), los clics sobre un muerto hacen lo de siempre y nada lanza Renacer; dímelo para buscar su ID en `/hs diag`.
+## 40. Bolsas (Healsilus_Bags)
+- [ ] La primera vez, tras cerrar y abrir el juego: "Healsilus Bags" sale en la lista de AddOns y se activa sin errores.
+- [ ] La B, el botón de la mochila y "abrir todas las bolsas" abren y cierran la ventana de bolsas; las de Blizzard no se ven. Esc y la X la cierran, y la B la vuelve a abrir a la primera.
+- [ ] Apartados en orden (Equipo, Consumibles, Materiales, Misión, Otros, Basura) con su número, y Libres al final con cuántos huecos quedan. Los grises van a Basura.
+- [ ] Clic derecho usa o equipa; arrastrar mueve; Mayús + clic enlaza en el chat; Mayús + arrastrar parte un montón; en el vendedor, clic derecho vende. Enfriamientos y tooltips como en Blizzard.
+- [ ] Soltar un objeto en el hueco de Libres lo deja en tus bolsas.
+- [ ] Alt + clic derecho sobre un objeto: menú de apartados; al elegir otro, el objeto se cambia (en todos tus personajes); "Automático" lo devuelve.
+- [ ] El buscador apaga lo que no coincide (sin mover nada) y Esc lo borra.
+- [ ] En combate: usar objetos funciona; un objeto nuevo aparece en el hueco donde cae; al salir de combate se reordena. Ningún aviso de "acción bloqueada".
+- [ ] Banquero: se abre el banco a la izquierda de las bolsas, con sus apartados; la ventana de Blizzard no se ve. Sacar y meter objetos funciona. Cerrar nuestra ventana de banco termina la visita; alejarse la cierra.
+- [ ] Lejos del banquero, el botón "Banco" muestra tu banco guardado (solo lectura).
+- [ ] Botón "Personajes": con un segundo personaje que ya entró una vez, se ven sus bolsas y su banco guardados (solo lectura, con tooltips). "Borrar personaje…" pide confirmación y lo quita; el actual no sale para borrar.
+- [ ] Tooltip de un objeto que tienen dos personajes: una línea por personaje con el color de su clase ("12 (bolsas 10, banco 2)") y el total.
+- [ ] Pestaña Bolsas en `/hs`: objetos por fila y tamaño cambian la ventana al momento; desmarcar "Usar estas bolsas en vez de las de Blizzard" devuelve las de Blizzard (la nuestra solo con `/hs bags`); desmarcar los tooltips los quita.
+- [ ] `/hs diag` muestra la línea "Bolsas: …" sin errores de "Bags:".
