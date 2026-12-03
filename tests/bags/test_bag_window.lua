@@ -1,0 +1,310 @@
+local Harness = require("harness")
+local BagsWorld = require("bags_world")
+local describe, it = Harness.describe, Harness.it
+local assertEquals, assertTrue, assertFalse, assertNil = Harness.assertEquals, Harness.assertTrue,
+  Harness.assertFalse, Harness.assertNil
+
+local WINDOW_FILES = {
+  "Healsilus_Bags/Core/Init.lua", "Healsilus_Bags/Locales/enUS.lua", "Healsilus_Bags/Core/Categories.lua",
+  "Healsilus_Bags/Core/Database.lua", "Healsilus_Bags/Core/Inventory.lua", "Healsilus_Bags/Core/CharacterStore.lua",
+  "Healsilus_Bags/Core/Search.lua", "Healsilus_Bags/Frames/ItemButton.lua", "Healsilus_Bags/Frames/BagWindow.lua",
+}
+
+local function Load(saved)
+  local world = BagsWorld.New()
+  local ns = world:LoadModule(WINDOW_FILES)
+  ns.db = ns.Database.Normalize(saved)
+  return ns, world
+end
+
+-- Punto de un botón respecto a la ventana: { punto, punto relativo, x, y }.
+local function Position(button, frame)
+  local point = button.points[1]
+  assertTrue(point.relativeTo == frame, "anchored to the window")
+  return { point.point, point.relativePoint, point.x, point.y }
+end
+
+local function Titles(window)
+  local titles = {}
+  for _, labels in ipairs(window.sectionTitles) do
+    if labels.name:IsShown() then
+      titles[#titles + 1] = labels.name.text .. " " .. labels.count.text
+    end
+  end
+  return titles
+end
+
+local SAVED_CHARACTERS = {
+  characters = {
+    ["Arsilus-Bah"] = { class = "DRUID", money = 12345, bags = {} },
+    ["Otro-Bah"] = {
+      class = "PRIEST", money = 999,
+      bags = { { link = BagsWorld.Link(2589), count = 20 }, { link = BagsWorld.Link(2140), count = 1 } },
+    },
+  },
+}
+
+describe("Bags window layout", function()
+  it("stacks the sections, then Free, and sizes the window", function()
+    local ns = Load()
+    local materials = {}
+    for position = 1, 12 do
+      materials[position] = { itemID = 2589 + position }
+    end
+    local equipment = { { itemID = 2140 }, { itemID = 19019 } }
+    local layout = ns.BagWindow.ComputeLayout({
+      { key = "equipment", items = equipment }, { key = "materials", items = materials },
+    }, 3, 10, 36)
+    assertEquals(layout.width, 416)
+    assertEquals(layout.height, 324)
+    assertEquals(layout.titles, {
+      { key = "equipment", count = 2, x = 10, y = 68 }, { key = "materials", count = 12, x = 10, y = 130 },
+      { key = "free", count = 3, x = 10, y = 232 },
+    })
+    assertTrue(layout.cells[2].item == equipment[2])
+    assertEquals({ layout.cells[2].x, layout.cells[2].y }, { 50, 88 })
+    assertTrue(layout.cells[13].item == materials[11])
+    assertEquals({ layout.cells[13].x, layout.cells[13].y }, { 10, 190 })
+    assertEquals(layout.free, { x = 10, y = 252 })
+  end)
+
+  it("is only the header and the footer without items", function()
+    local ns = Load()
+    local layout = ns.BagWindow.ComputeLayout({}, nil, 10, 36)
+    assertEquals(layout.height, 104)
+    assertEquals(layout.titles, {})
+    assertNil(layout.free)
+  end)
+end)
+
+describe("Bags window", function()
+  it("shows the bags by sections with the item buttons of their slots, Free and the footer", function()
+    local ns, world = Load()
+    world:SetBag(0, 4)
+    world:Put(0, 1, 2589, 5)
+    world:Put(0, 2, 2140)
+    world:Put(0, 3, 5374)
+    local window = ns.BagWindow.New("bags", {})
+    window:Open()
+    local frame = window.frame
+    assertTrue(world.environment.HealsilusBagsFrame == frame)
+    assertTrue(frame:IsShown())
+    assertEquals(window.title.text, "Bags")
+    assertEquals({ frame:GetWidth(), frame:GetHeight() }, { 416, 346 })
+    assertEquals(Titles(window), { "Equipment 1", "Materials 1", "Junk 1", "Free 1" })
+    local knife = window.liveButtons["0:2"]
+    assertEquals(Position(knife, frame), { "TOPLEFT", "TOPLEFT", 10, -88 })
+    assertEquals(knife:GetParent():GetID(), 0)
+    assertEquals(knife:GetID(), 2)
+    assertTrue(knife:IsShown())
+    local free = window.liveButtons["0:4"]
+    assertEquals(Position(free, frame), { "TOPLEFT", "TOPLEFT", 10, -274 })
+    assertTrue(free:IsShown())
+    assertNil(free.healsilusItem)
+    assertTrue(window.freeOverlay:IsShown())
+    assertTrue(window.freeOverlay.points[1].relativeTo == free)
+    assertEquals(window.freeLabel.text, "1")
+    assertEquals(window.footerSlots.text, "1/4 free")
+    assertEquals(window.footerMoney.text, "12345c")
+    assertEquals(window.liveCount, 4)
+    assertTrue(world.environment.UISpecialFrames[1] == "HealsilusBagsFrame")
+  end)
+
+  it("follows the items per row and the item size", function()
+    local ns, world = Load({ settings = { columns = 6, itemSize = 30 } })
+    world:Put(0, 1, 2589)
+    local window = ns.BagWindow.New("bags", {})
+    window:Open()
+    assertEquals(window.frame:GetWidth(), 260)
+    assertEquals(window.liveButtons["0:1"]:GetWidth(), 30)
+    ns.db.settings.columns = 12
+    window:Refresh()
+    assertEquals(window.frame:GetWidth(), 20 + 12 * 30 + 11 * 4)
+  end)
+
+  it("creates and moves nothing in combat: repaints in place and lays out when combat ends", function()
+    local ns, world = Load()
+    world:SetBag(0, 3)
+    world:Put(0, 1, 2589)
+    local window = ns.BagWindow.New("bags", {})
+    window:Open()
+    local cloth, empty = window.liveButtons["0:1"], window.liveButtons["0:2"]
+    assertEquals(Position(empty, window.frame), { "TOPLEFT", "TOPLEFT", 10, -150 })
+
+    world.state.inCombat = true
+    world:Put(0, 2, 118)
+    world:SetBag(1, 2)
+    window:Refresh()
+    assertEquals(Position(empty, window.frame), { "TOPLEFT", "TOPLEFT", 10, -150 })
+    assertEquals(empty.icon.texture, 134830)
+    assertEquals(window.liveCount, 3)
+    assertEquals(world.core.CombatQueue:Count(), 1)
+
+    world.state.inCombat = false
+    world:Fire("PLAYER_REGEN_ENABLED")
+    assertEquals(Titles(window), { "Consumables 1", "Materials 1", "Free 3" })
+    assertEquals(Position(empty, window.frame), { "TOPLEFT", "TOPLEFT", 10, -88 })
+    assertEquals(Position(cloth, window.frame), { "TOPLEFT", "TOPLEFT", 10, -150 })
+    assertTrue(window.liveButtons["0:3"]:IsShown())
+    assertEquals(window.liveCount, 5)
+  end)
+
+  it("dims what does not match the search without moving anything, and Escape clears it", function()
+    local ns, world = Load()
+    world:Put(0, 1, 2589)
+    world:Put(0, 2, 4306)
+    world:Put(0, 3, 118)
+    local window = ns.BagWindow.New("bags", {})
+    window:Open()
+    local silk = window.liveButtons["0:2"]
+    local before = Position(silk, window.frame)
+    window.searchBox:SetText("LINEN")
+    assertEquals(window.liveButtons["0:1"]:GetAlpha(), 1)
+    assertEquals(silk:GetAlpha(), 0.25)
+    assertEquals(window.liveButtons["0:3"]:GetAlpha(), 0.25)
+    assertEquals(window.liveButtons["0:4"]:GetAlpha(), 0.25)
+    assertFalse(window.searchHint:IsShown())
+    assertEquals(Position(silk, window.frame), before)
+    window.searchBox:RunScript("OnEscapePressed")
+    assertEquals(window.searchBox:GetText(), "")
+    assertEquals(silk:GetAlpha(), 1)
+    assertTrue(window.searchHint:IsShown())
+  end)
+
+  it("moves an item to another section with Alt + right click, and back with Automatic", function()
+    local ns, world = Load()
+    world:Put(0, 1, 6948)
+    local window = ns.BagWindow.New("bags", {})
+    window:Open()
+    assertEquals(Titles(window)[1], "Other 1")
+    world.altDown = true
+    window.liveButtons["0:1"]:Click("RightButton")
+    local menu = world:LastMenu()
+    assertEquals(menu.entries[1], { kind = "title", text = "Show in section" })
+    assertFalse(menu:Find("Consumables").isSelected())
+    assertTrue(menu:Find("Automatic").isSelected())
+    menu:Find("Consumables").callback()
+    assertEquals(ns.db.overrides, { [6948] = "consumables" })
+    assertEquals(Titles(window)[1], "Consumables 1")
+    window.liveButtons["0:1"]:Click("RightButton")
+    world:LastMenu():Find("Automatic").callback()
+    assertEquals(ns.db.overrides, {})
+    assertEquals(Titles(window)[1], "Other 1")
+  end)
+
+  it("shows another character's saved bags read only, and the bank button asks for that bank", function()
+    local ns, world = Load(SAVED_CHARACTERS)
+    local asked = {}
+    local window = ns.BagWindow.New("bags", {
+      onShowBank = function(key)
+        asked[#asked + 1] = key or "current"
+      end,
+    })
+    window:Open()
+    window.bankButton:Click()
+    window:OpenCharacterMenu(window.charactersButton)
+    local menu = world:LastMenu()
+    assertEquals(menu.entries[1].text, "|cffff7d0aArsilus|r")
+    assertEquals(menu.entries[2].text, "|cffffffffOtro|r")
+    assertTrue(menu.entries[1].isSelected())
+    menu.entries[2].callback()
+    assertEquals(window.characterKey, "Otro-Bah")
+    assertEquals(window.title.text, "Bags · Otro")
+    assertEquals(Titles(window), { "Equipment 1", "Materials 1" })
+    assertEquals(window.savedButtons[1].healsilusItem.itemID, 2140)
+    assertEquals(window.savedButtons[2].Count.text, "20")
+    assertTrue(window.savedButtons[2]:IsShown())
+    assertFalse(window.liveButtons["0:1"]:IsShown())
+    assertFalse(window.freeOverlay:IsShown())
+    assertEquals(window.footerSlots.text, "2 items (saved)")
+    assertEquals(window.footerMoney.text, "999c")
+    window.bankButton:Click()
+    assertEquals(asked, { "current", "Otro-Bah" })
+
+    window:OpenCharacterMenu(window.charactersButton)
+    world:LastMenu().entries[1].callback()
+    assertNil(window.characterKey)
+    assertEquals(window.title.text, "Bags")
+    assertFalse(window.savedButtons[1]:IsShown())
+  end)
+
+  it("deletes another saved character after confirming, never the current one", function()
+    local ns, world = Load(SAVED_CHARACTERS)
+    local window = ns.BagWindow.New("bags", {})
+    window:Open()
+    window:ShowCharacter("Otro-Bah")
+    window:OpenCharacterMenu(window.charactersButton)
+    local delete = world:LastMenu():Find("Delete character")
+    assertEquals(#delete.entries, 1)
+    assertEquals(delete.entries[1].text, "|cffffffffOtro|r")
+    delete.entries[1].callback()
+    local confirmation = world.confirmations[1]
+    assertEquals(confirmation.name, "HEALSILUS_CONFIRM")
+    assertEquals(confirmation.text, "Delete the saved bags and bank of Otro?")
+    confirmation.data()
+    assertNil(ns.db.characters["Otro-Bah"])
+    assertTrue(ns.db.characters["Arsilus-Bah"] ~= nil)
+    assertNil(window.characterKey)
+    assertEquals(window.title.text, "Bags")
+  end)
+
+  it("says when a character has no saved bank, and shows the live bank at the banker", function()
+    local ns, world = Load(SAVED_CHARACTERS)
+    local bank = ns.BagWindow.New("bank", {})
+    assertTrue(world.environment.HealsilusBankFrame == bank.frame)
+    assertNil(bank.bankButton)
+    bank:ShowCharacter("Otro-Bah")
+    bank:Open()
+    assertEquals(bank.title.text, "Bank · Otro")
+    assertTrue(bank.message:IsShown())
+    assertEquals(bank.message.text, "No bank saved for Otro yet: visit a banker with that character.")
+    assertEquals(bank.frame:GetHeight(), 134)
+
+    ns.bankOpen = true
+    world:SetBag(5, 4)
+    world:Put(5, 1, 2589)
+    bank:ShowCharacter("Arsilus-Bah")
+    assertNil(bank.characterKey)
+    assertFalse(bank.message:IsShown())
+    assertEquals(bank.title.text, "Bank")
+    assertEquals(bank.liveButtons["5:1"]:GetParent():GetID(), 5)
+    assertTrue(bank.liveButtons["5:1"]:IsShown())
+    assertEquals(bank.footerSlots.text, "3/4 free")
+  end)
+
+  it("remembers where it was dragged, and the bank starts beside the bags", function()
+    local ns, world = Load()
+    local window = ns.BagWindow.New("bags", {})
+    local UIParent = world.environment.UIParent
+    assertEquals(Position(window.frame, UIParent), { "BOTTOMRIGHT", "BOTTOMRIGHT", -60, 110 })
+    window.frame:ClearAllPoints()
+    window.frame:SetPoint("CENTER", UIParent, "CENTER", 30, -40)
+    window.frame:RunScript("OnDragStop")
+    assertEquals(ns.db.positions.bags, { point = "CENTER", relativePoint = "CENTER", x = 30, y = -40 })
+    local again = ns.BagWindow.New("bags", {})
+    assertEquals(Position(again.frame, UIParent), { "CENTER", "CENTER", 30, -40 })
+    local bank = ns.BagWindow.New("bank", { anchor = window.frame })
+    assertEquals(Position(bank.frame, window.frame), { "TOPRIGHT", "TOPLEFT", -12, 0 })
+  end)
+
+  it("tells its owner when it closes and forgets the character it was showing", function()
+    local ns = Load(SAVED_CHARACTERS)
+    local closed = {}
+    local window = ns.BagWindow.New("bags", {
+      onClosed = function(closedWindow)
+        closed[#closed + 1] = closedWindow
+      end,
+    })
+    window:Open()
+    window:ShowCharacter("Otro-Bah")
+    window.closeButton:Click()
+    assertFalse(window:IsOpen())
+    assertEquals(#closed, 1)
+    assertTrue(closed[1] == window)
+    assertNil(window.characterKey)
+    window:Toggle()
+    assertTrue(window:IsOpen())
+    window:SetOpen(false)
+    assertFalse(window:IsOpen())
+  end)
+end)

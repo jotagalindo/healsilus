@@ -1,0 +1,561 @@
+-- Ventanas de bolsas y de banco: cabecera (título, buscador, personajes, banco y cerrar), los objetos en
+-- apartados apilados, el apartado Libres y el pie (huecos y oro). Muestran lo que lleva el personaje
+-- ahora mismo (botones de Blizzard, uno por hueco) o lo guardado (botones de solo lectura): otro
+-- personaje, o tu banco lejos del banquero. Se repintan aunque estén cerradas, para abrirse ya hechas.
+-- En combate no se crean ni se mueven botones: cada uno se repinta en su sitio con lo que haya en su
+-- hueco y todo se reordena al salir (Core.CombatQueue).
+local _, ns = ...
+local L = ns.L
+
+local BagWindow = {}
+ns.BagWindow = BagWindow
+
+BagWindow.PADDING = 10
+BagWindow.HEADER_HEIGHT = 68
+BagWindow.SEARCH_TOP = 40
+BagWindow.SECTION_TITLE_HEIGHT = 20
+BagWindow.SECTION_GAP = 6
+BagWindow.SPACING = 4
+BagWindow.FOOTER_HEIGHT = 26
+BagWindow.MESSAGE_HEIGHT = 30
+BagWindow.MIN_WIDTH = 260
+BagWindow.FRAME_NAMES = { bags = "HealsilusBagsFrame", bank = "HealsilusBankFrame" }
+
+-- sections: los de Inventory.Sections. freeCount: huecos libres (nil o 0: sin apartado Libres).
+-- Devuelve { width, height, titles = { { key, count, x, y } }, cells = { { item, x, y } }, free = { x, y } }
+-- con x e y desde la esquina de arriba a la izquierda de la ventana (y hacia abajo, en positivo).
+function BagWindow.ComputeLayout(sections, freeCount, columns, size)
+  local padding, spacing = BagWindow.PADDING, BagWindow.SPACING
+  local step = size + spacing
+  local layout = { width = padding * 2 + columns * size + (columns - 1) * spacing, titles = {}, cells = {} }
+  local y = BagWindow.HEADER_HEIGHT
+  for _, section in ipairs(sections) do
+    layout.titles[#layout.titles + 1] = { key = section.key, count = #section.items, x = padding, y = y }
+    y = y + BagWindow.SECTION_TITLE_HEIGHT
+    for position, item in ipairs(section.items) do
+      local column = (position - 1) % columns
+      local row = math.floor((position - 1) / columns)
+      layout.cells[#layout.cells + 1] = { item = item, x = padding + column * step, y = y + row * step }
+    end
+    y = y + math.ceil(#section.items / columns) * step - spacing + BagWindow.SECTION_GAP
+  end
+  if freeCount and freeCount > 0 then
+    layout.titles[#layout.titles + 1] = { key = "free", count = freeCount, x = padding, y = y }
+    y = y + BagWindow.SECTION_TITLE_HEIGHT
+    layout.free = { x = padding, y = y }
+    y = y + size + BagWindow.SECTION_GAP
+  end
+  if #layout.titles > 0 then
+    y = y - BagWindow.SECTION_GAP
+  end
+  layout.height = y + padding + BagWindow.FOOTER_HEIGHT
+  return layout
+end
+
+-- Nombre del personaje con el color de su clase.
+function BagWindow.ColoredName(key, class)
+  local red, green, blue = ns.Core.Media.ClassColor(class)
+  local function Byte(value)
+    return math.floor(value * 255 + 0.5)
+  end
+  return string.format("|cff%02x%02x%02x%s|r", Byte(red), Byte(green), Byte(blue), ns.CharacterStore.DisplayName(key))
+end
+
+local Window = {}
+Window.__index = Window
+
+-- kind: "bags" o "bank". options (todo opcional): onClosed(window), onShowBank(characterKey o nil),
+-- onChanged() (algo cambió para todas las ventanas: apartados, personajes) y anchor (marco al que se
+-- pega la ventana del banco mientras no tenga posición guardada). Necesita ns.db.
+function BagWindow.New(kind, options)
+  local window = setmetatable({
+    kind = kind, options = options or {}, characterKey = nil, query = "", holders = {}, liveButtons = {},
+    liveCount = 0, savedButtons = {}, sectionTitles = {}, showingLive = false,
+  }, Window)
+  window:Build()
+  return window
+end
+
+function Window:Build()
+  local Widgets = ns.Core.Widgets
+  local THEME = Widgets.THEME
+  local padding = BagWindow.PADDING
+  local name = BagWindow.FRAME_NAMES[self.kind]
+  local frame = CreateFrame("Frame", name, UIParent, "BackdropTemplate")
+  frame:SetFrameStrata("HIGH")
+  frame:SetToplevel(true)
+  frame:SetClampedToScreen(true)
+  frame:SetSize(BagWindow.MIN_WIDTH, BagWindow.HEADER_HEIGHT + padding + BagWindow.FOOTER_HEIGHT)
+  Widgets.Surface(frame, THEME.window, THEME.border)
+  Widgets.AccentStrip(frame)
+  frame:EnableMouse(true)
+  frame:SetMovable(true)
+  frame:RegisterForDrag("LeftButton")
+  frame:SetScript("OnDragStart", frame.StartMoving)
+  frame:SetScript("OnDragStop", function(moved)
+    moved:StopMovingOrSizing()
+    self:SavePosition()
+  end)
+  frame:Hide()
+  frame:SetScript("OnShow", function()
+    ns.Protect("Window:Show", self.Refresh, self)
+  end)
+  frame:SetScript("OnHide", function()
+    ns.Protect("Window:Hide", self.OnClosed, self)
+  end)
+  table.insert(UISpecialFrames, name)
+  self.frame = frame
+
+  self.title = Widgets.Label(frame, "", "GameFontNormalLarge")
+  self.title:SetPoint("TOPLEFT", frame, "TOPLEFT", padding, -14)
+  self.closeButton = Widgets.Button(frame, "X", 22, function()
+    self:Close()
+  end)
+  self.closeButton:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -8, -9)
+  self.charactersButton = Widgets.Button(frame, L.CHARACTERS_BUTTON, 76, function(button)
+    self:OpenCharacterMenu(button)
+  end)
+  self.charactersButton:SetPoint("RIGHT", self.closeButton, "LEFT", -4, 0)
+  if self.kind == "bags" then
+    self.bankButton = Widgets.Button(frame, L.BANK_BUTTON, 56, function()
+      if self.options.onShowBank then
+        self.options.onShowBank(self.characterKey)
+      end
+    end)
+    self.bankButton:SetPoint("RIGHT", self.charactersButton, "LEFT", -4, 0)
+  end
+  self:BuildSearch()
+
+  self.message = Widgets.Label(frame, "", "GameFontHighlightSmall")
+  self.message:SetPoint("TOPLEFT", frame, "TOPLEFT", padding, -(BagWindow.HEADER_HEIGHT + 4))
+  self.message:SetPoint("RIGHT", frame, "RIGHT", -padding, 0)
+  self.message:Hide()
+  self.footerSlots = Widgets.Label(frame, "", "GameFontHighlightSmall")
+  self.footerSlots:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", padding, 9)
+  self.footerMoney = Widgets.Label(frame, "", "GameFontHighlightSmall")
+  self.footerMoney:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -padding, 9)
+  self.footerMoney:SetJustifyH("RIGHT")
+
+  -- Número de huecos libres encima del hueco de Libres; no recoge el ratón, así que soltar un objeto
+  -- ahí lo suelta en el botón de debajo (el primer hueco libre).
+  self.freeOverlay = CreateFrame("Frame", nil, frame)
+  self.freeOverlay:SetFrameLevel(frame:GetFrameLevel() + 20)
+  self.freeLabel = Widgets.Label(self.freeOverlay, "", "GameFontHighlight")
+  self.freeLabel:SetPoint("CENTER", self.freeOverlay, "CENTER", 0, 0)
+  self.freeOverlay:Hide()
+  self:RestorePosition()
+end
+
+function Window:BuildSearch()
+  local Widgets = ns.Core.Widgets
+  local padding = BagWindow.PADDING
+  local box = CreateFrame("EditBox", nil, self.frame, "BackdropTemplate")
+  box:SetHeight(22)
+  box:SetPoint("TOPLEFT", self.frame, "TOPLEFT", padding, -BagWindow.SEARCH_TOP)
+  box:SetPoint("TOPRIGHT", self.frame, "TOPRIGHT", -padding, -BagWindow.SEARCH_TOP)
+  box:SetAutoFocus(false)
+  box:SetFontObject("GameFontHighlightSmall")
+  box:SetTextInsets(8, 8, 0, 0)
+  Widgets.Surface(box, Widgets.THEME.control, Widgets.THEME.border)
+  local hint = Widgets.Label(box, L.SEARCH_HINT, "GameFontDisableSmall")
+  hint:SetPoint("LEFT", box, "LEFT", 8, 0)
+  box:SetScript("OnTextChanged", function(edited)
+    local text = edited:GetText() or ""
+    hint:SetShown(text == "")
+    self:SetSearch(text)
+  end)
+  box:SetScript("OnEscapePressed", function(edited)
+    edited:SetText("")
+    edited:ClearFocus()
+  end)
+  box:SetScript("OnEnterPressed", function(edited)
+    edited:ClearFocus()
+  end)
+  self.searchBox = box
+  self.searchHint = hint
+end
+
+function Window:SavePosition()
+  local point, _, relativePoint, x, y = self.frame:GetPoint(1)
+  if point then
+    ns.db.positions[self.kind] = { point = point, relativePoint = relativePoint, x = x, y = y }
+  end
+end
+
+function Window:RestorePosition()
+  local saved = ns.db.positions[self.kind]
+  local frame = self.frame
+  frame:ClearAllPoints()
+  if saved then
+    frame:SetPoint(saved.point, UIParent, saved.relativePoint, saved.x, saved.y)
+  elseif self.kind == "bank" and self.options.anchor then
+    frame:SetPoint("TOPRIGHT", self.options.anchor, "TOPLEFT", -12, 0)
+  else
+    frame:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", -60, 110)
+  end
+end
+
+function Window:Open()
+  self.frame:Show()
+end
+
+function Window:Close()
+  self.frame:Hide()
+end
+
+function Window:IsOpen()
+  return self.frame:IsShown() == true
+end
+
+function Window:SetOpen(open)
+  if open ~= self:IsOpen() then
+    self.frame:SetShown(open)
+  end
+end
+
+function Window:Toggle()
+  self:SetOpen(not self:IsOpen())
+end
+
+function Window:OnClosed()
+  self.characterKey = nil
+  if self.options.onClosed then
+    self.options.onClosed(self)
+  end
+end
+
+-- Algo cambió que afecta a todas las ventanas (apartados a mano, personajes borrados).
+function Window:Changed()
+  if self.options.onChanged then
+    self.options.onChanged()
+  else
+    self:Refresh()
+  end
+end
+
+-- key: clave de un personaje guardado; la del actual (o nil) vuelve a lo que lleva ahora.
+function Window:ShowCharacter(key)
+  if key == ns.Core.CharacterKey() then
+    key = nil
+  end
+  self.characterKey = key
+  self:Refresh()
+end
+
+-- Lo de ahora mismo: las bolsas del personaje actual, o su banco mientras habla con el banquero.
+function Window:IsLive()
+  if self.characterKey ~= nil then
+    return false
+  end
+  if self.kind == "bank" then
+    return ns.bankOpen == true
+  end
+  return true
+end
+
+function Window:TitleText()
+  local base = self.kind == "bank" and L.BANK_TITLE or L.BAGS_TITLE
+  if self.characterKey then
+    return string.format(L.TITLE_OTHER, base, ns.CharacterStore.DisplayName(self.characterKey))
+  end
+  return base
+end
+
+-- { live, items, bagIDs, total, freeCount, firstFree, money } de lo de ahora, o
+-- { live = false, items, money, key, missing } de lo guardado (missing: ese banco no se ha guardado).
+function Window:ReadData()
+  if self:IsLive() then
+    local bagIDs = self.kind == "bank" and ns.Inventory.BankIDs() or ns.Inventory.BagIDs()
+    local read = ns.Inventory.Read(bagIDs)
+    return {
+      live = true, bagIDs = bagIDs, items = read.items, total = read.total, freeCount = read.freeCount,
+      firstFree = read.firstFree, money = GetMoney(),
+    }
+  end
+  local key = self.characterKey or ns.Core.CharacterKey()
+  local character = ns.db.characters[key]
+  local saved = character and character[self.kind]
+  local money = character and character.money or 0
+  if saved == nil then
+    return { live = false, items = {}, money = money, key = key, missing = true }
+  end
+  return { live = false, items = ns.Inventory.FromSaved(saved), money = money, key = key }
+end
+
+function Window:Refresh()
+  if not ns.db then
+    return
+  end
+  local data = self:ReadData()
+  self.title:SetText(self:TitleText())
+  if InCombatLockdown() and (data.live or self.showingLive) then
+    if data.live then
+      self:RepaintInPlace()
+    end
+    self:UpdateFooter(data)
+    ns.Core.CombatQueue:Run("BagsLayout:" .. self.kind, function()
+      self:Refresh()
+    end)
+    return
+  end
+  self:Layout(data)
+end
+
+-- En combate: cada botón a la vista se repinta con lo que haya ahora en su hueco, sin moverse.
+function Window:RepaintInPlace()
+  for _, button in pairs(self.liveButtons) do
+    if button:IsShown() then
+      ns.ItemButton.UpdateLive(button, ns.Inventory.ReadSlot(button.healsilusBag, button:GetID()))
+    end
+  end
+  self:ApplySearch()
+end
+
+function Window:Holder(bag)
+  local holder = self.holders[bag]
+  if not holder then
+    holder = CreateFrame("Frame", nil, self.frame)
+    holder:SetID(bag)
+    holder:SetAllPoints(self.frame)
+    self.holders[bag] = holder
+  end
+  return holder
+end
+
+-- Botón fijo del hueco (bag, slot); se crea si falta (solo fuera de combate).
+function Window:LiveButton(bag, slot)
+  local key = bag .. ":" .. slot
+  local button = self.liveButtons[key]
+  if not button then
+    button = ns.ItemButton.CreateLive(self:Holder(bag), slot, ns.db.settings.itemSize)
+    button.healsilusBag = bag
+    ns.ItemButton.HookMove(button, function(clicked)
+      self:OpenMoveMenu(clicked)
+    end)
+    button:Hide()
+    self.liveButtons[key] = button
+    self.liveCount = self.liveCount + 1
+  end
+  return button
+end
+
+-- Un botón para cada hueco de esas bolsas. Solo fuera de combate.
+function Window:EnsureButtons(bagIDs)
+  for _, bag in ipairs(bagIDs) do
+    for slot = 1, C_Container.GetContainerNumSlots(bag) or 0 do
+      self:LiveButton(bag, slot)
+    end
+  end
+end
+
+function Window:SavedButton(position)
+  local button = self.savedButtons[position]
+  if not button then
+    button = ns.ItemButton.CreateSaved(self.frame, ns.db.settings.itemSize, function(clicked)
+      self:OpenMoveMenu(clicked)
+    end)
+    self.savedButtons[position] = button
+  end
+  return button
+end
+
+function Window:Place(button, x, y, size)
+  button:SetSize(size, size)
+  button:ClearAllPoints()
+  button:SetPoint("TOPLEFT", self.frame, "TOPLEFT", x, -y)
+  button:Show()
+end
+
+function Window:PlaceTitles(titles)
+  local Widgets = ns.Core.Widgets
+  for position, title in ipairs(titles) do
+    local labels = self.sectionTitles[position]
+    if not labels then
+      labels = {
+        name = Widgets.Label(self.frame, "", "GameFontNormal"),
+        count = Widgets.Label(self.frame, "", "GameFontHighlightSmall"),
+      }
+      self.sectionTitles[position] = labels
+    end
+    labels.name:ClearAllPoints()
+    labels.name:SetPoint("TOPLEFT", self.frame, "TOPLEFT", title.x, -(title.y + 4))
+    labels.name:SetText(ns.Categories.Label(title.key))
+    labels.name:Show()
+    labels.count:ClearAllPoints()
+    labels.count:SetPoint("TOPRIGHT", self.frame, "TOPRIGHT", -BagWindow.PADDING, -(title.y + 5))
+    labels.count:SetText(tostring(title.count))
+    labels.count:Show()
+  end
+  for position = #titles + 1, #self.sectionTitles do
+    self.sectionTitles[position].name:Hide()
+    self.sectionTitles[position].count:Hide()
+  end
+end
+
+-- Fuera de combate (o sin botones de Blizzard de por medio): reparte y coloca todo.
+function Window:Layout(data)
+  local settings = ns.db.settings
+  local size = settings.itemSize
+  if data.live then
+    self:EnsureButtons(data.bagIDs)
+  end
+  local sections = ns.Inventory.Sections(data.items, ns.db.overrides)
+  local freeCount = nil
+  if data.live and data.firstFree then
+    freeCount = data.freeCount
+  end
+  local layout = BagWindow.ComputeLayout(sections, freeCount, settings.columns, size)
+  local height = layout.height
+  if data.missing then
+    height = height + BagWindow.MESSAGE_HEIGHT
+  end
+  self.frame:SetSize(math.max(BagWindow.MIN_WIDTH, layout.width), height)
+  self:PlaceTitles(layout.titles)
+
+  local used = {}
+  for position, cell in ipairs(layout.cells) do
+    local button
+    if data.live then
+      button = self:LiveButton(cell.item.bag, cell.item.slot)
+      ns.ItemButton.UpdateLive(button, cell.item)
+    else
+      button = self:SavedButton(position)
+      ns.ItemButton.UpdateSaved(button, cell.item)
+    end
+    self:Place(button, cell.x, cell.y, size)
+    used[button] = true
+  end
+  if layout.free then
+    local button = self:LiveButton(data.firstFree.bag, data.firstFree.slot)
+    ns.ItemButton.UpdateLive(button, nil)
+    self:Place(button, layout.free.x, layout.free.y, size)
+    used[button] = true
+    self.freeOverlay:ClearAllPoints()
+    self.freeOverlay:SetAllPoints(button)
+    self.freeLabel:SetText(tostring(data.freeCount))
+    self.freeOverlay:Show()
+  else
+    self.freeOverlay:Hide()
+  end
+  for _, button in pairs(self.liveButtons) do
+    if not used[button] then
+      button:Hide()
+    end
+  end
+  for _, button in ipairs(self.savedButtons) do
+    if not used[button] then
+      button:Hide()
+    end
+  end
+
+  self.message:SetShown(data.missing == true)
+  if data.missing then
+    self.message:SetText(string.format(L.NO_BANK_SAVED, ns.CharacterStore.DisplayName(data.key)))
+  end
+  self.showingLive = data.live
+  self:UpdateFooter(data)
+  self:ApplySearch()
+end
+
+function Window:UpdateFooter(data)
+  if data.live then
+    self.footerSlots:SetText(string.format(L.FOOTER_SLOTS, data.freeCount, data.total))
+  else
+    self.footerSlots:SetText(string.format(L.FOOTER_SAVED, #data.items))
+  end
+  self.footerMoney:SetText(GetCoinTextureString(data.money or 0))
+end
+
+function Window:SetSearch(text)
+  self.query = ns.Search.Normalize(text)
+  self:ApplySearch()
+end
+
+-- Un hueco vacío (Libres) solo se ve encendido sin búsqueda.
+function Window:Matches(item)
+  if item == nil then
+    return self.query == ""
+  end
+  return ns.Search.Matches(self.query, ns.Search.ItemName(item))
+end
+
+function Window:ApplySearch()
+  for _, button in pairs(self.liveButtons) do
+    if button:IsShown() then
+      ns.ItemButton.SetMatched(button, self:Matches(button.healsilusItem))
+    end
+  end
+  for _, button in ipairs(self.savedButtons) do
+    if button:IsShown() then
+      ns.ItemButton.SetMatched(button, self:Matches(button.healsilusItem))
+    end
+  end
+end
+
+-- Alt + clic derecho: menú con los apartados y "Automático". Vale para todos los personajes.
+function Window:OpenMoveMenu(button)
+  local item = button.healsilusItem
+  if not item or not item.itemID then
+    return
+  end
+  local itemID = item.itemID
+  local overrides = ns.db.overrides
+  ns.Core.Widgets.OpenMenu(button, function(root)
+    root:CreateTitle(L.MOVE_MENU_TITLE)
+    for _, category in ipairs(ns.Categories.ORDER) do
+      root:CreateRadio(ns.Categories.Label(category), function()
+        return overrides[itemID] == category
+      end, function()
+        ns.Categories.SetOverride(overrides, itemID, category)
+        self:Changed()
+      end)
+    end
+    root:CreateDivider()
+    root:CreateRadio(ns.Categories.Label(ns.Categories.AUTOMATIC), function()
+      return overrides[itemID] == nil
+    end, function()
+      ns.Categories.SetOverride(overrides, itemID, ns.Categories.AUTOMATIC)
+      self:Changed()
+    end)
+  end)
+end
+
+-- Menú del botón de personajes: cada personaje guardado (el actual primero) y "Borrar personaje…" con
+-- los demás; borrar pide confirmación.
+function Window:OpenCharacterMenu(owner)
+  local characters = ns.db.characters
+  local current = ns.Core.CharacterKey()
+  local keys = ns.CharacterStore.Keys(characters, current)
+  ns.Core.Widgets.OpenMenu(owner, function(root)
+    for _, key in ipairs(keys) do
+      root:CreateRadio(BagWindow.ColoredName(key, characters[key].class), function()
+        return (self.characterKey or current) == key
+      end, function()
+        self:ShowCharacter(key)
+      end)
+    end
+    local others = {}
+    for _, key in ipairs(keys) do
+      if key ~= current then
+        others[#others + 1] = key
+      end
+    end
+    if #others == 0 then
+      return
+    end
+    root:CreateDivider()
+    local delete = root:CreateButton(L.DELETE_CHARACTER)
+    for _, key in ipairs(others) do
+      delete:CreateButton(BagWindow.ColoredName(key, characters[key].class), function()
+        local message = string.format(L.DELETE_CONFIRM, ns.CharacterStore.DisplayName(key))
+        ns.Core.Widgets.Confirm(message, function()
+          ns.CharacterStore.Delete(characters, key, current)
+          if self.characterKey == key then
+            self.characterKey = nil
+          end
+          self:Changed()
+        end)
+      end)
+    end
+  end)
+end
