@@ -177,6 +177,21 @@ function UnitButton:BuildVisuals(frame)
   missingMark:Hide()
   visual.missingMark, visual.missingBorder = missingMark, missingBorder
 
+  -- El mismo aviso para la marca nativa (partida PvP, ver MissingBuffs:NativeMode), en un marco propio
+  -- que se enseña o esconde entero. El contenedor de buffs le pone un agujero (una máscara, ver
+  -- Auras/Containers.lua) en quien lleva el buff: ahí no se ve nada. Va aparte para que esa máscara nunca
+  -- toque el aviso normal.
+  local nativeFrame = CreateFrame("Frame", nil, textFrame)
+  nativeFrame:SetAllPoints(textFrame)
+  nativeFrame:Hide()
+  local nativeBorder = nativeFrame:CreateTexture(nil, "OVERLAY", nil, 1)
+  nativeBorder:SetColorTexture(MISSING_COLOR[1], MISSING_COLOR[2], MISSING_COLOR[3], 1)
+  local nativeMark = nativeFrame:CreateTexture(nil, "OVERLAY", nil, 2)
+  nativeMark:SetPoint("TOPLEFT", nativeBorder, "TOPLEFT", 1, -1)
+  nativeMark:SetPoint("BOTTOMRIGHT", nativeBorder, "BOTTOMRIGHT", -1, 1)
+  nativeMark:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  visual.nativeFrame, visual.nativeMark, visual.nativeBorder = nativeFrame, nativeMark, nativeBorder
+
   local roleIcon = textFrame:CreateTexture(nil, "OVERLAY")
   roleIcon:Hide()
   visual.roleIcon = roleIcon
@@ -218,13 +233,25 @@ end
 function UnitButton.PlaceMissingMark(visual, group)
   local anchor = ns.StyleData.AuraAnchor(group)
   local relative = anchor.relativeTo == "BUTTON" and visual.owner or visual.healthBar
-  visual.missingBorder:ClearAllPoints()
-  visual.missingBorder:SetSize(group.iconSize, group.iconSize)
-  visual.missingBorder:SetPoint(anchor.point, relative, anchor.relativePoint, anchor.x, anchor.y)
+  for _, border in ipairs({ visual.missingBorder, visual.nativeBorder }) do
+    border:ClearAllPoints()
+    border:SetSize(group.iconSize, group.iconSize)
+    border:SetPoint(anchor.point, relative, anchor.relativePoint, anchor.x, anchor.y)
+  end
 end
 
--- icon: textura del buff que falta (o nil: cuadrado naranja).
-function UnitButton.ShowMissing(visual, shown, icon)
+-- icon: textura del buff que falta (o nil: cuadrado naranja). native: el aviso de la marca nativa (el que
+-- el juego agujerea en quien lleva el buff) en vez del normal.
+function UnitButton.ShowMissing(visual, shown, icon, native)
+  local nativeShown = shown and native == true
+  visual.nativeFrame:SetShown(nativeShown)
+  if nativeShown then
+    shown = false
+    if icon and visual.nativeIcon ~= icon then
+      visual.nativeMark:SetTexture(icon)
+      visual.nativeIcon = icon
+    end
+  end
   visual.missingBorder:SetShown(shown)
   visual.missingMark:SetShown(shown)
   if not shown then

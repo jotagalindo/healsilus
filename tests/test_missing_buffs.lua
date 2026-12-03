@@ -110,7 +110,10 @@ local function FakeButton(unit)
   end
   return {
     unit = unit,
-    healsilus = { missingMark = FakeRegion(), missingBorder = FakeRegion(), healthBar = healthBar },
+    healsilus = {
+      missingMark = FakeRegion(), missingBorder = FakeRegion(), healthBar = healthBar,
+      nativeFrame = FakeRegion(), nativeMark = FakeRegion(), nativeBorder = FakeRegion(),
+    },
   }
 end
 
