@@ -252,6 +252,7 @@ Haz cada paso en un druida con Healsilus enlazado (`tools/link-addon.ps1`) y Hea
 - [ ] A un tanque que tiene la Marca pero no Espinas, Shift + clic le pone Espinas (no tiene versión de grupo).
 - [ ] Con la opción desactivada: el clic elegido para el buff pone la Marca y el de la versión de grupo, el Regalo; los demás clics hacen lo suyo.
 - [ ] Elegir otro clic para la versión de grupo lo quita del anterior (que vuelve a estar vacío). "Ninguno" lo quita.
+- [ ] En una partida PvP (marca nativa, apartado 36), fuera de combate: el clic elegido para el buff pone la Marca y el de grupo el Regalo, en cualquier barra a la vista. Los demás clics siguen curando (ahí "cualquier clic pone el buff" no se aplica: no se sabe a quién le falta). La barra sigue sin el color de "falta un buff".
 
 ## 38. El druida resucita con Revivir, no con Renacer
 (33 a 37 los usan los PR #5 a #8.) Con "Fuera de combate, cualquier clic sobre alguien muerto lo resucita" activado y jugando druida:

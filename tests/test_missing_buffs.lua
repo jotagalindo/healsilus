@@ -550,6 +550,31 @@ describe("MissingBuffs during a PvP match", function()
     assertEquals(damager.healsilusBuffRead, "FAR")
   end)
 
+  it("lets the buff clicks cast the Mark and the group click the Gift on every bar with the native mark", function()
+    local ns, _, units = LoadPvPMatch({})
+    WithCovers(ns)
+    local macros = {}
+    ns.ClickCast = {
+      SetBuffMacro = function(_, button, macro, groupMacro)
+        macros[button] = { macro, groupMacro }
+      end,
+    }
+    ns.MissingBuffs:Resolve()
+    units.party2.visible = false
+    local tank, damager = FakeButton("party1"), FakeButton("party2")
+    ns.MissingBuffs:Evaluate(tank)
+    ns.MissingBuffs:Evaluate(damager)
+    assertEquals(macros[tank], { "/cast [@mouseover] Marca de lo Salvaje", "/cast [@mouseover] Don de lo Salvaje" })
+    -- Lejos no hay marca: sus clics de buff se quedan vacíos (no se les escribe nada).
+    assertNil(macros[damager])
+    -- Si la barra se aleja, pierde la marca y sus clics de buff vuelven a no poner nada.
+    units.party1.visible = false
+    ns.MissingBuffs:Evaluate(tank)
+    assertEquals(macros[tank], { "", "" })
+    -- Sin override: los clics normales siguen curando.
+    assertNil(tank.healsilusMissing)
+  end)
+
   it("keeps the native marks out of combat only", function()
     local ns, environment = LoadPvPMatch({})
     local covers = WithCovers(ns)
