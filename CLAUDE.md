@@ -64,6 +64,8 @@ Repo: GitHub `jotagalindo/healsilus`. Versiones publicadas como beta (0.0.x, pre
 - Para instalar: copiar `Healsilus.toc` y las carpetas `Core Data Frames Auras UI Locales Media` con
   `robocopy <origen> "<AddOns>\Healsilus" /MIR`. Antes, copia de seguridad de la carpeta instalada.
 - Con el juego abierto basta `/reload` si no hay ficheros nuevos en el TOC; si los hay, cerrar y abrir el juego.
+- `AddOns\Healsilus_Bags` (módulo de bolsas) es otra carpeta copiada aparte, desde `Healsilus_Bags/` del repo
+  (su TOC y `Core Frames UI Locales Media`). Una carpeta de addon nueva siempre pide cerrar y abrir el juego.
 - Volver al enlace con el repo: borrar la copia y
   `cmd /c mklink /J "<AddOns>\Healsilus" "C:\Users\Jonás\Documents\Personal\repos\healsilus"`.
 
@@ -81,6 +83,8 @@ Repo: GitHub `jotagalindo/healsilus`. Versiones publicadas como beta (0.0.x, pre
 - **PR #6 abierto** (rama `claude/zealous-payne-d2ca96`, otra sesión): buffs que faltan en grupos de BG.
 - **PR #10 abierto** (rama `claude/target-in-dungeon`, contra la rama del PR #7): "» Nombre" de a quién pega
   el mob también en mazmorras. Instalado en el juego.
+- **PR #11 abierto** (rama `claude/bags-module`, contra `main`): módulo de bolsas `Healsilus_Bags`, addon
+  aparte que depende de Healsilus. Instalado en el juego (`AddOns\Healsilus_Bags`). Ver el registro del 2026-12-03.
 - **En el juego está instalada una copia combinada**: el checkout principal con sus cambios sin commit
   + todo el PR #5 (también el repaso de placas en cada vuelta del reloj y la línea nueva de `/hs diag`)
   + el PR #6. 399 pruebas OK. El usuario pidió borrar todas las copias de seguridad
@@ -167,3 +171,46 @@ Repo: GitHub `jotagalindo/healsilus`. Versiones publicadas como beta (0.0.x, pre
   Checklist apartado 39.
 - Instalado (solo `Frames/NamePlateThreat.lua`, portado a mano a la versión de la pasada de rendimiento),
   basta `/reload`. Copia anterior: `Interface\Healsilus-backup-2026-12-03-dungeontarget`. Sin probar en el juego.
+
+### 2026-12-03 — Módulo de bolsas Healsilus_Bags (PR #11)
+
+- Petición: hacer de Healsilus un "super addon" con módulos, empezando por unas bolsas como Bagnon pero a
+  nuestro estilo. Diseño aprobado: `docs/superpowers/specs/2026-12-03-healsilus-bags-design.md`. Plan:
+  `docs/superpowers/plans/2026-12-03-healsilus-bags.md`.
+- Es un addon aparte (`Healsilus_Bags/` dentro del repo, `## Dependencies: Healsilus`), que usa el núcleo por
+  la global `Healsilus`. Incluye:
+  - todas las bolsas en una ventana;
+  - apartados apilados automáticos (Alt + clic derecho los cambia a mano, para todos los personajes);
+  - buscador;
+  - el banco al lado de las bolsas;
+  - bolsas y banco guardados de otros personajes;
+  - recuentos en los tooltips;
+  - pestaña Bolsas en `/hs`, `/hs bags` y una línea en `/hs diag`.
+- Ganchos nuevos en el núcleo para módulos: `Config:RegisterTab` (pestañas aunque la ventana ya exista),
+  `Commands.Register` y `Diagnostics.AddLines`.
+- Botones de objeto como Bagnon, sacado de `AddOns\BagBrother`:
+  - `CreateFrame("ItemButton", …, "ContainerFrameItemButtonTemplate")`;
+  - cuelgan de un marco por bolsa con `SetID(bolsa)`, y el ID del botón es el hueco;
+  - sin `OnEvent`/`OnShow`;
+  - campos `hasItem`/`readable`;
+  - `SetItemButtonTexture`/`Count`/`Desaturated` y `CooldownFrame_Set`.
+
+  Si el enfriamiento es secreto, va directo a `cooldown:SetCooldown`.
+- Las ventanas de Blizzard siguen abiertas fuera de la vista:
+  - `ContainerFrame*` van a un marco oculto;
+  - `BankFrame` va a uno de escala 0,001, sin su `OnHide`.
+
+  La nuestra copia su estado abierto con `hooksecurefunc`. En combate no se crea ni se recoloca nada: se
+  repinta en su sitio y se reordena al salir.
+- El zip de la release lleva `Healsilus/` y `Healsilus_Bags/`; los dos TOC deben tener la misma versión.
+  `tools/link-addon.ps1` enlaza las dos carpetas. `tools/check.lua` revisa los dos addons. 465 pruebas OK.
+- Instalado:
+  - `Healsilus_Bags` copiado a `AddOns\Healsilus_Bags`;
+  - los cambios del núcleo, aplicados con `patch` a la copia combinada (`UI/Config.lua`,
+    `Core/Commands.lua`, `Core/Diagnostics.lua`).
+
+  Sobre la copia combinada, las pruebas de la rama no dan ningún fallo nuevo: los 14 que salen ya
+  estaban antes, porque son de otras ramas. Hay que **cerrar y abrir el juego**. Copia anterior:
+  `Interface\Healsilus-backup-2026-12-03-bags`.
+- Sin probar en el juego: checklist apartado 40. A vigilar las bolsas combinadas de Blizzard: Bagnon las manda
+  a un marco diminuto y nosotros a uno oculto.
