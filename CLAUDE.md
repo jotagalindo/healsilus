@@ -214,3 +214,26 @@ Repo: GitHub `jotagalindo/healsilus`. Versiones publicadas como beta (0.0.x, pre
   `Interface\Healsilus-backup-2026-12-03-bags`.
 - Sin probar en el juego: checklist apartado 40. A vigilar las bolsas combinadas de Blizzard: Bagnon las manda
   a un marco diminuto y nosotros a uno oculto.
+
+### 2026-12-03 — Bolsas que se mueven a gusto y menos trabajo por evento (PR #11)
+
+- Petición: que la ventana de bolsas se pueda mover por toda la pantalla, sin quedarse bloqueada, y
+  optimizar el código.
+- Mover:
+  - las dos ventanas se arrastran por cualquier parte que no sea un objeto, un botón o el buscador, con
+    el cursor de mover encima;
+  - también en combate: `ContainerFrameItemButtonTemplate` no es protegida (visto en
+    `ContainerFrame.xml` de la rama `forever`);
+  - cerrada a mitad de arrastre, se suelta donde esté;
+  - la posición solo la guarda el módulo (`SetDontSavePosition`);
+  - "Recolocar las ventanas" en la pestaña Bolsas.
+- Rendimiento:
+  - una sola lectura de bolsas por cambio, para guardar y pintar;
+  - `ITEM_LOCK_CHANGED` repinta solo su hueco; `BAG_UPDATE_COOLDOWN` solo los enfriamientos;
+    `PLAYER_MONEY` solo el pie y el oro guardado;
+  - las ventanas cerradas solo se marcan (`dirty`) y se rehacen al abrirse o con `PLAYER_REGEN_DISABLED`
+    (antes del bloqueo), para abrirse ya hechas en combate;
+  - el índice de recuentos de los tooltips solo se rehace si cambian los huecos guardados;
+  - sin búsqueda no se sacan nombres.
+- 474 pruebas OK. Instalado (7 ficheros de `Healsilus_Bags`), basta `/reload`. Copia anterior:
+  `Interface\Healsilus_Bags-backup-2026-12-03-move`. Checklist apartado 40 (primera línea nueva).
