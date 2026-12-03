@@ -201,3 +201,10 @@ Repo: GitHub `jotagalindo/healsilus`. Versiones publicadas como beta (0.0.x, pre
   `ClickCast.lua` es el de la pasada de rendimiento (huellas y `healsilusBuffMacro`): ahí la caché de
   `SetBuffMacro` guarda las dos macros juntas. Copia anterior: `Interface\Healsilus-backup-2026-12-03-groupclick`.
   Sin probar en el juego.
+- Captura del usuario en BG (marca nativa): el aviso sale bien (visto en quien la lleva), pero sin color de
+  barra y el clic no ponía la Marca. Es lo que hacía el modo nativo: Healsilus no sabe a quién le falta,
+  así que ni color ni override (cualquier clic pondría la Marca a todos y no se podría curar). Color: no
+  hay forma (solo el contenedor nativo sabe quién la lleva). Clic (commit ed5552b): con la marca nativa,
+  los clics propios `buff` / `buffGroup` lanzan la Marca / el Don en cualquier barra con la marca
+  (`MissingBuffs.NativeMacros`, `cover.groupLabel`). Instalado (`Auras/MissingBuffs.lua`, basta
+  `/reload`); copia anterior: `Interface\Healsilus-backup-2026-12-03-nativeclicks`.
