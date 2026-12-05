@@ -1,9 +1,22 @@
 -- Comandos: /hs (configuración), /hs diag, /hs debug, /hs lock, /hs move, /hs toggle, /hs preview N,
--- /hs minimap.
+-- /hs minimap, y los que añadan los módulos con ns.Commands.Register (Healsilus Bags: /hs bags).
 local _, ns = ...
 local L = ns.L
 
 local MAX_PREVIEW = 40
+
+-- Comandos de los módulos: nombre en minúsculas → función(argumento). Los del núcleo mandan.
+local Commands = { handlers = {}, help = {} }
+ns.Commands = Commands
+
+-- help: línea que sale en la ayuda de /hs, después de la del núcleo.
+function Commands.Register(name, handler, help)
+  local key = string.lower(name)
+  if not Commands.handlers[key] and help then
+    Commands.help[#Commands.help + 1] = help
+  end
+  Commands.handlers[key] = handler
+end
 
 local function HandleCommand(message)
   local command, argument = string.match(strtrim(message or ""), "^(%S*)%s*(.-)$")
@@ -34,7 +47,18 @@ local function HandleCommand(message)
   elseif command == "minimap" then
     ns.MinimapButton:SetHidden(not HealsilusDB.minimap.hide)
   else
-    ns.Print(L.HELP)
+    local handler = Commands.handlers[command]
+    if handler then
+      local ok, failure = pcall(handler, argument)
+      if not ok then
+        ns.RecordError("Command:" .. command, failure)
+      end
+    else
+      ns.Print(L.HELP)
+      for _, line in ipairs(Commands.help) do
+        ns.Print(line)
+      end
+    end
   end
 end
 ns.HandleCommand = HandleCommand

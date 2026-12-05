@@ -97,6 +97,39 @@ describe("Config", function()
     assertEquals(ns.Config.SIZE.content, { 780, 480 })
   end)
 
+  it("builds a tab registered after the window already exists, with the icon it brings", function()
+    local ns, environment = LoadConfig()
+    environment.CreateFrame = function()
+      return Stubs.NewMock()
+    end
+    environment.UIParent = Stubs.NewMock()
+    environment.UISpecialFrames = {}
+    ns.Headers = {
+      IsEnabled = function()
+        return true
+      end,
+    }
+    local icons = {}
+    local originalSidebarTab = ns.Widgets.SidebarTab
+    ns.Widgets.SidebarTab = function(parent, text, icon, ...)
+      icons[text] = icon
+      return originalSidebarTab(parent, text, icon, ...)
+    end
+    ns.Config:RegisterTab("clicks", "Clicks", function() end)
+    ns.Config:Build()
+    local builtPanel = nil
+    ns.Config:RegisterTab("bags", "Bags", function(panel)
+      builtPanel = panel
+    end, nil, "Interface\\AddOns\\Healsilus_Bags\\Media\\Bags")
+    assertTrue(builtPanel ~= nil, "the late tab is built at once")
+    assertEquals(ns.Config.tabOrder, { "clicks", "bags" })
+    assertEquals(icons.Bags, "Interface\\AddOns\\Healsilus_Bags\\Media\\Bags")
+    assertEquals(icons.Clicks, "Interface\\AddOns\\Healsilus\\Media\\Icons\\clicks")
+    ns.Config:SelectTab("bags")
+    assertTrue(ns.Config.tabs.bags.button.selected)
+    assertEquals(ns.Config.tabs.clicks.button.selected, false)
+  end)
+
   it("registers a confirmation dialog that runs the accepted action", function()
     local ns, environment = LoadConfig()
     local ran = false

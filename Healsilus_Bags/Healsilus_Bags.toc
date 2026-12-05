@@ -1,0 +1,27 @@
+## Interface: 16001
+## Title: Healsilus |cffff9900Bags|r
+## Notes: Healsilus-style bags: every bag in one window by sections, the bank, your other characters and item counts in tooltips.
+## Notes-esES: Bolsas al estilo de Healsilus: todas en una ventana por apartados, el banco, tus otros personajes y cuántos tienes en los tooltips.
+## Notes-esMX: Bolsas al estilo de Healsilus: todas en una ventana por apartados, el banco, tus otros personajes y cuántos tienes en los tooltips.
+## Author: jotagalindo
+## Version: 0.0.5
+## Dependencies: Healsilus
+## SavedVariables: HealsilusBagsDB
+## IconTexture: Interface\AddOns\Healsilus\Media\Logo
+
+Core\Init.lua
+Locales\enUS.lua
+Locales\esES.lua
+Core\Categories.lua
+Core\Database.lua
+Core\Inventory.lua
+Core\CharacterStore.lua
+Core\Search.lua
+Frames\TooltipCounts.lua
+Frames\ItemButton.lua
+Frames\BagSlots.lua
+Frames\BankSlots.lua
+Frames\BagWindow.lua
+Frames\BlizzardBags.lua
+UI\TabBags.lua
+Core\Bootstrap.lua

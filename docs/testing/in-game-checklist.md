@@ -209,3 +209,22 @@ Haz cada paso en un druida con Healsilus enlazado (`tools/link-addon.ps1`) y Hea
 
 ## 32. Barra de maná más clara
 - [ ] La barra de maná es de un azul claro que se distingue bien sobre el fondo oscuro; ira, energía y el resto conservan sus colores.
+
+## 40. Bolsas (Healsilus_Bags)
+- [ ] La primera vez, tras cerrar y abrir el juego: "Healsilus Bags" sale en la lista de AddOns y se activa sin errores.
+- [ ] La B, el botón de la mochila y "abrir todas las bolsas" abren y cierran la ventana de bolsas; las de Blizzard no se ven. Esc y la X la cierran, y la B la vuelve a abrir a la primera.
+- [ ] Arrastrar la ventana de bolsas (y la del banco) por la cabecera, el pie o cualquier hueco sin objeto la mueve a cualquier sitio de la pantalla, también en combate; encima de esas zonas sale el cursor de mover. Tras `/reload` y al volver a entrar sigue donde la dejaste. El banco, mientras no lo muevas, sigue a las bolsas. "Recolocar las ventanas" en la pestaña Bolsas las devuelve a su sitio.
+- [ ] Apartados en orden (Equipo, Consumibles, Materiales, Misión, Otros, Basura) con su número, y Libres al final con cuántos huecos quedan. Los grises van a Basura.
+- [ ] Clic derecho usa o equipa; arrastrar mueve; Mayús + clic enlaza en el chat; Mayús + arrastrar parte un montón; en el vendedor, clic derecho vende. Enfriamientos y tooltips como en Blizzard.
+- [ ] Soltar un objeto en el hueco de Libres lo deja en tus bolsas.
+- [ ] Pie de la ventana de bolsas: tus bolsas equipadas con su icono y número de casillas (los huecos vacíos, con el icono de bolsa). Tooltip de cada una con "Suelta aquí una bolsa…". Soltar encima una bolsa más grande (o hacer clic con ella en el cursor) la pone en ese hueco y la vieja se va a tus bolsas; arrastrar una la coge para quitarla o moverla; Mayús + clic la enlaza. Con el ratón encima, solo se encienden sus objetos. En combate no cambia nada. Con las bolsas guardadas de otro personaje no se ven.
+- [ ] Alt + clic derecho sobre un objeto: menú de apartados; al elegir otro, el objeto se cambia (en todos tus personajes); "Automático" lo devuelve.
+- [ ] El buscador apaga lo que no coincide (sin mover nada) y Esc lo borra.
+- [ ] En combate: usar objetos funciona; un objeto nuevo aparece en el hueco donde cae; al salir de combate se reordena. Ningún aviso de "acción bloqueada".
+- [ ] Banquero: se abre el banco a la izquierda de las bolsas, con sus apartados; la ventana de Blizzard no se ve. Sacar y meter objetos funciona. Cerrar nuestra ventana de banco termina la visita; alejarse la cierra.
+- [ ] Lejos del banquero, el botón "Banco" muestra tu banco guardado (solo lectura).
+- [ ] Pie de la ventana del banco (en el banquero): un hueco por cada bolsa del banco que puede haber. Los comprados, con su bolsa y sus casillas (soltar una bolsa encima la cambia, arrastrarla la saca, Mayús + clic la enlaza, con el ratón encima se encienden sus objetos). El siguiente sin comprar, con borde de color y candado: su tooltip dice el precio (en rojo si no te llega) y un clic abre la confirmación de Blizzard; al aceptar se compra (sin avisos de "acción bloqueada") y el borde pasa al siguiente. Los demás, con candado. Entrar en combate con la ventana abierta no da errores y se puede mover y cerrar; al salir, el clic de comprar vuelve a funcionar. Con el banco guardado no se ven.
+- [ ] Botón "Personajes": con un segundo personaje que ya entró una vez, se ven sus bolsas y su banco guardados (solo lectura, con tooltips). "Borrar personaje…" pide confirmación y lo quita; el actual no sale para borrar.
+- [ ] Tooltip de un objeto que tienen dos personajes: una línea por personaje con el color de su clase ("12 (bolsas 10, banco 2)") y el total.
+- [ ] Pestaña Bolsas en `/hs`: objetos por fila y tamaño cambian la ventana al momento; desmarcar "Usar estas bolsas en vez de las de Blizzard" devuelve las de Blizzard (la nuestra solo con `/hs bags`); desmarcar los tooltips los quita.
+- [ ] `/hs diag` muestra la línea "Bolsas: …" sin errores de "Bags:".

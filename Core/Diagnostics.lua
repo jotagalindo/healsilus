@@ -112,6 +112,27 @@ function Diagnostics.PlateLevelLine()
   return string.format(L.DIAG_PLATE_LEVEL, found, searched)
 end
 
+-- Líneas de los módulos (Healsilus Bags): cada función devuelve una lista de textos. Si una falla, se
+-- anota y el resto de /hs diag sigue.
+Diagnostics.providers = {}
+
+function Diagnostics.AddLines(provider)
+  Diagnostics.providers[#Diagnostics.providers + 1] = provider
+end
+
+function Diagnostics:RunProviders()
+  for _, provider in ipairs(self.providers) do
+    local ok, lines = pcall(provider)
+    if not ok then
+      ns.RecordError("Diagnostics:module", lines)
+    elseif type(lines) == "table" then
+      for _, line in ipairs(lines) do
+        ns.Print(line)
+      end
+    end
+  end
+end
+
 function Diagnostics:Run()
   local version, build, _, interface = GetBuildInfo()
   ns.Print(string.format(L.DIAG_HEADER, ns.version, tostring(version), tostring(build), tostring(interface)))
@@ -147,6 +168,7 @@ function Diagnostics:Run()
   if ns.Styles then
     ns.Print(string.format(L.DIAG_STYLE, tostring(ns.Styles.activeName), tostring(ns.Styles.context)))
   end
+  self:RunProviders()
   if #ns.Database.fixes > 0 then
     ns.Print(string.format(L.DIAG_FIXES, table.concat(ns.Database.fixes, ", ")))
   end

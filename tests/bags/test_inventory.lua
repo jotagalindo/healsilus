@@ -1,0 +1,132 @@
+local Harness = require("harness")
+local BagsWorld = require("bags_world")
+local describe, it = Harness.describe, Harness.it
+local assertEquals, assertNil = Harness.assertEquals, Harness.assertNil
+
+local function Load()
+  local world = BagsWorld.New()
+  local ns = world:LoadModule({
+    "Healsilus_Bags/Core/Init.lua", "Healsilus_Bags/Locales/enUS.lua", "Healsilus_Bags/Core/Categories.lua",
+    "Healsilus_Bags/Core/Inventory.lua",
+  })
+  return ns, world
+end
+
+local function ItemIDs(items)
+  local ids = {}
+  for _, item in ipairs(items) do
+    ids[#ids + 1] = item.itemID
+  end
+  return ids
+end
+
+describe("Bags inventory", function()
+  it("lists the backpack and the equipped bags", function()
+    local ns, world = Load()
+    assertEquals(ns.Inventory.BagIDs(), { 0, 1, 2, 3, 4 })
+    world.environment.NUM_TOTAL_EQUIPPED_BAG_SLOTS = 5
+    assertEquals(ns.Inventory.BagIDs(), { 0, 1, 2, 3, 4, 5 })
+  end)
+
+  it("lists the bank like Bagnon does in Forever", function()
+    local ns, world = Load()
+    assertEquals(ns.Inventory.BankIDs(), { 5, 6 })
+    world.environment.BANK_CONTAINER = -1
+    assertEquals(ns.Inventory.BankIDs(), { -1, 5, 6 })
+    world.environment.NUM_BANKBAGSLOTS = nil
+    world.environment.Constants = { InventoryConstants = { NumCharacterBankSlots = 3 } }
+    assertEquals(ns.Inventory.BankIDs(), { -1, 5, 6, 7 })
+  end)
+
+  it("reads the occupied slots and counts the free ones, keeping the first free slot of a normal bag", function()
+    local ns, world = Load()
+    world:SetBag(0, 2)
+    world:Put(0, 1, 2589, 5)
+    world:Put(0, 2, 118, 2, { locked = true })
+    world:SetBag(1, 2, 8)
+    world:Put(1, 1, 4306)
+    world:SetBag(2, 3)
+    world:Put(2, 1, 6948)
+    local read = ns.Inventory.Read({ 0, 1, 2 })
+    assertEquals(read.total, 7)
+    assertEquals(read.freeCount, 3)
+    assertEquals(read.firstFree, { bag = 2, slot = 2 })
+    assertEquals(ItemIDs(read.items), { 2589, 118, 4306, 6948 })
+    assertEquals(read.items[1], {
+      bag = 0, slot = 1, itemID = 2589, link = BagsWorld.Link(2589), count = 5, quality = 1, icon = 132889,
+      classID = 7, locked = false, readable = false,
+    })
+    assertEquals(read.items[2].locked, true)
+  end)
+
+  it("uses a special bag for the free slot when no normal bag has room", function()
+    local ns, world = Load()
+    world:SetBag(0, 1)
+    world:Put(0, 1, 2589)
+    world:SetBag(1, 2, 8)
+    local read = ns.Inventory.Read({ 0, 1 })
+    assertEquals(read.firstFree, { bag = 1, slot = 1 })
+    assertEquals(read.freeCount, 2)
+  end)
+
+  it("has no free slot when the bags are full", function()
+    local ns, world = Load()
+    world:SetBag(0, 1)
+    world:Put(0, 1, 2589)
+    local read = ns.Inventory.Read({ 0 })
+    assertNil(read.firstFree)
+    assertEquals(read.freeCount, 0)
+  end)
+
+  it("does not keep a secret item number and sends that item to Other", function()
+    local ns, world = Load()
+    world:Put(0, 1, 2589, 1, { secret = true })
+    local item = ns.Inventory.ReadSlot(0, 1)
+    assertNil(item.itemID)
+    assertNil(item.classID)
+    local sections = ns.Inventory.Sections({ item }, {})
+    assertEquals(sections[1].key, "other")
+  end)
+
+  it("splits items into sections in order and sorts each by quality, item number and stack", function()
+    local ns, world = Load()
+    world:SetBag(0, 10)
+    local contents = { 2589, 19019, 118, 5374, 2725, 2140, 6948, 4306, 2589 }
+    for slot, itemID in ipairs(contents) do
+      world:Put(0, slot, itemID, slot == 9 and 10 or 3)
+    end
+    local sections = ns.Inventory.Sections(ns.Inventory.Read({ 0 }).items, {})
+    local keys = {}
+    for _, section in ipairs(sections) do
+      keys[#keys + 1] = section.key
+    end
+    assertEquals(keys, { "equipment", "consumables", "materials", "quest", "other", "junk" })
+    assertEquals(ItemIDs(sections[1].items), { 19019, 2140 })
+    assertEquals(ItemIDs(sections[3].items), { 2589, 2589, 4306 })
+    assertEquals(sections[3].items[1].count, 10)
+    assertEquals(sections[3].items[1].category, "materials")
+  end)
+
+  it("leaves out empty sections and follows manual changes", function()
+    local ns, world = Load()
+    world:Put(0, 1, 6948)
+    world:Put(0, 2, 118)
+    local sections = ns.Inventory.Sections(ns.Inventory.Read({ 0 }).items, { [6948] = "consumables" })
+    assertEquals(#sections, 1)
+    assertEquals(sections[1].key, "consumables")
+    assertEquals(ItemIDs(sections[1].items), { 118, 6948 })
+  end)
+
+  it("rebuilds saved items from their links", function()
+    local ns = Load()
+    local items = ns.Inventory.FromSaved({
+      { link = BagsWorld.Link(2140), count = 1 }, { link = BagsWorld.Link(2589), count = 20 },
+    })
+    assertEquals(items[1], {
+      slot = 1, itemID = 2140, link = BagsWorld.Link(2140), count = 1, quality = 2, icon = 135641, classID = 2,
+      locked = false,
+    })
+    assertEquals(items[2].count, 20)
+    assertEquals(items[2].classID, 7)
+  end)
+end)
