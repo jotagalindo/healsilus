@@ -98,14 +98,55 @@ desplazamiento a 0.
   aviso; la vida se queda.
 - `ns.IsTank`, `ns.ReadableRole` e `ns.IsSet` pasan a Core/Init.lua para compartirlos con los
   buffs.
-- `/hs diag` añade una línea: si está activado, cuántas placas de enemigo se vigilan y en cuántas
-  tu % llegó legible, secreto o vacío en el último combate.
+- El repaso de cada 0,3 s es lo que mantiene al día las placas de los mobs que te pegan pero a los
+  que no pegas tú: su lista de amenaza casi no cambia y `UNIT_THREAT_LIST_UPDATE` apenas llega para
+  ellos. En el juego (2026-12-01), con 3 mobs pegándole, el usuario vio el % solo en el que golpeaba.
+  Por eso la entrada en combate (`PLAYER_REGEN_DISABLED`) se escucha en el propio marco del módulo y
+  no en el bus (`COMBAT_STARTED`), donde un fallo de otro módulo anterior deja sin aviso a los
+  siguientes; al entrar se repasan las placas en el siguiente fotograma. Un fallo ahí se anota
+  (`NamePlateThreat:CombatStart`).
+- "En combate" es `InCombatLockdown()` o `UnitAffectingCombat("player")` legible y cierto: el bloqueo
+  empieza justo después de `PLAYER_REGEN_DISABLED`, y el primer aviso de amenaza de cada mob puede
+  llegar antes y ocultaba el %.
+- Si el cliente recicla una placa para otro mob antes de avisar de que la quita del anterior, la
+  unidad anterior deja de apuntar a ella y su REMOVED tardío no borra los textos del mob nuevo.
+- El marco interior de la placa (`plate.UnitFrame`, con la barra de vida y el recuadro del nivel) no es
+  fijo: Blizzard lo saca de un conjunto compartido con cada `NAME_PLATE_UNIT_ADDED` y lo devuelve con el
+  REMOVED (`NamePlateBaseMixin:AcquireUnitFrame` en Blizzard_NamePlates). La barra y el recuadro del
+  nivel se guardaban una sola vez por placa; con mobs que se suman a una pelea ya empezada (placas
+  recicladas) tu % quedaba anclado al recuadro del nivel de otro marco, escondido o en otra placa, y no
+  se veía (en el juego, 2026-12-01, con el % "encima del nivel"). Ahora, al añadir la placa y en cada
+  repaso o cambio de vida, si la placa tiene otro marco se cogen su barra y su recuadro y se recolocan
+  los textos (también si el aviso de placa nueva llega antes de que Blizzard le dé el marco).
+- Al entrar al mundo, al empezar cada combate y antes de cada repaso de 0,3 s en combate se repasan las
+  placas que hay (`C_NamePlate.GetNamePlates` y `GetUnit` de cada una): se añaden las que no llegaron
+  con `NAME_PLATE_UNIT_ADDED` (por ejemplo tras `/reload`) y se quitan las que ya no son de su unidad.
+  Antes solo se hacía al entrar en combate: un mob que se sumaba a la pelea dependía del aviso de su
+  placa y, si ese aviso se perdía o llegaba desordenado, se quedaba sin % hasta el siguiente combate
+  (en el juego, 2026-12-01, tras el arreglo del marco interior aún faltaba "a veces" en mobs nuevos). El
+  reloj corre en combate aunque no haya placas vigiladas.
+- `/hs diag` cuenta aparte las placas de enemigo que aparecieron con el combate ya empezado (cómo llegó
+  tu % en ellas), cuántas placas recogió o soltó el repaso sin aviso y en cuántas tu % se escribió pero
+  no tenía sitio en pantalla (`GetBottom` nil: anclado a un marco sin colocar). Así se sabe en qué paso
+  se pierde el % de un mob nuevo: sin vigilar, fuera de su lista o escrito en un sitio que no se ve.
+- Cada placa se repasa protegida (`pcall`): un fallo en una no deja sin repasar las demás (antes
+  cortaba el bucle de cada 0,3 s siempre en la misma placa) y se anota una vez por mensaje
+  (`NamePlateThreat:Update`).
+- `/hs diag` añade una línea: si está activado, cuántas placas de enemigo hay a la vista y, del
+  combate en curso o del último, en cuántas placas de enemigo y cómo llegó tu % en cada una (lo
+  mejor que se vio: legible, secreto, siempre fuera de su lista o sin repasar, si la placa estaba en
+  combate pero nunca se leyó tu %). Cuenta también las placas ya
+  quitadas: antes solo contaba las que seguían a la vista y, tras matar a todos, salía 0. Un mob
+  nuevo en una placa reciclada cuenta aparte. Se pone a cero al empezar un combate.
 
 ## Pruebas
 
 Offline (tests/test_nameplate_threat.lua): % legible con sus colores, % secreto coloreado por el
 estado o por "lo tienes tú", reserva con `SetFormattedText` y con "100%", fallos del cliente
-anotados una vez, fuera de lista y fuera de combate ocultos, aviso con tanque, sin tanque, nada si
+anotados una vez, fuera de lista y fuera de combate ocultos, varios mobs a la vez (también tras
+morir, en /hs diag), tres mobs que te pegan con sus placas a la vista desde antes y otro módulo que
+falla al empezar el combate, placas sin repasar, aviso de amenaza antes del bloqueo, un fallo en una placa sin cortar las demás,
+REMOVED tardío de una placa reciclada, placas recogidas al empezar el combate, aviso con tanque, sin tanque, nada si
 te pega a ti, secretos, casillas desactivadas, posiciones dentro y fuera de la barra y placas que
 se reciclan. En el juego: sección
 nueva de docs/testing/in-game-checklist.md.

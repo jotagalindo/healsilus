@@ -92,14 +92,26 @@ function Diagnostics.ThreatLine()
   return string.format(L.DIAG_THREAT, readable and L.DIAG_YES or L.DIAG_NO)
 end
 
--- Textos en las placas: ¿está activada alguna casilla, cuántas placas se vigilan ahora y cómo llegó
--- tu % de amenaza en ellas (legible, secreto o vacío)?
+-- Textos en las placas: ¿está activada alguna casilla, cuántas placas de enemigo hay a la vista y, en el
+-- último combate (también las de mobs ya muertos), en cuántas placas de enemigo y cómo llegó tu % de
+-- amenaza en ellas (legible, secreto, vacío o sin repasar)?
 function Diagnostics.PlatesLine()
   local plates = ns.Profiles.active.plates
   local enabled = plates.health.show or plates.threat.show or plates.target.show
   local summary = ns.NamePlateThreat:ReadSummary()
-  return string.format(L.DIAG_PLATES, enabled and L.DIAG_YES or L.DIAG_NO, ns.NamePlateThreat:Count(),
-    summary.readable, summary.secret, summary.none)
+  local total = summary.readable + summary.secret + summary.none + summary.unread
+  return string.format(L.DIAG_PLATES, enabled and L.DIAG_YES or L.DIAG_NO, ns.NamePlateThreat:EnemyCount(),
+    total, summary.readable, summary.secret, summary.none, summary.unread)
+end
+
+-- Placas de enemigo que aparecieron con el combate ya empezado (mobs que se suman a la pelea): cómo llegó
+-- tu % en ellas, cuántas placas tuvo que recoger o soltar el repaso porque no llegó su aviso y en cuántas
+-- placas tu % se escribió sin sitio en pantalla. Dice en cuál de esos pasos se pierde el % de un mob nuevo.
+function Diagnostics.PlateJoinLine()
+  local summary, recovered, unplaced = ns.NamePlateThreat:JoinedSummary()
+  local total = summary.readable + summary.secret + summary.none + summary.unread
+  return string.format(L.DIAG_PLATES_JOINED, total, summary.readable, summary.secret, summary.none, summary.unread,
+    recovered, unplaced)
 end
 
 -- Si algún texto de las placas va encima del recuadro del nivel: en cuántas placas se encontró ese
@@ -129,6 +141,7 @@ function Diagnostics:Run()
   ns.Print(Diagnostics.ThreatLine())
   if ns.NamePlateThreat then
     ns.Print(Diagnostics.PlatesLine())
+    ns.Print(Diagnostics.PlateJoinLine())
     local levelLine = Diagnostics.PlateLevelLine()
     if levelLine then
       ns.Print(levelLine)

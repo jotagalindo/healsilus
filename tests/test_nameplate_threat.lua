@@ -5,7 +5,7 @@ local describe, it = Harness.describe, Harness.it
 local assertEquals, assertTrue, assertFalse = Harness.assertEquals, Harness.assertTrue, Harness.assertFalse
 
 local FILES = {
-  "Core/Init.lua", "Locales/enUS.lua", "Core/Events.lua", "Core/CombatQueue.lua", "Core/Database.lua",
+  "Core/Init.lua", "Locales/enUS.lua", "Core/Events.lua", "Core/CombatQueue.lua", "Core/Diagnostics.lua", "Core/Database.lua",
   "Core/StyleData.lua", "Frames/Media.lua", "Frames/Curves.lua", "Frames/NamePlateThreat.lua",
 }
 
@@ -41,6 +41,16 @@ local function FakeText()
   end
   function text:IsShown()
     return self.shown
+  end
+  -- Como el cliente: sin anclas, o anclado a algo sin sitio en pantalla (noSpot), no tiene posición.
+  function text:GetBottom()
+    for _, point in pairs(self.points) do
+      if type(point[1]) == "table" and point[1].noSpot then
+        return nil
+      end
+      return 10
+    end
+    return nil
   end
   return text
 end
@@ -213,7 +223,7 @@ describe("NamePlateThreat percent", function()
     environment.__fireEvent("UNIT_THREAT_LIST_UPDATE", "nameplate1")
     assertEquals(text.text, "100%")
     assertEquals(text.color, { 1, 0.45, 0.45, 1 })
-    assertEquals(ns.NamePlateThreat:ReadSummary(), { readable = 1, secret = 0, none = 0 })
+    assertEquals(ns.NamePlateThreat:ReadSummary(), { readable = 1, secret = 0, none = 0, unread = 0 })
     assertEquals(#ns.Diagnostics.errors, 0)
   end)
 
@@ -222,7 +232,7 @@ describe("NamePlateThreat percent", function()
     local indicator = AddPlate(environment, world, "nameplate1")
     local text = indicator.percentText
     assertFalse(text.shown)
-    assertEquals(ns.NamePlateThreat:ReadSummary(), { readable = 0, secret = 0, none = 1 })
+    assertEquals(ns.NamePlateThreat:ReadSummary(), { readable = 0, secret = 0, none = 1, unread = 0 })
     world.threat.nameplate1 = 70
     ns.NamePlateThreat:UpdateAll()
     assertTrue(text.shown)
@@ -285,7 +295,7 @@ describe("NamePlateThreat percent", function()
     world.tanking.nameplate1 = false
     ns.NamePlateThreat:UpdateAll()
     assertEquals(text.color, { 0.85, 0.85, 0.85, 0.85 })
-    assertEquals(ns.NamePlateThreat:ReadSummary(), { readable = 0, secret = 1, none = 0 })
+    assertEquals(ns.NamePlateThreat:ReadSummary(), { readable = 0, secret = 1, none = 0, unread = 0 })
     assertEquals(#ns.Diagnostics.errors, 0)
   end)
 
@@ -807,6 +817,322 @@ describe("NamePlateThreat plates", function()
     AddPlate(environment, world, "nameplate1")
     assertEquals(ns.NamePlateThreat:Count(), 0)
     assertEquals(ns.Diagnostics.errors[1].context, "NamePlateThreat:Build")
+  end)
+
+  it("shows your % on every enemy plate of a pull and still counts them in /hs diag after they die", function()
+    local ns, environment, world = LoadThreat()
+    world.threat.nameplate1, world.threat.nameplate2, world.threat.nameplate3 = 100, 35, 60
+    local first = AddPlate(environment, world, "nameplate1")
+    local second = AddPlate(environment, world, "nameplate2")
+    local third = AddPlate(environment, world, "nameplate3")
+    assertEquals(first.percentText.text, "100%")
+    assertEquals(second.percentText.text, "35%")
+    assertEquals(third.percentText.text, "60%")
+    assertTrue(first.percentText.shown and second.percentText.shown and third.percentText.shown)
+    assertEquals(ns.NamePlateThreat:EnemyCount(), 3)
+    -- Al morir, el cliente quita las placas: lo que se vio en el combate no se pierde.
+    for _, unit in ipairs({ "nameplate1", "nameplate2", "nameplate3" }) do
+      world.threat[unit] = nil
+      ns.NamePlateThreat:UpdateAll()
+      environment.__fireEvent("NAME_PLATE_UNIT_REMOVED", unit)
+    end
+    environment.__state.inCombat = false
+    environment.__fireEvent("PLAYER_REGEN_ENABLED")
+    assertEquals(ns.NamePlateThreat:EnemyCount(), 0)
+    assertEquals(ns.NamePlateThreat:ReadSummary(), { readable = 3, secret = 0, none = 0, unread = 0 })
+    assertEquals(ns.Diagnostics.PlatesLine(), "Nameplates: yes · enemy plates in sight: 0"
+      .. " · last combat: 3 enemy plates, your % readable on 3, secret on 0, not on its list on 0,"
+      .. " never refreshed on 0")
+    -- El siguiente combate empieza de cero.
+    environment.__fireEvent("PLAYER_REGEN_DISABLED")
+    assertEquals(ns.NamePlateThreat:ReadSummary(), { readable = 0, secret = 0, none = 0, unread = 0 })
+  end)
+
+  -- Como el cliente: cada marco recibe el evento por separado y el fallo de uno no corta a los demás.
+  local function FireEachFrame(environment, event)
+    for _, frame in ipairs(environment.__state.frames) do
+      if frame.events[event] and frame.scripts.OnEvent then
+        pcall(frame.scripts.OnEvent, frame, event)
+      end
+    end
+  end
+
+  it("shows 100% on three mobs hitting you whose plates were up before the pull", function()
+    local ns, environment, world = LoadThreat()
+    world.inGroup = false
+    environment.__state.inCombat = false
+    local texts = {}
+    for _, unit in ipairs({ "nameplate1", "nameplate2", "nameplate3" }) do
+      texts[unit] = AddPlate(environment, world, unit).percentText
+      assertFalse(texts[unit].shown)
+      world.threat[unit], world.tanking[unit], world.status[unit] = 100, true, 3
+    end
+    -- Otro módulo falla al empezar el combate: el bus de eventos no llega a avisar a los siguientes.
+    ns.Events:Register("COMBAT_STARTED", function()
+      error("another module failed")
+    end)
+    -- Como en el juego: al llegar PLAYER_REGEN_DISABLED ya estás en combate, pero aún sin bloqueo.
+    environment.UnitAffectingCombat = function(unit)
+      return unit == "player"
+    end
+    FireEachFrame(environment, "PLAYER_REGEN_DISABLED")
+    environment.__state.inCombat = true
+    -- Solo cambia la lista de amenaza del mob al que pegas.
+    environment.__fireEvent("UNIT_THREAT_LIST_UPDATE", "nameplate1")
+    assertEquals(ns.NamePlateThreat:ReadSummary(), { readable = 1, secret = 0, none = 0, unread = 2 })
+    -- El repaso llega en el siguiente fotograma y pone al día los otros dos.
+    local tick = ns.NamePlateThreat.ticker.scripts.OnUpdate
+    tick(ns.NamePlateThreat.ticker, 0.01)
+    for _, unit in ipairs({ "nameplate1", "nameplate2", "nameplate3" }) do
+      assertTrue(texts[unit].shown)
+      assertEquals(texts[unit].text, "100%")
+    end
+    assertEquals(ns.NamePlateThreat:ReadSummary(), { readable = 3, secret = 0, none = 0, unread = 0 })
+    assertEquals(#ns.Diagnostics.errors, 0)
+  end)
+
+  it("counts in /hs diag the enemy plates that were never refreshed in combat", function()
+    local ns, environment, world = LoadThreat()
+    environment.__state.inCombat = false
+    environment.UnitCanAttack = function(_, unit)
+      return unit ~= "nameplate3"
+    end
+    AddPlate(environment, world, "nameplate1")
+    AddPlate(environment, world, "nameplate2")
+    AddPlate(environment, world, "nameplate3")
+    environment.__state.inCombat = true
+    environment.__fireEvent("PLAYER_REGEN_DISABLED")
+    -- Dos de enemigo, ninguna repasada aún; la amiga no cuenta.
+    assertEquals(ns.NamePlateThreat:ReadSummary(), { readable = 0, secret = 0, none = 0, unread = 2 })
+  end)
+
+  it("shows the % when a threat update arrives just before the combat lockdown starts", function()
+    local _, environment, world = LoadThreat()
+    environment.__state.inCombat = false
+    local inCombat = false
+    environment.UnitAffectingCombat = function(unit)
+      return unit == "player" and inCombat
+    end
+    world.threat.nameplate1 = 100
+    local text = AddPlate(environment, world, "nameplate1").percentText
+    assertFalse(text.shown)
+    inCombat = true
+    environment.__fireEvent("UNIT_THREAT_LIST_UPDATE", "nameplate1")
+    assertTrue(text.shown)
+    assertEquals(text.text, "100%")
+    -- Si llega secreto, no se da por hecho.
+    inCombat = Stubs.MakeSecret()
+    environment.__fireEvent("UNIT_THREAT_LIST_UPDATE", "nameplate1")
+    assertFalse(text.shown)
+  end)
+
+  it("keeps refreshing the other plates when one of them fails, and notes the failure once", function()
+    local ns, environment, world = LoadThreat()
+    environment.UnitCanAttack = function(_, unit)
+      if unit == "nameplate2" then
+        error("plate refused")
+      end
+      return true
+    end
+    world.threat.nameplate1, world.threat.nameplate3 = 20, 30
+    local first = AddPlate(environment, world, "nameplate1").percentText
+    AddPlate(environment, world, "nameplate2")
+    local third = AddPlate(environment, world, "nameplate3").percentText
+    world.threat.nameplate1, world.threat.nameplate3 = 45, 70
+    ns.NamePlateThreat:UpdateAll()
+    ns.NamePlateThreat:UpdateAll()
+    assertEquals(first.text, "45%")
+    assertEquals(third.text, "70%")
+    assertEquals(#ns.Diagnostics.errors, 1)
+    assertEquals(ns.Diagnostics.errors[1].context, "NamePlateThreat:Update")
+  end)
+
+  it("keeps a plate recycled for another mob when the old mob's removal arrives late", function()
+    local ns, environment, world = LoadThreat()
+    local plate = Plate()
+    world.threat.nameplate1, world.threat.nameplate2 = 40, 75
+    local indicator = AddPlate(environment, world, "nameplate1", plate)
+    -- El cliente da la placa a otro mob antes de avisar de que la quita del primero.
+    AddPlate(environment, world, "nameplate2", plate)
+    environment.__fireEvent("NAME_PLATE_UNIT_REMOVED", "nameplate1")
+    assertEquals(indicator.unit, "nameplate2")
+    assertEquals(ns.NamePlateThreat:Count(), 1)
+    world.threat.nameplate2 = 90
+    ns.NamePlateThreat:UpdateAll()
+    assertTrue(indicator.percentText.shown)
+    assertEquals(indicator.percentText.text, "90%")
+    -- Dos mobs distintos en la misma placa cuentan como dos en /hs diag.
+    assertEquals(ns.NamePlateThreat:ReadSummary(), { readable = 2, secret = 0, none = 0, unread = 0 })
+    assertEquals(#ns.Diagnostics.errors, 0)
+  end)
+
+  it("picks up plates it was never told about and drops stale ones when combat starts", function()
+    local ns, environment, world = LoadThreat()
+    local seen, stale = Plate(), Plate()
+    function seen:GetUnit()
+      return "nameplate4"
+    end
+    world.threat.nameplate4 = 55
+    AddPlate(environment, world, "nameplate5", stale)
+    -- nameplate4 ya estaba a la vista (por ejemplo tras /reload) y no llegó su ADDED; nameplate5 se fue
+    -- sin REMOVED.
+    world.plates.nameplate4 = seen
+    world.plates.nameplate5 = nil
+    environment.C_NamePlate.GetNamePlates = function()
+      return { seen }
+    end
+    environment.__fireEvent("PLAYER_REGEN_DISABLED")
+    assertEquals(ns.NamePlateThreat:Count(), 1)
+    assertTrue(ns.NamePlateThreat.indicators.nameplate4 == seen.healsilusThreat)
+    ns.NamePlateThreat:UpdateAll()
+    assertEquals(seen.healsilusThreat.percentText.text, "55%")
+    assertFalse(stale.healsilusThreat.healthText.shown)
+    -- Y al entrar al mundo, igual.
+    ns.NamePlateThreat.indicators = {}
+    environment.__fireEvent("PLAYER_ENTERING_WORLD")
+    assertEquals(ns.NamePlateThreat:Count(), 1)
+    assertEquals(#ns.Diagnostics.errors, 0)
+  end)
+
+  -- Placa que sabe decir de qué unidad es, como las de Blizzard.
+  local function PlateOf(unit)
+    local plate = Plate()
+    function plate:GetUnit()
+      return unit
+    end
+    return plate
+  end
+
+  it("picks up in the middle of a fight the plate of a mob whose plate notice never arrived", function()
+    local ns, environment, world = LoadThreat()
+    world.inGroup = false
+    local first = PlateOf("nameplate1")
+    local onScreen = { first }
+    environment.C_NamePlate.GetNamePlates = function()
+      return onScreen
+    end
+    world.threat.nameplate1 = 100
+    AddPlate(environment, world, "nameplate1", first)
+    environment.__fireEvent("PLAYER_REGEN_DISABLED")
+    -- Se suma otro mob y te pega, pero el aviso de su placa no llega (o llega desordenado).
+    local joiner = PlateOf("nameplate2")
+    world.plates.nameplate2 = joiner
+    onScreen[2] = joiner
+    world.threat.nameplate2 = 100
+    local tick = ns.NamePlateThreat.ticker.scripts.OnUpdate
+    tick(ns.NamePlateThreat.ticker, 0.3)
+    local indicator = joiner.healsilusThreat
+    assertTrue(indicator ~= nil)
+    assertTrue(indicator.percentText.shown)
+    assertEquals(indicator.percentText.text, "100%")
+    local summary, recovered, unplaced = ns.NamePlateThreat:JoinedSummary()
+    assertEquals(summary, { readable = 1, secret = 0, none = 0, unread = 0 })
+    assertEquals(recovered, 1)
+    assertEquals(unplaced, 0)
+    assertEquals(ns.Diagnostics.PlateJoinLine(), "Nameplates that showed up mid-fight in the last combat: 1,"
+      .. " your % readable on 1, secret on 0, not on its list on 0, never refreshed on 0"
+      .. " · plates picked up without notice: 1 · your % with no spot on screen on 0")
+    -- Los siguientes repasos ya no tienen nada que recoger.
+    tick(ns.NamePlateThreat.ticker, 0.3)
+    assertEquals(select(2, ns.NamePlateThreat:JoinedSummary()), 1)
+    assertEquals(#ns.Diagnostics.errors, 0)
+  end)
+
+  it("counts apart in /hs diag the plates of mobs that join a fight already under way", function()
+    local ns, environment, world = LoadThreat()
+    world.inGroup = false
+    world.threat.nameplate1 = 100
+    AddPlate(environment, world, "nameplate1")
+    environment.__fireEvent("PLAYER_REGEN_DISABLED")
+    -- Se suman tres: uno te pega, otro aún no te tiene en su lista y el tercero tiene la barra sin sitio en
+    -- pantalla (tu % se escribe, pero no se vería).
+    world.threat.nameplate2, world.threat.nameplate4 = 60, 100
+    AddPlate(environment, world, "nameplate2")
+    AddPlate(environment, world, "nameplate3")
+    local hidden = Plate()
+    hidden.UnitFrame.healthBar.noSpot = true
+    AddPlate(environment, world, "nameplate4", hidden)
+    local summary, recovered, unplaced = ns.NamePlateThreat:JoinedSummary()
+    assertEquals(summary, { readable = 2, secret = 0, none = 1, unread = 0 })
+    assertEquals(recovered, 0)
+    assertEquals(unplaced, 1)
+    -- La de antes del combate aún no se ha repasado (el primer repaso llega en el siguiente fotograma).
+    assertEquals(ns.NamePlateThreat:ReadSummary(), { readable = 2, secret = 0, none = 1, unread = 1 })
+    -- Un combate nuevo empieza la cuenta de cero.
+    environment.__fireEvent("PLAYER_REGEN_DISABLED")
+    summary, recovered, unplaced = ns.NamePlateThreat:JoinedSummary()
+    assertEquals(summary, { readable = 0, secret = 0, none = 0, unread = 0 })
+    assertEquals(unplaced, 0)
+  end)
+
+  -- Marco interior de una placa, como los que Blizzard reparte: su barra de vida y un recuadro del nivel
+  -- que dice "50".
+  local function UnitFrameWithLevel()
+    local bar = { GetWidth = function()
+      return 130
+    end }
+    local levelBox = { GetWidth = function()
+      return 20
+    end }
+    local levelText = {
+      GetObjectType = function()
+        return "FontString"
+      end,
+      GetText = function()
+        return "50"
+      end,
+      GetParent = function()
+        return levelBox
+      end,
+    }
+    local unitFrame = { healthBar = bar }
+    unitFrame.GetRegions = function()
+      return levelText
+    end
+    return unitFrame, bar, levelBox
+  end
+
+  it("follows the inner frame Blizzard hands a plate each time a mob joins the fight", function()
+    local ns, environment, world = LoadThreat()
+    environment.UnitLevel = function()
+      return 50
+    end
+    ns.Profiles.active.plates.threat.position = "ABOVE_LEVEL"
+    ns.Events:Fire("SETTINGS_CHANGED", "plates")
+    world.threat.nameplate1, world.threat.nameplate2, world.threat.nameplate3 = 100, 100, 100
+    local plate = {}
+    local firstFrame, firstBar, firstBox = UnitFrameWithLevel()
+    plate.UnitFrame = firstFrame
+    local indicator = AddPlate(environment, world, "nameplate1", plate)
+    assertEquals(indicator.percentText.points.BOTTOM, { firstBox, "TOP", 0, 2 })
+    assertEquals(indicator.healthText.points.CENTER, { firstBar, "CENTER", 0, 0 })
+    -- Muere el mob y Blizzard devuelve el marco interior. Se suma otro mob a la pelea y la misma placa
+    -- recibe otro marco: los textos se anclan al nuevo (antes seguían en el viejo, escondido o en otra placa).
+    environment.__fireEvent("NAME_PLATE_UNIT_REMOVED", "nameplate1")
+    world.plates.nameplate1 = nil
+    local secondFrame, secondBar, secondBox = UnitFrameWithLevel()
+    plate.UnitFrame = secondFrame
+    AddPlate(environment, world, "nameplate2", plate)
+    assertEquals(indicator.percentText.points.BOTTOM, { secondBox, "TOP", 0, 2 })
+    assertEquals(indicator.healthText.points.CENTER, { secondBar, "CENTER", 0, 0 })
+    assertTrue(indicator.percentText.shown)
+    -- Si el aviso de placa nueva llega antes de que Blizzard le dé su marco, se coloca en el siguiente repaso.
+    environment.__fireEvent("NAME_PLATE_UNIT_REMOVED", "nameplate2")
+    world.plates.nameplate2 = nil
+    plate.UnitFrame = nil
+    AddPlate(environment, world, "nameplate3", plate)
+    local thirdFrame, thirdBar, thirdBox = UnitFrameWithLevel()
+    plate.UnitFrame = thirdFrame
+    ns.NamePlateThreat:UpdateAll()
+    assertEquals(indicator.percentText.points.BOTTOM, { thirdBox, "TOP", 0, 2 })
+    assertEquals(indicator.healthText.points.CENTER, { thirdBar, "CENTER", 0, 0 })
+    assertTrue(indicator.percentText.shown)
+    -- Fuera de combate, el cambio de vida también lo recoloca.
+    local fourthFrame, fourthBar = UnitFrameWithLevel()
+    plate.UnitFrame = fourthFrame
+    environment.__fireEvent("UNIT_HEALTH", "nameplate3")
+    assertEquals(indicator.healthText.points.CENTER, { fourthBar, "CENTER", 0, 0 })
+    assertEquals(#ns.Diagnostics.errors, 0)
   end)
 
   it("refreshes every 0.3 s in combat", function()
