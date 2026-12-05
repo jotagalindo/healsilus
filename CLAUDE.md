@@ -33,6 +33,9 @@ Repo: GitHub `jotagalindo/healsilus`. Versiones publicadas como beta (0.0.x, pre
   siempre un secreto, y su nombre y su clase también. Para saber a quién va un mob: la amenaza de cada uno
   del grupo con él (`UnitThreatSituation(miembro, placa)`), que no es secreta.
 - `PLAYER_REGEN_DISABLED` llega justo **antes** del bloqueo: en ese momento `InCombatLockdown()` aún es falso.
+- Antes de usar una función global de Blizzard, comprobar que existe en la rama `forever` (muchas pasaron a
+  `C_*`). Ejemplo: `GetCoinTextureString` no existe, es `C_CurrencyInfo.GetCoinTextureString`. El mundo falso
+  de las pruebas solo debe tener lo que tiene Forever.
 - Los errores de Lua no se ven de serie en el juego: lo importante se anota con `ns.RecordError` y
   sale en `/hs diag`.
 - El bus `ns.Events` (Core/Events.lua) no protege a los receptores: si uno falla, los siguientes del
@@ -237,3 +240,16 @@ Repo: GitHub `jotagalindo/healsilus`. Versiones publicadas como beta (0.0.x, pre
   - sin búsqueda no se sacan nombres.
 - 474 pruebas OK. Instalado (7 ficheros de `Healsilus_Bags`), basta `/reload`. Copia anterior:
   `Interface\Healsilus_Bags-backup-2026-12-03-move`. Checklist apartado 40 (primera línea nueva).
+
+### 2026-12-05 — Error en BagWindow.lua:554 en cada actualización (PR #11)
+
+- Síntoma (capturas del usuario): "error en Bags:Window:Show" y "Bags:Update: BagWindow.lua:554: attempt to call a
+  nil value", repetido decenas de veces en `/hs diag`.
+- Causa: el pie de la ventana usaba la global `GetCoinTextureString`, que en Forever no existe (está en
+  `C_CurrencyInfo`). Cada repintado se cortaba en el pie. Las pruebas no lo vieron porque el mundo falso sí la
+  tenía.
+- Arreglo: `BagWindow.MoneyText` usa `C_CurrencyInfo.GetCoinTextureString`, si no la global, si no el número.
+  El mundo falso ya no tiene la global. Revisadas contra la rama `forever` todas las demás globales y funciones
+  `C_*` del módulo: existen. 475 pruebas OK.
+- Instalado (solo `Frames/BagWindow.lua`), basta `/reload`. Copia anterior:
+  `Interface\Healsilus_Bags-backup-2026-12-05-money`.
