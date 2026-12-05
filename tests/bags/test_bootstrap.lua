@@ -165,6 +165,39 @@ describe("Bags start", function()
     assertEquals(world.bankCloses, 1)
   end)
 
+  it("moves the bank buy button after a purchase, and takes it away for combat until combat ends", function()
+    local ns, world = Load(nil, function(world)
+      world:SetBag(5, 4)
+      world.bankTabs = { max = 4, purchased = 2, cost = 100, bags = {} }
+    end)
+    local environment = world.environment
+    world:Fire("BANKFRAME_OPENED")
+    local slots = ns.Bags.windows.bank.bagSlots.buttons
+    local overlay = environment.HealsilusBankPurchaseButton
+    assertTrue(overlay:IsShown())
+    assertTrue(overlay.points[1].relativeTo == slots[2])
+
+    world.bankTabs.purchased = 3
+    world:Fire("BANK_TABS_CHANGED", 0)
+    world:RunTimers()
+    assertTrue(overlay.points[1].relativeTo == slots[3])
+
+    world:Fire("PLAYER_REGEN_DISABLED")
+    assertFalse(overlay:IsShown())
+    assertEquals(#overlay.points, 0)
+    world.state.inCombat = true
+    world:Fire("PLAYER_MONEY")
+    world:RunTimers()
+    assertFalse(overlay:IsShown())
+    world.state.inCombat = false
+    world:Fire("PLAYER_REGEN_ENABLED")
+    assertTrue(overlay:IsShown())
+    assertTrue(overlay.points[1].relativeTo == slots[3])
+
+    world:Fire("BANKFRAME_CLOSED")
+    assertFalse(overlay:IsShown())
+  end)
+
   it("closes our bank when the visit ends, without asking to end it again", function()
     local ns, world = Load(nil, function(world)
       world:SetBag(5, 4)

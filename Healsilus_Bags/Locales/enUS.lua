@@ -17,6 +17,12 @@ L.FOOTER_SAVED = "%d items (saved)"
 L.MOVE_MENU_TITLE = "Show in section"
 L.BAG_SLOT_EMPTY = "Empty bag slot"
 L.BAG_SLOT_HINT = "Drop a bag here to put it in this slot (it swaps the one there). Drag this one to take it out or move it."
+L.BANK_SLOT_BUY = "Buy this bank bag slot"
+L.BANK_SLOT_COST = "Price: %s"
+L.BANK_SLOT_BUY_CLICK = "Click to buy it (the game asks you to confirm)."
+L.BANK_SLOT_BUY_COMBAT = "You can buy it out of combat."
+L.BANK_SLOT_LOCKED = "Bank bag slot not bought"
+L.BANK_SLOT_BUY_FIRST = "Buy the ones before it first."
 
 -- Apartados
 L.CATEGORY_EQUIPMENT = "Equipment"

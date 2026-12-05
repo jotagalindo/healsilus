@@ -8,6 +8,7 @@ local WINDOW_FILES = {
   "Healsilus_Bags/Core/Init.lua", "Healsilus_Bags/Locales/enUS.lua", "Healsilus_Bags/Core/Categories.lua",
   "Healsilus_Bags/Core/Database.lua", "Healsilus_Bags/Core/Inventory.lua", "Healsilus_Bags/Core/CharacterStore.lua",
   "Healsilus_Bags/Core/Search.lua", "Healsilus_Bags/Frames/ItemButton.lua", "Healsilus_Bags/Frames/BagSlots.lua",
+  "Healsilus_Bags/Frames/BankSlots.lua",
   "Healsilus_Bags/Frames/BagWindow.lua",
 }
 
@@ -509,10 +510,152 @@ describe("Bags window", function()
     window:ShowCharacter(nil)
     assertTrue(bagSlot:IsShown())
     assertEquals(bagSlot.icon.desaturated, true)
+  end)
+end)
 
+-- En el banquero: pestaña 1 (bolsa 5) de serie, la 2 comprada con una bolsa de 6 casillas (bolsa 6), la 3
+-- se puede comprar y la 4 no todavía.
+local function OpenBankAtBanker(ns, world)
+  ns.bankOpen = true
+  world:SetBag(5, 4)
+  world:SetBag(6, 6)
+  world.bankTabs = { max = 4, purchased = 2, cost = 50000, bags = { [2] = { itemID = 14046 } } }
+  world.money = 100000
+  local bank = ns.BagWindow.New("bank", {})
+  bank:Open()
+  return bank, bank.bagSlots.buttons, world.environment.HealsilusBankPurchaseButton
+end
+
+-- El botón de comprar ocupa justo ese hueco (y solo ese punto).
+local function Covers(overlay, slot)
+  return #overlay.points == 1 and overlay.points[1].point == "ALL" and overlay.points[1].relativeTo == slot
+end
+
+describe("Bank bag slots", function()
+  it("shows the bag of each bought bank slot, the next one to buy and the locked rest", function()
+    local ns, world = Load()
+    local bank, slots = OpenBankAtBanker(ns, world)
+    assertEquals(bank.bagSlots.count, 3)
+    assertEquals(slots[1].icon.texture, 133654)
+    assertEquals(slots[1].Count.text, "6")
+    assertFalse(slots[1].lock:IsShown())
+    assertEquals(slots[1].icon.desaturated, false)
+    assertTrue(slots[2].healsilusBuyable)
+    assertTrue(slots[2].lock:IsShown())
+    assertEquals(slots[2].icon.desaturated, true)
+    assertEquals(slots[2].icon.texture, ns.BagSlots.EMPTY_ICON)
+    local accent = ns.Core.Widgets.THEME.accent
+    assertEquals(slots[2].borderColor, { accent[1], accent[2], accent[3] })
+    assertFalse(slots[3].healsilusBuyable)
+    assertTrue(slots[3].lock:IsShown())
+    assertEquals(Position(bank.footerSlots, bank.frame), { "BOTTOMLEFT", "BOTTOMLEFT", 10 + 3 * 24 + 2 * 3 + 6, 11 })
+  end)
+
+  it("buys the next slot through Blizzard's own buy button, with its price in the tooltip", function()
+    local ns, world = Load()
+    local bank, slots, overlay = OpenBankAtBanker(ns, world)
+    assertEquals(overlay.template, "SecureActionButtonTemplate")
+    assertTrue(overlay:IsShown())
+    assertTrue(Covers(overlay, slots[2]), "the buy button covers that slot")
+    assertEquals(overlay:GetAttribute("type"), "click")
+    assertTrue(overlay:GetAttribute("clickbutton") == world.environment.BankFrame.BankPanel.PurchaseButton)
+    overlay:RunScript("OnEnter")
+    assertTrue(slots[2].healsilusHovered)
+    assertEquals(world.tooltipText, "Buy this bank bag slot")
+    assertEquals(world.tooltipLines[#world.tooltipLines - 1], { left = "Price: 50000c", color = { 1, 1, 1 } })
+    assertEquals(world.tooltipLines[#world.tooltipLines].left, ns.L.BANK_SLOT_BUY_CLICK)
+    overlay:RunScript("OnLeave")
+    assertFalse(slots[2].healsilusHovered)
+    world.money = 100
+    bank:UpdateBagSlots()
+    slots[2]:RunScript("OnEnter")
+    assertEquals(world.tooltipLines[#world.tooltipLines - 1].color, { 1, 0.2, 0.2 })
+    slots[3]:RunScript("OnEnter")
+    assertEquals(world.tooltipText, "Bank bag slot not bought")
+
+    world.bankTabs.purchased = 3
+    bank:Refresh()
+    assertFalse(slots[2].healsilusBuyable)
+    assertTrue(Covers(overlay, slots[3]), "the buy button covers that slot")
+    world.bankTabs.purchased = 4
+    bank:Refresh()
+    assertFalse(overlay:IsShown())
+    assertEquals(overlay.points, {})
+  end)
+
+  it("swaps and takes the bag of a bought slot like Blizzard, and lights its items", function()
+    local ns, world = Load()
+    local bank, slots = OpenBankAtBanker(ns, world)
+    world:Put(5, 1, 2589)
+    world:Put(6, 1, 118)
+    bank:Refresh()
+    local bagTabs = ns.BankSlots
+    assertTrue(bagTabs.SOURCE == bank.bagSlots.source)
+    world.cursorItem = 4245
+    slots[1]:RunScript("OnReceiveDrag")
+    slots[1]:Click()
+    slots[2]:RunScript("OnReceiveDrag")
+    world.cursorItem = nil
+    slots[1]:RunScript("OnDragStart")
+    slots[2]:RunScript("OnDragStart")
+    assertEquals(world.bagActions, { { "container", -2, 2 }, { "container", -2, 2 }, { "container", -2, 2 } })
+    world.altDown = true
+    slots[1]:Click()
+    assertEquals(world.modifiedLink, BagsWorld.Link(14046))
+    world.altDown = false
+    world.state.inCombat = true
+    world.cursorItem = 4245
+    slots[1]:RunScript("OnReceiveDrag")
+    slots[1]:RunScript("OnDragStart")
+    assertEquals(#world.bagActions, 3)
+    world.state.inCombat = false
+
+    slots[1]:RunScript("OnEnter")
+    assertEquals(world.tooltipBagItem, { -2, 2 })
+    assertEquals(bank.liveButtons["5:1"]:GetAlpha(), 0.25)
+    assertEquals(bank.liveButtons["6:1"]:GetAlpha(), 1)
+    slots[1]:RunScript("OnLeave")
+    slots[2]:RunScript("OnEnter")
+    assertEquals(bank.liveButtons["5:1"]:GetAlpha(), 1)
+    assertEquals(bank.liveButtons["6:1"]:GetAlpha(), 1)
+  end)
+
+  it("takes the buy button away when the bank window closes or shows a saved bank, never in combat", function()
+    local ns, world = Load(SAVED_CHARACTERS)
+    local bank, slots, overlay = OpenBankAtBanker(ns, world)
+    bank:Close()
+    assertFalse(overlay:IsShown())
+    assertEquals(overlay.points, {})
+    bank:Open()
+    assertTrue(overlay:IsShown())
+    assertTrue(Covers(overlay, slots[2]), "the buy button covers that slot")
+
+    world.state.inCombat = true
+    bank:ReleaseBagSlots()
+    bank:ArrangeBagSlots()
+    assertTrue(overlay:IsShown())
+    world.state.inCombat = false
+    bank:ReleaseBagSlots()
+    assertFalse(overlay:IsShown())
+
+    bank:Open()
+    bank:ArrangeBagSlots()
+    assertTrue(overlay:IsShown())
+    bank:ShowCharacter("Otro-Bah")
+    assertFalse(slots[1]:IsShown())
+    assertFalse(overlay:IsShown())
+  end)
+
+  it("has no bank bag slots in a client without Forever's bank tabs", function()
+    local ns, world = Load()
+    world.environment.C_Bank.FetchMaxNumBankTabs = nil
     local bank = ns.BagWindow.New("bank", {})
     assertNil(bank.bagSlots)
+    assertNil(world.environment.HealsilusBankPurchaseButton)
   end)
+end)
+
+describe("Bags window closing", function()
 
   it("tells its owner when it closes and forgets the character it was showing", function()
     local ns = Load(SAVED_CHARACTERS)

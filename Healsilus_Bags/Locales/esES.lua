@@ -23,6 +23,12 @@ L.FOOTER_SAVED = "%d objetos (guardados)"
 L.MOVE_MENU_TITLE = "Mostrar en el apartado"
 L.BAG_SLOT_EMPTY = "Hueco de bolsa vacío"
 L.BAG_SLOT_HINT = "Suelta aquí una bolsa para ponerla en este hueco (cambia la que haya). Arrastra esta para quitarla o moverla."
+L.BANK_SLOT_BUY = "Comprar este hueco de bolsa del banco"
+L.BANK_SLOT_COST = "Precio: %s"
+L.BANK_SLOT_BUY_CLICK = "Haz clic para comprarlo (el juego te pide confirmarlo)."
+L.BANK_SLOT_BUY_COMBAT = "Puedes comprarlo fuera de combate."
+L.BANK_SLOT_LOCKED = "Hueco de bolsa del banco sin comprar"
+L.BANK_SLOT_BUY_FIRST = "Compra antes los anteriores."
 
 -- Apartados
 L.CATEGORY_EQUIPMENT = "Equipo"

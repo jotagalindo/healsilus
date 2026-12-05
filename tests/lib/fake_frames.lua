@@ -152,6 +152,15 @@ function Methods:SetDesaturated(desaturated)
   self.desaturated = desaturated
 end
 
+function Methods:SetAttribute(name, value)
+  self.attributes = self.attributes or {}
+  self.attributes[name] = value
+end
+
+function Methods:GetAttribute(name)
+  return self.attributes and self.attributes[name]
+end
+
 function Methods:GetFrameLevel()
   return self.frameLevel
 end

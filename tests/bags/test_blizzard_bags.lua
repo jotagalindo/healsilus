@@ -7,6 +7,7 @@ local FILES = {
   "Healsilus_Bags/Core/Init.lua", "Healsilus_Bags/Locales/enUS.lua", "Healsilus_Bags/Core/Categories.lua",
   "Healsilus_Bags/Core/Database.lua", "Healsilus_Bags/Core/Inventory.lua", "Healsilus_Bags/Core/CharacterStore.lua",
   "Healsilus_Bags/Core/Search.lua", "Healsilus_Bags/Frames/ItemButton.lua", "Healsilus_Bags/Frames/BagSlots.lua",
+  "Healsilus_Bags/Frames/BankSlots.lua",
   "Healsilus_Bags/Frames/BagWindow.lua",
   "Healsilus_Bags/Frames/BlizzardBags.lua",
 }

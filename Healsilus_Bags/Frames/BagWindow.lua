@@ -1,5 +1,6 @@
 -- Ventanas de bolsas y de banco: cabecera (título, buscador, personajes, banco y cerrar), los objetos en
--- apartados apilados, el apartado Libres y el pie (bolsas equipadas en la de bolsas, huecos y oro). Muestran lo que lleva el personaje
+-- apartados apilados, el apartado Libres y el pie (huecos de bolsa: BagSlots en la de bolsas y BankSlots
+-- en la del banco; huecos libres y oro). Muestran lo que lleva el personaje
 -- ahora mismo (botones de Blizzard, uno por hueco) o lo guardado (botones de solo lectura): otro
 -- personaje, o tu banco lejos del banquero. Cerradas no se rehacen: se marcan (dirty) y se rehacen al
 -- abrirse o justo antes de entrar en combate, para abrirse ya hechas en combate.
@@ -138,6 +139,8 @@ function Window:Build()
   frame:SetScript("OnShow", function()
     if self.dirty then
       ns.Protect("Window:Show", self.Refresh, self)
+    else
+      ns.Protect("Window:Show", self.ArrangeBagSlots, self)
     end
   end)
   frame:SetScript("OnHide", function()
@@ -174,10 +177,13 @@ function Window:Build()
   self.footerMoney = Widgets.Label(frame, "", "GameFontHighlightSmall")
   self.footerMoney:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -padding, BagWindow.FOOTER_TEXT_BOTTOM)
   self.footerMoney:SetJustifyH("RIGHT")
+  local function Focus(bag)
+    self:FocusBag(bag)
+  end
   if self.kind == "bags" then
-    self.bagSlots = ns.BagSlots.New(frame, padding, function(bag)
-      self:FocusBag(bag)
-    end)
+    self.bagSlots = ns.BagSlots.New(frame, padding, Focus)
+  else
+    self.bagSlots = ns.BankSlots.New(frame, padding, Focus)
   end
   self:PlaceFooterText(self.bagSlots ~= nil)
 
@@ -286,6 +292,7 @@ function Window:OnClosed()
   if self.moving then
     self:StopMoving()
   end
+  self:ReleaseBagSlots()
   if self.characterKey ~= nil then
     self.dirty = true
   end
@@ -426,7 +433,7 @@ function Window:PlaceFooterText(withBagSlots)
   self.footerSlots:SetPoint("BOTTOMLEFT", self.frame, "BOTTOMLEFT", left, BagWindow.FOOTER_TEXT_BOTTOM)
 end
 
--- Bolsas equipadas del pie: solo con tus bolsas de ahora.
+-- Huecos de bolsa del pie (bolsas equipadas o del banco): solo con lo de ahora.
 function Window:ShowBagSlots(live)
   if not self.bagSlots then
     return
@@ -438,10 +445,24 @@ function Window:ShowBagSlots(live)
   self:PlaceFooterText(live)
 end
 
--- Solo las bolsas equipadas (una cogida o soltada).
+-- Solo los huecos de bolsa (una cogida o soltada, o el oro para comprar uno del banco).
 function Window:UpdateBagSlots()
   if self.bagSlots and self.bagSlots.shown then
     self.bagSlots:Update()
+  end
+end
+
+-- Lo que va encima de los huecos (el botón de comprar del banco): al abrirse y al salir de combate.
+function Window:ArrangeBagSlots()
+  if self.bagSlots then
+    self.bagSlots:Arrange()
+  end
+end
+
+-- Lo quita al cerrarse y justo antes de entrar en combate.
+function Window:ReleaseBagSlots()
+  if self.bagSlots then
+    self.bagSlots:Release()
   end
 end
 

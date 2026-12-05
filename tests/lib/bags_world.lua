@@ -29,6 +29,11 @@ BagsWorld.ITEMS = {
 
 -- Hueco de inventario de cada bolsa equipada (como CharacterBag0Slot = 20 para la bolsa 1).
 BagsWorld.FIRST_BAG_INVENTORY_SLOT = 20
+-- Banco por pestañas de Forever: la bolsa de cada pestaña está en (Characterbanktab, pestaña) y sus
+-- objetos en CharacterBankTab_1 + pestaña - 1. Aquí la primera pestaña es la bolsa 5, la primera del
+-- banco de este mundo (4 bolsas equipadas; en Forever, con la de componentes, es la 6).
+BagsWorld.BANK_TAB_BAG_SLOTS = -2
+BagsWorld.FIRST_BANK_TAB = 5
 
 local QUALITY_COLORS = {
   [0] = { 0.62, 0.62, 0.62 }, [1] = { 1, 1, 1 }, [2] = { 0.12, 1, 0 }, [3] = { 0, 0.44, 0.87 },
@@ -93,6 +98,9 @@ function BagsWorld.New(options)
     -- equipped[hueco de inventario] = { itemID, locked }; cursorItem: lo que lleva el cursor;
     -- bagActions: PutItemInBag y PickupBagFromSlot por orden ({ "put", hueco }).
     equipped = {}, cursorItem = nil, bagActions = {},
+    -- Pestañas del banco: max (las que puede haber), purchased (compradas, la 1 incluida), cost de la
+    -- siguiente y bags[pestaña] = { itemID, locked } con la bolsa que lleva cada una.
+    bankTabs = { max = 0, purchased = 1, cost = 0, bags = {} },
   }, World)
 
   environment.CreateFrame = function(kind, name, parent, template)
@@ -166,9 +174,29 @@ function BagsWorld.New(options)
   environment.PickupBagFromSlot = function(inventorySlot)
     world.bagActions[#world.bagActions + 1] = { "pickup", inventorySlot }
   end
+  environment.Enum.BagIndex = {
+    Characterbanktab = BagsWorld.BANK_TAB_BAG_SLOTS, CharacterBankTab_1 = BagsWorld.FIRST_BANK_TAB,
+  }
+  environment.Enum.BankType = { Character = 0, Guild = 1, Account = 2 }
+  environment.ItemLocation = {
+    CreateFromBagAndSlot = function(_, bagID, slotIndex)
+      return { bagID = bagID, slotIndex = slotIndex }
+    end,
+  }
+  -- La bolsa de una pestaña del banco en ese sitio, o nil.
+  local function BankTabBag(bag, slot)
+    if bag ~= BagsWorld.BANK_TAB_BAG_SLOTS or slot > world.bankTabs.purchased then
+      return nil
+    end
+    return world.bankTabs.bags[slot]
+  end
+  world.BankTabBag = BankTabBag
   environment.C_Container = {
     ContainerIDToInventoryID = function(bag)
       return BagsWorld.FIRST_BAG_INVENTORY_SLOT + bag - 1
+    end,
+    PickupContainerItem = function(bag, slot)
+      world.bagActions[#world.bagActions + 1] = { "container", bag, slot }
     end,
     GetContainerNumSlots = function(bag)
       local container = world.bags[bag]
@@ -229,10 +257,44 @@ function BagsWorld.New(options)
       local color = QUALITY_COLORS[quality]
       return color[1], color[2], color[3]
     end,
+    DoesItemExist = function(location)
+      return BankTabBag(location.bagID, location.slotIndex) ~= nil
+    end,
+    GetItemIcon = function(location)
+      local bag = BankTabBag(location.bagID, location.slotIndex)
+      return bag and BagsWorld.ITEMS[bag.itemID].icon or nil
+    end,
+    GetItemLink = function(location)
+      local bag = BankTabBag(location.bagID, location.slotIndex)
+      return bag and BagsWorld.Link(bag.itemID) or nil
+    end,
+    IsLocked = function(location)
+      local bag = BankTabBag(location.bagID, location.slotIndex)
+      return bag ~= nil and bag.locked == true
+    end,
   }
   environment.C_Bank = {
     CloseBankFrame = function()
       world.bankCloses = world.bankCloses + 1
+    end,
+    FetchMaxNumBankTabs = function(bankType)
+      return bankType == environment.Enum.BankType.Character and world.bankTabs.max or 0
+    end,
+    FetchPurchasedBankTabData = function()
+      local tabs = {}
+      for tab = 1, world.bankTabs.purchased do
+        tabs[tab] = { ID = BagsWorld.FIRST_BANK_TAB + tab - 1, name = "Tab " .. tab }
+      end
+      return tabs
+    end,
+    CanPurchaseBankTab = function()
+      return world.bankTabs.purchased < world.bankTabs.max
+    end,
+    FetchNextPurchasableBankTabData = function()
+      if world.bankTabs.purchased >= world.bankTabs.max then
+        return nil
+      end
+      return { tabCost = world.bankTabs.cost, canAfford = world.money >= world.bankTabs.cost }
     end,
   }
   environment.MenuUtil = {
@@ -265,11 +327,15 @@ function BagsWorld.New(options)
     world.tooltipInventorySlot = inventorySlot
     return unit == "player" and world.equipped[inventorySlot] ~= nil
   end
+  environment.GameTooltip.SetBagItem = function(_, bag, slot)
+    world.tooltipBagItem = { bag, slot }
+    return BankTabBag(bag, slot) ~= nil
+  end
   environment.GameTooltip.SetText = function(_, text)
     world.tooltipText = text
   end
-  environment.GameTooltip.AddLine = function(_, text)
-    world.tooltipLines[#world.tooltipLines + 1] = { left = text }
+  environment.GameTooltip.AddLine = function(_, text, red, green, blue)
+    world.tooltipLines[#world.tooltipLines + 1] = { left = text, color = { red, green, blue } }
   end
   environment.ItemRefTooltip = FakeFrames.New(state, "GameTooltip", "ItemRefTooltip", environment.UIParent)
   environment.TooltipDataProcessor = {
@@ -307,6 +373,9 @@ function BagsWorld.New(options)
   environment.BankFrame:SetScript("OnHide", function()
     world.blizzardBankHidden = true
   end)
+  -- El botón de comprar del banco de Blizzard (BankFrame.BankPanel.PurchaseButton en Forever).
+  environment.BankFrame.BankPanel = FakeFrames.New(state, "Frame", nil, environment.BankFrame)
+  environment.BankFrame.BankPanel.PurchaseButton = FakeFrames.New(state, "Button", nil, environment.BankFrame.BankPanel)
   environment.ShowUIPanel = function(panel)
     panel:Show()
   end
