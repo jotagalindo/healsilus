@@ -252,6 +252,7 @@ Haz cada paso en un druida con Healsilus enlazado (`tools/link-addon.ps1`) y Hea
 - [ ] Apartados en orden (Equipo, Consumibles, Materiales, Misión, Otros, Basura) con su número, y Libres al final con cuántos huecos quedan. Los grises van a Basura.
 - [ ] Clic derecho usa o equipa; arrastrar mueve; Mayús + clic enlaza en el chat; Mayús + arrastrar parte un montón; en el vendedor, clic derecho vende. Enfriamientos y tooltips como en Blizzard.
 - [ ] Soltar un objeto en el hueco de Libres lo deja en tus bolsas.
+- [ ] Pie de la ventana de bolsas: tus bolsas equipadas con su icono y número de casillas (los huecos vacíos, con el icono de bolsa). Tooltip de cada una con "Suelta aquí una bolsa…". Soltar encima una bolsa más grande (o hacer clic con ella en el cursor) la pone en ese hueco y la vieja se va a tus bolsas; arrastrar una la coge para quitarla o moverla; Mayús + clic la enlaza. Con el ratón encima, solo se encienden sus objetos. En combate no cambia nada. Con las bolsas guardadas de otro personaje no se ven.
 - [ ] Alt + clic derecho sobre un objeto: menú de apartados; al elegir otro, el objeto se cambia (en todos tus personajes); "Automático" lo devuelve.
 - [ ] El buscador apaga lo que no coincide (sin mover nada) y Esc lo borra.
 - [ ] En combate: usar objetos funciona; un objeto nuevo aparece en el hueco donde cae; al salir de combate se reordena. Ningún aviso de "acción bloqueada".

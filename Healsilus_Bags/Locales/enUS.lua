@@ -15,6 +15,8 @@ L.NO_BANK_SAVED = "No bank saved for %s yet: visit a banker with that character.
 L.FOOTER_SLOTS = "%d/%d free"
 L.FOOTER_SAVED = "%d items (saved)"
 L.MOVE_MENU_TITLE = "Show in section"
+L.BAG_SLOT_EMPTY = "Empty bag slot"
+L.BAG_SLOT_HINT = "Drop a bag here to put it in this slot (it swaps the one there). Drag this one to take it out or move it."
 
 -- Apartados
 L.CATEGORY_EQUIPMENT = "Equipment"

@@ -515,6 +515,10 @@ function Methods:SetTexture(texture)
   self.texture = texture
 end
 
+function Methods:SetDesaturated(desaturated)
+  self.desaturated = desaturated
+end
+
 function Methods:GetFrameLevel()
   return self.frameLevel
 end
@@ -643,7 +647,12 @@ BagsWorld.ITEMS = {
   [5374] = { name = "Small Pocket Watch", classID = 15, quality = 0, icon = 134376 },
   [6948] = { name = "Hearthstone", classID = 15, quality = 1, icon = 134414 },
   [19019] = { name = "Thunderfury", classID = 2, quality = 5, icon = 135349 },
+  [4245] = { name = "Small Silk Pack", classID = 1, quality = 1, icon = 133652 },
+  [14046] = { name = "Runecloth Bag", classID = 1, quality = 1, icon = 133654 },
 }
+
+-- Hueco de inventario de cada bolsa equipada (como CharacterBag0Slot = 20 para la bolsa 1).
+BagsWorld.FIRST_BAG_INVENTORY_SLOT = 20
 
 local QUALITY_COLORS = {
   [0] = { 0.62, 0.62, 0.62 }, [1] = { 1, 1, 1 }, [2] = { 0.12, 1, 0 }, [3] = { 0, 0.44, 0.87 },
@@ -705,6 +714,9 @@ function BagsWorld.New(options)
   local world = setmetatable({
     environment = environment, state = state, bags = {}, money = 12345, menus = {}, confirmations = {},
     tooltipLines = {}, bankCloses = 0, altDown = false, cooldowns = {},
+    -- equipped[hueco de inventario] = { itemID, locked }; cursorItem: lo que lleva el cursor;
+    -- bagActions: PutItemInBag y PickupBagFromSlot por orden ({ "put", hueco }).
+    equipped = {}, cursorItem = nil, bagActions = {},
   }, World)
 
   environment.CreateFrame = function(kind, name, parent, template)
@@ -756,7 +768,32 @@ function BagsWorld.New(options)
     assert(not Stubs.IsSecret(start) and not Stubs.IsSecret(duration), "CooldownFrame_Set compares secrets")
     cooldown.cooldownSet = { start, duration, enable }
   end
+  environment.GetInventoryItemTexture = function(unit, inventorySlot)
+    local equipped = unit == "player" and world.equipped[inventorySlot]
+    return equipped and BagsWorld.ITEMS[equipped.itemID].icon or nil
+  end
+  environment.GetInventoryItemLink = function(unit, inventorySlot)
+    local equipped = unit == "player" and world.equipped[inventorySlot]
+    return equipped and BagsWorld.Link(equipped.itemID) or nil
+  end
+  environment.IsInventoryItemLocked = function(inventorySlot)
+    local equipped = world.equipped[inventorySlot]
+    return equipped ~= nil and equipped.locked == true
+  end
+  environment.CursorHasItem = function()
+    return world.cursorItem ~= nil
+  end
+  environment.PutItemInBag = function(inventorySlot)
+    world.bagActions[#world.bagActions + 1] = { "put", inventorySlot }
+    return true
+  end
+  environment.PickupBagFromSlot = function(inventorySlot)
+    world.bagActions[#world.bagActions + 1] = { "pickup", inventorySlot }
+  end
   environment.C_Container = {
+    ContainerIDToInventoryID = function(bag)
+      return BagsWorld.FIRST_BAG_INVENTORY_SLOT + bag - 1
+    end,
     GetContainerNumSlots = function(bag)
       local container = world.bags[bag]
       return container and container.size or 0
@@ -846,6 +883,17 @@ function BagsWorld.New(options)
   end
   environment.GameTooltip.SetHyperlink = function(_, link)
     world.tooltipLink = link
+  end
+  -- Como el cliente: true si en ese hueco hay algo.
+  environment.GameTooltip.SetInventoryItem = function(_, unit, inventorySlot)
+    world.tooltipInventorySlot = inventorySlot
+    return unit == "player" and world.equipped[inventorySlot] ~= nil
+  end
+  environment.GameTooltip.SetText = function(_, text)
+    world.tooltipText = text
+  end
+  environment.GameTooltip.AddLine = function(_, text)
+    world.tooltipLines[#world.tooltipLines + 1] = { left = text }
   end
   environment.ItemRefTooltip = FakeFrames.New(state, "GameTooltip", "ItemRefTooltip", environment.UIParent)
   environment.TooltipDataProcessor = {
@@ -1089,6 +1137,8 @@ L.NO_BANK_SAVED = "No bank saved for %s yet: visit a banker with that character.
 L.FOOTER_SLOTS = "%d/%d free"
 L.FOOTER_SAVED = "%d items (saved)"
 L.MOVE_MENU_TITLE = "Show in section"
+L.BAG_SLOT_EMPTY = "Empty bag slot"
+L.BAG_SLOT_HINT = "Drop a bag here to put it in this slot (it swaps the one there). Drag this one to take it out or move it."
 
 -- Apartados
 L.CATEGORY_EQUIPMENT = "Equipment"
@@ -1148,6 +1198,8 @@ L.NO_BANK_SAVED = "Aún no hay banco guardado de %s: visita a un banquero con es
 L.FOOTER_SLOTS = "%d/%d libres"
 L.FOOTER_SAVED = "%d objetos (guardados)"
 L.MOVE_MENU_TITLE = "Mostrar en el apartado"
+L.BAG_SLOT_EMPTY = "Hueco de bolsa vacío"
+L.BAG_SLOT_HINT = "Suelta aquí una bolsa para ponerla en este hueco (cambia la que haya). Arrastra esta para quitarla o moverla."
 
 -- Apartados
 L.CATEGORY_EQUIPMENT = "Equipo"
@@ -3055,8 +3107,8 @@ git commit -m "feat(bags): Blizzard item buttons in Healsilus style, and read-on
 ## Task 8: Ventana de bolsas y de banco
 
 **Files:**
-- Create: `Healsilus_Bags/Frames/BagWindow.lua`
-- Modify: TOC (tras `Frames\ItemButton.lua`: `Frames\BagWindow.lua`), `tests/run.lua`
+- Create: `Healsilus_Bags/Frames/BagSlots.lua`, `Healsilus_Bags/Frames/BagWindow.lua`
+- Modify: TOC (tras `Frames\ItemButton.lua`: `Frames\BagSlots.lua` y `Frames\BagWindow.lua`), `tests/run.lua`
 - Test: `tests/bags/test_bag_window.lua`
 
 Reparto (de arriba abajo, en píxeles desde la esquina de arriba a la izquierda): cabecera de 68 (título
@@ -3077,7 +3129,8 @@ local assertEquals, assertTrue, assertFalse, assertNil = Harness.assertEquals, H
 local WINDOW_FILES = {
   "Healsilus_Bags/Core/Init.lua", "Healsilus_Bags/Locales/enUS.lua", "Healsilus_Bags/Core/Categories.lua",
   "Healsilus_Bags/Core/Database.lua", "Healsilus_Bags/Core/Inventory.lua", "Healsilus_Bags/Core/CharacterStore.lua",
-  "Healsilus_Bags/Core/Search.lua", "Healsilus_Bags/Frames/ItemButton.lua", "Healsilus_Bags/Frames/BagWindow.lua",
+  "Healsilus_Bags/Core/Search.lua", "Healsilus_Bags/Frames/ItemButton.lua", "Healsilus_Bags/Frames/BagSlots.lua",
+  "Healsilus_Bags/Frames/BagWindow.lua",
 }
 
 local function Load(saved)
@@ -3126,7 +3179,7 @@ describe("Bags window layout", function()
       { key = "equipment", items = equipment }, { key = "materials", items = materials },
     }, 3, 10, 36)
     assertEquals(layout.width, 416)
-    assertEquals(layout.height, 324)
+    assertEquals(layout.height, 332)
     assertEquals(layout.titles, {
       { key = "equipment", count = 2, x = 10, y = 68 }, { key = "materials", count = 12, x = 10, y = 130 },
       { key = "free", count = 3, x = 10, y = 232 },
@@ -3153,7 +3206,7 @@ describe("Bags window layout", function()
   it("is only the header and the footer without items", function()
     local ns = Load()
     local layout = ns.BagWindow.ComputeLayout({}, nil, 10, 36)
-    assertEquals(layout.height, 104)
+    assertEquals(layout.height, 112)
     assertEquals(layout.titles, {})
     assertNil(layout.free)
   end)
@@ -3172,7 +3225,7 @@ describe("Bags window", function()
     assertTrue(world.environment.HealsilusBagsFrame == frame)
     assertTrue(frame:IsShown())
     assertEquals(window.title.text, "Bags")
-    assertEquals({ frame:GetWidth(), frame:GetHeight() }, { 416, 346 })
+    assertEquals({ frame:GetWidth(), frame:GetHeight() }, { 416, 354 })
     assertEquals(Titles(window), { "Equipment 1", "Materials 1", "Junk 1", "Free 1" })
     local knife = window.liveButtons["0:2"]
     assertEquals(Position(knife, frame), { "TOPLEFT", "TOPLEFT", 10, -88 })
@@ -3197,7 +3250,7 @@ describe("Bags window", function()
     world:Put(0, 1, 2589)
     local window = ns.BagWindow.New("bags", {})
     window:Open()
-    assertEquals(window.frame:GetWidth(), 260)
+    assertEquals(window.frame:GetWidth(), 300)
     assertEquals(window.liveButtons["0:1"]:GetWidth(), 30)
     ns.db.settings.columns = 12
     window:Refresh()
@@ -3340,7 +3393,7 @@ describe("Bags window", function()
     assertEquals(bank.title.text, "Bank · Otro")
     assertTrue(bank.message:IsShown())
     assertEquals(bank.message.text, "No bank saved for Otro yet: visit a banker with that character.")
-    assertEquals(bank.frame:GetHeight(), 134)
+    assertEquals(bank.frame:GetHeight(), 142)
 
     ns.bankOpen = true
     world:SetBag(5, 4)
@@ -3456,6 +3509,133 @@ describe("Bags window", function()
     assertEquals(reads, 1)
   end)
 
+  it("shows each equipped bag in the footer with its icon and size, before the free slots", function()
+    local ns, world = Load()
+    world:SetBag(1, 14)
+    world.equipped[20] = { itemID = 14046 }
+    local window = ns.BagWindow.New("bags", {})
+    window:Open()
+    local frame = window.frame
+    local slots = window.bagSlots.buttons
+    assertEquals(#slots, 4)
+    assertEquals(Position(slots[1], frame), { "BOTTOMLEFT", "BOTTOMLEFT", 10, 5 })
+    assertEquals(Position(slots[2], frame), { "BOTTOMLEFT", "BOTTOMLEFT", 37, 5 })
+    assertEquals(slots[1].icon.texture, 133654)
+    assertEquals(slots[1].icon.desaturated, false)
+    assertEquals(slots[1].Count.text, "14")
+    assertEquals(slots[2].icon.texture, ns.BagSlots.EMPTY_ICON)
+    assertEquals(slots[2].Count.text, "")
+    assertEquals(Position(window.footerSlots, frame), { "BOTTOMLEFT", "BOTTOMLEFT", 10 + 4 * 24 + 3 * 3 + 6, 11 })
+  end)
+
+  it("puts the bag on the cursor in a slot by dropping or clicking, and picks one up by dragging", function()
+    local ns, world = Load()
+    world.equipped[20] = { itemID = 14046 }
+    local window = ns.BagWindow.New("bags", {})
+    window:Open()
+    local full, empty = window.bagSlots.buttons[1], window.bagSlots.buttons[2]
+    empty:Click()
+    empty:RunScript("OnDragStart")
+    assertEquals(world.bagActions, {})
+    world.cursorItem = 4245
+    empty:RunScript("OnReceiveDrag")
+    full:Click()
+    assertEquals(world.bagActions, { { "put", 21 }, { "put", 20 } })
+    world.cursorItem = nil
+    full:RunScript("OnDragStart")
+    assertEquals(world.bagActions[3], { "pickup", 20 })
+    world.altDown = true
+    full:Click()
+    assertEquals(world.modifiedLink, BagsWorld.Link(14046))
+    assertEquals(#world.bagActions, 3)
+  end)
+
+  it("neither takes nor puts bags in combat", function()
+    local ns, world = Load()
+    world.equipped[20] = { itemID = 14046 }
+    local window = ns.BagWindow.New("bags", {})
+    window:Open()
+    local full, empty = window.bagSlots.buttons[1], window.bagSlots.buttons[2]
+    world.state.inCombat = true
+    world.cursorItem = 4245
+    empty:RunScript("OnReceiveDrag")
+    empty:Click()
+    full:RunScript("OnDragStart")
+    assertEquals(world.bagActions, {})
+  end)
+
+  it("says what each bag slot holds and how to change it", function()
+    local ns, world = Load()
+    world.equipped[20] = { itemID = 14046 }
+    local window = ns.BagWindow.New("bags", {})
+    window:Open()
+    local full, empty = window.bagSlots.buttons[1], window.bagSlots.buttons[2]
+    full:RunScript("OnEnter")
+    assertEquals(world.tooltipInventorySlot, 20)
+    assertNil(world.tooltipText)
+    assertEquals(world.tooltipLines[#world.tooltipLines].left, ns.L.BAG_SLOT_HINT)
+    assertEquals(full.borderColor, { ns.Core.Widgets.THEME.accent[1], ns.Core.Widgets.THEME.accent[2],
+      ns.Core.Widgets.THEME.accent[3] })
+    full:RunScript("OnLeave")
+    empty:RunScript("OnEnter")
+    assertEquals(world.tooltipText, "Empty bag slot")
+  end)
+
+  it("lights only the items of the bag under the mouse, and goes back to the search when it leaves", function()
+    local ns, world = Load()
+    world:SetBag(0, 1)
+    world:SetBag(1, 1)
+    world:Put(0, 1, 2589)
+    world:Put(1, 1, 118)
+    world.equipped[20] = { itemID = 14046 }
+    local window = ns.BagWindow.New("bags", {})
+    window:Open()
+    local cloth, potion = window.liveButtons["0:1"], window.liveButtons["1:1"]
+    local bagSlot = window.bagSlots.buttons[1]
+    bagSlot:RunScript("OnEnter")
+    assertEquals(cloth:GetAlpha(), 0.25)
+    assertEquals(potion:GetAlpha(), 1)
+    bagSlot:RunScript("OnLeave")
+    assertEquals(cloth:GetAlpha(), 1)
+    assertEquals(potion:GetAlpha(), 1)
+    window.searchBox:SetText("LINEN")
+    bagSlot:RunScript("OnEnter")
+    bagSlot:RunScript("OnLeave")
+    assertEquals(cloth:GetAlpha(), 1)
+    assertEquals(potion:GetAlpha(), 0.25)
+  end)
+
+  it("repaints the bag slots when a bag is picked up or swapped, and hides them for saved characters", function()
+    local ns, world = Load(SAVED_CHARACTERS)
+    world:SetBag(1, 14)
+    world.equipped[20] = { itemID = 14046 }
+    local window = ns.BagWindow.New("bags", {})
+    window:Open()
+    local bagSlot = window.bagSlots.buttons[1]
+    world.equipped[20].locked = true
+    window:UpdateBagSlots()
+    assertEquals(bagSlot.icon.desaturated, true)
+    world.equipped[20] = { itemID = 4245 }
+    world:SetBag(1, 6)
+    window:Refresh()
+    assertEquals(bagSlot.icon.texture, 133652)
+    assertEquals(bagSlot.icon.desaturated, false)
+    assertEquals(bagSlot.Count.text, "6")
+
+    window:ShowCharacter("Otro-Bah")
+    assertFalse(bagSlot:IsShown())
+    assertEquals(Position(window.footerSlots, window.frame), { "BOTTOMLEFT", "BOTTOMLEFT", 10, 11 })
+    world.equipped[20].locked = true
+    window:UpdateBagSlots()
+    assertEquals(bagSlot.icon.desaturated, false)
+    window:ShowCharacter(nil)
+    assertTrue(bagSlot:IsShown())
+    assertEquals(bagSlot.icon.desaturated, true)
+
+    local bank = ns.BagWindow.New("bank", {})
+    assertNil(bank.bagSlots)
+  end)
+
   it("tells its owner when it closes and forgets the character it was showing", function()
     local ns = Load(SAVED_CHARACTERS)
     local closed = {}
@@ -3486,10 +3666,185 @@ Expected: FAIL ("cannot open Healsilus_Bags/Frames/BagWindow.lua").
 
 - [ ] **Step 2: Implementación**
 
+Las bolsas equipadas del pie (verlas, cambiarlas y quitarlas), antes que la ventana que las usa:
+
+<!-- file: Healsilus_Bags/Frames/BagSlots.lua -->
+```lua
+-- Bolsas equipadas en el pie de la ventana de bolsas, como Bagnon y la barra de bolsas de Blizzard:
+-- icono, número de casillas y tooltip de cada una. Soltar una bolsa encima (o hacer clic con ella en el
+-- cursor) la pone en ese hueco y cambia la que hubiera; arrastrar una la coge para quitarla o moverla;
+-- Mayús + clic la enlaza en el chat. Al pasar el ratón por una, sus objetos se quedan encendidos y los
+-- demás se apagan (onFocus). En combate no se cogen ni se ponen bolsas. Solo se ven con tus bolsas de
+-- ahora, no con las guardadas de otro personaje. Funciones del cliente como las usa
+-- Blizzard_MainMenuBarBagButtons en Forever: PutItemInBag, PickupBagFromSlot y SetInventoryItem con el
+-- hueco de inventario de la bolsa (C_Container.ContainerIDToInventoryID).
+local _, ns = ...
+local L = ns.L
+
+local BagSlots = {}
+ns.BagSlots = BagSlots
+
+BagSlots.SIZE = 24
+BagSlots.SPACING = 3
+BagSlots.BOTTOM = 5
+BagSlots.EMPTY_ICON = "Interface\\PaperDoll\\UI-PaperDoll-Slot-Bag"
+local WHITE = "Interface\\Buttons\\WHITE8X8"
+local SLOT_BACKDROP = { bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 }
+local ICON_CROP = 0.08
+
+local function Theme()
+  return ns.Core.Widgets.THEME
+end
+
+-- Bolsas que se pueden cambiar: las equipadas; la mochila no.
+function BagSlots.BagIDs()
+  local ids = {}
+  for _, bag in ipairs(ns.Inventory.BagIDs()) do
+    if bag ~= (BACKPACK_CONTAINER or 0) then
+      ids[#ids + 1] = bag
+    end
+  end
+  return ids
+end
+
+local function Paint(button)
+  local control, border = Theme().control, Theme().border
+  local edge = button.healsilusHovered and Theme().accent or border
+  button:SetBackdropColor(control[1], control[2], control[3], control[4])
+  button:SetBackdropBorderColor(edge[1], edge[2], edge[3])
+end
+
+-- Pone la bolsa del cursor en ese hueco. Devuelve true si había algo en el cursor.
+function BagSlots.Put(button)
+  if InCombatLockdown() or not CursorHasItem() then
+    return false
+  end
+  PutItemInBag(button.healsilusInventorySlot)
+  return true
+end
+
+-- Coge la bolsa de ese hueco (para quitarla o moverla a otro).
+function BagSlots.Pickup(button)
+  if InCombatLockdown() or not button.healsilusEquipped then
+    return
+  end
+  PickupBagFromSlot(button.healsilusInventorySlot)
+end
+
+function BagSlots.OnClick(button)
+  local link = button.healsilusEquipped and GetInventoryItemLink("player", button.healsilusInventorySlot)
+  if link and IsModifiedClick("CHATLINK") then
+    HandleModifiedItemClick(link)
+    return
+  end
+  BagSlots.Put(button)
+end
+
+function BagSlots.ShowTooltip(button)
+  GameTooltip:SetOwner(button, "ANCHOR_TOP")
+  local shown = button.healsilusEquipped and GameTooltip:SetInventoryItem("player", button.healsilusInventorySlot)
+  if not shown then
+    GameTooltip:SetText(L.BAG_SLOT_EMPTY, 1, 1, 1)
+  end
+  GameTooltip:AddLine(L.BAG_SLOT_HINT, 0.8, 0.8, 0.8, true)
+  GameTooltip:Show()
+end
+
+-- Icono (o el del hueco vacío), casillas de la bolsa y gris mientras está cogida.
+function BagSlots.Update(button)
+  local slot = button.healsilusInventorySlot
+  local texture = GetInventoryItemTexture("player", slot)
+  button.healsilusEquipped = texture ~= nil
+  button.icon:SetTexture(texture or BagSlots.EMPTY_ICON)
+  button.icon:SetDesaturated(IsInventoryItemLocked(slot) == true)
+  local size = 0
+  if texture then
+    size = C_Container.GetContainerNumSlots(button.healsilusBag) or 0
+  end
+  button.Count:SetText(size > 0 and tostring(size) or "")
+end
+
+local function CreateSlot(row, parent, bag)
+  local button = CreateFrame("Button", nil, parent, "BackdropTemplate")
+  button:SetSize(BagSlots.SIZE, BagSlots.SIZE)
+  button:SetBackdrop(SLOT_BACKDROP)
+  button.icon = button:CreateTexture(nil, "ARTWORK")
+  button.icon:SetPoint("TOPLEFT", button, "TOPLEFT", 1, -1)
+  button.icon:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -1, 1)
+  button.icon:SetTexCoord(ICON_CROP, 1 - ICON_CROP, ICON_CROP, 1 - ICON_CROP)
+  button.Count = button:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
+  button.Count:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -1, 1)
+  button.healsilusBag = bag
+  button.healsilusInventorySlot = C_Container.ContainerIDToInventoryID(bag)
+  button:RegisterForClicks("LeftButtonUp")
+  button:RegisterForDrag("LeftButton")
+  button:SetScript("OnClick", BagSlots.OnClick)
+  button:SetScript("OnReceiveDrag", BagSlots.Put)
+  button:SetScript("OnDragStart", BagSlots.Pickup)
+  button:SetScript("OnEnter", function(self)
+    self.healsilusHovered = true
+    Paint(self)
+    BagSlots.ShowTooltip(self)
+    if row.onFocus then
+      row.onFocus(self.healsilusBag)
+    end
+  end)
+  button:SetScript("OnLeave", function(self)
+    self.healsilusHovered = false
+    Paint(self)
+    GameTooltip:Hide()
+    if row.onFocus then
+      row.onFocus(nil)
+    end
+  end)
+  Paint(button)
+  return button
+end
+
+local Row = {}
+Row.__index = Row
+
+-- parent: la ventana. left: margen izquierdo. onFocus(bolsa o nil) al entrar y salir el ratón.
+function BagSlots.New(parent, left, onFocus)
+  local row = setmetatable({ buttons = {}, onFocus = onFocus, shown = true }, Row)
+  for position, bag in ipairs(BagSlots.BagIDs()) do
+    local button = CreateSlot(row, parent, bag)
+    button:SetPoint("BOTTOMLEFT", parent, "BOTTOMLEFT", left + (position - 1) * (BagSlots.SIZE + BagSlots.SPACING),
+      BagSlots.BOTTOM)
+    row.buttons[position] = button
+  end
+  return row
+end
+
+-- Ancho de la fila (0 sin bolsas).
+function Row:Width()
+  local count = #self.buttons
+  if count == 0 then
+    return 0
+  end
+  return count * BagSlots.SIZE + (count - 1) * BagSlots.SPACING
+end
+
+function Row:Update()
+  for _, button in ipairs(self.buttons) do
+    BagSlots.Update(button)
+  end
+end
+
+function Row:SetShown(shown)
+  self.shown = shown
+  for _, button in ipairs(self.buttons) do
+    button:SetShown(shown)
+  end
+end
+```
+
+La ventana:
+
 <!-- file: Healsilus_Bags/Frames/BagWindow.lua -->
 ```lua
 -- Ventanas de bolsas y de banco: cabecera (título, buscador, personajes, banco y cerrar), los objetos en
--- apartados apilados, el apartado Libres y el pie (huecos y oro). Muestran lo que lleva el personaje
+-- apartados apilados, el apartado Libres y el pie (bolsas equipadas en la de bolsas, huecos y oro). Muestran lo que lleva el personaje
 -- ahora mismo (botones de Blizzard, uno por hueco) o lo guardado (botones de solo lectura): otro
 -- personaje, o tu banco lejos del banquero. Cerradas no se rehacen: se marcan (dirty) y se rehacen al
 -- abrirse o justo antes de entrar en combate, para abrirse ya hechas en combate.
@@ -3509,9 +3864,12 @@ BagWindow.SEARCH_TOP = 40
 BagWindow.SECTION_TITLE_HEIGHT = 20
 BagWindow.SECTION_GAP = 6
 BagWindow.SPACING = 4
-BagWindow.FOOTER_HEIGHT = 26
+-- El pie lleva las bolsas equipadas (BagSlots), los huecos y el oro.
+BagWindow.FOOTER_HEIGHT = 34
+BagWindow.FOOTER_TEXT_BOTTOM = 11
+BagWindow.FOOTER_GAP = 6
 BagWindow.MESSAGE_HEIGHT = 30
-BagWindow.MIN_WIDTH = 260
+BagWindow.MIN_WIDTH = 300
 BagWindow.FRAME_NAMES = { bags = "HealsilusBagsFrame", bank = "HealsilusBankFrame" }
 
 -- sections: los de Inventory.Sections. freeCount: huecos libres (nil o 0: sin apartado Libres).
@@ -3658,10 +4016,15 @@ function Window:Build()
   self.message:SetPoint("RIGHT", frame, "RIGHT", -padding, 0)
   self.message:Hide()
   self.footerSlots = Widgets.Label(frame, "", "GameFontHighlightSmall")
-  self.footerSlots:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", padding, 9)
   self.footerMoney = Widgets.Label(frame, "", "GameFontHighlightSmall")
-  self.footerMoney:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -padding, 9)
+  self.footerMoney:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -padding, BagWindow.FOOTER_TEXT_BOTTOM)
   self.footerMoney:SetJustifyH("RIGHT")
+  if self.kind == "bags" then
+    self.bagSlots = ns.BagSlots.New(frame, padding, function(bag)
+      self:FocusBag(bag)
+    end)
+  end
+  self:PlaceFooterText(self.bagSlots ~= nil)
 
   -- Número de huecos libres encima del hueco de Libres; no recoge el ratón, así que soltar un objeto
   -- ahí lo suelta en el botón de debajo (el primer hueco libre).
@@ -3874,6 +4237,7 @@ function Window:RepaintInPlace()
       ns.ItemButton.UpdateLive(button, ns.Inventory.ReadSlot(button.healsilusBag, button:GetID()))
     end
   end
+  self:UpdateBagSlots()
   self:ApplySearch()
 end
 
@@ -3893,6 +4257,48 @@ function Window:RefreshCooldowns()
   for _, button in pairs(self.liveButtons) do
     if button:IsShown() then
       ns.ItemButton.UpdateCooldown(button)
+    end
+  end
+end
+
+-- Los huecos del pie van detrás de las bolsas equipadas cuando se ven.
+function Window:PlaceFooterText(withBagSlots)
+  local left = BagWindow.PADDING
+  if withBagSlots and self.bagSlots then
+    left = left + self.bagSlots:Width() + BagWindow.FOOTER_GAP
+  end
+  self.footerSlots:ClearAllPoints()
+  self.footerSlots:SetPoint("BOTTOMLEFT", self.frame, "BOTTOMLEFT", left, BagWindow.FOOTER_TEXT_BOTTOM)
+end
+
+-- Bolsas equipadas del pie: solo con tus bolsas de ahora.
+function Window:ShowBagSlots(live)
+  if not self.bagSlots then
+    return
+  end
+  self.bagSlots:SetShown(live)
+  if live then
+    self.bagSlots:Update()
+  end
+  self:PlaceFooterText(live)
+end
+
+-- Solo las bolsas equipadas (una cogida o soltada).
+function Window:UpdateBagSlots()
+  if self.bagSlots and self.bagSlots.shown then
+    self.bagSlots:Update()
+  end
+end
+
+-- bag: con el ratón encima de esa bolsa del pie, solo sus objetos encendidos; nil vuelve al buscador.
+function Window:FocusBag(bag)
+  if bag == nil then
+    self:ApplySearch()
+    return
+  end
+  for _, button in pairs(self.liveButtons) do
+    if button:IsShown() then
+      ns.ItemButton.SetMatched(button, button.healsilusBag == bag)
     end
   end
 end
@@ -4044,6 +4450,7 @@ function Window:Layout(data)
   end
   self.showingLive = data.live
   self:UpdateFooter(data)
+  self:ShowBagSlots(data.live)
   self:ApplySearch()
 end
 
@@ -4190,7 +4597,8 @@ local assertEquals, assertTrue, assertFalse = Harness.assertEquals, Harness.asse
 local FILES = {
   "Healsilus_Bags/Core/Init.lua", "Healsilus_Bags/Locales/enUS.lua", "Healsilus_Bags/Core/Categories.lua",
   "Healsilus_Bags/Core/Database.lua", "Healsilus_Bags/Core/Inventory.lua", "Healsilus_Bags/Core/CharacterStore.lua",
-  "Healsilus_Bags/Core/Search.lua", "Healsilus_Bags/Frames/ItemButton.lua", "Healsilus_Bags/Frames/BagWindow.lua",
+  "Healsilus_Bags/Core/Search.lua", "Healsilus_Bags/Frames/ItemButton.lua", "Healsilus_Bags/Frames/BagSlots.lua",
+  "Healsilus_Bags/Frames/BagWindow.lua",
   "Healsilus_Bags/Frames/BlizzardBags.lua",
 }
 
@@ -4464,6 +4872,7 @@ Core\CharacterStore.lua
 Core\Search.lua
 Frames\TooltipCounts.lua
 Frames\ItemButton.lua
+Frames\BagSlots.lua
 Frames\BagWindow.lua
 Frames\BlizzardBags.lua
 UI\TabBags.lua
@@ -4667,13 +5076,17 @@ describe("Bags start", function()
     world:Put(0, 1, 2589, 3, { locked = true })
     world.cooldowns["0:1"] = { 10, 30, 1 }
     world.money = 500
+    world.equipped[20] = { itemID = 14046, locked = true }
     world:Fire("ITEM_LOCK_CHANGED", 0, 1)
-    world:Fire("ITEM_LOCK_CHANGED", 16)
+    world:Fire("ITEM_LOCK_CHANGED", 20)
     world:Fire("BAG_UPDATE_COOLDOWN")
     world:Fire("PLAYER_MONEY")
     world:RunTimers()
     local cloth = window.liveButtons["0:1"]
     assertEquals(cloth.desaturated, true)
+    local bagSlot = window.bagSlots.buttons[1]
+    assertEquals(bagSlot.icon.texture, 133654)
+    assertEquals(bagSlot.icon.desaturated, true)
     assertEquals(cloth.Cooldown.cooldownSet, { 10, 30, 1 })
     assertEquals(window.footerMoney.text, "500c")
     assertEquals(ns.db.characters["Arsilus-Bah"].money, 500)
@@ -4881,10 +5294,10 @@ end
 local _, ns = ...
 local L = ns.L
 
--- Lo que queda por hacer en el siguiente fotograma: todo (full), el oro, los enfriamientos y los huecos
--- ("bolsa:hueco") con el candado cambiado.
+-- Lo que queda por hacer en el siguiente fotograma: todo (full), el oro, los enfriamientos, los huecos
+-- ("bolsa:hueco") con el candado cambiado y las bolsas equipadas (una bolsa cogida o soltada).
 local function NewPending()
-  return { full = false, money = false, cooldowns = false, slots = {} }
+  return { full = false, money = false, cooldowns = false, bagSlots = false, slots = {} }
 end
 
 local Bags = { windows = {}, started = false, updateScheduled = false, pending = NewPending() }
@@ -4968,6 +5381,9 @@ function Bags:UpdateLight(pending)
       if pending.cooldowns then
         window:RefreshCooldowns()
       end
+      if pending.bagSlots then
+        window:UpdateBagSlots()
+      end
       if pending.money then
         window:UpdateMoney()
       end
@@ -4987,15 +5403,20 @@ function Bags:RunPending()
   end
 end
 
--- work: el de EVENT_WORK ("full" si no se dice). bag y slot: el hueco de un candado; sin hueco (un
--- objeto equipado) no hay nada que repintar. Todo junto se hace una vez, en el siguiente fotograma.
+-- work: el de EVENT_WORK ("full" si no se dice). bag y slot: el hueco de un candado; con solo el primero
+-- es un hueco de inventario (una bolsa equipada cogida o soltada, o equipo): se repintan las bolsas del
+-- pie. Todo junto se hace una vez, en el siguiente fotograma.
 function Bags:ScheduleUpdate(work, bag, slot)
   work = work or "full"
   if work == "slot" then
-    if bag == nil or slot == nil then
+    if bag == nil then
       return
     end
-    self.pending.slots[bag .. ":" .. slot] = true
+    if slot == nil then
+      self.pending.bagSlots = true
+    else
+      self.pending.slots[bag .. ":" .. slot] = true
+    end
   else
     self.pending[work] = true
   end

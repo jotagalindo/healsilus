@@ -148,6 +148,10 @@ function Methods:SetTexture(texture)
   self.texture = texture
 end
 
+function Methods:SetDesaturated(desaturated)
+  self.desaturated = desaturated
+end
+
 function Methods:GetFrameLevel()
   return self.frameLevel
 end
