@@ -253,3 +253,22 @@ Repo: GitHub `jotagalindo/healsilus`. Versiones publicadas como beta (0.0.x, pre
   `C_*` del módulo: existen. 475 pruebas OK.
 - Instalado (solo `Frames/BagWindow.lua`), basta `/reload`. Copia anterior:
   `Interface\Healsilus_Bags-backup-2026-12-05-money`.
+
+### 2026-12-05 — Ver y cambiar las bolsas equipadas (PR #11)
+
+- Petición: ver las bolsas para cambiar una por otra de más casillas.
+- `Frames/BagSlots.lua` (nuevo): en el pie de la ventana de bolsas, una casilla por bolsa equipada (sin la
+  mochila), como Bagnon y la barra de bolsas de Blizzard: icono (o el de hueco vacío), número de casillas y
+  tooltip (`SetInventoryItem` y una línea de ayuda).
+  - Soltar una bolsa encima o hacer clic con ella en el cursor: `PutItemInBag(hueco de inventario)`; la vieja va
+    a tus bolsas. Arrastrar: `PickupBagFromSlot`. Mayús + clic la enlaza.
+  - El hueco de inventario sale de `C_Container.ContainerIDToInventoryID(bolsa)` (como
+    `Blizzard_MainMenuBarBagButtons` en Forever).
+  - Con el ratón encima, solo se encienden los objetos de esa bolsa (`Window:FocusBag`).
+  - En combate no hace nada. Con las bolsas guardadas de otro personaje no se ven. El banco no tiene (en Forever
+    son pestañas de banco: `C_Bank`, `BankItemButtonBagTemplate`).
+- Un `ITEM_LOCK_CHANGED` sin hueco (es un hueco de inventario) solo repinta estas casillas.
+- El pie pasa a 34 px y el ancho mínimo a 300.
+- 481 pruebas OK. Instalado (6 ficheros, uno nuevo en el TOC): **hay que cerrar y abrir el juego**, `/reload` no
+  basta. Copia anterior: `Interface\Healsilus_Bags-backup-2026-12-05-bagslots`. Checklist apartado 40 (línea
+  nueva del pie).
