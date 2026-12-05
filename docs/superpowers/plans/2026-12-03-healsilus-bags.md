@@ -519,6 +519,15 @@ function Methods:SetDesaturated(desaturated)
   self.desaturated = desaturated
 end
 
+function Methods:SetAttribute(name, value)
+  self.attributes = self.attributes or {}
+  self.attributes[name] = value
+end
+
+function Methods:GetAttribute(name)
+  return self.attributes and self.attributes[name]
+end
+
 function Methods:GetFrameLevel()
   return self.frameLevel
 end
@@ -653,6 +662,11 @@ BagsWorld.ITEMS = {
 
 -- Hueco de inventario de cada bolsa equipada (como CharacterBag0Slot = 20 para la bolsa 1).
 BagsWorld.FIRST_BAG_INVENTORY_SLOT = 20
+-- Banco por pestañas de Forever: la bolsa de cada pestaña está en (Characterbanktab, pestaña) y sus
+-- objetos en CharacterBankTab_1 + pestaña - 1. Aquí la primera pestaña es la bolsa 5, la primera del
+-- banco de este mundo (4 bolsas equipadas; en Forever, con la de componentes, es la 6).
+BagsWorld.BANK_TAB_BAG_SLOTS = -2
+BagsWorld.FIRST_BANK_TAB = 5
 
 local QUALITY_COLORS = {
   [0] = { 0.62, 0.62, 0.62 }, [1] = { 1, 1, 1 }, [2] = { 0.12, 1, 0 }, [3] = { 0, 0.44, 0.87 },
@@ -717,6 +731,9 @@ function BagsWorld.New(options)
     -- equipped[hueco de inventario] = { itemID, locked }; cursorItem: lo que lleva el cursor;
     -- bagActions: PutItemInBag y PickupBagFromSlot por orden ({ "put", hueco }).
     equipped = {}, cursorItem = nil, bagActions = {},
+    -- Pestañas del banco: max (las que puede haber), purchased (compradas, la 1 incluida), cost de la
+    -- siguiente y bags[pestaña] = { itemID, locked } con la bolsa que lleva cada una.
+    bankTabs = { max = 0, purchased = 1, cost = 0, bags = {} },
   }, World)
 
   environment.CreateFrame = function(kind, name, parent, template)
@@ -790,9 +807,29 @@ function BagsWorld.New(options)
   environment.PickupBagFromSlot = function(inventorySlot)
     world.bagActions[#world.bagActions + 1] = { "pickup", inventorySlot }
   end
+  environment.Enum.BagIndex = {
+    Characterbanktab = BagsWorld.BANK_TAB_BAG_SLOTS, CharacterBankTab_1 = BagsWorld.FIRST_BANK_TAB,
+  }
+  environment.Enum.BankType = { Character = 0, Guild = 1, Account = 2 }
+  environment.ItemLocation = {
+    CreateFromBagAndSlot = function(_, bagID, slotIndex)
+      return { bagID = bagID, slotIndex = slotIndex }
+    end,
+  }
+  -- La bolsa de una pestaña del banco en ese sitio, o nil.
+  local function BankTabBag(bag, slot)
+    if bag ~= BagsWorld.BANK_TAB_BAG_SLOTS or slot > world.bankTabs.purchased then
+      return nil
+    end
+    return world.bankTabs.bags[slot]
+  end
+  world.BankTabBag = BankTabBag
   environment.C_Container = {
     ContainerIDToInventoryID = function(bag)
       return BagsWorld.FIRST_BAG_INVENTORY_SLOT + bag - 1
+    end,
+    PickupContainerItem = function(bag, slot)
+      world.bagActions[#world.bagActions + 1] = { "container", bag, slot }
     end,
     GetContainerNumSlots = function(bag)
       local container = world.bags[bag]
@@ -853,10 +890,44 @@ function BagsWorld.New(options)
       local color = QUALITY_COLORS[quality]
       return color[1], color[2], color[3]
     end,
+    DoesItemExist = function(location)
+      return BankTabBag(location.bagID, location.slotIndex) ~= nil
+    end,
+    GetItemIcon = function(location)
+      local bag = BankTabBag(location.bagID, location.slotIndex)
+      return bag and BagsWorld.ITEMS[bag.itemID].icon or nil
+    end,
+    GetItemLink = function(location)
+      local bag = BankTabBag(location.bagID, location.slotIndex)
+      return bag and BagsWorld.Link(bag.itemID) or nil
+    end,
+    IsLocked = function(location)
+      local bag = BankTabBag(location.bagID, location.slotIndex)
+      return bag ~= nil and bag.locked == true
+    end,
   }
   environment.C_Bank = {
     CloseBankFrame = function()
       world.bankCloses = world.bankCloses + 1
+    end,
+    FetchMaxNumBankTabs = function(bankType)
+      return bankType == environment.Enum.BankType.Character and world.bankTabs.max or 0
+    end,
+    FetchPurchasedBankTabData = function()
+      local tabs = {}
+      for tab = 1, world.bankTabs.purchased do
+        tabs[tab] = { ID = BagsWorld.FIRST_BANK_TAB + tab - 1, name = "Tab " .. tab }
+      end
+      return tabs
+    end,
+    CanPurchaseBankTab = function()
+      return world.bankTabs.purchased < world.bankTabs.max
+    end,
+    FetchNextPurchasableBankTabData = function()
+      if world.bankTabs.purchased >= world.bankTabs.max then
+        return nil
+      end
+      return { tabCost = world.bankTabs.cost, canAfford = world.money >= world.bankTabs.cost }
     end,
   }
   environment.MenuUtil = {
@@ -889,11 +960,15 @@ function BagsWorld.New(options)
     world.tooltipInventorySlot = inventorySlot
     return unit == "player" and world.equipped[inventorySlot] ~= nil
   end
+  environment.GameTooltip.SetBagItem = function(_, bag, slot)
+    world.tooltipBagItem = { bag, slot }
+    return BankTabBag(bag, slot) ~= nil
+  end
   environment.GameTooltip.SetText = function(_, text)
     world.tooltipText = text
   end
-  environment.GameTooltip.AddLine = function(_, text)
-    world.tooltipLines[#world.tooltipLines + 1] = { left = text }
+  environment.GameTooltip.AddLine = function(_, text, red, green, blue)
+    world.tooltipLines[#world.tooltipLines + 1] = { left = text, color = { red, green, blue } }
   end
   environment.ItemRefTooltip = FakeFrames.New(state, "GameTooltip", "ItemRefTooltip", environment.UIParent)
   environment.TooltipDataProcessor = {
@@ -931,6 +1006,9 @@ function BagsWorld.New(options)
   environment.BankFrame:SetScript("OnHide", function()
     world.blizzardBankHidden = true
   end)
+  -- El botón de comprar del banco de Blizzard (BankFrame.BankPanel.PurchaseButton en Forever).
+  environment.BankFrame.BankPanel = FakeFrames.New(state, "Frame", nil, environment.BankFrame)
+  environment.BankFrame.BankPanel.PurchaseButton = FakeFrames.New(state, "Button", nil, environment.BankFrame.BankPanel)
   environment.ShowUIPanel = function(panel)
     panel:Show()
   end
@@ -1139,6 +1217,12 @@ L.FOOTER_SAVED = "%d items (saved)"
 L.MOVE_MENU_TITLE = "Show in section"
 L.BAG_SLOT_EMPTY = "Empty bag slot"
 L.BAG_SLOT_HINT = "Drop a bag here to put it in this slot (it swaps the one there). Drag this one to take it out or move it."
+L.BANK_SLOT_BUY = "Buy this bank bag slot"
+L.BANK_SLOT_COST = "Price: %s"
+L.BANK_SLOT_BUY_CLICK = "Click to buy it (the game asks you to confirm)."
+L.BANK_SLOT_BUY_COMBAT = "You can buy it out of combat."
+L.BANK_SLOT_LOCKED = "Bank bag slot not bought"
+L.BANK_SLOT_BUY_FIRST = "Buy the ones before it first."
 
 -- Apartados
 L.CATEGORY_EQUIPMENT = "Equipment"
@@ -1200,6 +1284,12 @@ L.FOOTER_SAVED = "%d objetos (guardados)"
 L.MOVE_MENU_TITLE = "Mostrar en el apartado"
 L.BAG_SLOT_EMPTY = "Hueco de bolsa vacío"
 L.BAG_SLOT_HINT = "Suelta aquí una bolsa para ponerla en este hueco (cambia la que haya). Arrastra esta para quitarla o moverla."
+L.BANK_SLOT_BUY = "Comprar este hueco de bolsa del banco"
+L.BANK_SLOT_COST = "Precio: %s"
+L.BANK_SLOT_BUY_CLICK = "Haz clic para comprarlo (el juego te pide confirmarlo)."
+L.BANK_SLOT_BUY_COMBAT = "Puedes comprarlo fuera de combate."
+L.BANK_SLOT_LOCKED = "Hueco de bolsa del banco sin comprar"
+L.BANK_SLOT_BUY_FIRST = "Compra antes los anteriores."
 
 -- Apartados
 L.CATEGORY_EQUIPMENT = "Equipo"
@@ -3107,8 +3197,8 @@ git commit -m "feat(bags): Blizzard item buttons in Healsilus style, and read-on
 ## Task 8: Ventana de bolsas y de banco
 
 **Files:**
-- Create: `Healsilus_Bags/Frames/BagSlots.lua`, `Healsilus_Bags/Frames/BagWindow.lua`
-- Modify: TOC (tras `Frames\ItemButton.lua`: `Frames\BagSlots.lua` y `Frames\BagWindow.lua`), `tests/run.lua`
+- Create: `Healsilus_Bags/Frames/BagSlots.lua`, `Healsilus_Bags/Frames/BankSlots.lua`, `Healsilus_Bags/Frames/BagWindow.lua`
+- Modify: TOC (tras `Frames\ItemButton.lua`: `Frames\BagSlots.lua`, `Frames\BankSlots.lua` y `Frames\BagWindow.lua`), `tests/run.lua`
 - Test: `tests/bags/test_bag_window.lua`
 
 Reparto (de arriba abajo, en píxeles desde la esquina de arriba a la izquierda): cabecera de 68 (título
@@ -3130,6 +3220,7 @@ local WINDOW_FILES = {
   "Healsilus_Bags/Core/Init.lua", "Healsilus_Bags/Locales/enUS.lua", "Healsilus_Bags/Core/Categories.lua",
   "Healsilus_Bags/Core/Database.lua", "Healsilus_Bags/Core/Inventory.lua", "Healsilus_Bags/Core/CharacterStore.lua",
   "Healsilus_Bags/Core/Search.lua", "Healsilus_Bags/Frames/ItemButton.lua", "Healsilus_Bags/Frames/BagSlots.lua",
+  "Healsilus_Bags/Frames/BankSlots.lua",
   "Healsilus_Bags/Frames/BagWindow.lua",
 }
 
@@ -3631,10 +3722,152 @@ describe("Bags window", function()
     window:ShowCharacter(nil)
     assertTrue(bagSlot:IsShown())
     assertEquals(bagSlot.icon.desaturated, true)
+  end)
+end)
 
+-- En el banquero: pestaña 1 (bolsa 5) de serie, la 2 comprada con una bolsa de 6 casillas (bolsa 6), la 3
+-- se puede comprar y la 4 no todavía.
+local function OpenBankAtBanker(ns, world)
+  ns.bankOpen = true
+  world:SetBag(5, 4)
+  world:SetBag(6, 6)
+  world.bankTabs = { max = 4, purchased = 2, cost = 50000, bags = { [2] = { itemID = 14046 } } }
+  world.money = 100000
+  local bank = ns.BagWindow.New("bank", {})
+  bank:Open()
+  return bank, bank.bagSlots.buttons, world.environment.HealsilusBankPurchaseButton
+end
+
+-- El botón de comprar ocupa justo ese hueco (y solo ese punto).
+local function Covers(overlay, slot)
+  return #overlay.points == 1 and overlay.points[1].point == "ALL" and overlay.points[1].relativeTo == slot
+end
+
+describe("Bank bag slots", function()
+  it("shows the bag of each bought bank slot, the next one to buy and the locked rest", function()
+    local ns, world = Load()
+    local bank, slots = OpenBankAtBanker(ns, world)
+    assertEquals(bank.bagSlots.count, 3)
+    assertEquals(slots[1].icon.texture, 133654)
+    assertEquals(slots[1].Count.text, "6")
+    assertFalse(slots[1].lock:IsShown())
+    assertEquals(slots[1].icon.desaturated, false)
+    assertTrue(slots[2].healsilusBuyable)
+    assertTrue(slots[2].lock:IsShown())
+    assertEquals(slots[2].icon.desaturated, true)
+    assertEquals(slots[2].icon.texture, ns.BagSlots.EMPTY_ICON)
+    local accent = ns.Core.Widgets.THEME.accent
+    assertEquals(slots[2].borderColor, { accent[1], accent[2], accent[3] })
+    assertFalse(slots[3].healsilusBuyable)
+    assertTrue(slots[3].lock:IsShown())
+    assertEquals(Position(bank.footerSlots, bank.frame), { "BOTTOMLEFT", "BOTTOMLEFT", 10 + 3 * 24 + 2 * 3 + 6, 11 })
+  end)
+
+  it("buys the next slot through Blizzard's own buy button, with its price in the tooltip", function()
+    local ns, world = Load()
+    local bank, slots, overlay = OpenBankAtBanker(ns, world)
+    assertEquals(overlay.template, "SecureActionButtonTemplate")
+    assertTrue(overlay:IsShown())
+    assertTrue(Covers(overlay, slots[2]), "the buy button covers that slot")
+    assertEquals(overlay:GetAttribute("type"), "click")
+    assertTrue(overlay:GetAttribute("clickbutton") == world.environment.BankFrame.BankPanel.PurchaseButton)
+    overlay:RunScript("OnEnter")
+    assertTrue(slots[2].healsilusHovered)
+    assertEquals(world.tooltipText, "Buy this bank bag slot")
+    assertEquals(world.tooltipLines[#world.tooltipLines - 1], { left = "Price: 50000c", color = { 1, 1, 1 } })
+    assertEquals(world.tooltipLines[#world.tooltipLines].left, ns.L.BANK_SLOT_BUY_CLICK)
+    overlay:RunScript("OnLeave")
+    assertFalse(slots[2].healsilusHovered)
+    world.money = 100
+    bank:UpdateBagSlots()
+    slots[2]:RunScript("OnEnter")
+    assertEquals(world.tooltipLines[#world.tooltipLines - 1].color, { 1, 0.2, 0.2 })
+    slots[3]:RunScript("OnEnter")
+    assertEquals(world.tooltipText, "Bank bag slot not bought")
+
+    world.bankTabs.purchased = 3
+    bank:Refresh()
+    assertFalse(slots[2].healsilusBuyable)
+    assertTrue(Covers(overlay, slots[3]), "the buy button covers that slot")
+    world.bankTabs.purchased = 4
+    bank:Refresh()
+    assertFalse(overlay:IsShown())
+    assertEquals(overlay.points, {})
+  end)
+
+  it("swaps and takes the bag of a bought slot like Blizzard, and lights its items", function()
+    local ns, world = Load()
+    local bank, slots = OpenBankAtBanker(ns, world)
+    world:Put(5, 1, 2589)
+    world:Put(6, 1, 118)
+    bank:Refresh()
+    local bagTabs = ns.BankSlots
+    assertTrue(bagTabs.SOURCE == bank.bagSlots.source)
+    world.cursorItem = 4245
+    slots[1]:RunScript("OnReceiveDrag")
+    slots[1]:Click()
+    slots[2]:RunScript("OnReceiveDrag")
+    world.cursorItem = nil
+    slots[1]:RunScript("OnDragStart")
+    slots[2]:RunScript("OnDragStart")
+    assertEquals(world.bagActions, { { "container", -2, 2 }, { "container", -2, 2 }, { "container", -2, 2 } })
+    world.altDown = true
+    slots[1]:Click()
+    assertEquals(world.modifiedLink, BagsWorld.Link(14046))
+    world.altDown = false
+    world.state.inCombat = true
+    world.cursorItem = 4245
+    slots[1]:RunScript("OnReceiveDrag")
+    slots[1]:RunScript("OnDragStart")
+    assertEquals(#world.bagActions, 3)
+    world.state.inCombat = false
+
+    slots[1]:RunScript("OnEnter")
+    assertEquals(world.tooltipBagItem, { -2, 2 })
+    assertEquals(bank.liveButtons["5:1"]:GetAlpha(), 0.25)
+    assertEquals(bank.liveButtons["6:1"]:GetAlpha(), 1)
+    slots[1]:RunScript("OnLeave")
+    slots[2]:RunScript("OnEnter")
+    assertEquals(bank.liveButtons["5:1"]:GetAlpha(), 1)
+    assertEquals(bank.liveButtons["6:1"]:GetAlpha(), 1)
+  end)
+
+  it("takes the buy button away when the bank window closes or shows a saved bank, never in combat", function()
+    local ns, world = Load(SAVED_CHARACTERS)
+    local bank, slots, overlay = OpenBankAtBanker(ns, world)
+    bank:Close()
+    assertFalse(overlay:IsShown())
+    assertEquals(overlay.points, {})
+    bank:Open()
+    assertTrue(overlay:IsShown())
+    assertTrue(Covers(overlay, slots[2]), "the buy button covers that slot")
+
+    world.state.inCombat = true
+    bank:ReleaseBagSlots()
+    bank:ArrangeBagSlots()
+    assertTrue(overlay:IsShown())
+    world.state.inCombat = false
+    bank:ReleaseBagSlots()
+    assertFalse(overlay:IsShown())
+
+    bank:Open()
+    bank:ArrangeBagSlots()
+    assertTrue(overlay:IsShown())
+    bank:ShowCharacter("Otro-Bah")
+    assertFalse(slots[1]:IsShown())
+    assertFalse(overlay:IsShown())
+  end)
+
+  it("has no bank bag slots in a client without Forever's bank tabs", function()
+    local ns, world = Load()
+    world.environment.C_Bank.FetchMaxNumBankTabs = nil
     local bank = ns.BagWindow.New("bank", {})
     assertNil(bank.bagSlots)
+    assertNil(world.environment.HealsilusBankPurchaseButton)
   end)
+end)
+
+describe("Bags window closing", function()
 
   it("tells its owner when it closes and forgets the character it was showing", function()
     local ns = Load(SAVED_CHARACTERS)
@@ -3670,12 +3903,14 @@ Las bolsas equipadas del pie (verlas, cambiarlas y quitarlas), antes que la vent
 
 <!-- file: Healsilus_Bags/Frames/BagSlots.lua -->
 ```lua
--- Bolsas equipadas en el pie de la ventana de bolsas, como Bagnon y la barra de bolsas de Blizzard:
--- icono, número de casillas y tooltip de cada una. Soltar una bolsa encima (o hacer clic con ella en el
--- cursor) la pone en ese hueco y cambia la que hubiera; arrastrar una la coge para quitarla o moverla;
--- Mayús + clic la enlaza en el chat. Al pasar el ratón por una, sus objetos se quedan encendidos y los
--- demás se apagan (onFocus). En combate no se cogen ni se ponen bolsas. Solo se ven con tus bolsas de
--- ahora, no con las guardadas de otro personaje. Funciones del cliente como las usa
+-- Fila de huecos de bolsa en el pie de una ventana, como Bagnon y la barra de bolsas de Blizzard: icono,
+-- número de casillas y tooltip de cada uno. Soltar una bolsa encima (o hacer clic con ella en el cursor)
+-- la pone en ese hueco y cambia la que hubiera; arrastrar una la coge para quitarla o moverla; Mayús +
+-- clic la enlaza en el chat. Al pasar el ratón por una, sus objetos se quedan encendidos y los demás se
+-- apagan (onFocus). En combate no se cogen ni se ponen bolsas. Solo se ven con lo de ahora, no con lo
+-- guardado de otro personaje.
+-- Qué huecos hay y cómo se leen y cambian lo dice su fuente: BagSlots.EQUIPPED (bolsas equipadas, aquí)
+-- o la del banco (BankSlots). Las bolsas equipadas usan las funciones del cliente como
 -- Blizzard_MainMenuBarBagButtons en Forever: PutItemInBag, PickupBagFromSlot y SetInventoryItem con el
 -- hueco de inventario de la bolsa (C_Container.ContainerIDToInventoryID).
 local _, ns = ...
@@ -3688,6 +3923,8 @@ BagSlots.SIZE = 24
 BagSlots.SPACING = 3
 BagSlots.BOTTOM = 5
 BagSlots.EMPTY_ICON = "Interface\\PaperDoll\\UI-PaperDoll-Slot-Bag"
+-- Candado de los huecos sin comprar (el del banco de Blizzard).
+BagSlots.LOCK_ATLAS = "bankslot-icon-lock"
 local WHITE = "Interface\\Buttons\\WHITE8X8"
 local SLOT_BACKDROP = { bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 }
 local ICON_CROP = 0.08
@@ -3707,15 +3944,63 @@ function BagSlots.BagIDs()
   return ids
 end
 
+-- Borde de color con el ratón encima o si el hueco se puede comprar.
 local function Paint(button)
   local control, border = Theme().control, Theme().border
-  local edge = button.healsilusHovered and Theme().accent or border
+  local edge = (button.healsilusHovered or button.healsilusBuyable) and Theme().accent or border
   button:SetBackdropColor(control[1], control[2], control[3], control[4])
   button:SetBackdropBorderColor(edge[1], edge[2], edge[3])
 end
 
--- Pone la bolsa del cursor en ese hueco. Devuelve true si había algo en el cursor.
-function BagSlots.Put(button)
+-- texture: icono de la bolsa (nil: el del hueco vacío). grey: cogida o sin comprar. size: casillas (0: nada).
+function BagSlots.Paint(button, texture, grey, size)
+  button.icon:SetTexture(texture or BagSlots.EMPTY_ICON)
+  button.icon:SetDesaturated(grey == true)
+  button.Count:SetText(size > 0 and tostring(size) or "")
+  Paint(button)
+end
+
+-- Tooltip de un hueco comprado: lo que hace showBag (true si había bolsa que enseñar) o "hueco vacío",
+-- y la ayuda para cambiarla.
+function BagSlots.BagTooltip(button, showBag)
+  local shown = button.healsilusEquipped and showBag()
+  if not shown then
+    GameTooltip:SetText(L.BAG_SLOT_EMPTY, 1, 1, 1)
+  end
+  GameTooltip:AddLine(L.BAG_SLOT_HINT, 0.8, 0.8, 0.8, true)
+end
+
+-- Fuente de las bolsas equipadas. Cada fuente tiene IDs() (lo que va en cada hueco), Setup(botón, id),
+-- Update(botón, contexto), Link, Put (devuelve true si había algo en el cursor), Pickup y Tooltip; y, si
+-- quiere, Prepare() (el contexto de cada Update), Arrange(fila) y Release(fila).
+local Equipped = {}
+BagSlots.EQUIPPED = Equipped
+
+Equipped.IDs = BagSlots.BagIDs
+
+function Equipped.Setup(button, bag)
+  button.healsilusBag = bag
+  button.healsilusInventorySlot = C_Container.ContainerIDToInventoryID(bag)
+end
+
+-- Icono (o el del hueco vacío), casillas de la bolsa y gris mientras está cogida.
+function Equipped.Update(button)
+  local slot = button.healsilusInventorySlot
+  local texture = GetInventoryItemTexture("player", slot)
+  button.healsilusEquipped = texture ~= nil
+  button.healsilusFocus = button.healsilusBag
+  local size = 0
+  if texture then
+    size = C_Container.GetContainerNumSlots(button.healsilusBag) or 0
+  end
+  BagSlots.Paint(button, texture, IsInventoryItemLocked(slot) == true, size)
+end
+
+function Equipped.Link(button)
+  return button.healsilusEquipped and GetInventoryItemLink("player", button.healsilusInventorySlot) or nil
+end
+
+function Equipped.Put(button)
   if InCombatLockdown() or not CursorHasItem() then
     return false
   end
@@ -3723,16 +4008,31 @@ function BagSlots.Put(button)
   return true
 end
 
--- Coge la bolsa de ese hueco (para quitarla o moverla a otro).
-function BagSlots.Pickup(button)
+function Equipped.Pickup(button)
   if InCombatLockdown() or not button.healsilusEquipped then
     return
   end
   PickupBagFromSlot(button.healsilusInventorySlot)
 end
 
+function Equipped.Tooltip(button)
+  BagSlots.BagTooltip(button, function()
+    return GameTooltip:SetInventoryItem("player", button.healsilusInventorySlot)
+  end)
+end
+
+-- Pone la bolsa del cursor en ese hueco. Devuelve true si había algo en el cursor.
+function BagSlots.Put(button)
+  return button.healsilusSource.Put(button)
+end
+
+-- Coge la bolsa de ese hueco (para quitarla o moverla a otro).
+function BagSlots.Pickup(button)
+  button.healsilusSource.Pickup(button)
+end
+
 function BagSlots.OnClick(button)
-  local link = button.healsilusEquipped and GetInventoryItemLink("player", button.healsilusInventorySlot)
+  local link = button.healsilusSource.Link(button)
   if link and IsModifiedClick("CHATLINK") then
     HandleModifiedItemClick(link)
     return
@@ -3742,29 +4042,11 @@ end
 
 function BagSlots.ShowTooltip(button)
   GameTooltip:SetOwner(button, "ANCHOR_TOP")
-  local shown = button.healsilusEquipped and GameTooltip:SetInventoryItem("player", button.healsilusInventorySlot)
-  if not shown then
-    GameTooltip:SetText(L.BAG_SLOT_EMPTY, 1, 1, 1)
-  end
-  GameTooltip:AddLine(L.BAG_SLOT_HINT, 0.8, 0.8, 0.8, true)
+  button.healsilusSource.Tooltip(button)
   GameTooltip:Show()
 end
 
--- Icono (o el del hueco vacío), casillas de la bolsa y gris mientras está cogida.
-function BagSlots.Update(button)
-  local slot = button.healsilusInventorySlot
-  local texture = GetInventoryItemTexture("player", slot)
-  button.healsilusEquipped = texture ~= nil
-  button.icon:SetTexture(texture or BagSlots.EMPTY_ICON)
-  button.icon:SetDesaturated(IsInventoryItemLocked(slot) == true)
-  local size = 0
-  if texture then
-    size = C_Container.GetContainerNumSlots(button.healsilusBag) or 0
-  end
-  button.Count:SetText(size > 0 and tostring(size) or "")
-end
-
-local function CreateSlot(row, parent, bag)
+local function CreateSlot(row, parent)
   local button = CreateFrame("Button", nil, parent, "BackdropTemplate")
   button:SetSize(BagSlots.SIZE, BagSlots.SIZE)
   button:SetBackdrop(SLOT_BACKDROP)
@@ -3774,8 +4056,11 @@ local function CreateSlot(row, parent, bag)
   button.icon:SetTexCoord(ICON_CROP, 1 - ICON_CROP, ICON_CROP, 1 - ICON_CROP)
   button.Count = button:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
   button.Count:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -1, 1)
-  button.healsilusBag = bag
-  button.healsilusInventorySlot = C_Container.ContainerIDToInventoryID(bag)
+  button.lock = button:CreateTexture(nil, "OVERLAY")
+  button.lock:SetAllPoints(button.icon)
+  button.lock:SetAtlas(BagSlots.LOCK_ATLAS)
+  button.lock:Hide()
+  button.healsilusSource = row.source
   button:RegisterForClicks("LeftButtonUp")
   button:RegisterForDrag("LeftButton")
   button:SetScript("OnClick", BagSlots.OnClick)
@@ -3786,7 +4071,7 @@ local function CreateSlot(row, parent, bag)
     Paint(self)
     BagSlots.ShowTooltip(self)
     if row.onFocus then
-      row.onFocus(self.healsilusBag)
+      row.onFocus(self.healsilusFocus)
     end
   end)
   button:SetScript("OnLeave", function(self)
@@ -3805,37 +4090,285 @@ local Row = {}
 Row.__index = Row
 
 -- parent: la ventana. left: margen izquierdo. onFocus(bolsa o nil) al entrar y salir el ratón.
-function BagSlots.New(parent, left, onFocus)
-  local row = setmetatable({ buttons = {}, onFocus = onFocus, shown = true }, Row)
-  for position, bag in ipairs(BagSlots.BagIDs()) do
-    local button = CreateSlot(row, parent, bag)
-    button:SetPoint("BOTTOMLEFT", parent, "BOTTOMLEFT", left + (position - 1) * (BagSlots.SIZE + BagSlots.SPACING),
-      BagSlots.BOTTOM)
-    row.buttons[position] = button
-  end
+-- source: BagSlots.EQUIPPED si no se dice otra.
+function BagSlots.New(parent, left, onFocus, source)
+  local row = setmetatable({
+    buttons = {}, count = 0, parent = parent, left = left, onFocus = onFocus, source = source or Equipped,
+    shown = true,
+  }, Row)
+  row:Rebuild()
   return row
 end
 
--- Ancho de la fila (0 sin bolsas).
+-- Un botón por cada id de la fuente (los que sobran se esconden). Los huecos pueden cambiar: los del
+-- banco solo se conocen del todo al hablar con el banquero.
+function Row:Rebuild()
+  local ids = self.source.IDs()
+  for position, id in ipairs(ids) do
+    local button = self.buttons[position]
+    if not button then
+      button = CreateSlot(self, self.parent)
+      button:SetPoint("BOTTOMLEFT", self.parent, "BOTTOMLEFT",
+        self.left + (position - 1) * (BagSlots.SIZE + BagSlots.SPACING), BagSlots.BOTTOM)
+      self.buttons[position] = button
+    end
+    self.source.Setup(button, id)
+  end
+  self.count = #ids
+  for position = self.count + 1, #self.buttons do
+    self.buttons[position]:Hide()
+  end
+end
+
+-- Ancho de la fila (0 sin huecos).
 function Row:Width()
-  local count = #self.buttons
-  if count == 0 then
+  if self.count == 0 then
     return 0
   end
-  return count * BagSlots.SIZE + (count - 1) * BagSlots.SPACING
+  return self.count * BagSlots.SIZE + (self.count - 1) * BagSlots.SPACING
 end
 
 function Row:Update()
-  for _, button in ipairs(self.buttons) do
-    BagSlots.Update(button)
+  self:Rebuild()
+  local context = self.source.Prepare and self.source.Prepare() or nil
+  for position = 1, self.count do
+    local button = self.buttons[position]
+    button:SetShown(self.shown)
+    self.source.Update(button, context)
   end
+  self:Arrange()
 end
 
 function Row:SetShown(shown)
   self.shown = shown
-  for _, button in ipairs(self.buttons) do
-    button:SetShown(shown)
+  for position, button in ipairs(self.buttons) do
+    button:SetShown(shown and position <= self.count)
   end
+  self:Arrange()
+end
+
+-- Lo que la fuente tenga que colocar encima de sus huecos (el botón de comprar del banco).
+function Row:Arrange()
+  if self.source.Arrange then
+    self.source.Arrange(self)
+  end
+end
+
+-- Lo quita antes de cerrar la ventana o de entrar en combate.
+function Row:Release()
+  if self.source.Release then
+    self.source.Release(self)
+  end
+end
+```
+
+Los huecos de bolsa del banco (pestañas de Forever: ver, cambiar y comprar):
+
+<!-- file: Healsilus_Bags/Frames/BankSlots.lua -->
+```lua
+-- Huecos de bolsa del banco en el pie de la ventana del banco, como el banco de Blizzard en Forever
+-- (Blizzard_UIPanels_Game/Camelot/BankFrame.lua). Allí se llaman pestañas: la primera es el banco de
+-- serie y cada una de las demás lleva una bolsa y hay que comprarla. Con el banquero:
+--   - un hueco comprado se ve y se cambia como las bolsas equipadas (BagSlots): la bolsa está en
+--     (Enum.BagIndex.Characterbanktab, pestaña) y sus objetos en la bolsa CharacterBankTab_1 + pestaña - 1;
+--     soltar o coger es C_Container.PickupContainerItem con ese sitio, como Blizzard;
+--   - el siguiente sin comprar lleva el borde de color: un clic lo compra. Comprar es una acción
+--     protegida, así que el clic va al botón de comprar de Blizzard (su banco sigue abierto, escondido)
+--     con un botón seguro invisible encima del hueco (SecureActionButtonTemplate, type "click"). Blizzard
+--     pide confirmarlo y enseña el precio. Ese botón seguro solo se coloca fuera de combate: se quita
+--     justo antes (PLAYER_REGEN_DISABLED) y vuelve al salir, para que la ventana se pueda seguir moviendo
+--     y cerrando en combate;
+--   - los demás sin comprar llevan el candado.
+local _, ns = ...
+local L = ns.L
+
+local BankSlots = {}
+ns.BankSlots = BankSlots
+
+-- La pestaña 1 es el banco de serie: no lleva bolsa.
+BankSlots.FIRST_TAB = 2
+BankSlots.OVERLAY_NAME = "HealsilusBankPurchaseButton"
+
+-- Si el cliente tiene el banco por pestañas de Forever.
+function BankSlots.Available()
+  return C_Bank ~= nil and C_Bank.FetchMaxNumBankTabs ~= nil and C_Bank.FetchPurchasedBankTabData ~= nil
+    and Enum ~= nil and Enum.BagIndex ~= nil and Enum.BagIndex.Characterbanktab ~= nil
+    and Enum.BagIndex.CharacterBankTab_1 ~= nil and Enum.BankType ~= nil and ItemLocation ~= nil
+end
+
+local function BankType()
+  return Enum.BankType.Character
+end
+
+-- El botón de comprar del banco de Blizzard.
+function BankSlots.BlizzardPurchaseButton()
+  local panel = BankFrame and BankFrame.BankPanel
+  return (panel and panel.PurchaseButton) or BankFramePurchaseButton
+end
+
+local Source = {}
+BankSlots.SOURCE = Source
+
+function Source.IDs()
+  local ids = {}
+  local maximum = C_Bank.FetchMaxNumBankTabs(BankType()) or 0
+  for tab = BankSlots.FIRST_TAB, maximum do
+    ids[#ids + 1] = tab
+  end
+  return ids
+end
+
+function Source.Setup(button, tab)
+  button.healsilusTab = tab
+  button.healsilusBag = Enum.BagIndex.CharacterBankTab_1 + tab - 1
+  button.healsilusLocation = ItemLocation:CreateFromBagAndSlot(Enum.BagIndex.Characterbanktab, tab)
+end
+
+-- Pestañas compradas (purchased[pestaña], como Blizzard), la siguiente que se puede comprar y su precio.
+function Source.Prepare()
+  local bankType = BankType()
+  local purchased = C_Bank.FetchPurchasedBankTabData(bankType) or {}
+  local context = { purchased = purchased, nextTab = nil, cost = nil }
+  if C_Bank.CanPurchaseBankTab and C_Bank.CanPurchaseBankTab(bankType) == true then
+    context.nextTab = #purchased + 1
+    context.cost = C_Bank.FetchNextPurchasableBankTabData and C_Bank.FetchNextPurchasableBankTabData(bankType)
+  end
+  return context
+end
+
+function Source.Update(button, context)
+  local tab = button.healsilusTab
+  local purchased = context.purchased[tab] ~= nil
+  local location = button.healsilusLocation
+  local hasBag = purchased and C_Item.DoesItemExist(location) == true
+  button.healsilusEquipped = hasBag
+  button.healsilusFocus = purchased and button.healsilusBag or nil
+  button.healsilusBuyable = not purchased and tab == context.nextTab
+  button.healsilusCost = button.healsilusBuyable and context.cost or nil
+  local texture, locked, size = nil, false, 0
+  if hasBag then
+    texture = C_Item.GetItemIcon(location)
+    locked = C_Item.IsLocked(location) == true
+    size = C_Container.GetContainerNumSlots(button.healsilusBag) or 0
+  end
+  button.lock:SetShown(not purchased)
+  ns.BagSlots.Paint(button, texture, locked or not purchased, size)
+end
+
+function Source.Link(button)
+  return button.healsilusEquipped and C_Item.GetItemLink(button.healsilusLocation) or nil
+end
+
+function Source.Put(button)
+  if InCombatLockdown() or not CursorHasItem() or button.healsilusFocus == nil then
+    return false
+  end
+  C_Container.PickupContainerItem(Enum.BagIndex.Characterbanktab, button.healsilusTab)
+  return true
+end
+
+function Source.Pickup(button)
+  if InCombatLockdown() or not button.healsilusEquipped then
+    return
+  end
+  C_Container.PickupContainerItem(Enum.BagIndex.Characterbanktab, button.healsilusTab)
+end
+
+function Source.Tooltip(button)
+  if button.healsilusFocus ~= nil then
+    ns.BagSlots.BagTooltip(button, function()
+      return GameTooltip:SetBagItem(Enum.BagIndex.Characterbanktab, button.healsilusTab)
+    end)
+  elseif button.healsilusBuyable then
+    GameTooltip:SetText(L.BANK_SLOT_BUY, 1, 1, 1)
+    local cost = button.healsilusCost
+    if cost and cost.tabCost then
+      local green = cost.canAfford == false and 0.2 or 1
+      GameTooltip:AddLine(string.format(L.BANK_SLOT_COST, ns.BagWindow.MoneyText(cost.tabCost)), 1, green, green)
+    end
+    local hint = InCombatLockdown() and L.BANK_SLOT_BUY_COMBAT or L.BANK_SLOT_BUY_CLICK
+    GameTooltip:AddLine(hint, 0.8, 0.8, 0.8, true)
+  else
+    GameTooltip:SetText(L.BANK_SLOT_LOCKED, 1, 1, 1)
+    GameTooltip:AddLine(L.BANK_SLOT_BUY_FIRST, 0.8, 0.8, 0.8, true)
+  end
+end
+
+-- El hueco que se puede comprar, si la fila se ve en una ventana abierta.
+local function BuyableSlot(row)
+  if not row.shown or not row.parent:IsShown() then
+    return nil
+  end
+  for position = 1, row.count do
+    local button = row.buttons[position]
+    if button.healsilusBuyable then
+      return button
+    end
+  end
+  return nil
+end
+
+-- Pone el botón seguro encima del hueco que se puede comprar, o lo quita. En combate no se toca (se
+-- quitó antes de entrar y se vuelve a poner al salir).
+function Source.Arrange(row)
+  local overlay = row.purchaseOverlay
+  if InCombatLockdown() or not overlay then
+    return
+  end
+  local blizzard = BankSlots.BlizzardPurchaseButton()
+  local target = blizzard and BuyableSlot(row)
+  overlay:ClearAllPoints()
+  if target then
+    overlay:SetAttribute("clickbutton", blizzard)
+    overlay:SetAllPoints(target)
+    overlay.healsilusSlot = target
+    overlay:Show()
+  else
+    overlay.healsilusSlot = nil
+    overlay:Hide()
+  end
+end
+
+function Source.Release(row)
+  local overlay = row.purchaseOverlay
+  if InCombatLockdown() or not overlay then
+    return
+  end
+  overlay.healsilusSlot = nil
+  overlay:Hide()
+  overlay:ClearAllPoints()
+end
+
+-- Botón seguro invisible: su clic es el del botón de comprar de Blizzard. El ratón encima pinta el
+-- hueco de debajo y su tooltip, como si estuviera sobre él.
+local function CreatePurchaseOverlay()
+  local overlay = CreateFrame("Button", BankSlots.OVERLAY_NAME, UIParent, "SecureActionButtonTemplate")
+  overlay:SetFrameStrata("DIALOG")
+  overlay:RegisterForClicks("LeftButtonUp")
+  overlay:SetAttribute("type", "click")
+  overlay:Hide()
+  local function Forward(script)
+    return function(self)
+      local slot = self.healsilusSlot
+      local handler = slot and slot:GetScript(script)
+      if handler then
+        handler(slot)
+      end
+    end
+  end
+  overlay:SetScript("OnEnter", Forward("OnEnter"))
+  overlay:SetScript("OnLeave", Forward("OnLeave"))
+  return overlay
+end
+
+-- Fila de huecos del banco (BagSlots.New con esta fuente) o nil si el cliente no tiene estas pestañas.
+function BankSlots.New(parent, left, onFocus)
+  if not BankSlots.Available() then
+    return nil
+  end
+  local row = ns.BagSlots.New(parent, left, onFocus, Source)
+  row.purchaseOverlay = CreatePurchaseOverlay()
+  return row
 end
 ```
 
@@ -3844,7 +4377,8 @@ La ventana:
 <!-- file: Healsilus_Bags/Frames/BagWindow.lua -->
 ```lua
 -- Ventanas de bolsas y de banco: cabecera (título, buscador, personajes, banco y cerrar), los objetos en
--- apartados apilados, el apartado Libres y el pie (bolsas equipadas en la de bolsas, huecos y oro). Muestran lo que lleva el personaje
+-- apartados apilados, el apartado Libres y el pie (huecos de bolsa: BagSlots en la de bolsas y BankSlots
+-- en la del banco; huecos libres y oro). Muestran lo que lleva el personaje
 -- ahora mismo (botones de Blizzard, uno por hueco) o lo guardado (botones de solo lectura): otro
 -- personaje, o tu banco lejos del banquero. Cerradas no se rehacen: se marcan (dirty) y se rehacen al
 -- abrirse o justo antes de entrar en combate, para abrirse ya hechas en combate.
@@ -3983,6 +4517,8 @@ function Window:Build()
   frame:SetScript("OnShow", function()
     if self.dirty then
       ns.Protect("Window:Show", self.Refresh, self)
+    else
+      ns.Protect("Window:Show", self.ArrangeBagSlots, self)
     end
   end)
   frame:SetScript("OnHide", function()
@@ -4019,10 +4555,13 @@ function Window:Build()
   self.footerMoney = Widgets.Label(frame, "", "GameFontHighlightSmall")
   self.footerMoney:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -padding, BagWindow.FOOTER_TEXT_BOTTOM)
   self.footerMoney:SetJustifyH("RIGHT")
+  local function Focus(bag)
+    self:FocusBag(bag)
+  end
   if self.kind == "bags" then
-    self.bagSlots = ns.BagSlots.New(frame, padding, function(bag)
-      self:FocusBag(bag)
-    end)
+    self.bagSlots = ns.BagSlots.New(frame, padding, Focus)
+  else
+    self.bagSlots = ns.BankSlots.New(frame, padding, Focus)
   end
   self:PlaceFooterText(self.bagSlots ~= nil)
 
@@ -4131,6 +4670,7 @@ function Window:OnClosed()
   if self.moving then
     self:StopMoving()
   end
+  self:ReleaseBagSlots()
   if self.characterKey ~= nil then
     self.dirty = true
   end
@@ -4271,7 +4811,7 @@ function Window:PlaceFooterText(withBagSlots)
   self.footerSlots:SetPoint("BOTTOMLEFT", self.frame, "BOTTOMLEFT", left, BagWindow.FOOTER_TEXT_BOTTOM)
 end
 
--- Bolsas equipadas del pie: solo con tus bolsas de ahora.
+-- Huecos de bolsa del pie (bolsas equipadas o del banco): solo con lo de ahora.
 function Window:ShowBagSlots(live)
   if not self.bagSlots then
     return
@@ -4283,10 +4823,24 @@ function Window:ShowBagSlots(live)
   self:PlaceFooterText(live)
 end
 
--- Solo las bolsas equipadas (una cogida o soltada).
+-- Solo los huecos de bolsa (una cogida o soltada, o el oro para comprar uno del banco).
 function Window:UpdateBagSlots()
   if self.bagSlots and self.bagSlots.shown then
     self.bagSlots:Update()
+  end
+end
+
+-- Lo que va encima de los huecos (el botón de comprar del banco): al abrirse y al salir de combate.
+function Window:ArrangeBagSlots()
+  if self.bagSlots then
+    self.bagSlots:Arrange()
+  end
+end
+
+-- Lo quita al cerrarse y justo antes de entrar en combate.
+function Window:ReleaseBagSlots()
+  if self.bagSlots then
+    self.bagSlots:Release()
   end
 end
 
@@ -4598,6 +5152,7 @@ local FILES = {
   "Healsilus_Bags/Core/Init.lua", "Healsilus_Bags/Locales/enUS.lua", "Healsilus_Bags/Core/Categories.lua",
   "Healsilus_Bags/Core/Database.lua", "Healsilus_Bags/Core/Inventory.lua", "Healsilus_Bags/Core/CharacterStore.lua",
   "Healsilus_Bags/Core/Search.lua", "Healsilus_Bags/Frames/ItemButton.lua", "Healsilus_Bags/Frames/BagSlots.lua",
+  "Healsilus_Bags/Frames/BankSlots.lua",
   "Healsilus_Bags/Frames/BagWindow.lua",
   "Healsilus_Bags/Frames/BlizzardBags.lua",
 }
@@ -4873,6 +5428,7 @@ Core\Search.lua
 Frames\TooltipCounts.lua
 Frames\ItemButton.lua
 Frames\BagSlots.lua
+Frames\BankSlots.lua
 Frames\BagWindow.lua
 Frames\BlizzardBags.lua
 UI\TabBags.lua
@@ -5147,6 +5703,39 @@ describe("Bags start", function()
     assertEquals(world.bankCloses, 1)
   end)
 
+  it("moves the bank buy button after a purchase, and takes it away for combat until combat ends", function()
+    local ns, world = Load(nil, function(world)
+      world:SetBag(5, 4)
+      world.bankTabs = { max = 4, purchased = 2, cost = 100, bags = {} }
+    end)
+    local environment = world.environment
+    world:Fire("BANKFRAME_OPENED")
+    local slots = ns.Bags.windows.bank.bagSlots.buttons
+    local overlay = environment.HealsilusBankPurchaseButton
+    assertTrue(overlay:IsShown())
+    assertTrue(overlay.points[1].relativeTo == slots[2])
+
+    world.bankTabs.purchased = 3
+    world:Fire("BANK_TABS_CHANGED", 0)
+    world:RunTimers()
+    assertTrue(overlay.points[1].relativeTo == slots[3])
+
+    world:Fire("PLAYER_REGEN_DISABLED")
+    assertFalse(overlay:IsShown())
+    assertEquals(#overlay.points, 0)
+    world.state.inCombat = true
+    world:Fire("PLAYER_MONEY")
+    world:RunTimers()
+    assertFalse(overlay:IsShown())
+    world.state.inCombat = false
+    world:Fire("PLAYER_REGEN_ENABLED")
+    assertTrue(overlay:IsShown())
+    assertTrue(overlay.points[1].relativeTo == slots[3])
+
+    world:Fire("BANKFRAME_CLOSED")
+    assertFalse(overlay:IsShown())
+  end)
+
   it("closes our bank when the visit ends, without asking to end it again", function()
     local ns, world = Load(nil, function(world)
       world:SetBag(5, 4)
@@ -5290,7 +5879,9 @@ end
 -- con el banquero. Cada evento hace solo su parte (Bags.EVENT_WORK): un candado repinta su hueco, un
 -- enfriamiento los enfriamientos y el oro el pie; solo los cambios de objetos leen, guardan y recolocan.
 -- Las ventanas cerradas se rehacen al abrirse o al entrar en combate (PLAYER_REGEN_DISABLED llega
--- antes del bloqueo). Tiene su propio marco de eventos y cada manejador va protegido (ns.Protect).
+-- antes del bloqueo). Ese mismo evento quita el botón seguro de comprar huecos del banco
+-- (BankSlots), que vuelve con PLAYER_REGEN_ENABLED. Tiene su propio marco de eventos y cada manejador
+-- va protegido (ns.Protect).
 local _, ns = ...
 local L = ns.L
 
@@ -5305,10 +5896,11 @@ ns.Bags = Bags
 ns.bankOpen = false
 
 -- Trabajo de cada evento: full (leer, guardar y recolocar), slot (repintar ese hueco), cooldowns o money.
+-- BANK_TABS_CHANGED: se compró un hueco de bolsa del banco.
 Bags.EVENT_WORK = {
   BAG_UPDATE_DELAYED = "full", BAG_CONTAINER_UPDATE = "full", PLAYERBANKSLOTS_CHANGED = "full",
-  GET_ITEM_INFO_RECEIVED = "full", ITEM_LOCK_CHANGED = "slot", BAG_UPDATE_COOLDOWN = "cooldowns",
-  PLAYER_MONEY = "money",
+  GET_ITEM_INFO_RECEIVED = "full", BANK_TABS_CHANGED = "full", ITEM_LOCK_CHANGED = "slot",
+  BAG_UPDATE_COOLDOWN = "cooldowns", PLAYER_MONEY = "money",
 }
 
 local function CloseBankVisit()
@@ -5362,12 +5954,30 @@ function Bags:RefreshClosed()
   end
 end
 
+-- Justo antes del bloqueo de combate: las ventanas cerradas se rehacen y se quita lo protegido que
+-- haya encima de los huecos de bolsa (el botón de comprar del banco), para mover y cerrar en combate.
+function Bags:CombatStarting()
+  self:RefreshClosed()
+  for _, window in pairs(self.windows) do
+    window:ReleaseBagSlots()
+  end
+end
+
+function Bags:CombatEnded()
+  for _, window in pairs(self.windows) do
+    if window:IsOpen() then
+      window:ArrangeBagSlots()
+    end
+  end
+end
+
 function Bags:Update()
   local reads = { bags = self:SaveBags(), bank = self:SaveBank() }
   self:RefreshAll(reads)
 end
 
--- Lo que no mueve objetos: oro, enfriamientos y candados. Las ventanas cerradas solo se marcan.
+-- Lo que no mueve objetos: oro, enfriamientos y candados. Las ventanas cerradas solo se marcan. El oro
+-- también repinta los huecos de bolsa (el precio de un hueco del banco que se pueda comprar).
 function Bags:UpdateLight(pending)
   if pending.money then
     ns.CharacterStore.SaveInfo(ns.db.characters, ns.Core.CharacterKey(), Bags.CharacterInfo())
@@ -5381,7 +5991,7 @@ function Bags:UpdateLight(pending)
       if pending.cooldowns then
         window:RefreshCooldowns()
       end
-      if pending.bagSlots then
+      if pending.bagSlots or pending.money then
         window:UpdateBagSlots()
       end
       if pending.money then
@@ -5561,7 +6171,9 @@ function Bags:OnEvent(event, ...)
   elseif event == "BANKFRAME_CLOSED" then
     self:BankClosed()
   elseif event == "PLAYER_REGEN_DISABLED" then
-    self:RefreshClosed()
+    self:CombatStarting()
+  elseif event == "PLAYER_REGEN_ENABLED" then
+    self:CombatEnded()
   elseif Bags.EVENT_WORK[event] then
     self:ScheduleUpdate(Bags.EVENT_WORK[event], ...)
   end
@@ -5569,7 +6181,10 @@ end
 
 local eventFrame = CreateFrame("Frame")
 Bags.eventFrame = eventFrame
-local events = { "ADDON_LOADED", "PLAYER_LOGIN", "BANKFRAME_OPENED", "BANKFRAME_CLOSED", "PLAYER_REGEN_DISABLED" }
+local events = {
+  "ADDON_LOADED", "PLAYER_LOGIN", "BANKFRAME_OPENED", "BANKFRAME_CLOSED", "PLAYER_REGEN_DISABLED",
+  "PLAYER_REGEN_ENABLED",
+}
 for event in pairs(Bags.EVENT_WORK) do
   events[#events + 1] = event
 end

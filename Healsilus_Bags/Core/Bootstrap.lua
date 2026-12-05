@@ -4,7 +4,9 @@
 -- con el banquero. Cada evento hace solo su parte (Bags.EVENT_WORK): un candado repinta su hueco, un
 -- enfriamiento los enfriamientos y el oro el pie; solo los cambios de objetos leen, guardan y recolocan.
 -- Las ventanas cerradas se rehacen al abrirse o al entrar en combate (PLAYER_REGEN_DISABLED llega
--- antes del bloqueo). Tiene su propio marco de eventos y cada manejador va protegido (ns.Protect).
+-- antes del bloqueo). Ese mismo evento quita el botón seguro de comprar huecos del banco
+-- (BankSlots), que vuelve con PLAYER_REGEN_ENABLED. Tiene su propio marco de eventos y cada manejador
+-- va protegido (ns.Protect).
 local _, ns = ...
 local L = ns.L
 
@@ -19,10 +21,11 @@ ns.Bags = Bags
 ns.bankOpen = false
 
 -- Trabajo de cada evento: full (leer, guardar y recolocar), slot (repintar ese hueco), cooldowns o money.
+-- BANK_TABS_CHANGED: se compró un hueco de bolsa del banco.
 Bags.EVENT_WORK = {
   BAG_UPDATE_DELAYED = "full", BAG_CONTAINER_UPDATE = "full", PLAYERBANKSLOTS_CHANGED = "full",
-  GET_ITEM_INFO_RECEIVED = "full", ITEM_LOCK_CHANGED = "slot", BAG_UPDATE_COOLDOWN = "cooldowns",
-  PLAYER_MONEY = "money",
+  GET_ITEM_INFO_RECEIVED = "full", BANK_TABS_CHANGED = "full", ITEM_LOCK_CHANGED = "slot",
+  BAG_UPDATE_COOLDOWN = "cooldowns", PLAYER_MONEY = "money",
 }
 
 local function CloseBankVisit()
@@ -76,12 +79,30 @@ function Bags:RefreshClosed()
   end
 end
 
+-- Justo antes del bloqueo de combate: las ventanas cerradas se rehacen y se quita lo protegido que
+-- haya encima de los huecos de bolsa (el botón de comprar del banco), para mover y cerrar en combate.
+function Bags:CombatStarting()
+  self:RefreshClosed()
+  for _, window in pairs(self.windows) do
+    window:ReleaseBagSlots()
+  end
+end
+
+function Bags:CombatEnded()
+  for _, window in pairs(self.windows) do
+    if window:IsOpen() then
+      window:ArrangeBagSlots()
+    end
+  end
+end
+
 function Bags:Update()
   local reads = { bags = self:SaveBags(), bank = self:SaveBank() }
   self:RefreshAll(reads)
 end
 
--- Lo que no mueve objetos: oro, enfriamientos y candados. Las ventanas cerradas solo se marcan.
+-- Lo que no mueve objetos: oro, enfriamientos y candados. Las ventanas cerradas solo se marcan. El oro
+-- también repinta los huecos de bolsa (el precio de un hueco del banco que se pueda comprar).
 function Bags:UpdateLight(pending)
   if pending.money then
     ns.CharacterStore.SaveInfo(ns.db.characters, ns.Core.CharacterKey(), Bags.CharacterInfo())
@@ -95,7 +116,7 @@ function Bags:UpdateLight(pending)
       if pending.cooldowns then
         window:RefreshCooldowns()
       end
-      if pending.bagSlots then
+      if pending.bagSlots or pending.money then
         window:UpdateBagSlots()
       end
       if pending.money then
@@ -275,7 +296,9 @@ function Bags:OnEvent(event, ...)
   elseif event == "BANKFRAME_CLOSED" then
     self:BankClosed()
   elseif event == "PLAYER_REGEN_DISABLED" then
-    self:RefreshClosed()
+    self:CombatStarting()
+  elseif event == "PLAYER_REGEN_ENABLED" then
+    self:CombatEnded()
   elseif Bags.EVENT_WORK[event] then
     self:ScheduleUpdate(Bags.EVENT_WORK[event], ...)
   end
@@ -283,7 +306,10 @@ end
 
 local eventFrame = CreateFrame("Frame")
 Bags.eventFrame = eventFrame
-local events = { "ADDON_LOADED", "PLAYER_LOGIN", "BANKFRAME_OPENED", "BANKFRAME_CLOSED", "PLAYER_REGEN_DISABLED" }
+local events = {
+  "ADDON_LOADED", "PLAYER_LOGIN", "BANKFRAME_OPENED", "BANKFRAME_CLOSED", "PLAYER_REGEN_DISABLED",
+  "PLAYER_REGEN_ENABLED",
+}
 for event in pairs(Bags.EVENT_WORK) do
   events[#events + 1] = event
 end
