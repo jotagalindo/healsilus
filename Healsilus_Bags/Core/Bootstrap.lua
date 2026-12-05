@@ -8,10 +8,10 @@
 local _, ns = ...
 local L = ns.L
 
--- Lo que queda por hacer en el siguiente fotograma: todo (full), el oro, los enfriamientos y los huecos
--- ("bolsa:hueco") con el candado cambiado.
+-- Lo que queda por hacer en el siguiente fotograma: todo (full), el oro, los enfriamientos, los huecos
+-- ("bolsa:hueco") con el candado cambiado y las bolsas equipadas (una bolsa cogida o soltada).
 local function NewPending()
-  return { full = false, money = false, cooldowns = false, slots = {} }
+  return { full = false, money = false, cooldowns = false, bagSlots = false, slots = {} }
 end
 
 local Bags = { windows = {}, started = false, updateScheduled = false, pending = NewPending() }
@@ -95,6 +95,9 @@ function Bags:UpdateLight(pending)
       if pending.cooldowns then
         window:RefreshCooldowns()
       end
+      if pending.bagSlots then
+        window:UpdateBagSlots()
+      end
       if pending.money then
         window:UpdateMoney()
       end
@@ -114,15 +117,20 @@ function Bags:RunPending()
   end
 end
 
--- work: el de EVENT_WORK ("full" si no se dice). bag y slot: el hueco de un candado; sin hueco (un
--- objeto equipado) no hay nada que repintar. Todo junto se hace una vez, en el siguiente fotograma.
+-- work: el de EVENT_WORK ("full" si no se dice). bag y slot: el hueco de un candado; con solo el primero
+-- es un hueco de inventario (una bolsa equipada cogida o soltada, o equipo): se repintan las bolsas del
+-- pie. Todo junto se hace una vez, en el siguiente fotograma.
 function Bags:ScheduleUpdate(work, bag, slot)
   work = work or "full"
   if work == "slot" then
-    if bag == nil or slot == nil then
+    if bag == nil then
       return
     end
-    self.pending.slots[bag .. ":" .. slot] = true
+    if slot == nil then
+      self.pending.bagSlots = true
+    else
+      self.pending.slots[bag .. ":" .. slot] = true
+    end
   else
     self.pending[work] = true
   end

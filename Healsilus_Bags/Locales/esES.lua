@@ -21,6 +21,8 @@ L.NO_BANK_SAVED = "Aún no hay banco guardado de %s: visita a un banquero con es
 L.FOOTER_SLOTS = "%d/%d libres"
 L.FOOTER_SAVED = "%d objetos (guardados)"
 L.MOVE_MENU_TITLE = "Mostrar en el apartado"
+L.BAG_SLOT_EMPTY = "Hueco de bolsa vacío"
+L.BAG_SLOT_HINT = "Suelta aquí una bolsa para ponerla en este hueco (cambia la que haya). Arrastra esta para quitarla o moverla."
 
 -- Apartados
 L.CATEGORY_EQUIPMENT = "Equipo"

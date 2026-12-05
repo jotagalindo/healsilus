@@ -1,5 +1,5 @@
 -- Ventanas de bolsas y de banco: cabecera (título, buscador, personajes, banco y cerrar), los objetos en
--- apartados apilados, el apartado Libres y el pie (huecos y oro). Muestran lo que lleva el personaje
+-- apartados apilados, el apartado Libres y el pie (bolsas equipadas en la de bolsas, huecos y oro). Muestran lo que lleva el personaje
 -- ahora mismo (botones de Blizzard, uno por hueco) o lo guardado (botones de solo lectura): otro
 -- personaje, o tu banco lejos del banquero. Cerradas no se rehacen: se marcan (dirty) y se rehacen al
 -- abrirse o justo antes de entrar en combate, para abrirse ya hechas en combate.
@@ -19,9 +19,12 @@ BagWindow.SEARCH_TOP = 40
 BagWindow.SECTION_TITLE_HEIGHT = 20
 BagWindow.SECTION_GAP = 6
 BagWindow.SPACING = 4
-BagWindow.FOOTER_HEIGHT = 26
+-- El pie lleva las bolsas equipadas (BagSlots), los huecos y el oro.
+BagWindow.FOOTER_HEIGHT = 34
+BagWindow.FOOTER_TEXT_BOTTOM = 11
+BagWindow.FOOTER_GAP = 6
 BagWindow.MESSAGE_HEIGHT = 30
-BagWindow.MIN_WIDTH = 260
+BagWindow.MIN_WIDTH = 300
 BagWindow.FRAME_NAMES = { bags = "HealsilusBagsFrame", bank = "HealsilusBankFrame" }
 
 -- sections: los de Inventory.Sections. freeCount: huecos libres (nil o 0: sin apartado Libres).
@@ -168,10 +171,15 @@ function Window:Build()
   self.message:SetPoint("RIGHT", frame, "RIGHT", -padding, 0)
   self.message:Hide()
   self.footerSlots = Widgets.Label(frame, "", "GameFontHighlightSmall")
-  self.footerSlots:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", padding, 9)
   self.footerMoney = Widgets.Label(frame, "", "GameFontHighlightSmall")
-  self.footerMoney:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -padding, 9)
+  self.footerMoney:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -padding, BagWindow.FOOTER_TEXT_BOTTOM)
   self.footerMoney:SetJustifyH("RIGHT")
+  if self.kind == "bags" then
+    self.bagSlots = ns.BagSlots.New(frame, padding, function(bag)
+      self:FocusBag(bag)
+    end)
+  end
+  self:PlaceFooterText(self.bagSlots ~= nil)
 
   -- Número de huecos libres encima del hueco de Libres; no recoge el ratón, así que soltar un objeto
   -- ahí lo suelta en el botón de debajo (el primer hueco libre).
@@ -384,6 +392,7 @@ function Window:RepaintInPlace()
       ns.ItemButton.UpdateLive(button, ns.Inventory.ReadSlot(button.healsilusBag, button:GetID()))
     end
   end
+  self:UpdateBagSlots()
   self:ApplySearch()
 end
 
@@ -403,6 +412,48 @@ function Window:RefreshCooldowns()
   for _, button in pairs(self.liveButtons) do
     if button:IsShown() then
       ns.ItemButton.UpdateCooldown(button)
+    end
+  end
+end
+
+-- Los huecos del pie van detrás de las bolsas equipadas cuando se ven.
+function Window:PlaceFooterText(withBagSlots)
+  local left = BagWindow.PADDING
+  if withBagSlots and self.bagSlots then
+    left = left + self.bagSlots:Width() + BagWindow.FOOTER_GAP
+  end
+  self.footerSlots:ClearAllPoints()
+  self.footerSlots:SetPoint("BOTTOMLEFT", self.frame, "BOTTOMLEFT", left, BagWindow.FOOTER_TEXT_BOTTOM)
+end
+
+-- Bolsas equipadas del pie: solo con tus bolsas de ahora.
+function Window:ShowBagSlots(live)
+  if not self.bagSlots then
+    return
+  end
+  self.bagSlots:SetShown(live)
+  if live then
+    self.bagSlots:Update()
+  end
+  self:PlaceFooterText(live)
+end
+
+-- Solo las bolsas equipadas (una cogida o soltada).
+function Window:UpdateBagSlots()
+  if self.bagSlots and self.bagSlots.shown then
+    self.bagSlots:Update()
+  end
+end
+
+-- bag: con el ratón encima de esa bolsa del pie, solo sus objetos encendidos; nil vuelve al buscador.
+function Window:FocusBag(bag)
+  if bag == nil then
+    self:ApplySearch()
+    return
+  end
+  for _, button in pairs(self.liveButtons) do
+    if button:IsShown() then
+      ns.ItemButton.SetMatched(button, button.healsilusBag == bag)
     end
   end
 end
@@ -554,6 +605,7 @@ function Window:Layout(data)
   end
   self.showingLive = data.live
   self:UpdateFooter(data)
+  self:ShowBagSlots(data.live)
   self:ApplySearch()
 end
 

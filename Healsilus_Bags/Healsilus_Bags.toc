@@ -19,6 +19,7 @@ Core\CharacterStore.lua
 Core\Search.lua
 Frames\TooltipCounts.lua
 Frames\ItemButton.lua
+Frames\BagSlots.lua
 Frames\BagWindow.lua
 Frames\BlizzardBags.lua
 UI\TabBags.lua

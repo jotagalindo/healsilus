@@ -94,13 +94,17 @@ describe("Bags start", function()
     world:Put(0, 1, 2589, 3, { locked = true })
     world.cooldowns["0:1"] = { 10, 30, 1 }
     world.money = 500
+    world.equipped[20] = { itemID = 14046, locked = true }
     world:Fire("ITEM_LOCK_CHANGED", 0, 1)
-    world:Fire("ITEM_LOCK_CHANGED", 16)
+    world:Fire("ITEM_LOCK_CHANGED", 20)
     world:Fire("BAG_UPDATE_COOLDOWN")
     world:Fire("PLAYER_MONEY")
     world:RunTimers()
     local cloth = window.liveButtons["0:1"]
     assertEquals(cloth.desaturated, true)
+    local bagSlot = window.bagSlots.buttons[1]
+    assertEquals(bagSlot.icon.texture, 133654)
+    assertEquals(bagSlot.icon.desaturated, true)
     assertEquals(cloth.Cooldown.cooldownSet, { 10, 30, 1 })
     assertEquals(window.footerMoney.text, "500c")
     assertEquals(ns.db.characters["Arsilus-Bah"].money, 500)

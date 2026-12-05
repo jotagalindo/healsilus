@@ -7,7 +7,8 @@ local assertEquals, assertTrue, assertFalse, assertNil = Harness.assertEquals, H
 local WINDOW_FILES = {
   "Healsilus_Bags/Core/Init.lua", "Healsilus_Bags/Locales/enUS.lua", "Healsilus_Bags/Core/Categories.lua",
   "Healsilus_Bags/Core/Database.lua", "Healsilus_Bags/Core/Inventory.lua", "Healsilus_Bags/Core/CharacterStore.lua",
-  "Healsilus_Bags/Core/Search.lua", "Healsilus_Bags/Frames/ItemButton.lua", "Healsilus_Bags/Frames/BagWindow.lua",
+  "Healsilus_Bags/Core/Search.lua", "Healsilus_Bags/Frames/ItemButton.lua", "Healsilus_Bags/Frames/BagSlots.lua",
+  "Healsilus_Bags/Frames/BagWindow.lua",
 }
 
 local function Load(saved)
@@ -56,7 +57,7 @@ describe("Bags window layout", function()
       { key = "equipment", items = equipment }, { key = "materials", items = materials },
     }, 3, 10, 36)
     assertEquals(layout.width, 416)
-    assertEquals(layout.height, 324)
+    assertEquals(layout.height, 332)
     assertEquals(layout.titles, {
       { key = "equipment", count = 2, x = 10, y = 68 }, { key = "materials", count = 12, x = 10, y = 130 },
       { key = "free", count = 3, x = 10, y = 232 },
@@ -83,7 +84,7 @@ describe("Bags window layout", function()
   it("is only the header and the footer without items", function()
     local ns = Load()
     local layout = ns.BagWindow.ComputeLayout({}, nil, 10, 36)
-    assertEquals(layout.height, 104)
+    assertEquals(layout.height, 112)
     assertEquals(layout.titles, {})
     assertNil(layout.free)
   end)
@@ -102,7 +103,7 @@ describe("Bags window", function()
     assertTrue(world.environment.HealsilusBagsFrame == frame)
     assertTrue(frame:IsShown())
     assertEquals(window.title.text, "Bags")
-    assertEquals({ frame:GetWidth(), frame:GetHeight() }, { 416, 346 })
+    assertEquals({ frame:GetWidth(), frame:GetHeight() }, { 416, 354 })
     assertEquals(Titles(window), { "Equipment 1", "Materials 1", "Junk 1", "Free 1" })
     local knife = window.liveButtons["0:2"]
     assertEquals(Position(knife, frame), { "TOPLEFT", "TOPLEFT", 10, -88 })
@@ -127,7 +128,7 @@ describe("Bags window", function()
     world:Put(0, 1, 2589)
     local window = ns.BagWindow.New("bags", {})
     window:Open()
-    assertEquals(window.frame:GetWidth(), 260)
+    assertEquals(window.frame:GetWidth(), 300)
     assertEquals(window.liveButtons["0:1"]:GetWidth(), 30)
     ns.db.settings.columns = 12
     window:Refresh()
@@ -270,7 +271,7 @@ describe("Bags window", function()
     assertEquals(bank.title.text, "Bank · Otro")
     assertTrue(bank.message:IsShown())
     assertEquals(bank.message.text, "No bank saved for Otro yet: visit a banker with that character.")
-    assertEquals(bank.frame:GetHeight(), 134)
+    assertEquals(bank.frame:GetHeight(), 142)
 
     ns.bankOpen = true
     world:SetBag(5, 4)
@@ -384,6 +385,133 @@ describe("Bags window", function()
     window.dirty = true
     window:Open()
     assertEquals(reads, 1)
+  end)
+
+  it("shows each equipped bag in the footer with its icon and size, before the free slots", function()
+    local ns, world = Load()
+    world:SetBag(1, 14)
+    world.equipped[20] = { itemID = 14046 }
+    local window = ns.BagWindow.New("bags", {})
+    window:Open()
+    local frame = window.frame
+    local slots = window.bagSlots.buttons
+    assertEquals(#slots, 4)
+    assertEquals(Position(slots[1], frame), { "BOTTOMLEFT", "BOTTOMLEFT", 10, 5 })
+    assertEquals(Position(slots[2], frame), { "BOTTOMLEFT", "BOTTOMLEFT", 37, 5 })
+    assertEquals(slots[1].icon.texture, 133654)
+    assertEquals(slots[1].icon.desaturated, false)
+    assertEquals(slots[1].Count.text, "14")
+    assertEquals(slots[2].icon.texture, ns.BagSlots.EMPTY_ICON)
+    assertEquals(slots[2].Count.text, "")
+    assertEquals(Position(window.footerSlots, frame), { "BOTTOMLEFT", "BOTTOMLEFT", 10 + 4 * 24 + 3 * 3 + 6, 11 })
+  end)
+
+  it("puts the bag on the cursor in a slot by dropping or clicking, and picks one up by dragging", function()
+    local ns, world = Load()
+    world.equipped[20] = { itemID = 14046 }
+    local window = ns.BagWindow.New("bags", {})
+    window:Open()
+    local full, empty = window.bagSlots.buttons[1], window.bagSlots.buttons[2]
+    empty:Click()
+    empty:RunScript("OnDragStart")
+    assertEquals(world.bagActions, {})
+    world.cursorItem = 4245
+    empty:RunScript("OnReceiveDrag")
+    full:Click()
+    assertEquals(world.bagActions, { { "put", 21 }, { "put", 20 } })
+    world.cursorItem = nil
+    full:RunScript("OnDragStart")
+    assertEquals(world.bagActions[3], { "pickup", 20 })
+    world.altDown = true
+    full:Click()
+    assertEquals(world.modifiedLink, BagsWorld.Link(14046))
+    assertEquals(#world.bagActions, 3)
+  end)
+
+  it("neither takes nor puts bags in combat", function()
+    local ns, world = Load()
+    world.equipped[20] = { itemID = 14046 }
+    local window = ns.BagWindow.New("bags", {})
+    window:Open()
+    local full, empty = window.bagSlots.buttons[1], window.bagSlots.buttons[2]
+    world.state.inCombat = true
+    world.cursorItem = 4245
+    empty:RunScript("OnReceiveDrag")
+    empty:Click()
+    full:RunScript("OnDragStart")
+    assertEquals(world.bagActions, {})
+  end)
+
+  it("says what each bag slot holds and how to change it", function()
+    local ns, world = Load()
+    world.equipped[20] = { itemID = 14046 }
+    local window = ns.BagWindow.New("bags", {})
+    window:Open()
+    local full, empty = window.bagSlots.buttons[1], window.bagSlots.buttons[2]
+    full:RunScript("OnEnter")
+    assertEquals(world.tooltipInventorySlot, 20)
+    assertNil(world.tooltipText)
+    assertEquals(world.tooltipLines[#world.tooltipLines].left, ns.L.BAG_SLOT_HINT)
+    assertEquals(full.borderColor, { ns.Core.Widgets.THEME.accent[1], ns.Core.Widgets.THEME.accent[2],
+      ns.Core.Widgets.THEME.accent[3] })
+    full:RunScript("OnLeave")
+    empty:RunScript("OnEnter")
+    assertEquals(world.tooltipText, "Empty bag slot")
+  end)
+
+  it("lights only the items of the bag under the mouse, and goes back to the search when it leaves", function()
+    local ns, world = Load()
+    world:SetBag(0, 1)
+    world:SetBag(1, 1)
+    world:Put(0, 1, 2589)
+    world:Put(1, 1, 118)
+    world.equipped[20] = { itemID = 14046 }
+    local window = ns.BagWindow.New("bags", {})
+    window:Open()
+    local cloth, potion = window.liveButtons["0:1"], window.liveButtons["1:1"]
+    local bagSlot = window.bagSlots.buttons[1]
+    bagSlot:RunScript("OnEnter")
+    assertEquals(cloth:GetAlpha(), 0.25)
+    assertEquals(potion:GetAlpha(), 1)
+    bagSlot:RunScript("OnLeave")
+    assertEquals(cloth:GetAlpha(), 1)
+    assertEquals(potion:GetAlpha(), 1)
+    window.searchBox:SetText("LINEN")
+    bagSlot:RunScript("OnEnter")
+    bagSlot:RunScript("OnLeave")
+    assertEquals(cloth:GetAlpha(), 1)
+    assertEquals(potion:GetAlpha(), 0.25)
+  end)
+
+  it("repaints the bag slots when a bag is picked up or swapped, and hides them for saved characters", function()
+    local ns, world = Load(SAVED_CHARACTERS)
+    world:SetBag(1, 14)
+    world.equipped[20] = { itemID = 14046 }
+    local window = ns.BagWindow.New("bags", {})
+    window:Open()
+    local bagSlot = window.bagSlots.buttons[1]
+    world.equipped[20].locked = true
+    window:UpdateBagSlots()
+    assertEquals(bagSlot.icon.desaturated, true)
+    world.equipped[20] = { itemID = 4245 }
+    world:SetBag(1, 6)
+    window:Refresh()
+    assertEquals(bagSlot.icon.texture, 133652)
+    assertEquals(bagSlot.icon.desaturated, false)
+    assertEquals(bagSlot.Count.text, "6")
+
+    window:ShowCharacter("Otro-Bah")
+    assertFalse(bagSlot:IsShown())
+    assertEquals(Position(window.footerSlots, window.frame), { "BOTTOMLEFT", "BOTTOMLEFT", 10, 11 })
+    world.equipped[20].locked = true
+    window:UpdateBagSlots()
+    assertEquals(bagSlot.icon.desaturated, false)
+    window:ShowCharacter(nil)
+    assertTrue(bagSlot:IsShown())
+    assertEquals(bagSlot.icon.desaturated, true)
+
+    local bank = ns.BagWindow.New("bank", {})
+    assertNil(bank.bagSlots)
   end)
 
   it("tells its owner when it closes and forgets the character it was showing", function()

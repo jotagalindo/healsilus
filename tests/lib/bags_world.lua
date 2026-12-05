@@ -23,7 +23,12 @@ BagsWorld.ITEMS = {
   [5374] = { name = "Small Pocket Watch", classID = 15, quality = 0, icon = 134376 },
   [6948] = { name = "Hearthstone", classID = 15, quality = 1, icon = 134414 },
   [19019] = { name = "Thunderfury", classID = 2, quality = 5, icon = 135349 },
+  [4245] = { name = "Small Silk Pack", classID = 1, quality = 1, icon = 133652 },
+  [14046] = { name = "Runecloth Bag", classID = 1, quality = 1, icon = 133654 },
 }
+
+-- Hueco de inventario de cada bolsa equipada (como CharacterBag0Slot = 20 para la bolsa 1).
+BagsWorld.FIRST_BAG_INVENTORY_SLOT = 20
 
 local QUALITY_COLORS = {
   [0] = { 0.62, 0.62, 0.62 }, [1] = { 1, 1, 1 }, [2] = { 0.12, 1, 0 }, [3] = { 0, 0.44, 0.87 },
@@ -85,6 +90,9 @@ function BagsWorld.New(options)
   local world = setmetatable({
     environment = environment, state = state, bags = {}, money = 12345, menus = {}, confirmations = {},
     tooltipLines = {}, bankCloses = 0, altDown = false, cooldowns = {},
+    -- equipped[hueco de inventario] = { itemID, locked }; cursorItem: lo que lleva el cursor;
+    -- bagActions: PutItemInBag y PickupBagFromSlot por orden ({ "put", hueco }).
+    equipped = {}, cursorItem = nil, bagActions = {},
   }, World)
 
   environment.CreateFrame = function(kind, name, parent, template)
@@ -136,7 +144,32 @@ function BagsWorld.New(options)
     assert(not Stubs.IsSecret(start) and not Stubs.IsSecret(duration), "CooldownFrame_Set compares secrets")
     cooldown.cooldownSet = { start, duration, enable }
   end
+  environment.GetInventoryItemTexture = function(unit, inventorySlot)
+    local equipped = unit == "player" and world.equipped[inventorySlot]
+    return equipped and BagsWorld.ITEMS[equipped.itemID].icon or nil
+  end
+  environment.GetInventoryItemLink = function(unit, inventorySlot)
+    local equipped = unit == "player" and world.equipped[inventorySlot]
+    return equipped and BagsWorld.Link(equipped.itemID) or nil
+  end
+  environment.IsInventoryItemLocked = function(inventorySlot)
+    local equipped = world.equipped[inventorySlot]
+    return equipped ~= nil and equipped.locked == true
+  end
+  environment.CursorHasItem = function()
+    return world.cursorItem ~= nil
+  end
+  environment.PutItemInBag = function(inventorySlot)
+    world.bagActions[#world.bagActions + 1] = { "put", inventorySlot }
+    return true
+  end
+  environment.PickupBagFromSlot = function(inventorySlot)
+    world.bagActions[#world.bagActions + 1] = { "pickup", inventorySlot }
+  end
   environment.C_Container = {
+    ContainerIDToInventoryID = function(bag)
+      return BagsWorld.FIRST_BAG_INVENTORY_SLOT + bag - 1
+    end,
     GetContainerNumSlots = function(bag)
       local container = world.bags[bag]
       return container and container.size or 0
@@ -226,6 +259,17 @@ function BagsWorld.New(options)
   end
   environment.GameTooltip.SetHyperlink = function(_, link)
     world.tooltipLink = link
+  end
+  -- Como el cliente: true si en ese hueco hay algo.
+  environment.GameTooltip.SetInventoryItem = function(_, unit, inventorySlot)
+    world.tooltipInventorySlot = inventorySlot
+    return unit == "player" and world.equipped[inventorySlot] ~= nil
+  end
+  environment.GameTooltip.SetText = function(_, text)
+    world.tooltipText = text
+  end
+  environment.GameTooltip.AddLine = function(_, text)
+    world.tooltipLines[#world.tooltipLines + 1] = { left = text }
   end
   environment.ItemRefTooltip = FakeFrames.New(state, "GameTooltip", "ItemRefTooltip", environment.UIParent)
   environment.TooltipDataProcessor = {
