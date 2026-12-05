@@ -68,6 +68,18 @@ describe("Bags window layout", function()
     assertEquals(layout.free, { x = 10, y = 252 })
   end)
 
+  it("writes the money with Forever's C_CurrencyInfo, another client's global, or the bare number", function()
+    local ns, world = Load()
+    assertEquals(ns.BagWindow.MoneyText(250), "250c")
+    world.environment.C_CurrencyInfo = nil
+    world.environment.GetCoinTextureString = function(money)
+      return "global " .. money
+    end
+    assertEquals(ns.BagWindow.MoneyText(250), "global 250")
+    world.environment.GetCoinTextureString = nil
+    assertEquals(ns.BagWindow.MoneyText(250), "250")
+  end)
+
   it("is only the header and the footer without items", function()
     local ns = Load()
     local layout = ns.BagWindow.ComputeLayout({}, nil, 10, 36)

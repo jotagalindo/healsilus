@@ -105,9 +105,13 @@ function BagsWorld.New(options)
   environment.GetMoney = function()
     return world.money
   end
-  environment.GetCoinTextureString = function(money)
-    return tostring(money) .. "c"
-  end
+  -- Como en Forever: el oro con iconos solo está en C_CurrencyInfo; la global de antes no existe.
+  environment.GetCoinTextureString = nil
+  environment.C_CurrencyInfo = {
+    GetCoinTextureString = function(money)
+      return tostring(money) .. "c"
+    end,
+  }
   environment.IsAltKeyDown = function()
     return world.altDown
   end

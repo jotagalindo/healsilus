@@ -55,6 +55,18 @@ function BagWindow.ComputeLayout(sections, freeCount, columns, size)
   return layout
 end
 
+-- Oro con sus iconos. En Forever está en C_CurrencyInfo (la global GetCoinTextureString de otros
+-- clientes no existe); sin ninguna de las dos, el número a secas.
+function BagWindow.MoneyText(money)
+  if C_CurrencyInfo and C_CurrencyInfo.GetCoinTextureString then
+    return C_CurrencyInfo.GetCoinTextureString(money)
+  end
+  if GetCoinTextureString then
+    return GetCoinTextureString(money)
+  end
+  return tostring(money)
+end
+
 -- Nombre del personaje con el color de su clase.
 function BagWindow.ColoredName(key, class)
   local red, green, blue = ns.Core.Media.ClassColor(class)
@@ -397,7 +409,7 @@ end
 
 -- Solo el oro del pie.
 function Window:UpdateMoney()
-  self.footerMoney:SetText(GetCoinTextureString(self:Money()))
+  self.footerMoney:SetText(BagWindow.MoneyText(self:Money()))
 end
 
 function Window:Holder(bag)
@@ -551,7 +563,7 @@ function Window:UpdateFooter(data)
   else
     self.footerSlots:SetText(string.format(L.FOOTER_SAVED, #data.items))
   end
-  self.footerMoney:SetText(GetCoinTextureString(data.money or 0))
+  self.footerMoney:SetText(BagWindow.MoneyText(data.money or 0))
 end
 
 function Window:SetSearch(text)
