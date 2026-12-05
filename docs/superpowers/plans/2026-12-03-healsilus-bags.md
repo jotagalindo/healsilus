@@ -725,9 +725,13 @@ function BagsWorld.New(options)
   environment.GetMoney = function()
     return world.money
   end
-  environment.GetCoinTextureString = function(money)
-    return tostring(money) .. "c"
-  end
+  -- Como en Forever: el oro con iconos solo está en C_CurrencyInfo; la global de antes no existe.
+  environment.GetCoinTextureString = nil
+  environment.C_CurrencyInfo = {
+    GetCoinTextureString = function(money)
+      return tostring(money) .. "c"
+    end,
+  }
   environment.IsAltKeyDown = function()
     return world.altDown
   end
@@ -3134,6 +3138,18 @@ describe("Bags window layout", function()
     assertEquals(layout.free, { x = 10, y = 252 })
   end)
 
+  it("writes the money with Forever's C_CurrencyInfo, another client's global, or the bare number", function()
+    local ns, world = Load()
+    assertEquals(ns.BagWindow.MoneyText(250), "250c")
+    world.environment.C_CurrencyInfo = nil
+    world.environment.GetCoinTextureString = function(money)
+      return "global " .. money
+    end
+    assertEquals(ns.BagWindow.MoneyText(250), "global 250")
+    world.environment.GetCoinTextureString = nil
+    assertEquals(ns.BagWindow.MoneyText(250), "250")
+  end)
+
   it("is only the header and the footer without items", function()
     local ns = Load()
     local layout = ns.BagWindow.ComputeLayout({}, nil, 10, 36)
@@ -3529,6 +3545,18 @@ function BagWindow.ComputeLayout(sections, freeCount, columns, size)
   return layout
 end
 
+-- Oro con sus iconos. En Forever está en C_CurrencyInfo (la global GetCoinTextureString de otros
+-- clientes no existe); sin ninguna de las dos, el número a secas.
+function BagWindow.MoneyText(money)
+  if C_CurrencyInfo and C_CurrencyInfo.GetCoinTextureString then
+    return C_CurrencyInfo.GetCoinTextureString(money)
+  end
+  if GetCoinTextureString then
+    return GetCoinTextureString(money)
+  end
+  return tostring(money)
+end
+
 -- Nombre del personaje con el color de su clase.
 function BagWindow.ColoredName(key, class)
   local red, green, blue = ns.Core.Media.ClassColor(class)
@@ -3871,7 +3899,7 @@ end
 
 -- Solo el oro del pie.
 function Window:UpdateMoney()
-  self.footerMoney:SetText(GetCoinTextureString(self:Money()))
+  self.footerMoney:SetText(BagWindow.MoneyText(self:Money()))
 end
 
 function Window:Holder(bag)
@@ -4025,7 +4053,7 @@ function Window:UpdateFooter(data)
   else
     self.footerSlots:SetText(string.format(L.FOOTER_SAVED, #data.items))
   end
-  self.footerMoney:SetText(GetCoinTextureString(data.money or 0))
+  self.footerMoney:SetText(BagWindow.MoneyText(data.money or 0))
 end
 
 function Window:SetSearch(text)
