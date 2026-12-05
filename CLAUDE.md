@@ -272,3 +272,24 @@ Repo: GitHub `jotagalindo/healsilus`. Versiones publicadas como beta (0.0.x, pre
 - 481 pruebas OK. Instalado (6 ficheros, uno nuevo en el TOC): **hay que cerrar y abrir el juego**, `/reload` no
   basta. Copia anterior: `Interface\Healsilus_Bags-backup-2026-12-05-bagslots`. Checklist apartado 40 (línea
   nueva del pie).
+
+### 2026-12-05 — Huecos de bolsa del banco: ver, cambiar y comprar (PR #11)
+
+- Petición: lo mismo que las bolsas equipadas, para el banco (ver y comprar sus huecos).
+- En Forever (`Blizzard_UIPanels_Game/Camelot/BankFrame.lua`) se llaman pestañas: la 1 es el banco de serie y cada
+  una de las demás lleva una bolsa en `(Enum.BagIndex.Characterbanktab, pestaña)`; sus objetos están en la bolsa
+  `CharacterBankTab_1 + pestaña - 1`. Cambiar la bolsa es `C_Container.PickupContainerItem` con ese sitio.
+- `BagSlots` es ahora una fila con fuente (`BagSlots.EQUIPPED` o la del banco). `Frames/BankSlots.lua` (nuevo): fila
+  del pie de la ventana del banco, solo en el banquero:
+  - comprados: su bolsa y casillas, se cambian como las equipadas;
+  - el siguiente sin comprar: borde de color, precio en el tooltip (rojo si no llega) y clic para comprar;
+  - los demás: candado.
+- Comprar (`C_Bank.PurchaseBankTab`) es acción restringida: un botón seguro invisible
+  (`SecureActionButtonTemplate`, type "click", `HealsilusBankPurchaseButton`) encima del hueco hace clic en el botón
+  de comprar de Blizzard (`BankFrame.BankPanel.PurchaseButton`, su banco sigue abierto escondido), que pide
+  confirmar. Solo se coloca fuera de combate: se quita con `PLAYER_REGEN_DISABLED` y al cerrar, vuelve con
+  `PLAYER_REGEN_ENABLED` y al abrir (si no, la ventana no se podría mover ni cerrar en combate).
+- `BANK_TABS_CHANGED` rehace todo; el oro repinta los huecos.
+- 487 pruebas OK. Instalado (7 ficheros, uno nuevo en el TOC): **hay que cerrar y abrir el juego**. Copia anterior:
+  `Interface\Healsilus_Bags-backup-2026-12-05-banktabs`. Checklist apartado 40 (línea nueva del banco). Sin probar en
+  el juego: que el clic del botón seguro llegue al de Blizzard y la compra no salga bloqueada.
