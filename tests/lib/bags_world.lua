@@ -8,9 +8,9 @@ local FakeFrames = require("fake_frames")
 local BagsWorld = {}
 
 BagsWorld.CORE_FILES = {
-  "Core/Init.lua", "Locales/enUS.lua", "Core/Events.lua", "Core/CombatQueue.lua", "Core/Database.lua",
-  "Core/StyleData.lua", "Frames/Media.lua", "UI/Widgets.lua", "UI/Config.lua", "Core/Diagnostics.lua",
-  "Core/Commands.lua",
+  "Arsilus/Core/Init.lua", "Arsilus/Locales/enUS.lua", "Arsilus/Core/Events.lua", "Arsilus/Core/CombatQueue.lua", "Arsilus_Healing/Core/Database.lua",
+  "Arsilus_Healing/Core/StyleData.lua", "Arsilus/Frames/Media.lua", "Arsilus/UI/Widgets.lua", "Arsilus/UI/Config.lua", "Arsilus/Core/Diagnostics.lua",
+  "Arsilus/Core/Commands.lua",
 }
 
 -- Objetos conocidos: clase 0 consumible, 2 arma, 7 comerciable, 12 misión, 15 miscelánea.
@@ -389,7 +389,7 @@ function BagsWorld.New(options)
 end
 
 function BagsWorld.ModuleFiles()
-  return Loader.TocFiles("Healsilus_Bags/Healsilus_Bags.toc")
+  return Loader.TocFiles("Arsilus_Bags/Arsilus_Bags.toc")
 end
 
 -- family: 0 bolsa normal; otra cifra, bolsa especial (carcaj, bolsa de almas...).

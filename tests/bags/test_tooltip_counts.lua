@@ -9,9 +9,9 @@ local LINEN = BagsWorld.Link(2589)
 local function Load()
   local world = BagsWorld.New()
   local ns = world:LoadModule({
-    "Healsilus_Bags/Core/Init.lua", "Healsilus_Bags/Locales/enUS.lua", "Healsilus_Bags/Core/Categories.lua",
-    "Healsilus_Bags/Core/Database.lua", "Healsilus_Bags/Core/CharacterStore.lua",
-    "Healsilus_Bags/Frames/TooltipCounts.lua",
+    "Arsilus_Bags/Core/Init.lua", "Arsilus_Bags/Locales/enUS.lua", "Arsilus_Bags/Core/Categories.lua",
+    "Arsilus_Bags/Core/Database.lua", "Arsilus_Bags/Core/CharacterStore.lua",
+    "Arsilus_Bags/Frames/TooltipCounts.lua",
   })
   ns.db = ns.Database.Normalize({
     characters = {

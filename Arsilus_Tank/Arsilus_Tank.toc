@@ -1,0 +1,18 @@
+## Interface: 16001
+## Title: Arsilus |cffff9900Tank|r
+## Notes: Your threat %, health % and who each enemy is hitting, on the enemy nameplates.
+## Notes-esES: Tu % de amenaza, el % de vida y a quién pega cada enemigo, en las placas de los enemigos.
+## Notes-esMX: Tu % de amenaza, el % de vida y a quién pega cada enemigo, en las placas de los enemigos.
+## Author: jotagalindo
+## Version: 0.1.0
+## Dependencies: Arsilus
+## IconTexture: Interface\AddOns\Arsilus\Media\Logo
+
+Core\Init.lua
+Locales\enUS.lua
+Locales\esES.lua
+Core\Database.lua
+Frames\NamePlateThreat.lua
+UI\TabPlates.lua
+Core\TankDiagnostics.lua
+Core\Bootstrap.lua

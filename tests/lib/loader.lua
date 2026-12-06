@@ -18,9 +18,9 @@ function Loader.Load(environment, files, ns, addonName)
 end
 
 -- Lista de ficheros del TOC con barras normales, en orden de carga, con la carpeta del TOC delante
--- ("Healsilus_Bags/Core/Init.lua" para el TOC del módulo).
+-- ("Arsilus_Bags/Core/Init.lua" para el TOC del módulo).
 function Loader.TocFiles(tocPath)
-  tocPath = tocPath or "Healsilus.toc"
+  tocPath = tocPath or "Arsilus/Arsilus.toc"
   local folder = string.match(tocPath, "^(.*/)") or ""
   local handle = assert(io.open(tocPath, "rb"))
   local content = handle:read("*a")

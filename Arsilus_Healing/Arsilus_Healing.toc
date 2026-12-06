@@ -1,0 +1,40 @@
+## Interface: 16001
+## Title: Arsilus |cffff9900Healing|r
+## Notes: Click-casting healing frames built for WoW Forever's addon restrictions.
+## Notes-esES: Marcos de curación con click-casting hechos para las restricciones de addons de WoW Forever.
+## Notes-esMX: Marcos de curación con click-casting hechos para las restricciones de addons de WoW Forever.
+## Author: jotagalindo
+## Version: 0.1.0
+## Dependencies: Arsilus
+## IconTexture: Interface\AddOns\Arsilus\Media\Logo
+
+Core\Init.lua
+Locales\enUS.lua
+Locales\esES.lua
+Core\Extensions.lua
+Core\Database.lua
+Core\StyleData.lua
+Data\Spells.lua
+Data\Druid.lua
+Data\Dispels.lua
+Core\Styles.lua
+Core\BarLayouts.lua
+Frames\ClickCast.lua
+Frames\Prediction.lua
+Auras\Containers.lua
+Auras\MissingBuffs.lua
+Auras\DispelOverride.lua
+Frames\UnitButton.lua
+Frames\Snapping.lua
+Frames\Headers.lua
+Frames\Preview.lua
+UI\TabClicks.lua
+UI\TabFrames.lua
+UI\TabAppearance.lua
+UI\TabAuras.lua
+UI\TabDebuffs.lua
+UI\TabBuffs.lua
+UI\TabStyles.lua
+UI\MoveMode.lua
+Core\HealingDiagnostics.lua
+Core\Bootstrap.lua

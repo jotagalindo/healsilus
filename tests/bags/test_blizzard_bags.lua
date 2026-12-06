@@ -4,12 +4,12 @@ local describe, it = Harness.describe, Harness.it
 local assertEquals, assertTrue, assertFalse = Harness.assertEquals, Harness.assertTrue, Harness.assertFalse
 
 local FILES = {
-  "Healsilus_Bags/Core/Init.lua", "Healsilus_Bags/Locales/enUS.lua", "Healsilus_Bags/Core/Categories.lua",
-  "Healsilus_Bags/Core/Database.lua", "Healsilus_Bags/Core/Inventory.lua", "Healsilus_Bags/Core/CharacterStore.lua",
-  "Healsilus_Bags/Core/Search.lua", "Healsilus_Bags/Frames/ItemButton.lua", "Healsilus_Bags/Frames/BagSlots.lua",
-  "Healsilus_Bags/Frames/BankSlots.lua",
-  "Healsilus_Bags/Frames/BagWindow.lua",
-  "Healsilus_Bags/Frames/BlizzardBags.lua",
+  "Arsilus_Bags/Core/Init.lua", "Arsilus_Bags/Locales/enUS.lua", "Arsilus_Bags/Core/Categories.lua",
+  "Arsilus_Bags/Core/Database.lua", "Arsilus_Bags/Core/Inventory.lua", "Arsilus_Bags/Core/CharacterStore.lua",
+  "Arsilus_Bags/Core/Search.lua", "Arsilus_Bags/Frames/ItemButton.lua", "Arsilus_Bags/Frames/BagSlots.lua",
+  "Arsilus_Bags/Frames/BankSlots.lua",
+  "Arsilus_Bags/Frames/BagWindow.lua",
+  "Arsilus_Bags/Frames/BlizzardBags.lua",
 }
 
 local function Load(saved)

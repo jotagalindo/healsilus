@@ -7,8 +7,8 @@ local assertEquals, assertTrue, assertNil = Harness.assertEquals, Harness.assert
 local function Load()
   local world = BagsWorld.New()
   local ns = world:LoadModule({
-    "Healsilus_Bags/Core/Init.lua", "Healsilus_Bags/Locales/enUS.lua", "Healsilus_Bags/Core/Categories.lua",
-    "Healsilus_Bags/Core/Inventory.lua", "Healsilus_Bags/Frames/ItemButton.lua",
+    "Arsilus_Bags/Core/Init.lua", "Arsilus_Bags/Locales/enUS.lua", "Arsilus_Bags/Core/Categories.lua",
+    "Arsilus_Bags/Core/Inventory.lua", "Arsilus_Bags/Frames/ItemButton.lua",
   })
   return ns, world
 end

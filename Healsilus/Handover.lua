@@ -1,0 +1,3 @@
+-- Addon de transición de Healsilus a Arsilus. Solo existe para que el cliente cargue HealsilusDB: los datos
+-- guardados van en un fichero con el nombre de la carpeta del addon, así que Arsilus no los vería sin él.
+-- El núcleo (Arsilus/Core/Handover.lua) los lee la primera vez que arranca y nunca los cambia ni los borra.

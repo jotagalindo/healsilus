@@ -1,0 +1,27 @@
+## Interface: 16001
+## Title: Arsilus |cffff9900Bags|r
+## Notes: Every bag in one window by sections, the bank, your other characters and item counts in tooltips.
+## Notes-esES: Todas las bolsas en una ventana por apartados, el banco, tus otros personajes y cuántos tienes en los tooltips.
+## Notes-esMX: Todas las bolsas en una ventana por apartados, el banco, tus otros personajes y cuántos tienes en los tooltips.
+## Author: jotagalindo
+## Version: 0.1.0
+## Dependencies: Arsilus
+## SavedVariables: ArsilusBagsDB
+## IconTexture: Interface\AddOns\Arsilus_Bags\Media\Bags
+
+Core\Init.lua
+Locales\enUS.lua
+Locales\esES.lua
+Core\Categories.lua
+Core\Database.lua
+Core\Inventory.lua
+Core\CharacterStore.lua
+Core\Search.lua
+Frames\TooltipCounts.lua
+Frames\ItemButton.lua
+Frames\BagSlots.lua
+Frames\BankSlots.lua
+Frames\BagWindow.lua
+Frames\BlizzardBags.lua
+UI\TabBags.lua
+Core\Bootstrap.lua
