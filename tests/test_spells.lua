@@ -82,6 +82,24 @@ describe("Spells", function()
     assertEquals(names, { "Forma felina", "Rejuvenecimiento", "Toque de sanación" })
   end)
 
+  it("tells whether a rescan found a different spellbook", function()
+    -- Un libro propio: esta prueba lo cambia.
+    local book = {}
+    for position, entry in ipairs(SPELLBOOK) do
+      book[position] = entry
+    end
+    local environment = Stubs.NewEnvironment({ spells = SPELLS, spellbook = book })
+    local ns = Loader.Load(environment, { "Core/Init.lua", "Locales/enUS.lua", "Data/Spells.lua" })
+    assertTrue(ns.Spells:Scan())
+    assertFalse(ns.Spells:Scan())
+    book[#book + 1] = { spellID = 1430, name = "Rejuvenecimiento", subName = "Rango 3" }
+    assertTrue(ns.Spells:Scan())
+    assertEquals(ns.Spells.byName["Rejuvenecimiento"].maxRank, 3)
+    assertFalse(ns.Spells:Scan())
+    book[#book] = nil
+    assertTrue(ns.Spells:Scan())
+  end)
+
   it("records an error when the spellbook API is missing", function()
     local environment = Stubs.NewEnvironment()
     environment.C_SpellBook = nil

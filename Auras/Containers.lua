@@ -16,11 +16,33 @@ local function Layout(size)
   }
 end
 
+-- Colores de dispel como texto (los fija el inicializador de cada icono al crearlo).
+local function DispelColorKey()
+  local colors = ns.Styles.active.auras.dispelColors or {}
+  local parts = {}
+  for _, dispelType in ipairs(ns.Database.DISPEL_TYPES) do
+    local color = colors[dispelType]
+    if color then
+      parts[#parts + 1] = string.format("%s=%.3f,%.3f,%.3f", dispelType, color.r, color.g, color.b)
+    end
+  end
+  return table.concat(parts, ";")
+end
+
+-- Opciones del borde de dispel. Las comparten todos los iconos con los mismos colores: crearlas para
+-- cada icono eran cinco colores nuevos por icono y barra. Solo lee el cliente, nadie las modifica.
+local dispelOptions, dispelOptionsKey
+
 local function DispelOptions()
+  local key = DispelColorKey()
+  if dispelOptions and key == dispelOptionsKey then
+    return dispelOptions
+  end
   local options = { customDispelColorMap = ns.Media.DispelColorMap(ns.Styles.active.auras.dispelColors) }
   if Enum.CustomAuraButtonDispelTypeTextureStyle then
     options.style = Enum.CustomAuraButtonDispelTypeTextureStyle.PreserveAsset
   end
+  dispelOptions, dispelOptionsKey = options, key
   return options
 end
 
@@ -196,19 +218,6 @@ Containers.Anchor = ns.StyleData.AuraAnchor
 
 -- Anillo y tinte de dispel: un único elemento de 1 × 1 en la esquina (su textura cubre la barra).
 local TOPLEFT_GROUP = { position = "TOPLEFT", x = 0, y = 0, grow = "RIGHT" }
-
--- Colores de dispel como texto (los fija el inicializador de cada icono al crearlo).
-local function DispelColorKey()
-  local colors = ns.Styles.active.auras.dispelColors or {}
-  local parts = {}
-  for _, dispelType in ipairs(ns.Database.DISPEL_TYPES) do
-    local color = colors[dispelType]
-    if color then
-      parts[#parts + 1] = string.format("%s=%.3f,%.3f,%.3f", dispelType, color.r, color.g, color.b)
-    end
-  end
-  return table.concat(parts, ";")
-end
 
 -- Huella de lo que un contenedor ya creado no puede cambiar: grupo, filtro, cantidad, tamaño, orden,
 -- hechizos vigilados y colores de dispel. Con la misma huella se reutiliza y solo se recoloca; si

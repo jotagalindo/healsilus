@@ -705,6 +705,12 @@ describe("UnitButton power bar", function()
     world.power = 75
     ns.UnitButton:OnUnitEvent(party, "UNIT_POWER_UPDATE")
     assertEquals(party.healsilus.powerBar.value, 75)
+    -- El máximo solo se relee cuando cambia (UNIT_MAXPOWER), no en cada tic.
+    world.powerMax = 120
+    ns.UnitButton:OnUnitEvent(party, "UNIT_POWER_UPDATE")
+    assertEquals(party.healsilus.powerBar.range, { 0, 100 })
+    ns.UnitButton:OnUnitEvent(party, "UNIT_MAXPOWER")
+    assertEquals(party.healsilus.powerBar.range, { 0, 120 })
     world.powerToken, world.power = "ENERGY", 100
     ns.UnitButton:OnUnitEvent(party, "UNIT_DISPLAYPOWER")
     assertEquals(party.healsilus.powerBar.texture.color, { 1, 1, 0 })
@@ -819,6 +825,36 @@ describe("UnitButton opacity at full health", function()
     button.healsilusState = "DEAD"
     ns.UnitButton:UpdateFade(button)
     assertEquals(button.healsilus.background.vertex, { 1, 1, 1, 1 })
+  end)
+
+  it("does not paint the same readable opacity again on every health change", function()
+    local current = 100
+    local ns = LoadFade(function()
+      return current
+    end, function()
+      return 100
+    end)
+    ns.Styles.active.bar.fullHealthAlpha = 0.3
+    local button = FadeButton("party1")
+    local background = button.healsilus.background
+    local paints = 0
+    local setVertexColor = background.SetVertexColor
+    background.SetVertexColor = function(self, ...)
+      paints = paints + 1
+      setVertexColor(self, ...)
+    end
+    ns.UnitButton:UpdateFade(button)
+    ns.UnitButton:UpdateFade(button)
+    assertEquals(paints, 1)
+    current = 50
+    ns.UnitButton:UpdateFade(button)
+    ns.UnitButton:UpdateFade(button)
+    assertEquals(paints, 2)
+    assertEquals(background.vertex, { 1, 1, 1, 1 })
+    -- Otro aspecto puede cambiar las texturas: se vuelve a pintar entero.
+    button.healsilus.fadeKnown = nil
+    ns.UnitButton:UpdateFade(button)
+    assertEquals(paints, 3)
   end)
 
   it("lets the client decide with a curve when health is secret, and gives up cleanly if it refuses", function()

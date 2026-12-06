@@ -23,7 +23,10 @@ ns.Events:RegisterGameEvent("SPELLS_CHANGED", function()
   if not ns.Profiles.active then
     return
   end
-  ns.Spells:Scan()
+  -- Solo si el libro cambió de verdad: el aviso llega a menudo sin cambios.
+  if ns.Spells:Scan() == false then
+    return
+  end
   ns.Events:Fire("SPELLBOOK_UPDATED")
 end)
 

@@ -52,8 +52,12 @@ desplazamiento a 0.
   Forever no tiene un nombre conocido, así que se busca dentro de la placa (hasta 4 niveles) el texto
   que dice `UnitLevel(unidad)` y se usa su marco si es pequeño (menos de media barra), o el propio
   texto. Se busca al colocar la placa y se guarda en ella; sin nivel legible o sin encontrarlo, el
-  texto va a 14 px a la derecha del borde derecho de la barra, por encima. `/hs diag` dice en
-  cuántas placas se encontró.
+  texto va a 14 px a la derecha del borde derecho de la barra, por encima. Queda 6 px por encima
+  (con 2 se pisaba con el borde del recuadro en el juego). `/hs diag` dice en cuántas placas se
+  encontró.
+- Con varios mobs el cliente recicla placas a menudo: si una placa llega para otra unidad antes de
+  que se quite la anterior, la anterior deja de apuntar a ella, y quitarla después no oculta los
+  textos de la nueva.
 - Fondo (también pedido entonces): textura negra al 60 % detrás del texto, 2 px de margen. Detrás de
   un % mide el ancho de "100%" con su tamaño de letra (2,8 px por punto) y se pega al mismo punto
   por el que se ancla el texto, para no depender de cuánto mide un texto secreto. Detrás del nombre

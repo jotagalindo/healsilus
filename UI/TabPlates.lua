@@ -38,10 +38,11 @@ local SECTION_WIDTH = 240
 local SLIDER_HEIGHT, CHECKBOX_HEIGHT, PICKER_HEIGHT = 46, 26, 96
 -- Ejemplo: una barra de placa (tamaño aproximado al de las placas de Forever) dibujada al doble, con
 -- sitio encima y debajo para los textos de fuera y el recuadro del nivel a la derecha. Llega hasta abajo
--- del panel (los recuadros de los textos miden 320 px).
+-- del panel (los recuadros de los textos miden 320 px). La barra va algo por debajo del título para que
+-- un texto "encima del nivel" (6 px sobre el recuadro, al doble) no lo toque.
 local SAMPLE_TOP, SAMPLE_WIDTH, SAMPLE_HEIGHT = -334, 780, 146
 local SAMPLE_BAR_WIDTH, SAMPLE_BAR_HEIGHT, SAMPLE_SCALE = 130, 12, 2
-local SAMPLE_HOLDER_TOP, SAMPLE_HOLDER_HEIGHT = -28, 80
+local SAMPLE_HOLDER_TOP, SAMPLE_HOLDER_HEIGHT = -36, 80
 local SAMPLE_LEVEL_WIDTH, SAMPLE_LEVEL = 18, 50
 local SAMPLE_HEALTH, SAMPLE_THREAT, SAMPLE_NAME = 56, 85, "Velenna"
 

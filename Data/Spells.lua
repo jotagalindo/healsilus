@@ -46,14 +46,19 @@ function Spells:AddSpellbookEntry(name, spellID, subName, iconID)
   end
 end
 
+-- Lee el libro de hechizos. Devuelve si cambió algo respecto a la lectura anterior: el juego avisa de
+-- cambios (SPELLS_CHANGED) muchas veces sin que cambie nada, y rehacer clics, auras y buffs de todas las
+-- barras en cada aviso no hace falta. Sin la API devuelve true (no se sabe).
 function Spells:Scan()
   wipe(self.byName)
   if not C_SpellBook or not C_SpellBook.GetNumSpellBookSkillLines or not C_SpellBook.GetSpellBookItemInfo then
     ns.RecordError("Spells:Scan", "C_SpellBook API missing")
-    return
+    self.signature = nil
+    return true
   end
   local bank = Enum.SpellBookSpellBank.Player
   local spellType = Enum.SpellBookItemType and Enum.SpellBookItemType.Spell
+  local parts = {}
   for line = 1, C_SpellBook.GetNumSpellBookSkillLines() do
     local lineInfo = C_SpellBook.GetSpellBookSkillLineInfo(line)
     if lineInfo and not lineInfo.shouldHide then
@@ -64,11 +69,17 @@ function Spells:Scan()
         if item and item.spellID and item.name and not item.isPassive
           and (spellType == nil or item.itemType == spellType) then
           self:AddSpellbookEntry(item.name, item.spellID, item.subName, item.iconID)
+          parts[#parts + 1] = item.spellID .. "\1" .. item.name .. "\1" .. tostring(item.subName)
+            .. "\1" .. tostring(item.iconID)
         end
       end
     end
   end
   self.scanned = true
+  local signature = table.concat(parts, "\0")
+  local changed = signature ~= self.signature
+  self.signature = signature
+  return changed
 end
 
 -- Conocido = algún rango con ese nombre está en el libro.

@@ -46,6 +46,17 @@ describe("Bootstrap", function()
     assertEquals(calls, { "Spells:Scan", "SPELLBOOK_UPDATED" })
   end)
 
+  it("does not announce a spellbook update when the rescan found no change", function()
+    local ns, environment, calls = LoadBootstrap()
+    ns.Profiles.active = {}
+    ns.Spells.Scan = function()
+      calls[#calls + 1] = "Spells:Scan"
+      return false
+    end
+    environment.__fireEvent("SPELLS_CHANGED")
+    assertEquals(calls, { "Spells:Scan" })
+  end)
+
   it("refreshes the profile when the player's specialization changes", function()
     local ns, environment, calls = LoadBootstrap()
     ns.Profiles.active = {}

@@ -859,7 +859,7 @@ describe("NamePlateThreat backgrounds and level box", function()
     ns.Profiles.active.plates.threat.position = "ABOVE_LEVEL"
     ns.Events:Fire("SETTINGS_CHANGED", "plates")
     local indicator = AddPlate(environment, world, "nameplate1", plate)
-    assertEquals(indicator.percentText.points.BOTTOM, { levelBox, "TOP", 0, 2 })
+    assertEquals(indicator.percentText.points.BOTTOM, { levelBox, "TOP", 0, 6 })
     assertEquals(indicator.percentText.justify, "CENTER")
     assertEquals(indicator.percentText.text, "100%")
     assertEquals({ ns.NamePlateThreat:LevelSummary() }, { 1, 1 })
@@ -867,12 +867,12 @@ describe("NamePlateThreat backgrounds and level box", function()
     level = -1
     local otherPlate = Plate()
     local other = AddPlate(environment, world, "nameplate2", otherPlate)
-    assertEquals(other.percentText.points.BOTTOM, { otherPlate.UnitFrame.healthBar, "TOPRIGHT", 14, 2 })
+    assertEquals(other.percentText.points.BOTTOM, { otherPlate.UnitFrame.healthBar, "TOPRIGHT", 14, 6 })
     assertEquals({ ns.NamePlateThreat:LevelSummary() }, { 1, 2 })
     -- Se puede afinar con el desplazamiento.
     ns.Profiles.active.plates.threat.x, ns.Profiles.active.plates.threat.y = -3, 4
     ns.Events:Fire("SETTINGS_CHANGED", "plates")
-    assertEquals(indicator.percentText.points.BOTTOM, { levelBox, "TOP", -3, 6 })
+    assertEquals(indicator.percentText.points.BOTTOM, { levelBox, "TOP", -3, 10 })
     assertEquals(#ns.Diagnostics.errors, 0)
   end)
 end)
@@ -894,6 +894,34 @@ describe("NamePlateThreat plates", function()
     assertTrue(first == second)
     assertEquals(second.unit, "nameplate2")
     assertEquals(second.percentText.text, "85%")
+  end)
+
+  it("keeps every mob right when a plate is reused before its old unit is removed", function()
+    local ns, environment, world = LoadThreat()
+    world.threat.nameplate1, world.threat.nameplate2 = 40, 100
+    local plate = Plate()
+    local indicator = AddPlate(environment, world, "nameplate1", plate)
+    for position = 3, 5 do
+      world.threat["nameplate" .. position] = 100
+      AddPlate(environment, world, "nameplate" .. position)
+    end
+    -- El cliente da la placa a nameplate2 antes de quitársela a nameplate1.
+    local reused = AddPlate(environment, world, "nameplate2", plate)
+    assertTrue(reused == indicator)
+    assertEquals(ns.NamePlateThreat:Count(), 4)
+    assertEquals(ns.NamePlateThreat.indicators.nameplate1, nil)
+    environment.__fireEvent("NAME_PLATE_UNIT_REMOVED", "nameplate1")
+    assertEquals(indicator.unit, "nameplate2")
+    assertTrue(indicator.percentText.shown)
+    assertEquals(indicator.percentText.text, "100%")
+    world.threat.nameplate2 = 75
+    ns.NamePlateThreat:UpdateAll()
+    assertEquals(indicator.percentText.text, "75%")
+    assertEquals(ns.NamePlateThreat:Count(), 4)
+    for position = 3, 5 do
+      assertEquals(world.plates["nameplate" .. position].healsilusThreat.percentText.text, "100%")
+    end
+    assertEquals(#ns.Diagnostics.errors, 0)
   end)
 
   it("skips plates the client keeps to itself", function()
@@ -1197,7 +1225,7 @@ describe("NamePlateThreat plates", function()
     local firstFrame, firstBar, firstBox = UnitFrameWithLevel()
     plate.UnitFrame = firstFrame
     local indicator = AddPlate(environment, world, "nameplate1", plate)
-    assertEquals(indicator.percentText.points.BOTTOM, { firstBox, "TOP", 0, 2 })
+    assertEquals(indicator.percentText.points.BOTTOM, { firstBox, "TOP", 0, 6 })
     assertEquals(indicator.healthText.points.CENTER, { firstBar, "CENTER", 0, 0 })
     -- Muere el mob y Blizzard devuelve el marco interior. Se suma otro mob a la pelea y la misma placa
     -- recibe otro marco: los textos se anclan al nuevo (antes seguían en el viejo, escondido o en otra placa).
@@ -1206,7 +1234,7 @@ describe("NamePlateThreat plates", function()
     local secondFrame, secondBar, secondBox = UnitFrameWithLevel()
     plate.UnitFrame = secondFrame
     AddPlate(environment, world, "nameplate2", plate)
-    assertEquals(indicator.percentText.points.BOTTOM, { secondBox, "TOP", 0, 2 })
+    assertEquals(indicator.percentText.points.BOTTOM, { secondBox, "TOP", 0, 6 })
     assertEquals(indicator.healthText.points.CENTER, { secondBar, "CENTER", 0, 0 })
     assertTrue(indicator.percentText.shown)
     -- Si el aviso de placa nueva llega antes de que Blizzard le dé su marco, se coloca en el siguiente repaso.
@@ -1217,7 +1245,7 @@ describe("NamePlateThreat plates", function()
     local thirdFrame, thirdBar, thirdBox = UnitFrameWithLevel()
     plate.UnitFrame = thirdFrame
     ns.NamePlateThreat:UpdateAll()
-    assertEquals(indicator.percentText.points.BOTTOM, { thirdBox, "TOP", 0, 2 })
+    assertEquals(indicator.percentText.points.BOTTOM, { thirdBox, "TOP", 0, 6 })
     assertEquals(indicator.healthText.points.CENTER, { thirdBar, "CENTER", 0, 0 })
     assertTrue(indicator.percentText.shown)
     -- Fuera de combate, el cambio de vida también lo recoloca.
@@ -1233,10 +1261,58 @@ describe("NamePlateThreat plates", function()
     world.threat.nameplate1 = 20
     local text = AddPlate(environment, world, "nameplate1").percentText
     world.threat.nameplate1 = 55
+    -- Se enciende el reloj sin pasar por el aviso de entrada en combate, que repasa las placas al momento.
+    ns.NamePlateThreat:SetTicking(true)
     local tick = ns.NamePlateThreat.ticker.scripts.OnUpdate
     tick(ns.NamePlateThreat.ticker, 0.2)
     assertEquals(text.text, "20%")
     tick(ns.NamePlateThreat.ticker, 0.15)
     assertEquals(text.text, "55%")
+  end)
+
+  it("runs its clock only in combat", function()
+    local ns, environment = LoadThreat()
+    local ticker = ns.NamePlateThreat.ticker
+    assertEquals(ticker.scripts.OnUpdate, nil)
+    environment.__fireEvent("PLAYER_REGEN_DISABLED")
+    assertTrue(ticker.scripts.OnUpdate ~= nil)
+    environment.__state.inCombat = false
+    environment.__fireEvent("PLAYER_REGEN_ENABLED")
+    assertEquals(ticker.scripts.OnUpdate, nil)
+    -- Interfaz recargada en combate: no llega el inicio del combate, pero sí la entrada al mundo.
+    environment.__state.inCombat = true
+    environment.__fireEvent("PLAYER_ENTERING_WORLD")
+    assertTrue(ticker.scripts.OnUpdate ~= nil)
+  end)
+end)
+
+describe("NamePlateThreat tank lookup", function()
+  it("looks for the tank once per pass and again when the group or its roles change", function()
+    local ns, environment, world = LoadThreat()
+    -- Cuenta las veces que se recorre el grupo buscando al tanque.
+    local lookups = 0
+    local searchForTank = ns.NamePlateThreat.GroupHasTank
+    ns.NamePlateThreat.GroupHasTank = function()
+      lookups = lookups + 1
+      return searchForTank()
+    end
+    world.targets.nameplate1, world.targets.nameplate2 = "party1", "party1"
+    local first = AddPlate(environment, world, "nameplate1").targetText
+    AddPlate(environment, world, "nameplate2")
+    environment.__fireEvent("UNIT_TARGET", "nameplate1")
+    environment.__fireEvent("UNIT_THREAT_LIST_UPDATE", "nameplate2")
+    -- party1 tiene el rol de tanque: no se avisa. Y el grupo se recorrió una sola vez.
+    assertFalse(first.shown)
+    assertEquals(lookups, 1)
+    world.roles = {}
+    environment.__fireEvent("PLAYER_ROLES_ASSIGNED")
+    environment.__fireEvent("UNIT_TARGET", "nameplate1")
+    assertTrue(first.shown)
+    assertEquals(first.text, "» Gromash")
+    assertEquals(lookups, 2)
+    world.roles = { party1 = "TANK" }
+    environment.__fireEvent("GROUP_ROSTER_UPDATE")
+    environment.__fireEvent("UNIT_TARGET", "nameplate1")
+    assertFalse(first.shown)
   end)
 end)

@@ -198,5 +198,59 @@ describe("ClickCast application", function()
     -- Sin macro de grupo, el clic de grupo pone lo mismo que el normal.
     ns.ClickCast:SetBuffMacro(button, "")
     assertEquals(button.attributes["shift-macrotext3"], "")
+    -- Si solo cambia la macro de grupo, se reescribe aunque la normal sea la misma.
+    ns.ClickCast:SetBuffMacro(button, "/cast [@mouseover] Marca de lo Salvaje", "/cast [@mouseover] Don de lo Salvaje")
+    ns.ClickCast:SetBuffMacro(button, "/cast [@mouseover] Marca de lo Salvaje", "/cast [@mouseover] Dones")
+    assertEquals(button.attributes["shift-macrotext3"], "/cast [@mouseover] Dones")
+  end)
+
+  it("does not write the same clicks again on buttons and headers", function()
+    local ns = LoadClickCast()
+    local button, header = FakeSecureFrame(), FakeSecureFrame()
+    local writes = 0
+    local function CountWrites(frame)
+      local setAttribute = frame.SetAttribute
+      frame.SetAttribute = function(self, name, value)
+        writes = writes + 1
+        setAttribute(self, name, value)
+      end
+    end
+    CountWrites(button)
+    CountWrites(header)
+    ns.UnitButton.buttons[button] = true
+    ns.Headers.list[1] = header
+    local profile = ns.Database.DefaultProfile()
+    profile.bindings["shift-3"] = { kind = "buff" }
+    ns.ClickCast:Apply(profile)
+    assertTrue(writes > 0)
+    writes = 0
+    ns.ClickCast:Apply(profile)
+    assertEquals(writes, 0)
+    -- La misma macro de buff tampoco se vuelve a escribir.
+    ns.ClickCast:SetBuffMacro(button, "/cast [@mouseover] Espinas")
+    writes = 0
+    ns.ClickCast:SetBuffMacro(button, "/cast [@mouseover] Espinas")
+    assertEquals(writes, 0)
+    -- Con una macro escrita, el siguiente Apply devuelve el botón a la lista.
+    ns.ClickCast:Apply(profile)
+    assertEquals(button.attributes["shift-macrotext3"], "")
+    -- Un clic nuevo se escribe en el botón y en la cabecera.
+    profile.bindings["4"] = { kind = "target" }
+    ns.ClickCast:Apply(profile)
+    assertEquals(button.attributes.type4, "target")
+    assertEquals(header.attributes["hs-attr-count"], 5)
+  end)
+
+  it("gives a button back its normal clicks after an override", function()
+    local ns = LoadClickCast()
+    local button = FakeSecureFrame()
+    ns.UnitButton.buttons[button] = true
+    ns.Profiles = { active = ns.Database.DefaultProfile() }
+    ns.ClickCast:Apply(ns.Profiles.active)
+    ns.ClickCast:SetDispelOverride(button, "Curar envenenamiento")
+    assertEquals(button.attributes.type1, "spell")
+    ns.ClickCast:Apply(ns.Profiles.active)
+    assertEquals(button.attributes.type1, "target")
+    assertEquals(button.attributes.spell1, nil)
   end)
 end)

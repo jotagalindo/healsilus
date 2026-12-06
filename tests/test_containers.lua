@@ -53,7 +53,7 @@ end
 -- Botón de aura falso: guarda cada textura creada con sus anclajes y medidas, y las que se registran
 -- como textura de dispel. withoutDispelList: cliente que solo tiene SetAuraBorder.
 local function FakeAuraButton(withoutDispelList)
-  local auraButton = { textures = {}, dispelTextures = {} }
+  local auraButton = { textures = {}, dispelTextures = {}, dispelOptions = {} }
   function auraButton:SetSize() end
   function auraButton:SetMouseClickEnabled() end
   function auraButton:SetMouseMotionEnabled() end
@@ -76,8 +76,9 @@ local function FakeAuraButton(withoutDispelList)
     self.textures[#self.textures + 1] = texture
     return texture
   end
-  local function Register(self, texture)
+  local function Register(self, texture, options)
     self.dispelTextures[#self.dispelTextures + 1] = texture
+    self.dispelOptions[#self.dispelOptions + 1] = options
   end
   if withoutDispelList then
     auraButton.SetAuraBorder = Register
@@ -499,6 +500,23 @@ describe("Containers reuse", function()
     ns.Containers:Attach(button)
     assertTrue(button.healsilusAuras.hots == oldHots)
     assertTrue(button.healsilusAuras.debuffs ~= oldDebuffs)
+  end)
+
+  it("shares the dispel border colours between icons until a dispel colour changes", function()
+    local ns = LoadContainers()
+    local button = FakeButton("party1")
+    ns.Containers:Attach(button)
+    local auraButton = FakeAuraButton()
+    GroupCall(button.healsilusAuras.highlight)[4].initializeFrame(auraButton)
+    local options = auraButton.dispelOptions
+    assertEquals(#options, 4)
+    assertTrue(options[1] ~= nil and options[1] == options[4])
+    ns.Styles.active.auras.dispelColors.Magic = { r = 1, g = 0, b = 1 }
+    ns.Containers:Attach(button)
+    local recolored = FakeAuraButton()
+    GroupCall(button.healsilusAuras.highlight)[4].initializeFrame(recolored)
+    assertTrue(recolored.dispelOptions[1] ~= options[1])
+    assertEquals(ns.Diagnostics.errors, {})
   end)
 
   it("joins quick changes into a single rebuild after the last one", function()

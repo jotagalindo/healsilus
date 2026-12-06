@@ -331,6 +331,23 @@ describe("MissingBuffs", function()
     environment.__runTimers()
     assertEquals(tank.healsilusMissing, { "Marca de lo Salvaje", "Espinas" })
   end)
+
+  it("joins a burst of group changes into one delayed refresh, and schedules again afterwards", function()
+    local ns, environment = LoadMissingBuffs()
+    local refreshes = 0
+    ns.MissingBuffs.RefreshAll = function()
+      refreshes = refreshes + 1
+    end
+    environment.__fireEvent("GROUP_ROSTER_UPDATE")
+    environment.__fireEvent("GROUP_ROSTER_UPDATE")
+    environment.__fireEvent("PLAYER_ENTERING_WORLD")
+    assertEquals(#environment.__state.timers, 1)
+    environment.__runTimers()
+    assertEquals(refreshes, 1)
+    environment.__fireEvent("GROUP_ROSTER_UPDATE")
+    environment.__runTimers()
+    assertEquals(refreshes, 2)
+  end)
 end)
 
 -- Campo de batalla (banda de 10): tras cada pelea no volvían las marcas, un compañero lejos salía sin

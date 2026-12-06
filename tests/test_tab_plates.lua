@@ -149,7 +149,7 @@ describe("TabPlates controls", function()
     -- Encima del recuadro del nivel del ejemplo.
     plates.target.position = "ABOVE_LEVEL"
     ns.TabPlates.PaintSample()
-    assertEquals(texts.target.points.BOTTOM, { level, "TOP", 0, 2 })
+    assertEquals(texts.target.points.BOTTOM, { level, "TOP", 0, 6 })
     -- Por defecto, el nombre va debajo de la barra.
     plates.target.position, plates.target.size = "BELOW", 10
     ns.TabPlates.PaintSample()

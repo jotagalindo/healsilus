@@ -399,6 +399,10 @@ function MissingBuffs:Flush()
   end
 end
 
+local function FlushDirty()
+  MissingBuffs:Flush()
+end
+
 function MissingBuffs:MarkDirty(button)
   if not self:ReadableWatched() and not self:NativeMode() then
     return
@@ -408,9 +412,7 @@ function MissingBuffs:MarkDirty(button)
     return
   end
   self.flushScheduled = true
-  C_Timer.After(FLUSH_DELAY, function()
-    MissingBuffs:Flush()
-  end)
+  C_Timer.After(FLUSH_DELAY, FlushDirty)
 end
 
 function MissingBuffs:RefreshAll()
@@ -453,13 +455,22 @@ ns.Events:Register("SETTINGS_CHANGED", function(section)
     RefreshAll()
   end
 end)
--- Cambios de grupo y de zona (al entrar o salir de una instancia cambia qué se puede leer).
+-- Cambios de grupo y de zona (al entrar o salir de una instancia cambia qué se puede leer). En una banda
+-- llegan muchos avisos seguidos: los que llegan antes del repaso ya programado se cubren con ese repaso,
+-- que lee el estado del momento en que se hace.
+local function RefreshScheduled()
+  MissingBuffs.refreshScheduled = false
+  if ns.Profiles.active then
+    MissingBuffs:RefreshAll()
+  end
+end
+
 local function RefreshSoon()
-  C_Timer.After(FLUSH_DELAY, function()
-    if ns.Profiles.active then
-      MissingBuffs:RefreshAll()
-    end
-  end)
+  if MissingBuffs.refreshScheduled then
+    return
+  end
+  MissingBuffs.refreshScheduled = true
+  C_Timer.After(FLUSH_DELAY, RefreshScheduled)
 end
 ns.Events:RegisterGameEvent("GROUP_ROSTER_UPDATE", RefreshSoon)
 ns.Events:RegisterGameEvent("PLAYER_ENTERING_WORLD", RefreshSoon)

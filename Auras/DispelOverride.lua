@@ -139,6 +139,10 @@ function DispelOverride:Flush()
   end
 end
 
+local function FlushDirty()
+  DispelOverride:Flush()
+end
+
 function DispelOverride:MarkDirty(button)
   if not DispelOverride.CanRead() then
     return
@@ -148,9 +152,7 @@ function DispelOverride:MarkDirty(button)
     return
   end
   self.flushScheduled = true
-  C_Timer.After(FLUSH_DELAY, function()
-    DispelOverride:Flush()
-  end)
+  C_Timer.After(FLUSH_DELAY, FlushDirty)
 end
 
 function DispelOverride:RefreshAll()

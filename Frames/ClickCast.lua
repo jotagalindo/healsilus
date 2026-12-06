@@ -74,7 +74,19 @@ function ClickCast.BuildAttributes(bindings, resolveSpell, options)
   return attributes
 end
 
-function ClickCast.ApplyToButton(button, attributes)
+-- Huella de una lista de atributos: un botón que ya tiene la misma lista no se reescribe (cada cambio
+-- del libro de hechizos vuelve a aplicar los clics a todas las barras).
+function ClickCast.Signature(attributes)
+  local parts = {}
+  for position, attribute in ipairs(attributes) do
+    parts[position] = attribute.name .. "\1" .. tostring(attribute.value)
+  end
+  return table.concat(parts, "\0")
+end
+
+-- signature (opcional): la huella de attributes, para no volver a escribirlos si no cambian. Sin ella
+-- (override de clics) el botón se reescribirá en el próximo Apply.
+function ClickCast.ApplyToButton(button, attributes, signature)
   for _, name in ipairs(button.healsilusAttributeNames or {}) do
     button:SetAttribute(name, nil)
   end
@@ -84,20 +96,30 @@ function ClickCast.ApplyToButton(button, attributes)
     names[#names + 1] = attribute.name
   end
   button.healsilusAttributeNames = names
+  button.healsilusAttributeSignature = signature
+  -- La macro de "Poner el buff que falta" ha vuelto a su valor de la lista: se reescribirá.
+  button.healsilusBuffMacro = nil
+end
+
+-- Cada SetAttribute en una cabecera segura la reordena y reasigna sus botones: solo se escribe lo que cambia.
+local function SetHeaderAttribute(header, name, value)
+  if header:GetAttribute(name) ~= value then
+    header:SetAttribute(name, value)
+  end
 end
 
 -- La cabecera guarda la lista para su initialConfigFunction (ver Frames/Headers.lua).
 function ClickCast.StoreOnHeader(header, attributes)
   local previous = header:GetAttribute("hs-attr-count") or 0
-  for position = 1, previous do
-    header:SetAttribute("hs-attr-name-" .. position, nil)
-    header:SetAttribute("hs-attr-value-" .. position, nil)
-  end
   for position, attribute in ipairs(attributes) do
-    header:SetAttribute("hs-attr-name-" .. position, attribute.name)
-    header:SetAttribute("hs-attr-value-" .. position, attribute.value)
+    SetHeaderAttribute(header, "hs-attr-name-" .. position, attribute.name)
+    SetHeaderAttribute(header, "hs-attr-value-" .. position, attribute.value)
   end
-  header:SetAttribute("hs-attr-count", #attributes)
+  for position = #attributes + 1, previous do
+    SetHeaderAttribute(header, "hs-attr-name-" .. position, nil)
+    SetHeaderAttribute(header, "hs-attr-value-" .. position, nil)
+  end
+  SetHeaderAttribute(header, "hs-attr-count", #attributes)
 end
 
 function ClickCast:Apply(profile)
@@ -105,15 +127,18 @@ function ClickCast:Apply(profile)
     error("ClickCast:Apply called in combat")
   end
   local attributes = ClickCast.BuildAttributes(profile.bindings, ClickCast.ResolveSpell, profile.clicks)
+  local signature = ClickCast.Signature(attributes)
   for button in pairs(ns.UnitButton.buttons) do
-    ClickCast.ApplyToButton(button, attributes)
+    if button.healsilusAttributeSignature ~= signature then
+      ClickCast.ApplyToButton(button, attributes, signature)
+    end
     button.healsilusOverride = nil
     button.healsilusOverrideGroup = nil
   end
   for _, header in ipairs(ns.Headers.list) do
     ClickCast.StoreOnHeader(header, attributes)
   end
-  self.current = attributes
+  self.current, self.currentSignature = attributes, signature
   self.buffAttributes, self.buffGroupAttributes = {}, {}
   for key, binding in pairs(profile.bindings) do
     local list = (binding.kind == "buff" and self.buffAttributes)
@@ -136,11 +161,22 @@ function ClickCast:SetBuffMacro(button, macro, groupMacro)
   if button.healsilusOverride then
     return true
   end
+  groupMacro = groupMacro or macro
+  -- Se pide en cada repaso de buffs de cada barra: si las macros ya son esas, no se reescriben.
+  local wanted = macro .. "\0" .. groupMacro
+  if button.healsilusBuffMacro == wanted then
+    return true
+  end
   for _, name in ipairs(self.buffAttributes or {}) do
     button:SetAttribute(name, macro)
   end
   for _, name in ipairs(self.buffGroupAttributes or {}) do
-    button:SetAttribute(name, groupMacro or macro)
+    button:SetAttribute(name, groupMacro)
+  end
+  button.healsilusBuffMacro = wanted
+  -- Con una macro escrita, sus atributos ya no son los de la lista: el próximo Apply los reescribe.
+  if macro ~= "" or groupMacro ~= "" then
+    button.healsilusAttributeSignature = nil
   end
   return true
 end
@@ -181,7 +217,7 @@ function ClickCast:SetDispelOverride(button, castString, groupCastString)
     return true
   end
   if button.healsilusOverride then
-    ClickCast.ApplyToButton(button, self.current)
+    ClickCast.ApplyToButton(button, self.current, self.currentSignature)
     button.healsilusOverride = nil
     button.healsilusOverrideGroup = nil
     if ns.MissingBuffs and button.healsilus then
@@ -199,6 +235,7 @@ function ClickCast:AdoptButton(button)
     names[position] = attribute.name
   end
   button.healsilusAttributeNames = names
+  button.healsilusAttributeSignature = self.currentSignature
 end
 
 function ClickCast:Refresh()

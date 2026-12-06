@@ -13,6 +13,22 @@ local UNIT_EVENTS = {
   "INCOMING_RESURRECT_CHANGED",
 }
 
+-- Los de UNIT_EVENTS que conoce este cliente: se comprueba una vez y no en cada cambio de unidad de
+-- cada barra (en una banda, decenas de barras cambian de unidad a la vez).
+local validUnitEvents
+
+local function ValidUnitEvents()
+  if not validUnitEvents then
+    validUnitEvents = {}
+    for _, event in ipairs(UNIT_EVENTS) do
+      if ns.IsEventValid(event) then
+        validUnitEvents[#validUnitEvents + 1] = event
+      end
+    end
+  end
+  return validUnitEvents
+end
+
 -- Margen de las barras dentro del botón y hueco entre la barra de vida y la de maná/energía. El anillo
 -- de dispel (Auras/Containers.lua) ocupa justo ese margen.
 local BAR_INSET = 2
@@ -212,6 +228,8 @@ end
 function UnitButton:ApplyStyle(frame)
   local style = Style()
   local visual = frame.healsilus
+  -- Tras cambiar texturas y textos se vuelve a pintar la opacidad entera (ver PaintReadableFade).
+  visual.fadeKnown = nil
   visual.healthBar:SetStatusBarTexture(ns.Media.Texture(style.bar.texture))
   visual.powerBar:SetStatusBarTexture(ns.Media.Texture(style.bar.texture))
   local background = style.bar.background
@@ -336,9 +354,15 @@ function UnitButton.PaintPower(visual, token)
 end
 
 -- Color del relleno de la barra de vida, con la opacidad de "vida llena" que toque. r, g, b pueden ser
--- secretos (color según la vida): solo se guardan y se pasan al widget.
+-- secretos (color según la vida): solo se guardan y se pasan al widget. Se guardan siempre en la misma
+-- tabla: se pinta en cada cambio de vida y crear una tabla cada vez llenaría la memoria de basura.
 function UnitButton.PaintFill(visual, red, green, blue)
-  visual.fillColor = { red, green, blue }
+  local fill = visual.fillColor
+  if not fill then
+    fill = {}
+    visual.fillColor = fill
+  end
+  fill[1], fill[2], fill[3] = red, green, blue
   visual.healthBar:GetStatusBarTexture():SetVertexColor(red, green, blue, visual.fadeAlpha or 1)
 end
 
@@ -358,6 +382,7 @@ end
 -- pasa a los widgets como canal alfa de su color. El aggro, el rol y las auras no se atenúan.
 function UnitButton.PaintFade(visual, alpha)
   visual.fadeAlpha = alpha
+  visual.fadeKnown = nil
   visual.background:SetVertexColor(1, 1, 1, alpha)
   UnitButton.PaintName(visual)
   visual.healthText:SetTextColor(1, 1, 1, alpha)
@@ -478,10 +503,8 @@ function UnitButton:SetUnit(button, unit)
   local eventFrame = button.healsilusEvents
   eventFrame:UnregisterAllEvents()
   if unit then
-    for _, event in ipairs(UNIT_EVENTS) do
-      if ns.IsEventValid(event) then
-        eventFrame:RegisterUnitEvent(event, unit)
-      end
+    for _, event in ipairs(ValidUnitEvents()) do
+      eventFrame:RegisterUnitEvent(event, unit)
     end
   end
   ns.Containers:SetUnit(button, unit)
@@ -518,6 +541,10 @@ end
 -- secreto, el color lo elige el cliente (C_CurveUtil.EvaluateColorFromBoolean); si eso no existe o
 -- falla, el nombre se queda blanco y el fallo se anota una vez en /hs diag.
 UnitButton.RESURRECT_COLOR = { r = 0.25, g = 1, b = 0.25 }
+-- El mismo verde como { r, g, b } para visual.nameColor (PaintName lo lee y nadie lo modifica).
+local RESURRECT_NAME_COLOR = {
+  UnitButton.RESURRECT_COLOR.r, UnitButton.RESURRECT_COLOR.g, UnitButton.RESURRECT_COLOR.b,
+}
 
 function UnitButton:SecretResurrectColor(incoming)
   if self.resurrectColorFailed or not (C_CurveUtil and C_CurveUtil.EvaluateColorFromBoolean and CreateColor) then
@@ -547,8 +574,7 @@ function UnitButton:UpdateResurrect(button)
   if ns.IsSecret(incoming) then
     visual.nameColor = self:SecretResurrectColor(incoming)
   elseif incoming then
-    local green = UnitButton.RESURRECT_COLOR
-    visual.nameColor = { green.r, green.g, green.b }
+    visual.nameColor = RESURRECT_NAME_COLOR
   else
     visual.nameColor = nil
   end
@@ -563,21 +589,40 @@ function UnitButton:UpdateHealth(button)
   self:UpdateHealthText(button)
 end
 
+-- Una opacidad legible ya pintada (visual.fadeKnown) no se vuelve a pintar: llega igual en casi cada
+-- cambio de vida y repintarla son seis llamadas al cliente. Una secreta se pinta siempre (PaintFade
+-- borra fadeKnown) porque no se puede comparar.
+local function PaintReadableFade(visual, alpha)
+  if visual.fadeKnown == alpha then
+    return
+  end
+  UnitButton.PaintFade(visual, alpha)
+  visual.fadeKnown = alpha
+end
+
+local function PaintFullHealthFade(visual, unit, style)
+  local alpha = UnitButton.FullHealthFade(unit, style)
+  if ns.IsSecret(alpha) then
+    UnitButton.PaintFade(visual, alpha)
+  else
+    PaintReadableFade(visual, alpha)
+  end
+end
+
 -- Muertos y desconectados no están "llenos": siempre opacos. Si el cliente rechaza el alfa secreto, se
 -- anota una vez en /hs diag y la opción deja de aplicarse (barras opacas).
 function UnitButton:UpdateFade(button)
   local visual = button.healsilus
   if self.fadeFailed or button.healsilusState then
-    UnitButton.PaintFade(visual, 1)
+    PaintReadableFade(visual, 1)
     return
   end
-  local ok, failure = pcall(function()
-    UnitButton.PaintFade(visual, UnitButton.FullHealthFade(button.unit, Style()))
-  end)
+  local ok, failure = pcall(PaintFullHealthFade, visual, button.unit, Style())
   if not ok then
     self.fadeFailed = true
     ns.RecordError("UnitButton:FullHealthFade", failure)
     UnitButton.PaintFade(visual, 1)
+    visual.fadeKnown = 1
   end
 end
 
@@ -692,25 +737,32 @@ function UnitButton:UpdateStatus(button)
   end
 end
 
+-- Se mira en cada cambio de vida: el texto solo se escribe cuando cambia.
+local function ShowStatusText(button, text)
+  if button.healsilusStatusText ~= text then
+    button.healsilusStatusText = text
+    button.healsilus.statusText:SetText(text)
+  end
+end
+
 function UnitButton:ReadStatus(button)
   local unit = button.unit
-  local statusText = button.healsilus.statusText
   local connected = UnitIsConnected(unit)
   local dead = UnitIsDeadOrGhost(unit)
   if ns.IsSecret(connected) or ns.IsSecret(dead) then
     button.healsilusState = nil
-    statusText:SetText("")
+    ShowStatusText(button, "")
     return
   end
   if not connected then
     button.healsilusState = "OFFLINE"
-    statusText:SetText(L.STATUS_OFFLINE)
+    ShowStatusText(button, L.STATUS_OFFLINE)
   elseif dead then
     button.healsilusState = "DEAD"
-    statusText:SetText(L.STATUS_DEAD)
+    ShowStatusText(button, L.STATUS_DEAD)
   else
     button.healsilusState = nil
-    statusText:SetText("")
+    ShowStatusText(button, "")
   end
 end
 
@@ -883,13 +935,7 @@ function UnitButton:UpdateThreat(button)
 end
 
 -- El rol también puede ser secreto (identidad restringida): entonces cuenta como desconocido (nil).
-local function ReadableRole(unit)
-  local role = UnitGroupRolesAssigned and UnitGroupRolesAssigned(unit)
-  if ns.IsSecret(role) then
-    return nil
-  end
-  return role
-end
+local ReadableRole = ns.ReadableRole
 
 function UnitButton:UpdateRole(button)
   UnitButton.ShowRole(button.healsilus, ReadableRole(button.unit), Style())
@@ -924,6 +970,16 @@ function UnitButton:UpdatePowerValue(button)
     return
   end
   visual.powerBar:SetMinMaxValues(0, UnitPowerMax(button.unit))
+  visual.powerBar:SetValue(UnitPower(button.unit))
+end
+
+-- Solo el valor, para UNIT_POWER_UPDATE (llega a cada tic de maná de cada barra): el máximo cambia con
+-- UNIT_MAXPOWER, al cambiar de recurso (UpdatePower) y al cambiar de unidad (UpdateAll).
+function UnitButton:UpdatePowerCurrent(button)
+  local visual = button.healsilus
+  if not visual.powerShown then
+    return
+  end
   visual.powerBar:SetValue(UnitPower(button.unit))
 end
 
@@ -1006,7 +1062,7 @@ local HANDLERS = {
     ns.DispelOverride:MarkDirty(button)
   end,
   UNIT_POWER_UPDATE = function(button)
-    UnitButton:UpdatePowerValue(button)
+    UnitButton:UpdatePowerCurrent(button)
   end,
   UNIT_MAXPOWER = function(button)
     UnitButton:UpdatePowerValue(button)

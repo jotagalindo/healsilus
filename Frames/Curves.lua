@@ -13,9 +13,43 @@ local function ColorKey(color)
   return string.format("%.3f,%.3f,%.3f", color.r, color.g, color.b)
 end
 
+-- ¿Pide bar los mismos colores y umbrales que la última vez (guardados en last)? Se comparan los números
+-- uno a uno: no crea nada, y se pregunta en cada cambio de vida de cada barra.
+local function SameHealthBar(last, bar)
+  local critical, injured, healthy = bar.critical, bar.injured, bar.healthy
+  return last.criticalAt == bar.criticalAt and last.injuredAt == bar.injuredAt
+    and last.criticalRed == critical.r and last.criticalGreen == critical.g and last.criticalBlue == critical.b
+    and last.injuredRed == injured.r and last.injuredGreen == injured.g and last.injuredBlue == injured.b
+    and last.healthyRed == healthy.r and last.healthyGreen == healthy.g and last.healthyBlue == healthy.b
+end
+
+local function RememberHealthBar(last, bar)
+  local critical, injured, healthy = bar.critical, bar.injured, bar.healthy
+  last.criticalAt, last.injuredAt = bar.criticalAt, bar.injuredAt
+  last.criticalRed, last.criticalGreen, last.criticalBlue = critical.r, critical.g, critical.b
+  last.injuredRed, last.injuredGreen, last.injuredBlue = injured.r, injured.g, injured.b
+  last.healthyRed, last.healthyGreen, last.healthyBlue = healthy.r, healthy.g, healthy.b
+end
+
 -- Curva de color de la vida según el estilo: crítico hasta criticalAt, herido en injuredAt y sano al 100 %.
--- Se guarda por combinación de colores y umbrales para no crear curvas nuevas en cada actualización.
+-- Se guarda por combinación de colores y umbrales para no crear curvas nuevas en cada actualización; si
+-- se pide la misma que la última vez, se devuelve sin montar su clave.
 function Curves:HealthColor(bar)
+  local last = self.lastHealthBar
+  if last and SameHealthBar(last, bar) then
+    return self.lastHealthCurve
+  end
+  local curve = self:BuildHealthColor(bar)
+  if not last then
+    last = {}
+    self.lastHealthBar = last
+  end
+  RememberHealthBar(last, bar)
+  self.lastHealthCurve = curve
+  return curve
+end
+
+function Curves:BuildHealthColor(bar)
   local key = table.concat({
     ColorKey(bar.critical), ColorKey(bar.injured), ColorKey(bar.healthy),
     string.format("%.3f", bar.criticalAt), string.format("%.3f", bar.injuredAt),
@@ -62,6 +96,16 @@ end
 Curves.fullHealthFades = {}
 
 function Curves:FullHealthFade(fullAlpha)
+  -- La misma opacidad que la última vez: sin montar la clave de texto (se pide en cada cambio de vida).
+  if fullAlpha == self.lastFadeAlpha then
+    return self.lastFadeCurve
+  end
+  local curve = self:BuildFullHealthFade(fullAlpha)
+  self.lastFadeAlpha, self.lastFadeCurve = fullAlpha, curve
+  return curve
+end
+
+function Curves:BuildFullHealthFade(fullAlpha)
   local key = string.format("%.3f", fullAlpha)
   local cached = self.fullHealthFades[key]
   if cached then

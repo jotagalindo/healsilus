@@ -198,13 +198,14 @@ Haz cada paso en un druida con Healsilus enlazado (`tools/link-addon.ps1`) y Hea
 - [ ] Con placas a la vista, elegir otra posición (por ejemplo "Arriba izquierda" para tu % o "A la derecha de la barra" para el nombre), mover los deslizadores de desplazamiento y cambiar el tamaño: los textos se mueven y crecen al momento, igual que en la placa de ejemplo. Las placas que aparecen después salen ya en su sitio nuevo.
 - [ ] Con el nombre en "Izquierda" (dentro), se corta antes del % de vida del centro; sin % de vida, en el centro de la barra. Los % nunca se cortan.
 - [ ] La placa de ejemplo enseña también los textos de encima y de debajo sin cortarlos y un recuadro de nivel "50" a la derecha; "Restablecer posiciones y tamaños" está en su esquina, sin tapar nada.
-- [ ] "Mi % de amenaza" en "Justo encima del nivel": en combate el % sale centrado justo encima del recuadro del nivel (el "50" verde de la derecha), en las placas de verdad y en la de ejemplo. /hs diag dice en cuántas placas encontró ese recuadro; si en alguna no, el % sale encima de donde suele estar y se afina con los deslizadores X e Y.
+- [ ] "Mi % de amenaza" en "Justo encima del nivel": en combate el % sale centrado justo encima del recuadro del nivel (el "50" verde de la derecha), con un poco de aire y sin pisar su borde, en las placas de verdad y en la de ejemplo. /hs diag dice en cuántas placas encontró ese recuadro; si en alguna no, el % sale encima de donde suele estar y se afina con los deslizadores X e Y.
 - [ ] "Fondo oscuro detrás" en cada texto: sale un recuadro negro semitransparente detrás del texto, también con el % secreto en combate (del ancho de "100%"), y desaparece cuando el texto no se ve. Detrás del nombre se ajusta a lo largo del nombre. "Restablecer posiciones y tamaños" no quita los fondos.
 - [ ] /reload y cerrar y abrir el juego: los textos siguen donde los dejaste. Cambiar de perfil (otra especialización o personaje) usa las posiciones de ese perfil.
 - [ ] "Restablecer posiciones y tamaños" pregunta antes y los devuelve a su sitio de serie sin volver a marcar lo que tenías desmarcado.
 - [ ] Al actualizar desde la versión anterior se respeta lo que tenías desmarcado en Marcos → "Placas de nombre". Si ya habías probado la pestaña Aggro, la vida y tu % siguen donde los dejaste y el nombre pasa a debajo de la barra.
 - [ ] En combate ya no sale en el chat "error en NamePlateThreat:Percent … self:Evaluate(x) … untainted execution". Con el % secreto el número sigue saliendo: gris si vas por debajo del tanque, naranja si estás a punto de quitárselo y rojo claro si lo tienes tú (o en blanco si el juego tampoco deja saber eso; entonces /hs diag anota una vez "NamePlateThreat:Color").
 - [ ] Si /hs diag anota "NamePlateThreat:Percent" (el juego no deja formatear el % secreto), el número debe seguir saliendo porque lo escribe el propio texto. Si además anota "NamePlateThreat:PercentFormatted", solo sale "100%" en los mobs que te pegan a ti y nada en el resto: pasa esa salida.
+- [ ] Con 4 o más mobs a la vez (solo y en grupo), cada placa enseña su propio % y su vida, también al entrar y salir placas de la pantalla; ninguna se queda vacía ni con el texto de otro mob.
 - [ ] Dentro de una mazmorra o banda también sale el %. Si no sale, mira /hs diag después del combate: la línea "Placas de nombre" dice en cuántas placas tu % llegó legible, secreto o fuera de su lista, y si hay errores de "NamePlateThreat".
 
 ## 32. Barra de maná más clara
@@ -283,3 +284,13 @@ Haz cada paso en un druida con Healsilus enlazado (`tools/link-addon.ps1`) y Hea
 - [ ] Tooltip de un objeto que tienen dos personajes: una línea por personaje con el color de su clase ("12 (bolsas 10, banco 2)") y el total.
 - [ ] Pestaña Bolsas en `/hs`: objetos por fila y tamaño cambian la ventana al momento; desmarcar "Usar estas bolsas en vez de las de Blizzard" devuelve las de Blizzard (la nuestra solo con `/hs bags`); desmarcar los tooltips los quita.
 - [ ] `/hs diag` muestra la línea "Bolsas: …" sin errores de "Bags:".
+
+## 40. Repaso de rendimiento (todo debe funcionar igual que antes)
+- [ ] En grupo o banda, en combate: la vida, el color por vida, el texto de vida, la curación entrante, el aggro y la opacidad de "vida llena" se actualizan como siempre en todas las barras.
+- [ ] Alguien muere y resucita, o se desconecta: sale "Muerto"/"Desconectado", la barra se pone gris y vuelve a su color al revivir; con "resucitar con un clic", el clic resucita.
+- [ ] La barra de maná sigue subiendo y bajando con cada tic; al beber o ponerse un buff de intelecto, el máximo se ajusta. Un druida que pasa a oso o felino cambia a ira o energía.
+- [ ] Aprender un hechizo nuevo (o un rango) lo deja listo en los clics y en la pestaña Clics sin /reload. Cambiar de forma o de zona no hace parpadear ni recolocar las barras.
+- [ ] Cambiar un clic en la pestaña Clics se aplica al momento; el clic "Poner el buff que falta" pone el buff correcto y, tras ponerlo, vuelve a lo normal.
+- [ ] Placas de nombre en combate: tu % y "» Nombre" siguen saliendo y actualizándose; al acabar el combate desaparecen. Al cambiar el rol de tanque en el grupo, el aviso de a quién pega se ajusta.
+- [ ] Varios cambios de grupo seguidos (gente que entra y sale de la banda): el aviso de buff que falta se pone al día una sola vez, medio segundo después.
+- [ ] /hs diag no anota errores nuevos.
