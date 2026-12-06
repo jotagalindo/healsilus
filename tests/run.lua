@@ -57,8 +57,10 @@ local TEST_FILES = {
   "tests/bags/test_bootstrap.lua",
 }
 
+local matched = 0
 for _, path in ipairs(TEST_FILES) do
   if not filter or string.find(path, filter, 1, true) then
+    matched = matched + 1
     local chunk, loadError = loadfile(path)
     if not chunk then
       Harness.failed = Harness.failed + 1
@@ -67,6 +69,11 @@ for _, path in ipairs(TEST_FILES) do
       Harness.describe(path, chunk)
     end
   end
+end
+
+if matched == 0 then
+  print("No test file matches the filter: " .. tostring(filter))
+  os.exit(1)
 end
 
 if not Harness.Report() then

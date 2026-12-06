@@ -38,4 +38,52 @@ describe("Loader.LoadAddons", function()
     assertEquals(ok, false)
     assertTrue(string.find(tostring(failure), "not an addon file", 1, true) ~= nil, tostring(failure))
   end)
+
+  it("core-only call, then a module call, loads the rest of the core first", function()
+    local environment = Stubs.NewEnvironment()
+    local first = Loader.LoadAddons(environment, { "Arsilus/Core/Events.lua" })
+    local translations = first.core.L
+    local second = Loader.LoadAddons(environment, { "Arsilus_Tank/Core/Database.lua" })
+    assertTrue(second.core == first.core)
+    assertTrue(second.core.L == translations, "the core files already run are not run again")
+    for _, service in ipairs({ "Database", "Modules", "Profiles", "Config" }) do
+      assertTrue(second.core[service] ~= nil, service)
+    end
+    assertEquals(second.tank.name, "Arsilus_Tank")
+  end)
+
+  it("does not run a file twice", function()
+    local environment = Stubs.NewEnvironment()
+    local first = Loader.LoadAddons(environment, { "Arsilus/Core/Init.lua" })
+    local translations = first.core.L
+    local second = Loader.LoadAddons(environment, { "Arsilus/Core/Init.lua", "Arsilus/Core/Events.lua" })
+    assertTrue(second.core.L == translations)
+    assertTrue(second.core.Events ~= nil)
+  end)
+
+  it("names the missing file and registers nothing when a load fails", function()
+    local environment = Stubs.NewEnvironment()
+    local ok, failure = pcall(Loader.LoadAddons, environment, { "Arsilus/Core/NoSuchFile.lua" })
+    assertEquals(ok, false)
+    assertTrue(string.find(tostring(failure), "Arsilus/Core/NoSuchFile.lua", 1, true) ~= nil, tostring(failure))
+    assertEquals(rawget(environment, "__addons").Arsilus, nil)
+  end)
+
+  it("keeps every module prelude in the order of its TOC", function()
+    for folder, prelude in pairs(Loader.PRELUDES) do
+      local files = Loader.TocFiles(folder .. "/" .. folder .. ".toc")
+      local position = 0
+      for _, path in ipairs(prelude) do
+        local found
+        for index = position + 1, #files do
+          if files[index] == path then
+            found = index
+            break
+          end
+        end
+        assertTrue(found ~= nil, folder .. " prelude is not in TOC order at " .. path)
+        position = found
+      end
+    end
+  end)
 end)

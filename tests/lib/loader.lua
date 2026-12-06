@@ -58,13 +58,27 @@ local function CorePrelude(withModules)
   return files
 end
 
--- Carga ficheros de varios addons: los reparte por su carpeta, carga el núcleo antes que los módulos y, la
--- primera vez que carga un addon, sus ficheros de arranque (sin repetir los que ya estén en la lista). Con
--- el mismo entorno, otra llamada sigue con las mismas tablas. Devuelve { stub, core, healing, tank, bags }
--- con las tablas de los addons cargados hasta ahora.
+-- Añade a la cola los ficheros que ni están ya en ella ni se ejecutaron antes en este entorno.
+local function Enqueue(queue, queued, ran, paths)
+  for _, path in ipairs(paths) do
+    if not queued[path] and not ran[path] then
+      queue[#queue + 1] = path
+      queued[path] = true
+    end
+  end
+end
+
+-- Carga ficheros de varios addons: los reparte por su carpeta, carga el núcleo antes que los módulos y antes
+-- de los ficheros pedidos de cada addon, sus ficheros de arranque. Cada fichero se ejecuta una sola vez por
+-- entorno: otra llamada con el mismo entorno sigue con las mismas tablas y solo carga lo que falta (si antes
+-- solo se pidió el núcleo y ahora un módulo, el resto del núcleo). La tabla de un addon se registra cuando
+-- todos sus ficheros se han cargado bien. Devuelve { stub, core, healing, tank, bags } con las tablas de los
+-- addons cargados hasta ahora.
 function Loader.LoadAddons(environment, files)
   local loaded = rawget(environment, "__addons") or {}
   environment.__addons = loaded
+  local ran = rawget(environment, "__ran") or {}
+  environment.__ran = ran
   local byFolder = {}
   local withModules = false
   for _, path in ipairs(files) do
@@ -83,23 +97,15 @@ function Loader.LoadAddons(environment, files)
     local listed = byFolder[folder]
     if listed then
       local queue, queued = {}, {}
-      local ns = loaded[folder]
-      if not ns then
-        ns = {}
-        loaded[folder] = ns
-        local prelude = folder == "Arsilus" and CorePrelude(withModules) or Loader.PRELUDES[folder] or {}
-        for _, path in ipairs(prelude) do
-          queue[#queue + 1] = path
-          queued[path] = true
-        end
-      end
-      for _, path in ipairs(listed) do
-        if not queued[path] then
-          queue[#queue + 1] = path
-          queued[path] = true
-        end
-      end
+      local prelude = folder == "Arsilus" and CorePrelude(withModules) or Loader.PRELUDES[folder] or {}
+      Enqueue(queue, queued, ran, prelude)
+      Enqueue(queue, queued, ran, listed)
+      local ns = loaded[folder] or {}
       Loader.Load(environment, queue, ns, folder)
+      for _, path in ipairs(queue) do
+        ran[path] = true
+      end
+      loaded[folder] = ns
     end
   end
   local addons = {}

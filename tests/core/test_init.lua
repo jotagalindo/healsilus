@@ -70,14 +70,6 @@ describe("Init", function()
     assertFalse(ns.IsEventValid("FAKE_EVENT"))
   end)
 
-  it("reports the same version as the TOC", function()
-    local ns = LoadInit()
-    local handle = assert(io.open("Arsilus/Arsilus.toc", "rb"))
-    local toc = handle:read("*a")
-    handle:close()
-    assertEquals(ns.version, string.match(toc, "## Version: ([^\r\n]+)"))
-  end)
-
   it("prints with the Arsilus prefix and shows debug lines only when debug is on", function()
     local environment = Stubs.NewEnvironment()
     local ns = Loader.LoadAddons(environment, { "Arsilus/Core/Init.lua" }).core
@@ -133,7 +125,13 @@ describe("Init", function()
     local environment = Stubs.NewEnvironment()
     local core = Loader.LoadAddons(environment, { "Arsilus/Core/Init.lua" }).core
     local registered
-    core.Profiles = { View = function() return {} end }
+    local viewedSection
+    core.Profiles = {
+      View = function(_, section)
+        viewedSection = section
+        return {}
+      end,
+    }
     core.Config = {
       RegisterTab = function(_, ...)
         registered = { ... }
@@ -142,7 +140,25 @@ describe("Init", function()
     local module = core.Share({}, "Arsilus_Healing", "healing")
     local build, refresh = function() end, function() end
     module.RegisterTab("clicks", "Clicks", build, refresh)
+    assertEquals(viewedSection, "healing")
     assertEquals(registered, { "clicks", "Clicks", build, refresh, "Interface\\AddOns\\Arsilus_Healing\\Media\\Icons\\clicks", "healing" })
+  end)
+
+  it("refuses to share a table that is already shared", function()
+    local environment = Stubs.NewEnvironment()
+    local core = Loader.LoadAddons(environment, { "Arsilus/Core/Init.lua" }).core
+    core.Profiles = { View = function() return {} end }
+    local module = core.Share({}, "Arsilus_Tank", "tank")
+    local ok, failure = pcall(core.Share, module, "Arsilus_Tank", "tank")
+    assertEquals(ok, false)
+    assertTrue(string.find(tostring(failure), "Arsilus_Tank is already shared", 1, true) ~= nil, tostring(failure))
+  end)
+
+  it("refuses additions that already have a metatable", function()
+    local ns = LoadInit()
+    local ok, failure = pcall(ns.Extend, {}, setmetatable({}, {}))
+    assertEquals(ok, false)
+    assertTrue(string.find(tostring(failure), "additions already have a metatable", 1, true) ~= nil, tostring(failure))
   end)
 
   it("matches the version of every TOC", function()

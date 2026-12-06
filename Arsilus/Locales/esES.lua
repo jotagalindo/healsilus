@@ -8,6 +8,7 @@ end
 
 local L = ns.L
 
+-- Errores registrados
 L.ERROR_RECORDED = "error en %s: %s (consulta /hs diag)"
 
 -- Ventana de configuración
@@ -24,10 +25,12 @@ L.CLOSE = "Cerrar"
 L.MENU_UNAVAILABLE = "Los menús no están disponibles en este cliente (consulta /hs diag)."
 L.REMOVE = "Quitar"
 
+-- Texturas de barra
 L.TEXTURE_BLIZZARD = "Blizzard"
 L.TEXTURE_RAID = "Banda"
 L.TEXTURE_FLAT = "Plana"
 
+-- Selector de color
 L.COLOR_PICKER_UNAVAILABLE = "El selector de color no está disponible en este cliente."
 
 -- Pestaña Perfiles
@@ -67,12 +70,17 @@ L.MINIMAP_SHOW = "Botón del minimapa"
 L.MINIMAP_HIDDEN = "Botón del minimapa oculto. Escribe /hs minimap para volver a mostrarlo."
 L.MINIMAP_SHOWN = "Botón del minimapa visible."
 
+-- Fuentes
 L.FONT_FRIZQT = "Friz Quadrata"
 L.FONT_ARIALN = "Arial Narrow"
 L.FONT_MORPHEUS = "Morpheus"
 L.FONT_SKURRI = "Skurri"
+
+-- Tamaño y posición de un elemento
 L.APPEARANCE_SIZE = "Tamaño"
 L.APPEARANCE_POINT = "Posición"
+
+-- Puntos de anclaje
 L.POINT_TOPLEFT = "Arriba izquierda"
 L.POINT_TOP = "Arriba"
 L.POINT_TOPRIGHT = "Arriba derecha"
@@ -82,15 +90,12 @@ L.POINT_RIGHT = "Derecha"
 L.POINT_BOTTOMLEFT = "Abajo izquierda"
 L.POINT_BOTTOM = "Abajo"
 L.POINT_BOTTOMRIGHT = "Abajo derecha"
+
+-- Desplazamientos
 L.APPEARANCE_OFFSET_X = "Desplazamiento horizontal"
 L.APPEARANCE_OFFSET_Y = "Desplazamiento vertical"
-L.CORNER_TOPLEFT = "Arriba izquierda"
-L.CORNER_TOPRIGHT = "Arriba derecha"
-L.CORNER_BOTTOMLEFT = "Abajo izquierda"
-L.CORNER_BOTTOMRIGHT = "Abajo derecha"
-L.AURAS_HOTS_CORNER = "Posición de los iconos de HoT"
-L.AURAS_DEBUFFS_CORNER = "Posición de los iconos de debuff"
 
+-- Sí y no del diagnóstico
 L.DIAG_YES = "sí"
 L.DIAG_NO = "no"
 
@@ -100,7 +105,7 @@ L.AURA_POSITION_BELOW = "Debajo de la barra"
 L.AURA_POSITION_OUTSIDE_LEFT = "A la izquierda de la barra"
 L.AURA_POSITION_OUTSIDE_RIGHT = "A la derecha de la barra"
 
--- Modo mover y activar/desactivar
+-- Interruptor de activar y desactivar (clic derecho del minimapa y botón de la ventana)
 L.MINIMAP_TOOLTIP_RIGHT = "Clic derecho: desactivar o activar Healsilus"
 L.MINIMAP_STATE_ON = "Activado en este personaje"
 L.MINIMAP_STATE_OFF = "Desactivado en este personaje"

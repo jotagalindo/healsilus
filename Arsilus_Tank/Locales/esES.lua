@@ -22,6 +22,8 @@ L.PLATES_POSITION_ABOVE_LEVEL = "Justo encima del nivel"
 L.PLATES_NOTE = "Cada texto va dentro de la barra de vida o junto a ella (encima, debajo o a un lado) y cambia en cuanto lo mueves. Dentro, un texto a un lado llega como mucho hasta el del centro de su fila."
 L.PLATES_RESET = "Restablecer posiciones y tamaños"
 L.PLATES_RESET_CONFIRM = "¿Devolver los tres textos de las placas a su sitio y tamaño de serie?"
+
+-- Diagnóstico de las placas (/ars diag)
 L.DIAG_PLATE_LEVEL = "Placas: recuadro del nivel encontrado en %d de %d (si no, \"Justo encima del nivel\" usa un sitio aproximado)"
 L.DIAG_PLATES = "Placas de nombre: %s · placas de enemigo a la vista: %d · último combate: %d placas de enemigo, tu %% legible en %d, secreto en %d, fuera de su lista en %d, sin repasar en %d"
 L.DIAG_PLATES_JOINED = "Placas que aparecieron a mitad del último combate: %d, tu %% legible en %d, secreto en %d, fuera de su lista en %d, sin repasar en %d · placas recogidas sin aviso: %d · tu %% sin sitio en pantalla en %d"

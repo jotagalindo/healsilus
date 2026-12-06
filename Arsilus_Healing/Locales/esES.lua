@@ -26,6 +26,7 @@ L.ANCHOR_TARGET = "Healsilus: objetivo"
 L.ANCHOR_FOCUS = "Healsilus: foco"
 -- Vista previa
 L.PREVIEW_COMBAT = "La vista previa no está disponible en combate."
+-- Listas de hechizos
 L.ADD_SPELL = "Añadir hechizo"
 L.LIST_FULL = "La lista está llena (12)."
 L.NONE = "Ninguna"
@@ -89,8 +90,10 @@ L.FRAMES_SHOW_FOCUS = "Foco amistoso"
 L.FRAMES_HIDE_BLIZZARD = "Ocultar marcos de Blizzard"
 L.FRAMES_LOCKED = "Bloquear marcos"
 L.FRAMES_CAST_ON_DOWN = "Lanzar al pulsar"
+-- Vista previa de la pestaña Marcos
 L.PREVIEW_LABEL = "Vista previa:"
 L.PREVIEW_HIDE = "Ocultar"
+-- Ocultar los marcos de Blizzard
 L.RELOAD_TO_RESTORE = "Escribe /reload para restaurar del todo los marcos de Blizzard."
 -- Pestañas Auras y Buffs
 L.TAB_AURAS = "Auras"
@@ -118,15 +121,18 @@ L.DEBUFFS_ASSIGN = "Asignar"
 L.DEBUFFS_NO_SPELL = "No conoces ningún hechizo para esto"
 L.DEBUFFS_PICK_FIRST = "Elige antes un hechizo y un clic."
 L.DEBUFFS_ASSIGNED = "%s asignado a %s."
+-- Tipos de dispel
 L.DISPEL_MAGIC = "Magia"
 L.DISPEL_CURSE = "Maldición"
 L.DISPEL_POISON = "Veneno"
 L.DISPEL_DISEASE = "Enfermedad"
+-- Diagnóstico de la curación
 L.DIAG_AURA_CONTAINER = "Contenedores nativos de auras: %s"
 L.DIAG_ALPHA_BOOLEAN = "SetAlphaFromBoolean: %s"
 L.DIAG_SPELLS_OK = "Todos los IDs de hechizo del perfil existen."
 L.DIAG_SPELLS_MISSING = "IDs de hechizo desconocidos: %s"
 L.DIAG_HEADER_BUTTONS = "Cabecera %s: %d botones"
+-- Bloquear y desbloquear los marcos
 L.LOCKED = "Marcos bloqueados."
 L.UNLOCKED = "Marcos desbloqueados: arrastra los cuadrados azules."
 -- Estilos (skins) y pestaña Aspecto
@@ -214,14 +220,18 @@ L.APPEARANCE_AGGRO_BORDER = "Borde rojo a quien tanquea"
 L.APPEARANCE_AGGRO_DOTS = "Puntos rojos (nivel de amenaza)"
 L.APPEARANCE_AGGRO_POINT = "Posición de los puntos"
 L.APPEARANCE_AGGRO_SIZE = "Tamaño de los puntos"
+-- Barra de maná, rabia o energía
 L.APPEARANCE_POWER_TITLE = "Barra de maná, ira o energía"
 L.APPEARANCE_POWER_SHOW = "Mostrar la barra de recurso"
 L.APPEARANCE_POWER_HEALERS = "Solo en los sanadores"
 L.APPEARANCE_POWER_THICKNESS = "Alto de la barra"
+-- Diagnóstico de la amenaza
 L.DIAG_THREAT = "Amenaza legible ahora: %s"
+-- Activar y desactivar la curación
 L.ADDON_ENABLED = "Healsilus activado."
 L.ADDON_DISABLED = "Healsilus desactivado en este personaje: vuelven los marcos de Blizzard. Clic derecho en el botón del minimapa para activarlo."
 L.ADDON_TOGGLE_AFTER_COMBAT = "Se aplicará al salir de combate."
+-- Modo mover marcos
 L.CONFIG_MOVE_FRAMES = "Mover marcos"
 L.MOVE_TITLE = "Healsilus: mover marcos"
 L.MOVE_HELP = "Arrastra cada bloque: se pega solo a los demás. Mayús = sin imán."
@@ -244,12 +254,14 @@ L.APPEARANCE_SECTION_POSITION = "Posición del texto"
 L.APPEARANCE_SAMPLE = "Vista de ejemplo"
 L.APPEARANCE_SAMPLE_NOTE = "Cambia al momento con lo que toques: tanque con aggro, vida llena, debuff, buff que falta y muerto."
 L.TEXT_ELEMENT_STATUS_SHORT = "Estado"
+-- Grupos de la pestaña Marcos
 L.FRAMES_GROUP_SIZE = "Tamaño"
 L.FRAMES_GROUP_LAYOUT = "Disposición"
 L.FRAMES_GROUP_BLOCKS = "Bloques visibles"
 L.FRAMES_GROUP_WHEN = "Cuándo mostrar"
 L.FRAMES_GROUP_MOVE = "Mover y colocar"
 L.FRAMES_GROUP_OTHER = "Otros"
+-- Imán y mover juntos
 L.MOVE_MAGNET = "Imán: %d px"
 L.MOVE_MAGNET_OFF = "Imán: no"
 L.MOVE_TOGETHER = "Mover juntos"
@@ -292,4 +304,5 @@ L.BAR_LAYOUT_APPLIED = "Plantilla «%s» aplicada al estilo «%s»."
 L.BAR_LAYOUT_NAME_TAKEN = "Ya hay una plantilla con ese nombre."
 L.BAR_LAYOUT_BAD_NAME = "Escribe un nombre (hasta 40 letras)."
 L.BAR_LAYOUT_FULL = "Ya tienes 12 plantillas: borra alguna primero."
+-- Ancho del nombre
 L.APPEARANCE_NAME_WIDTH = "Ancho máximo del nombre"

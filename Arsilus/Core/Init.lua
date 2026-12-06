@@ -123,6 +123,7 @@ end
 -- añadido y, si no está, lo de base. Las funciones de base llamadas con ":" sobre la unión reciben base como
 -- self, así que lo que guardan se queda en la pieza del núcleo (que es la que ven los demás módulos).
 function ns.Extend(base, additions)
+  assert(getmetatable(additions) == nil, "Extend: additions already have a metatable")
   local wrappers = {}
   return setmetatable(additions, {
     __index = function(union, key)
@@ -157,6 +158,7 @@ ns.SHARED_NAMES = {
 -- compartidos, traducciones propias que caen en las del núcleo, la vista de su apartado de los perfiles
 -- (section) y RegisterTab, que pone sus pestañas en su grupo con su icono (Media/Icons/<clave>).
 function ns.Share(moduleNs, moduleName, section)
+  assert(moduleNs.Core == nil, moduleName .. " is already shared")
   moduleNs.name = moduleName
   moduleNs.version = ns.version
   moduleNs.MEDIA_PATH = "Interface\\AddOns\\" .. tostring(moduleName) .. "\\Media\\"

@@ -2,6 +2,7 @@
 local _, ns = ...
 local L = ns.L
 
+-- Errores registrados
 L.ERROR_RECORDED = "error in %s: %s (see /hs diag)"
 
 -- Ventana de configuración
@@ -18,10 +19,12 @@ L.CLOSE = "Close"
 L.MENU_UNAVAILABLE = "Menus are not available in this client (see /hs diag)."
 L.REMOVE = "Remove"
 
+-- Texturas de barra
 L.TEXTURE_BLIZZARD = "Blizzard"
 L.TEXTURE_RAID = "Raid"
 L.TEXTURE_FLAT = "Flat"
 
+-- Selector de color
 L.COLOR_PICKER_UNAVAILABLE = "The color picker is not available in this client."
 
 -- Pestaña Perfiles
@@ -61,12 +64,17 @@ L.MINIMAP_SHOW = "Minimap button"
 L.MINIMAP_HIDDEN = "Minimap button hidden. Type /hs minimap to show it again."
 L.MINIMAP_SHOWN = "Minimap button shown."
 
+-- Fuentes
 L.FONT_FRIZQT = "Friz Quadrata"
 L.FONT_ARIALN = "Arial Narrow"
 L.FONT_MORPHEUS = "Morpheus"
 L.FONT_SKURRI = "Skurri"
+
+-- Tamaño y posición de un elemento
 L.APPEARANCE_SIZE = "Size"
 L.APPEARANCE_POINT = "Position"
+
+-- Puntos de anclaje
 L.POINT_TOPLEFT = "Top left"
 L.POINT_TOP = "Top"
 L.POINT_TOPRIGHT = "Top right"
@@ -76,15 +84,12 @@ L.POINT_RIGHT = "Right"
 L.POINT_BOTTOMLEFT = "Bottom left"
 L.POINT_BOTTOM = "Bottom"
 L.POINT_BOTTOMRIGHT = "Bottom right"
+
+-- Desplazamientos
 L.APPEARANCE_OFFSET_X = "Horizontal offset"
 L.APPEARANCE_OFFSET_Y = "Vertical offset"
-L.CORNER_TOPLEFT = "Top left"
-L.CORNER_TOPRIGHT = "Top right"
-L.CORNER_BOTTOMLEFT = "Bottom left"
-L.CORNER_BOTTOMRIGHT = "Bottom right"
-L.AURAS_HOTS_CORNER = "HoT icons position"
-L.AURAS_DEBUFFS_CORNER = "Debuff icons position"
 
+-- Sí y no del diagnóstico
 L.DIAG_YES = "yes"
 L.DIAG_NO = "no"
 
@@ -94,7 +99,7 @@ L.AURA_POSITION_BELOW = "Below the bar"
 L.AURA_POSITION_OUTSIDE_LEFT = "Left of the bar"
 L.AURA_POSITION_OUTSIDE_RIGHT = "Right of the bar"
 
--- Modo mover y activar/desactivar
+-- Interruptor de activar y desactivar (clic derecho del minimapa y botón de la ventana)
 L.MINIMAP_TOOLTIP_RIGHT = "Right click: turn Healsilus off or on"
 L.MINIMAP_STATE_ON = "On for this character"
 L.MINIMAP_STATE_OFF = "Off for this character"
