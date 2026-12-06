@@ -12,7 +12,8 @@ local FILES = {
   "Arsilus/Core/Diagnostics.lua",
 }
 
--- Núcleo tras el login. menus recoge cada menú abierto (dueño y casillas); calls, las veces que se abre la ventana.
+-- Núcleo tras el login. menus recoge cada menú abierto (dueño y casillas); calls, las veces que se abre o se
+-- refresca la ventana.
 local function LoadMinimapButton()
   local environment = Stubs.NewEnvironment()
   environment.Minimap = {
@@ -39,6 +40,9 @@ local function LoadMinimapButton()
     Toggle = function()
       calls[#calls + 1] = "toggle"
     end,
+    Refresh = function()
+      calls[#calls + 1] = "refresh"
+    end,
   }
   SavedData.Start(environment, addons)
   ns.Profiles:Initialize()
@@ -50,21 +54,25 @@ local function RegisterModules(ns)
   ns.Modules.Register("tank", { label = "Tank", order = 20, setEnabled = function() end })
 end
 
--- Tooltip de mentira: texts recoge cada línea en orden y colors, el color { r, g, b } de las que lo llevan.
+-- Tooltip de mentira: texts recoge cada línea en orden; colors, el color { r, g, b } de las que lo llevan; wraps, si
+-- la línea se parte en varias; y el propio tooltip guarda su dueño (owner).
 local function FakeTooltip(environment)
-  local texts, colors = {}, {}
-  environment.GameTooltip = {
-    SetOwner = function() end,
-    SetText = function(_, text)
-      texts[#texts + 1] = text
-    end,
-    AddLine = function(_, text, red, green, blue)
-      texts[#texts + 1] = text
-      colors[#texts] = { red, green, blue }
-    end,
-    Show = function() end,
-  }
-  return texts, colors
+  local texts, colors, wraps = {}, {}, {}
+  local tooltip = {}
+  function tooltip:SetOwner(owner)
+    self.owner = owner
+  end
+  function tooltip:SetText(text)
+    texts[#texts + 1] = text
+  end
+  function tooltip:AddLine(text, red, green, blue, wrap)
+    texts[#texts + 1] = text
+    colors[#texts] = { red, green, blue }
+    wraps[#texts] = wrap
+  end
+  function tooltip:Show() end
+  environment.GameTooltip = tooltip
+  return texts, colors, wraps, tooltip
 end
 
 local ON_COLOR, OFF_COLOR = { 0.2, 1, 0.2 }, { 1, 0.3, 0.3 }
@@ -134,6 +142,9 @@ describe("MinimapButton behaviour", function()
     items[2].setSelected()
     assertFalse(ns.Modules.IsEnabled("tank"))
     assertFalse(items[2].isSelected())
+    items[2].setSelected()
+    assertTrue(ns.Modules.IsEnabled("tank"))
+    assertTrue(items[2].isSelected())
   end)
 
   it("greys the icon out only when every module is off", function()
@@ -156,8 +167,8 @@ describe("MinimapButton behaviour", function()
     assertTrue(string.find(last, "No module is loaded", 1, true) ~= nil, last)
   end)
 
-  it("hides and shows the button and remembers the choice for the whole account", function()
-    local ns, environment = LoadMinimapButton()
+  it("hides and shows the button, remembers the choice for the whole account and tells the window", function()
+    local ns, environment, calls = LoadMinimapButton()
     local button = FakeButton()
     ns.MinimapButton.button, ns.MinimapButton.icon = button, FakeIcon()
     ns.MinimapButton:SetHidden(true)
@@ -169,29 +180,48 @@ describe("MinimapButton behaviour", function()
     assertTrue(button.shown)
     assertEquals(button.point[1], "CENTER")
     assertTrue(button.point[2] == environment.Minimap)
+    -- La casilla del botón en la pestaña Módulos sigue también a /ars minimap.
+    assertEquals(calls, { "refresh", "refresh" })
   end)
 
-  it("answers the minimap addon menu, opening the switches on its button", function()
+  it("answers the minimap addon menu as the client calls it, opening the switches on the menu", function()
     local ns, environment, calls, menus = LoadMinimapButton()
     RegisterModules(ns)
-    local menuButton = {}
-    environment.Arsilus_OnAddonCompartmentClick("Arsilus", "LeftButton", menuButton)
-    environment.Arsilus_OnAddonCompartmentClick("Arsilus", "RightButton", menuButton)
+    environment.AddonCompartmentFrame = {}
+    -- El cliente llama con (nombre del addon, botón del ratón) y nada más.
+    environment.Arsilus_OnAddonCompartmentClick("Arsilus", "LeftButton")
+    environment.Arsilus_OnAddonCompartmentClick("Arsilus", "RightButton")
     assertEquals(calls, { "toggle" })
-    assertTrue(menus[1].owner == menuButton)
+    assertTrue(menus[1].owner == environment.AddonCompartmentFrame)
+  end)
+
+  it("shows the tooltip over the entry of the minimap addon menu and hides it on leave", function()
+    local ns, environment = LoadMinimapButton()
+    RegisterModules(ns)
+    local texts, _, _, tooltip = FakeTooltip(environment)
+    function tooltip:Hide()
+      self.hidden = true
+    end
+    local entry = {}
+    environment.Arsilus_OnAddonCompartmentEnter("Arsilus", entry)
+    assertTrue(tooltip.owner == entry)
+    assertEquals(texts[1], "Arsilus")
+    environment.Arsilus_OnAddonCompartmentLeave("Arsilus", entry)
+    assertTrue(tooltip.hidden)
   end)
 
   it("shows the state of each module in the tooltip, in green when on and in red when off", function()
     local ns, environment = LoadMinimapButton()
     RegisterModules(ns)
     ns.Modules.SetEnabled("tank", false)
-    local texts, colors = FakeTooltip(environment)
+    local texts, colors, wraps = FakeTooltip(environment)
     ns.MinimapButton.ShowTooltip({})
     assertEquals(texts[1], "Arsilus")
     assertEquals(texts[2], "Module Healing: on")
     assertEquals(texts[3], "Module Tank: off")
     assertEquals(colors[2], ON_COLOR)
     assertEquals(colors[3], OFF_COLOR)
+    assertEquals({ wraps[2], wraps[3] }, { true, true })
   end)
 
   it("shows in red, with the reason, a module whose settings could not be prepared", function()
@@ -208,12 +238,12 @@ describe("MinimapButton behaviour", function()
         end,
       },
     }))
-    local texts, colors = FakeTooltip(environment)
+    local texts, colors, wraps = FakeTooltip(environment)
     ns.MinimapButton.ShowTooltip({})
-    assertEquals(texts[2], ns.Diagnostics.ModuleLine("healing"))
-    assertTrue(string.find(texts[2], "not running this session", 1, true) ~= nil, texts[2])
+    assertEquals(texts[2], "Module Healing: on · not running this session (see /ars diag)")
     assertEquals(colors[2], OFF_COLOR)
     assertEquals(colors[3], ON_COLOR)
+    assertTrue(wraps[2])
   end)
 
   it("shows in red, with the reason, a module whose last switch could not be applied", function()
@@ -224,7 +254,7 @@ describe("MinimapButton behaviour", function()
     ns.Modules.SetEnabled("tank", true)
     local texts, colors = FakeTooltip(environment)
     ns.MinimapButton.ShowTooltip({})
-    assertTrue(string.find(texts[2], "Module Tank: on · the last switch is saved", 1, true) ~= nil, texts[2])
+    assertEquals(texts[2], "Module Tank: on · last switch not applied yet (see /ars diag)")
     assertEquals(colors[2], OFF_COLOR)
   end)
 end)

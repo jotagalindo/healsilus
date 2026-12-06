@@ -1,6 +1,7 @@
 local Harness = require("harness")
 local Stubs = require("wow_stubs")
 local Loader = require("loader")
+local FakeFrames = require("fake_frames")
 local describe, it = Harness.describe, Harness.it
 local assertEquals, assertTrue, assertFalse = Harness.assertEquals, Harness.assertTrue, Harness.assertFalse
 
@@ -27,6 +28,51 @@ local function UseMockFrames(environment)
     return Stubs.NewMock()
   end
   environment.UIParent = Stubs.NewMock()
+end
+
+-- Marcos falsos que recuerdan puntos, texto, tamaño y visibilidad (tests/lib/fake_frames.lua).
+local function UseFakeFrames(environment)
+  local state = environment.__state
+  environment.CreateFrame = function(kind, name, parent, template)
+    return FakeFrames.New(state, kind, name, parent, template)
+  end
+  environment.UIParent = FakeFrames.New(state, "Frame", "UIParent")
+end
+
+-- Un único punto: point de relativeTo, con su relativePoint y su desplazamiento.
+local function AssertOnlyPoint(object, point, relativeTo, relativePoint, x, y, message)
+  assertEquals(#object.points, 1, message)
+  local only = object.points[1]
+  assertTrue(only.relativeTo == relativeTo, message)
+  assertEquals({ only.point, only.relativePoint, only.x, only.y }, { point, relativePoint, x, y }, message)
+end
+
+-- Cada título de grupo (con su nombre, visible) y cada botón de pestaña en su fila de la barra lateral: arriba a la
+-- izquierda, a 14 y 8 px del borde y a la altura que dan SidebarOffsets(SidebarRows()).
+local function AssertSidebarLayout(config)
+  local rows = config:SidebarRows()
+  local offsets = config.SidebarOffsets(rows)
+  for position, row in ipairs(rows) do
+    if row.kind == "group" then
+      local title = config.groupLabels[row.key]
+      assertEquals(title.text, row.label, "title of " .. row.key)
+      assertTrue(title.shown, "title of " .. row.key .. " shown")
+      AssertOnlyPoint(title, "TOPLEFT", config.sidebar, "TOPLEFT", 14, offsets[position] - 4, "title of " .. row.key)
+    else
+      AssertOnlyPoint(config.tabs[row.key].button, "TOPLEFT", config.sidebar, "TOPLEFT", 8, offsets[position], "tab " .. row.key)
+    end
+  end
+end
+
+-- Cuántos marcos con ese nombre se han creado.
+local function CountFrames(environment, name)
+  local count = 0
+  for _, frame in ipairs(environment.__state.frames) do
+    if frame.name == name then
+      count = count + 1
+    end
+  end
+  return count
 end
 
 describe("Config", function()
@@ -79,6 +125,14 @@ describe("Config", function()
     assertFalse(pcall(ns.Config.RegisterGroup, ns.Config, "core", "Again", 1))
   end)
 
+  it("refuses a tab registered twice and keeps the first one", function()
+    local ns = LoadConfig()
+    ns.Config:RegisterTab("profiles", "Profiles", Noop)
+    assertFalse(pcall(ns.Config.RegisterTab, ns.Config, "profiles", "Again", Noop, nil, nil, "elsewhere"))
+    assertEquals(ns.Config.tabOrder, { "profiles" })
+    assertEquals(ns.Config.tabs.profiles.label, "Profiles")
+  end)
+
   it("places group titles and tabs one under the other from the top of the sidebar", function()
     local ns = LoadConfig()
     local rows = {
@@ -124,19 +178,100 @@ describe("Config", function()
     assertEquals(ns.Config.tabs.profiles.button.selected, false)
   end)
 
+  it("places every group title and tab button in its row of the sidebar when the window is built", function()
+    local ns, environment = LoadConfig()
+    UseFakeFrames(environment)
+    ns.Config:RegisterGroup("healing", "Healing", 10)
+    ns.Config:RegisterTab("profiles", "Profiles", Noop)
+    ns.Config:RegisterTab("clicks", "Clicks", Noop, nil, nil, "healing")
+    ns.Config:RegisterTab("frames", "Frames", Noop, nil, nil, "healing")
+    ns.Config:Build()
+    AssertSidebarLayout(ns.Config)
+  end)
+
+  it("lays the whole sidebar out again when a group or a tab arrives after the window is built", function()
+    local ns, environment = LoadConfig()
+    UseFakeFrames(environment)
+    ns.Config:RegisterTab("profiles", "Profiles", Noop)
+    ns.Config:RegisterTab("plates", "Aggro", Noop, nil, nil, "tank")
+    ns.Config:Build()
+    AssertSidebarLayout(ns.Config)
+    assertEquals(ns.Config.groupLabels.tank.text, "tank")
+    -- El grupo llega tarde: su título deja de ser la clave y pasa delante de General.
+    ns.Config:RegisterGroup("tank", "Tank", 20)
+    AssertSidebarLayout(ns.Config)
+    assertEquals(ns.Config.groupLabels.tank.text, "Tank")
+    ns.Config:RegisterGroup("bags", "Bags", 30)
+    ns.Config:RegisterTab("bags", "Bags", Noop, nil, nil, "bags")
+    AssertSidebarLayout(ns.Config)
+    assertEquals(ns.Config:SidebarRows()[5], { kind = "group", key = "core", label = "General" })
+  end)
+
   it("adds the header buttons of the modules, before or after the window is built", function()
     local ns, environment = LoadConfig()
-    UseMockFrames(environment)
+    UseFakeFrames(environment)
     local clicked = {}
     ns.Config:AddHeaderButton("Move frames", 130, function()
       clicked[#clicked + 1] = "move"
     end, "primary")
     ns.Config:Build()
     ns.Config:AddHeaderButton("Other", 100, Noop)
-    assertTrue(ns.Config.headerButtons[1].button ~= nil)
-    assertTrue(ns.Config.headerButtons[2].button ~= nil)
+    local first, second = ns.Config.headerButtons[1].button, ns.Config.headerButtons[2].button
+    assertEquals(first.variant, "primary")
+    assertEquals(second.variant, "normal")
+    AssertOnlyPoint(first, "TOPRIGHT", ns.Config.frame, "TOPRIGHT", -44, -17, "first header button")
+    AssertOnlyPoint(second, "RIGHT", first, "LEFT", -8, 0, "second header button")
+    -- La línea del perfil activo acaba antes del último botón añadido.
+    local sourcePoints = ns.Config.sourceText.points
+    local last = sourcePoints[#sourcePoints]
+    assertTrue(last.relativeTo == second)
+    assertEquals({ last.point, last.relativePoint, last.x, last.y }, { "RIGHT", "LEFT", -12, 0 })
     ns.Config.headerButtons[1].onClick()
     assertEquals(clicked, { "move" })
+  end)
+
+  it("shows the notes of the modules in the header when the window refreshes", function()
+    local ns, environment = LoadConfig()
+    UseFakeFrames(environment)
+    ns.Config:RegisterTab("profiles", "Profiles", Noop)
+    ns.Config:Build()
+    ns.Config.frame:Show()
+    assertEquals(ns.Config.sourceText.text, "Active profile: Druid · class profile")
+    ns.Config:AddHeaderNote(function()
+      return "style: Healsilus"
+    end)
+    ns.Config:Refresh()
+    assertEquals(ns.Config.sourceText.text, "Active profile: Druid · class profile · style: Healsilus")
+  end)
+
+  it("builds the window once even if the tab of a module fails to build, and never refreshes that tab", function()
+    local ns, environment = LoadConfig()
+    UseFakeFrames(environment)
+    local built, refreshed = {}, {}
+    local function Tab(key, failing)
+      ns.Config:RegisterTab(key, key, function()
+        if failing then
+          error("broken tab")
+        end
+        built[#built + 1] = key
+      end, function()
+        refreshed[#refreshed + 1] = key
+      end)
+    end
+    Tab("profiles")
+    Tab("broken", true)
+    Tab("modules")
+    ns.Config:Toggle()
+    assertTrue(ns.Config.built)
+    assertEquals(built, { "profiles", "modules" })
+    assertEquals(ns.Diagnostics.errors[1].context, "Config:tab:broken")
+    ns.Config:SelectTab("broken")
+    ns.Config:SelectTab("modules")
+    assertEquals(refreshed, { "profiles", "modules" })
+    ns.Config:Toggle()
+    ns.Config:Toggle()
+    assertEquals(CountFrames(environment, "ArsilusConfigFrame"), 1)
+    assertEquals(environment.UISpecialFrames, { "ArsilusConfigFrame" })
   end)
 
   it("adds the notes of the modules to the active profile line and skips a failing one", function()

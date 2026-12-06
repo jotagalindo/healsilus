@@ -64,6 +64,9 @@ L.MINIMAP_TOOLTIP_DRAG = "Drag: move this button"
 L.MINIMAP_SHOW = "Minimap button"
 L.MINIMAP_HIDDEN = "Minimap button hidden. Type /ars minimap to show it again."
 L.MINIMAP_SHOWN = "Minimap button shown."
+-- Línea de un módulo en el tooltip (Diagnostics.ModuleLine con forTooltip): corta y remitiendo a /ars diag.
+L.MINIMAP_MODULE_NOT_RUNNING = "Module %s: %s · not running this session (see /ars diag)"
+L.MINIMAP_MODULE_NOT_APPLIED = "last switch not applied yet (see /ars diag)"
 
 -- Fuentes
 L.FONT_FRIZQT = "Friz Quadrata"

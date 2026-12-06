@@ -2,6 +2,7 @@ local Harness = require("harness")
 local Stubs = require("wow_stubs")
 local Loader = require("loader")
 local SavedData = require("saved_data")
+local FakeFrames = require("fake_frames")
 local describe, it = Harness.describe, Harness.it
 local assertEquals, assertTrue, assertFalse = Harness.assertEquals, Harness.assertTrue, Harness.assertFalse
 
@@ -11,20 +12,26 @@ local FILES = {
   "Arsilus/UI/TabModules.lua",
 }
 
--- Núcleo tras el login, con marcos de mentira y cada casilla creada guardada en boxes.
+-- Núcleo tras el login, con marcos falsos (tests/lib/fake_frames.lua) y cada casilla creada guardada en boxes;
+-- al refrescarse, una casilla guarda en checked lo que lee.
 local function Start()
   local environment = Stubs.NewEnvironment()
   local addons = Loader.LoadAddons(environment, FILES)
   local ns = addons.core
   SavedData.Start(environment, addons)
   ns.Profiles:Initialize()
-  environment.CreateFrame = function()
-    return Stubs.NewMock()
+  local state = environment.__state
+  environment.CreateFrame = function(kind, name, parent, template)
+    return FakeFrames.New(state, kind, name, parent, template)
   end
+  environment.UIParent = FakeFrames.New(state, "Frame", "UIParent")
   local boxes = {}
-  ns.Widgets.Checkbox = function(_, text, getValue, setValue)
-    local box = Stubs.NewMock()
+  ns.Widgets.Checkbox = function(parent, text, getValue, setValue)
+    local box = FakeFrames.New(state, "CheckButton", nil, parent)
     box.text, box.getValue, box.setValue = text, getValue, setValue
+    box.Refresh = function(self)
+      self.checked = getValue()
+    end
     boxes[#boxes + 1] = box
     return box
   end
@@ -39,6 +46,24 @@ local function Start()
   }
   return ns, boxes
 end
+
+-- Ventana construida y abierta en la pestaña Módulos.
+local function OpenModulesTab(ns)
+  ns.Config:Build()
+  ns.Config.frame:Show()
+  ns.Config:SelectTab("modules")
+end
+
+-- Textos de las casillas desde la posición first.
+local function Texts(boxes, first)
+  local texts = {}
+  for position = first, #boxes do
+    texts[#texts + 1] = boxes[position].text
+  end
+  return texts
+end
+
+local function NoOp() end
 
 describe("Modules tab", function()
   it("is a tab of the General group", function()
@@ -63,10 +88,42 @@ describe("Modules tab", function()
     assertTrue(ns.MinimapButton:IsHidden())
   end)
 
-  it("says that no module is loaded when there is none", function()
+  it("says that no module is loaded when there is none, in two lines as wide as the section", function()
     local ns, boxes = Start()
     ns.TabModules.Build(Stubs.NewMock())
     assertEquals(#boxes, 1)
     assertTrue(ns.TabModules.noneLabel ~= nil)
+    assertEquals(ns.TabModules.noneLabel.width, 2 * ns.Widgets.SECTION_WIDTH - 2 * ns.Widgets.SECTION_PADDING)
+    -- Título (30), aviso de que no hay módulos (40), nota (40) y el margen de abajo (4).
+    assertEquals(ns.TabModules.column.sections[1].frame.height, 114)
+  end)
+
+  it("refreshes the switches when a module is switched while the tab is showing", function()
+    local ns, boxes = Start()
+    ns.Modules.Register("healing", { label = "Healing", order = 10, setEnabled = NoOp })
+    ns.Modules.Register("tank", { label = "Tank", order = 20, setEnabled = NoOp })
+    OpenModulesTab(ns)
+    assertEquals(boxes[2].checked, true)
+    ns.Modules.SetEnabled("tank", false)
+    assertEquals(boxes[2].checked, false)
+  end)
+
+  it("adds the switch of a module registered after the window is built", function()
+    local ns, boxes = Start()
+    OpenModulesTab(ns)
+    local firstSections = ns.TabModules.column.sections
+    assertEquals(Texts(boxes, 1), { "Minimap button" })
+    ns.Modules.Register("healing", { label = "Healing", order = 10, setEnabled = NoOp })
+    ns.Modules.Register("tank", { label = "Tank", order = 20, setEnabled = NoOp })
+    ns.Config:SelectTab("modules")
+    assertEquals(Texts(boxes, 2), { "Healing", "Tank", "Minimap button" })
+    assertTrue(ns.TabModules.noneLabel == nil, "the 'no module' note goes away")
+    for _, section in ipairs(firstSections) do
+      assertFalse(section.frame.shown, "the old switches are hidden")
+    end
+    assertEquals(boxes[3].checked, true)
+    -- Sin módulos nuevos no se rehace nada.
+    ns.Config:Refresh()
+    assertEquals(#boxes, 4)
   end)
 end)

@@ -97,6 +97,22 @@ describe("Widgets position options", function()
     end
     assertEquals(points, ns.Database.ANCHOR_POINTS)
     assertEquals(positions, ns.Database.POSITIONS)
-    assertEquals(ns.Widgets.POSITION_OPTIONS[1].label, "Top left")
+  end)
+
+  it("names each point and each outside side, in the order the pickers show them", function()
+    local ns = LoadWidgets()
+    local labels = {}
+    for _, option in ipairs(ns.Widgets.POSITION_OPTIONS) do
+      labels[#labels + 1] = option.value .. "=" .. option.label
+    end
+    assertEquals(labels, {
+      "TOPLEFT=Top left", "TOP=Top", "TOPRIGHT=Top right", "LEFT=Left", "CENTER=Center", "RIGHT=Right",
+      "BOTTOMLEFT=Bottom left", "BOTTOM=Bottom", "BOTTOMRIGHT=Bottom right",
+      "ABOVE=Above the bar", "BELOW=Below the bar", "OUTSIDE_LEFT=Left of the bar", "OUTSIDE_RIGHT=Right of the bar",
+    })
+    for position, option in ipairs(ns.Widgets.POINT_OPTIONS) do
+      assertEquals(option, ns.Widgets.POSITION_OPTIONS[position])
+    end
+    assertEquals(#ns.Widgets.POINT_OPTIONS, 9)
   end)
 end)

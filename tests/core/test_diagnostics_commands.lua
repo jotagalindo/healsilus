@@ -141,6 +141,28 @@ describe("Diagnostics", function()
     assertEquals(lines[2], "Module Tank: on")
   end)
 
+  it("says with the line of a module whether it runs, and points the minimap tooltip to /ars diag", function()
+    local ns = LoadTools()
+    local broken = false
+    ns.Modules.Register("healing", { label = "Healing", order = 10, setEnabled = function() end })
+    ns.Modules.Register("tank", { label = "Tank", order = 20, setEnabled = function()
+      if broken then
+        error("broken")
+      end
+    end })
+    assertFalse(ns.Database.RegisterSection("healing", BrokenSection()))
+    assertFalse((select(2, ns.Diagnostics.ModuleLine("healing"))))
+    assertEquals({ ns.Diagnostics.ModuleLine("healing", true) },
+      { "Module Healing: on · not running this session (see /ars diag)", false })
+    assertEquals({ ns.Diagnostics.ModuleLine("tank", true) }, { "Module Tank: on", true })
+    ns.Modules.SetEnabled("tank", false)
+    assertEquals({ ns.Diagnostics.ModuleLine("tank", true) }, { "Module Tank: off", false })
+    broken = true
+    ns.Modules.SetEnabled("tank", true)
+    assertEquals({ ns.Diagnostics.ModuleLine("tank", true) },
+      { "Module Tank: on · last switch not applied yet (see /ars diag)", false })
+  end)
+
   it("still prints the errors when the saved data could not be loaded", function()
     local environment = Stubs.NewEnvironment()
     local ns = Loader.LoadAddons(environment, FILES).core

@@ -63,18 +63,15 @@ function MinimapButton.OnClick(mouseButton, owner)
   end
 end
 
--- ¿Funciona el módulo ahora? Encendido, con su apartado de los perfiles preparado en esta sesión (Bolsas no tiene:
--- por eso Database.failed y no Database.IsReady) y con su último cambio aplicado. Lo mismo que /ars diag señala.
-local function IsRunning(key)
-  return ns.Modules.IsEnabled(key) and not ns.Database.failed[key] and not ns.Modules.notApplied[key]
-end
-
--- Una línea por módulo, la misma de /ars diag (Diagnostics.ModuleLine): verde si funciona y roja si no.
+-- Una línea por módulo, la de /ars diag en su versión corta (Diagnostics.ModuleLine), partida si no cabe: verde si
+-- el módulo funciona y roja si no.
 function MinimapButton.ShowTooltip(owner)
   GameTooltip:SetOwner(owner, "ANCHOR_LEFT")
   GameTooltip:SetText("Arsilus")
   for _, key in ipairs(ns.Modules.KeyList()) do
-    GameTooltip:AddLine(ns.Diagnostics.ModuleLine(key), unpack(IsRunning(key) and ON_COLOR or OFF_COLOR))
+    local line, running = ns.Diagnostics.ModuleLine(key, true)
+    local color = running and ON_COLOR or OFF_COLOR
+    GameTooltip:AddLine(line, color[1], color[2], color[3], true)
   end
   GameTooltip:AddLine(L.MINIMAP_TOOLTIP_LEFT, 1, 1, 1)
   GameTooltip:AddLine(L.MINIMAP_TOOLTIP_RIGHT, 1, 1, 1)
@@ -151,9 +148,12 @@ function MinimapButton:IsHidden()
   return Settings().hide
 end
 
+-- También desde /ars minimap: la ventana se refresca para que la casilla de la pestaña Módulos lo siga (si está
+-- cerrada, Config:Refresh no hace nada).
 function MinimapButton:SetHidden(hidden)
   Settings().hide = hidden
   self:Refresh()
+  ns.Config:Refresh()
   ns.Print(hidden and L.MINIMAP_HIDDEN or L.MINIMAP_SHOWN)
 end
 
@@ -168,10 +168,12 @@ ns.Events:Register("MODULE_TOGGLED", function()
   end
 end)
 
--- Desplegable de addons del minimapa: el cliente llama a estas funciones globales por su nombre en el TOC, con
--- (nombre del addon, botón del ratón, botón del desplegable).
-function Arsilus_OnAddonCompartmentClick(_, mouseButton, menuButton)
-  MinimapButton.OnClick(mouseButton, menuButton)
+-- Desplegable de addons del minimapa: el cliente llama a estas funciones globales por su nombre en el TOC
+-- (Blizzard_Minimap, AddonCompartment.lua de la rama forever). El clic llega con (nombre del addon, botón del
+-- ratón) y nada más: el menú de módulos se abre sobre el propio desplegable (AddonCompartmentFrame). Al entrar y
+-- salir llega además la línea del desplegable, que es el dueño del tooltip.
+function Arsilus_OnAddonCompartmentClick(_, mouseButton)
+  MinimapButton.OnClick(mouseButton, AddonCompartmentFrame)
 end
 
 function Arsilus_OnAddonCompartmentEnter(_, menuButton)

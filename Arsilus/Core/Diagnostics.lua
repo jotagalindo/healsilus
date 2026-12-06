@@ -35,18 +35,24 @@ function Diagnostics.Status(present)
   return present and L.DIAG_OK or L.DIAG_MISSING
 end
 
--- Línea de un módulo cargado (también la del tooltip del minimapa): encendido o apagado en este personaje. Si su
--- apartado de los perfiles no se pudo preparar en esta sesión (Database.failed), dice que no funciona en esta
--- sesión: el módulo se queda apagado hasta la próxima (Database.IsReady) y el error sale al final de /ars diag.
--- Si su último cambio se guardó pero falló al aplicarse (Modules.notApplied), lo añade.
-function Diagnostics.ModuleLine(key)
-  local state = ns.Modules.IsEnabled(key) and L.MODULE_ON or L.MODULE_OFF
-  local template = ns.Database.failed[key] and L.DIAG_MODULE_NOT_RUNNING or L.DIAG_MODULE
-  local line = string.format(template, ns.Modules.Label(key), state)
-  if ns.Modules.notApplied[key] then
-    line = line .. " · " .. L.DIAG_MODULE_NOT_APPLIED
+-- Línea de un módulo cargado: encendido o apagado en este personaje. Si su apartado de los perfiles no se pudo
+-- preparar en esta sesión (Database.failed; no Database.IsReady, porque Bolsas no tiene apartado), dice que no
+-- funciona en esta sesión: el módulo se queda apagado hasta la próxima y el error sale al final de /ars diag. Si
+-- su último cambio se guardó pero falló al aplicarse (Modules.notApplied), lo añade. forTooltip: textos cortos que
+-- remiten a /ars diag (tooltip del minimapa) en vez de a los errores de debajo. Devuelve la línea y si el módulo
+-- funciona ahora (encendido, preparado y con su último cambio aplicado).
+function Diagnostics.ModuleLine(key, forTooltip)
+  local enabled, failed, notApplied = ns.Modules.IsEnabled(key), ns.Database.failed[key], ns.Modules.notApplied[key]
+  local state = enabled and L.MODULE_ON or L.MODULE_OFF
+  local template = L.DIAG_MODULE
+  if failed then
+    template = forTooltip and L.MINIMAP_MODULE_NOT_RUNNING or L.DIAG_MODULE_NOT_RUNNING
   end
-  return line
+  local line = string.format(template, ns.Modules.Label(key), state)
+  if notApplied then
+    line = line .. " · " .. (forTooltip and L.MINIMAP_MODULE_NOT_APPLIED or L.DIAG_MODULE_NOT_APPLIED)
+  end
+  return line, enabled and not failed and not notApplied
 end
 
 -- Una línea por módulo cargado (ModuleLine) y, aparte, una por cada apartado que falló sin módulo registrado con

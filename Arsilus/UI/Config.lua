@@ -67,7 +67,11 @@ end
 
 -- icon (opcional): textura de la pestaña; sin ella, Media/Icons/<clave> del núcleo. group: su grupo ("core" si
 -- no se da). Si la ventana ya está construida (un módulo que carga más tarde), la pestaña se crea al momento.
+-- Una clave repetida se rechaza: saldría dos veces en la barra lateral y taparía la pestaña de otro.
 function Config:RegisterTab(key, label, build, refresh, icon, group)
+  if self.tabs[key] then
+    error("Arsilus: settings tab " .. tostring(key) .. " registered twice")
+  end
   self.tabs[key] = {
     key = key, label = label, build = build, refresh = refresh, icon = icon or (ns.MEDIA_PATH .. "Icons\\" .. key),
     group = group or "core",
@@ -120,22 +124,22 @@ function Config.SidebarOffsets(rows)
 end
 
 -- Coloca los títulos de grupo y los botones de las pestañas (también tras añadir una pestaña o un grupo tarde).
+-- Un título ya creado toma de nuevo su nombre: el de un grupo que llega después que sus pestañas deja de ser la
+-- clave. Ningún título se queda sin pestañas: las pestañas no se quitan ni cambian de grupo.
 function Config:LayoutSidebar()
   local rows = self:SidebarRows()
   local offsets = Config.SidebarOffsets(rows)
-  for _, label in pairs(self.groupLabels) do
-    label:Hide()
-  end
   for position, row in ipairs(rows) do
     if row.kind == "group" then
       local label = self.groupLabels[row.key]
-      if not label then
+      if label then
+        label:SetText(row.label)
+      else
         label = Widgets.Label(self.sidebar, row.label, "GameFontDisableSmall")
         self.groupLabels[row.key] = label
       end
       label:ClearAllPoints()
       label:SetPoint("TOPLEFT", self.sidebar, "TOPLEFT", 14, offsets[position] - 4)
-      label:Show()
     else
       local button = self.tabs[row.key].button
       button:ClearAllPoints()
@@ -258,7 +262,9 @@ function Config:BuildCard(frame)
   return content
 end
 
--- Botón de la barra lateral y panel de una pestaña (LayoutSidebar coloca el botón en su fila).
+-- Botón de la barra lateral y panel de una pestaña (LayoutSidebar coloca el botón en su fila). El contenido lo
+-- dibuja el módulo, protegido: si falla se anota, la ventana se construye igual y esa pestaña no se refresca
+-- (tab.ready falso: su refresh contaría con lo que no llegó a crearse).
 function Config:BuildTab(key)
   local tab = self.tabs[key]
   tab.button = Widgets.SidebarTab(self.sidebar, tab.label, tab.icon, SIDEBAR_WIDTH - 16, function()
@@ -267,7 +273,11 @@ function Config:BuildTab(key)
   tab.panel = CreateFrame("Frame", nil, self.content)
   tab.panel:SetAllPoints(self.content)
   tab.panel:Hide()
-  tab.build(tab.panel)
+  local ok, failure = pcall(tab.build, tab.panel)
+  if not ok then
+    ns.RecordError("Config:tab:" .. key, failure)
+  end
+  tab.ready = ok
 end
 
 function Config:Build()
@@ -342,7 +352,7 @@ function Config:Refresh()
   self.sourceText:SetText(Config.HeaderText())
   self:UpdatePending()
   local tab = self.tabs[self.selected]
-  if tab and tab.refresh then
+  if tab and tab.ready and tab.refresh then
     tab.refresh(tab.panel)
   end
 end

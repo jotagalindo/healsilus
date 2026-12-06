@@ -70,6 +70,9 @@ L.MINIMAP_TOOLTIP_DRAG = "Arrastrar: mover este botón"
 L.MINIMAP_SHOW = "Botón del minimapa"
 L.MINIMAP_HIDDEN = "Botón del minimapa oculto. Escribe /ars minimap para volver a mostrarlo."
 L.MINIMAP_SHOWN = "Botón del minimapa visible."
+-- Línea de un módulo en el tooltip (Diagnostics.ModuleLine con forTooltip): corta y remitiendo a /ars diag.
+L.MINIMAP_MODULE_NOT_RUNNING = "Módulo %s: %s · no funciona en esta sesión (consulta /ars diag)"
+L.MINIMAP_MODULE_NOT_APPLIED = "último cambio aún sin aplicar (consulta /ars diag)"
 
 -- Fuentes
 L.FONT_FRIZQT = "Friz Quadrata"
