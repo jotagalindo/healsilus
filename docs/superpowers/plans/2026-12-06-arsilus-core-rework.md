@@ -500,9 +500,9 @@ Core\Bootstrap.lua
 ```
 ## Interface: 16001
 ## Title: Healsilus |cff999999(Arsilus)|r
-## Notes: Hands your Healsilus settings over to Arsilus. Keep it enabled until you have logged in once with Arsilus; then you can remove it.
-## Notes-esES: Pasa tu configuración de Healsilus a Arsilus. Déjalo activado hasta entrar una vez con Arsilus; después puedes quitarlo.
-## Notes-esMX: Pasa tu configuración de Healsilus a Arsilus. Déjalo activado hasta entrar una vez con Arsilus; después puedes quitarlo.
+## Notes: Hands your Healsilus settings over to Arsilus. Keep it enabled until every Arsilus module you use has loaded once with it; then you can remove it.
+## Notes-esES: Pasa tu configuración de Healsilus a Arsilus. Déjalo activado hasta que cada módulo de Arsilus que uses se haya cargado una vez con él; después puedes quitarlo.
+## Notes-esMX: Pasa tu configuración de Healsilus a Arsilus. Déjalo activado hasta que cada módulo de Arsilus que uses se haya cargado una vez con él; después puedes quitarlo.
 ## Author: jotagalindo
 ## Version: 0.1.0
 ## SavedVariables: HealsilusDB
@@ -2384,6 +2384,11 @@ function Serializer.CheckSections(sections, versions)
   local result = {}
   for name, section in pairs(sections) do
     local spec = Database.sections[name]
+    if spec and spec.profile and not Database.IsReady(name) then
+      -- Su apartado no se pudo preparar en esta sesión (el error está en /ars diag): importarlo crearía datos a la
+      -- versión actual que la sesión siguiente volvería a migrar.
+      return nil, "section not available: " .. tostring(name)
+    end
     if spec and spec.profile then
       local version = versions[name]
       if not Database.IsPositiveInteger(version) then
@@ -2395,7 +2400,10 @@ function Serializer.CheckSections(sections, versions)
       if type(section) ~= "table" then
         return nil, "invalid field: " .. tostring(name)
       end
-      local upgraded, failure = pcall(Database.UpgradeSection, name, "profile", section, version)
+      -- Los pasos de perfil reciben la parte de la cuenta ya al día (contrato de RegisterSection); una copia, para
+      -- que importar nunca cambie los datos de la cuenta.
+      local global = ns.DeepCopy(Database.db.global[name] or {})
+      local upgraded, failure = pcall(Database.UpgradeSection, name, "profile", section, version, global)
       if not upgraded then
         return nil, "invalid field: " .. tostring(name) .. " (" .. tostring(failure) .. ")"
       end
@@ -5326,6 +5334,11 @@ ns.Events:Register("LOGIN_STARTED", function()
 end)
 
 ns.Events:Register("PROFILES_READY", function()
+  -- Si su apartado no se pudo preparar (el error ya está en /ars diag), la curación no arranca en esta sesión y
+  -- quedan los marcos de Blizzard.
+  if not ns.Core.Database.IsReady("healing") then
+    return
+  end
   ns.UnitButton:Initialize()
   ns.Headers:Initialize()
 end)
@@ -5949,11 +5962,12 @@ Leerlo entero (1085 líneas, en seis partes). Grep previo:
 1. `Settings` (sustituye la función local):
 
 ```lua
--- Ajustes de las placas del perfil activo; nil sin perfil aún o con el tanque apagado en este personaje: así
--- todo lo que se pinta se esconde (Update, UpdateHealth, SyncBackgrounds) y nada se recoloca (Layout).
+-- Ajustes de las placas del perfil activo; nil sin perfil aún, con el apartado del tanque sin preparar en esta
+-- sesión (el error está en /ars diag) o con el tanque apagado en este personaje: así todo lo que se pinta se
+-- esconde (Update, UpdateHealth, SyncBackgrounds) y nada se recoloca (Layout).
 local function Settings()
   local profile = ns.Profiles.active
-  if not profile or not ns.Modules.IsEnabled("tank") then
+  if not profile or not ns.Core.Database.IsReady("tank") or not ns.Modules.IsEnabled("tank") then
     return nil
   end
   return profile.plates
