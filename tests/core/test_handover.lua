@@ -181,10 +181,45 @@ describe("Handover", function()
 
   it("splits a Healsilus profile into sections and names a field it does not know", function()
     local _, core = Start(nil, nil)
-    local sections = core.Handover.SplitProfile({ bindings = {}, frames = { locked = true }, plates = {} })
+    local sections = core.Handover.SplitProfile({ bindings = {}, frames = { locked = true }, plates = {} }, {})
     assertEquals(sections, { healing = { bindings = {}, frames = { locked = true } }, tank = { plates = {} } })
-    local missing, field = core.Handover.SplitProfile({ bindings = {}, strange = 1 })
+    assertEquals(core.Handover.SplitProfile({ bindings = {} }, {}), { healing = { bindings = {} } })
+    local missing, field = core.Handover.SplitProfile({ bindings = {}, strange = 1 }, {})
     assertEquals(missing, nil)
     assertEquals(field, "strange")
+  end)
+
+  it("runs each module's legacy steps on its own copy of a Healsilus profile before taking its part", function()
+    local _, core = Start(nil, nil)
+    local seen = {}
+    -- Como el paso v7 → v8: el tanque saca plates de una casilla de frames y la curación la quita.
+    local specs = {
+      tank = {
+        legacy = {
+          upgrade = function(copy)
+            seen[#seen + 1] = copy.version
+            core.Handover.EachLegacyProfile(copy, function(profile)
+              profile.plates = { health = { show = profile.frames.healthOnPlates } }
+            end)
+          end,
+        },
+      },
+      healing = {
+        legacy = {
+          upgrade = function(copy)
+            core.Handover.EachLegacyProfile(copy, function(profile)
+              profile.frames.healthOnPlates = nil
+            end)
+          end,
+        },
+      },
+    }
+    local flat = { frames = { healthOnPlates = false, locked = true } }
+    local sections = core.Handover.SplitProfile(flat, specs)
+    assertEquals(sections, {
+      healing = { frames = { locked = true } }, tank = { plates = { health = { show = false } } },
+    })
+    assertEquals(seen, { core.Handover.PROFILE_TEXT_VERSION })
+    assertEquals(flat, { frames = { healthOnPlates = false, locked = true } })
   end)
 end)

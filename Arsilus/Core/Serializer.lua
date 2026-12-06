@@ -1,14 +1,16 @@
--- Exportar/importar perfiles como texto: formato propio con claves ordenadas + Base64.
--- El texto importado nunca se ejecuta: se analiza a mano y se valida campo a campo.
+-- Exportar/importar perfiles como texto: formato propio con claves ordenadas + Base64. El texto importado
+-- nunca se ejecuta: se analiza a mano y cada apartado lo valida su módulo.
 local _, ns = ...
 
 local Serializer = {}
 ns.Serializer = Serializer
 
--- HS2: perfiles desde que lo visual vive en estilos (datos versión 2). HS1: perfiles de la v0.0.1.
-local PROFILE_PREFIX = "HS2:"
-local LEGACY_PROFILE_PREFIX = "HS1:"
-local STYLE_PREFIX = "HSS1:"
+-- AR1: perfiles de Arsilus, { versions, sections } (un apartado por módulo con su versión de datos).
+-- HS2: perfiles de Healsilus 0.0.2–0.0.5, que se reparten por apartados al importarlos.
+-- HS1: perfiles de la v0.0.1, que ya no se pueden importar.
+local PROFILE_PREFIX = "AR1:"
+local HEALSILUS_PROFILE_PREFIX = "HS2:"
+local FIRST_BETA_PROFILE_PREFIX = "HS1:"
 local MAX_DEPTH = 20
 local MAX_INPUT_LENGTH = 200000
 local ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
@@ -179,14 +181,17 @@ local function ParseValue(text, position, depth)
   return nil, "unexpected character at " .. position
 end
 
-local function Encode(prefix, value)
+-- Texto con prefix y value serializado. Lanza un error con un valor que no se puede representar (funciones,
+-- números no finitos, claves que no son texto ni número, más de MAX_DEPTH niveles).
+function Serializer.Encode(prefix, value)
   local parts = {}
   SerializeValue(value, parts, 0)
   return prefix .. Serializer.EncodeBase64(table.concat(parts))
 end
 
--- Devuelve la tabla leída, o nil y un motivo legible ("empty", "wrong kind", "corrupted text"...).
-local function Decode(text, prefix)
+-- Devuelve el valor leído (no siempre una tabla: lo comprueba quien llama), o nil y un motivo legible ("empty",
+-- "wrong kind", "corrupted text"...).
+function Serializer.Decode(text, prefix)
   if type(text) ~= "string" then
     return nil, "empty"
   end
@@ -214,47 +219,132 @@ local function Decode(text, prefix)
   return value
 end
 
-function Serializer.Export(profile)
-  return Encode(PROFILE_PREFIX, profile)
+local function StartsWith(text, prefix)
+  return type(text) == "string" and string.sub((string.gsub(text, "%s", "")), 1, #prefix) == prefix
 end
 
--- Devuelve el perfil normalizado, o nil y un motivo legible.
+-- Exporta los apartados del perfil que tienen versión guardada (los de módulos que se han cargado alguna vez).
+function Serializer.Export(profile)
+  local stored = ns.Database.db.sectionVersions
+  local versions, sections = {}, {}
+  for name, section in pairs(profile) do
+    if stored[name] and type(section) == "table" then
+      versions[name] = stored[name]
+      sections[name] = section
+    end
+  end
+  return Serializer.Encode(PROFILE_PREFIX, { versions = versions, sections = sections })
+end
+
+-- Un apartado importado de un módulo cargado y listo: su versión, su tipo, sus pasos hasta la versión actual,
+-- la validación estricta del módulo y su normalización. Devuelve el apartado, o nil y un motivo legible. Los
+-- pasos, validate y normalize son del módulo y pueden lanzar un error: CheckSections lo convierte en el motivo.
+local function CheckSection(name, spec, section, version)
+  local Database = ns.Database
+  if not Database.IsPositiveInteger(version) then
+    return nil, "invalid field: versions." .. tostring(name)
+  end
+  if version > spec.version then
+    return nil, "profile from a newer version"
+  end
+  if type(section) ~= "table" then
+    return nil, "invalid field: " .. tostring(name)
+  end
+  -- Los pasos de perfil reciben la parte de la cuenta ya al día, o nil si el apartado no tiene (contrato de
+  -- RegisterSection); una copia, para que importar nunca cambie los datos de la cuenta.
+  local global = spec.global and ns.DeepCopy(Database.db.global[name]) or nil
+  Database.UpgradeSection(name, "profile", section, version, global)
+  local valid, field = spec.profile.validate(section)
+  if not valid then
+    return nil, "invalid field: " .. tostring(field)
+  end
+  return spec.profile.normalize(section, {})
+end
+
+-- Comprueba, pone al día y normaliza los apartados de los módulos cargados (los demás se ignoran).
+-- Devuelve { nombre = apartado }, o nil y un motivo legible; nunca lanza un error (el texto es del usuario).
+function Serializer.CheckSections(sections, versions)
+  local Database = ns.Database
+  local result = {}
+  for name, section in pairs(sections) do
+    local spec = Database.sections[name]
+    if spec and spec.profile then
+      if not Database.IsReady(name) then
+        -- Su apartado no se pudo preparar en esta sesión (el error está en /ars diag): importarlo crearía datos a
+        -- la versión actual que la sesión siguiente volvería a migrar.
+        return nil, "section not available: " .. tostring(name)
+      end
+      local ok, checked, failure = pcall(CheckSection, name, spec, section, versions[name])
+      if not ok then
+        return nil, "invalid field: " .. tostring(name) .. " (" .. tostring(checked) .. ")"
+      end
+      if type(checked) ~= "table" then
+        -- Sin motivo solo si normalize no devolvió el apartado (un fallo del módulo): se nombra el apartado.
+        return nil, failure or ("invalid field: " .. tostring(name))
+      end
+      result[name] = checked
+    end
+  end
+  if next(result) == nil then
+    return nil, "nothing for the loaded modules"
+  end
+  return result
+end
+
+-- Apartados listos en esta sesión con su spec: solo sus pasos antiguos se aplican a un perfil de Healsilus (los de
+-- uno que falló al prepararse pueden ser los que fallan; CheckSections lo rechaza después).
+local function ReadySpecs()
+  local specs = {}
+  for name, spec in pairs(ns.Database.sections) do
+    if ns.Database.IsReady(name) then
+      specs[name] = spec
+    end
+  end
+  return specs
+end
+
+-- Perfil de Healsilus: se reparte por apartados con los pasos antiguos de cada módulo (Handover.SplitProfile), y
+-- cada parte vale como la primera versión de su apartado, igual que en el traspaso desde HealsilusDB.
+local function ImportHealsilus(text)
+  local flat, failure = Serializer.Decode(text, HEALSILUS_PROFILE_PREFIX)
+  if flat == nil then
+    return nil, failure
+  end
+  if type(flat) ~= "table" then
+    return nil, "invalid field: profile"
+  end
+  local ok, sections, field = pcall(ns.Handover.SplitProfile, flat, ReadySpecs())
+  if not ok then
+    return nil, "invalid field: profile (" .. tostring(sections) .. ")"
+  end
+  if not sections then
+    return nil, "invalid field: " .. field
+  end
+  local versions = {}
+  for name in pairs(sections) do
+    versions[name] = ns.Handover.LEGACY_SECTION_VERSION
+  end
+  return Serializer.CheckSections(sections, versions)
+end
+
+-- Devuelve los apartados importados ({ healing = …, tank = … }), o nil y un motivo legible. No cambia nada: los
+-- guarda Profiles:ImportSections.
 function Serializer.Import(text)
-  if type(text) == "string" and string.sub(string.gsub(text, "%s", ""), 1, #LEGACY_PROFILE_PREFIX) == LEGACY_PROFILE_PREFIX then
+  if StartsWith(text, FIRST_BETA_PROFILE_PREFIX) then
     return nil, "profile from an older version"
   end
-  local profile, failure = Decode(text, PROFILE_PREFIX)
-  if failure == "wrong kind" then
-    return nil, "not a Healsilus profile"
+  if StartsWith(text, HEALSILUS_PROFILE_PREFIX) then
+    return ImportHealsilus(text)
   end
-  if profile == nil then
+  local payload, failure = Serializer.Decode(text, PROFILE_PREFIX)
+  if failure == "wrong kind" then
+    return nil, "not an Arsilus profile"
+  end
+  if payload == nil then
     return nil, failure
   end
-  local valid, field = ns.Database.ValidateProfile(profile)
-  if not valid then
-    return nil, "invalid field: " .. field
+  if type(payload) ~= "table" or type(payload.sections) ~= "table" or type(payload.versions) ~= "table" then
+    return nil, "invalid field: profile"
   end
-  return ns.Database.NormalizeProfile(profile, {})
-end
-
-function Serializer.ExportStyle(style)
-  return Encode(STYLE_PREFIX, style)
-end
-
--- Devuelve el estilo normalizado, o nil y un motivo legible.
-function Serializer.ImportStyle(text)
-  local style, failure = Decode(text, STYLE_PREFIX)
-  if failure == "wrong kind" then
-    return nil, "not a Healsilus style"
-  end
-  if style == nil then
-    return nil, failure
-  end
-  -- Estilos exportados por versiones anteriores: se pasan al formato actual antes de validar.
-  ns.StyleData.UpgradeAuras(style)
-  local valid, field = ns.StyleData.ValidateStyle(style)
-  if not valid then
-    return nil, "invalid field: " .. field
-  end
-  return ns.StyleData.NormalizeStyle(style, {})
+  return Serializer.CheckSections(payload.sections, payload.versions)
 end

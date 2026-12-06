@@ -142,17 +142,43 @@ function Handover.ImportSection(db, name, spec)
   return true
 end
 
--- Perfil de Healsilus (texto HS2:) repartido por apartados: { healing = {...}, tank = {...} }. nil y el
--- nombre del campo si alguno no es de ningún apartado.
-function Handover.SplitProfile(flat)
-  local sections = {}
-  for key, value in pairs(flat) do
-    local owner = Handover.PROFILE_OWNERS[key]
-    if not owner then
+-- Versión de HealsilusDB que se supone en un texto HS2:, que no la lleva (Healsilus 0.0.2–0.0.5 exportaba desde
+-- las versiones 6 a 8). Con la 7 solo se aplica el paso de la 7 a la 8 (las casillas de las placas que había en
+-- frames pasan a plates), que no cambia nada en un perfil de la 8; el de la 6 a la 7 no, porque deshace elecciones
+-- que siguen valiendo en la 8 (4 HoTs pasan a 3).
+Handover.PROFILE_TEXT_VERSION = 7
+
+-- Hueco del perfil del texto en la copia de HealsilusDB que reciben los pasos antiguos.
+local PROFILE_TEXT_SLOT = "IMPORTED"
+
+-- Perfil de Healsilus (texto HS2:) repartido por apartados: { healing = {...}, tank = {...} }, solo los que
+-- tienen algo. Como en ImportSection, cada apartado con pasos antiguos (specs[nombre].legacy.upgrade) los aplica
+-- a su propia copia del perfil entero antes de tomar su parte: un módulo puede sacarla de campos de otro (las
+-- placas del tanque, de frames). flat no se cambia. nil y el nombre del campo si alguno no es de ningún apartado.
+function Handover.SplitProfile(flat, specs)
+  for key in pairs(flat) do
+    if not Handover.PROFILE_OWNERS[key] then
       return nil, tostring(key)
     end
-    sections[owner] = sections[owner] or {}
-    sections[owner][key] = value
+  end
+  local sections, visited = {}, {}
+  for _, name in pairs(Handover.PROFILE_OWNERS) do
+    if not visited[name] then
+      visited[name] = true
+      local source = flat
+      local spec = specs[name]
+      if spec and spec.legacy then
+        local copy = {
+          version = Handover.PROFILE_TEXT_VERSION, classProfiles = { [PROFILE_TEXT_SLOT] = ns.DeepCopy(flat) },
+        }
+        spec.legacy.upgrade(copy)
+        source = copy.classProfiles[PROFILE_TEXT_SLOT]
+      end
+      local part = Handover.PartOf(source, name)
+      if next(part) ~= nil then
+        sections[name] = part
+      end
+    end
   end
   return sections
 end

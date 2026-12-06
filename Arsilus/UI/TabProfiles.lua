@@ -28,14 +28,16 @@ local function OpenCopyMenu(owner)
   end)
 end
 
-local function ImportText(text)
-  local profile, failure = ns.Serializer.Import(text)
-  if not profile then
+-- Texto pegado en el diálogo de importar: dice por qué no vale o, tras confirmar, pone sus apartados en el perfil
+-- activo (los demás se quedan como estaban).
+function TabProfiles.ImportText(text)
+  local sections, failure = ns.Serializer.Import(text)
+  if not sections then
     ns.Print(string.format(L.IMPORT_FAILED, failure))
     return
   end
   Widgets.Confirm(L.IMPORT_CONFIRM, function()
-    ns.Profiles:ReplaceActive(profile)
+    ns.Profiles:ImportSections(sections)
   end)
 end
 
@@ -72,7 +74,7 @@ function TabProfiles.Build(panel)
   end)
   export:SetPoint("TOPLEFT", copy, "BOTTOMLEFT", 0, -10)
   local import = Widgets.Button(panel, L.PROFILES_IMPORT, 150, function()
-    Widgets.TextDialog(L.PROFILES_IMPORT_TITLE, "", L.PROFILES_IMPORT, ImportText)
+    Widgets.TextDialog(L.PROFILES_IMPORT_TITLE, "", L.PROFILES_IMPORT, TabProfiles.ImportText)
   end)
   import:SetPoint("LEFT", export, "RIGHT", 10, 0)
 
@@ -85,4 +87,4 @@ function TabProfiles.Refresh()
   TabProfiles.specText:SetText(string.format(L.PROFILES_SPEC_GROUP, ns.Profiles.ActiveSpecGroup()))
 end
 
-ns.Config:RegisterTab("profiles", L.TAB_PROFILES, TabProfiles.Build, TabProfiles.Refresh)
+ns.Config:RegisterTab("profiles", L.TAB_PROFILES, TabProfiles.Build, TabProfiles.Refresh, nil, "core")
