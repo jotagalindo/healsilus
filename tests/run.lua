@@ -9,6 +9,8 @@ local TEST_FILES = {
   "tests/core/test_loader.lua",
   "tests/core/test_events.lua",
   "tests/core/test_combat_queue.lua",
+  "tests/core/test_database.lua",
+  "tests/core/test_handover.lua",
   "tests/healing/test_database.lua",
   "tests/healing/test_spells.lua",
   "tests/healing/test_druid.lua",
