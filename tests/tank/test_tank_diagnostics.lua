@@ -40,7 +40,23 @@ describe("Tank diagnostics", function()
     ns.Profiles.active.plates.threat.show = false
     ns.Profiles.active.plates.health.show = false
     assertEquals(ns.TankDiagnostics.PlatesLine(), "Nameplates: yes · enemy plates in sight: 2" .. tail)
+    -- Cualquiera de los tres textos a la vista cuenta.
     ns.Profiles.active.plates.target.show = false
+    ns.Profiles.active.plates.health.show = true
+    assertEquals(ns.TankDiagnostics.PlatesLine(), "Nameplates: yes · enemy plates in sight: 2" .. tail)
+    ns.Profiles.active.plates.health.show = false
+    ns.Profiles.active.plates.threat.show = true
+    assertEquals(ns.TankDiagnostics.PlatesLine(), "Nameplates: yes · enemy plates in sight: 2" .. tail)
+    -- Con el tanque apagado no sale ninguno.
+    ns.Modules = {
+      IsEnabled = function(key)
+        assertEquals(key, "tank")
+        return false
+      end,
+    }
+    assertEquals(ns.TankDiagnostics.PlatesLine(), "Nameplates: no · enemy plates in sight: 2" .. tail)
+    ns.Modules = ns.Core.Modules
+    ns.Profiles.active.plates.threat.show = false
     assertEquals(ns.TankDiagnostics.PlateLevelLine(),
       'Nameplates: level box found on 1 of 2 (if not, "Just above the level" uses an approximate spot)')
     -- Sin placas a la vista (mobs muertos) sigue contando las del último combate.

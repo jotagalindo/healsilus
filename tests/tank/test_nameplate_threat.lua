@@ -1252,6 +1252,29 @@ describe("NamePlateThreat plates", function()
     assertEquals(#ns.Diagnostics.errors, 0)
   end)
 
+  it("moves the texts before rewriting them when the plates settings change, so /ars diag counts no % left behind", function()
+    local ns, environment, world = LoadThreat()
+    environment.UnitLevel = function()
+      return 50
+    end
+    ns.Profiles.active.plates.threat.position = "ABOVE_LEVEL"
+    ns.Events:Fire("SETTINGS_CHANGED", "plates")
+    world.threat.nameplate1 = 40
+    -- El recuadro del nivel de esta placa no tiene sitio en pantalla: tu % encima de él no se vería.
+    local unitFrame, bar, levelBox = UnitFrameWithLevel()
+    levelBox.noSpot = true
+    local indicator = AddPlate(environment, world, "nameplate1", { UnitFrame = unitFrame })
+    assertEquals(select(3, ns.NamePlateThreat:JoinedSummary()), 1)
+    -- Combate nuevo y el usuario pasa tu % a la barra: se coloca y luego se escribe, ya con sitio.
+    environment.__fireEvent("PLAYER_REGEN_DISABLED")
+    ns.Profiles.active.plates.threat.position = "RIGHT"
+    ns.Events:Fire("SETTINGS_CHANGED", "plates")
+    assertEquals(indicator.percentText.points.RIGHT, { bar, "RIGHT", -4, 0 })
+    assertTrue(indicator.percentText.shown)
+    assertEquals(select(3, ns.NamePlateThreat:JoinedSummary()), 0)
+    assertEquals(#ns.Diagnostics.errors, 0)
+  end)
+
   it("refreshes every 0.3 s in combat", function()
     local ns, environment, world = LoadThreat()
     world.threat.nameplate1 = 20
@@ -1309,23 +1332,168 @@ describe("NamePlateThreat plates", function()
     assertTrue(indicator.backgrounds.health.shown)
   end)
 
-  it("places the texts of a plate that showed up while tank was off once it is on", function()
-    local ns, environment, world = LoadThreat()
-    local enabled = false
+  -- Tanque encendido o apagado según enabled (ns.Modules es la tabla compartida del núcleo: se sustituye solo en
+  -- el ns del módulo) y una placa que sabe decir de qué unidad es, a la vista.
+  local function WithSwitch(ns, environment, world, enabled)
+    local switch = { enabled = enabled }
     ns.Modules = {
-      IsEnabled = function()
-        return enabled
+      IsEnabled = function(key)
+        assertEquals(key, "tank")
+        return switch.enabled
       end,
     }
+    local plate = PlateOf("nameplate1")
+    world.plates.nameplate1 = plate
+    environment.C_NamePlate.GetNamePlates = function()
+      return { plate }
+    end
+    return switch, plate
+  end
+
+  it("neither builds nor walks plates and keeps its clock stopped while tank is off", function()
+    local ns, environment, world = LoadThreat()
+    local _, plate = WithSwitch(ns, environment, world, false)
     world.threat.nameplate1 = 40
-    local indicator = AddPlate(environment, world, "nameplate1")
-    assertEquals(indicator.percentText.points.RIGHT, nil)
-    assertFalse(indicator.percentText.shown)
-    enabled = true
-    ns.NamePlateThreat:Refresh()
-    assertEquals(indicator.percentText.points.RIGHT, { world.plates.nameplate1.UnitFrame.healthBar, "RIGHT", -4, 0 })
+    environment.__fireEvent("PLAYER_REGEN_DISABLED")
+    environment.__fireEvent("NAME_PLATE_UNIT_ADDED", "nameplate1")
+    environment.__fireEvent("UNIT_HEALTH", "nameplate1")
+    environment.__fireEvent("UNIT_THREAT_LIST_UPDATE", "nameplate1")
+    environment.__fireEvent("PLAYER_ENTERING_WORLD")
+    assertEquals(plate.arsilusThreat, nil)
+    assertEquals(ns.NamePlateThreat:Count(), 0)
+    assertEquals(ns.NamePlateThreat:ReadSummary(), { readable = 0, secret = 0, none = 0, unread = 0 })
+    assertEquals(ns.NamePlateThreat.ticker.scripts.OnUpdate, nil)
+    assertEquals(ns.TankDiagnostics.PlatesLine(), "Nameplates: no · enemy plates in sight: 0 · last combat: 0 enemy"
+      .. " plates, your % readable on 0, secret on 0, not on its list on 0, never refreshed on 0")
+    assertEquals(#ns.Diagnostics.errors, 0)
+  end)
+
+  it("starts its clock when turned on mid-fight and shows your % at once on the plates in sight", function()
+    local ns, environment, world = LoadThreat()
+    local switch, plate = WithSwitch(ns, environment, world, false)
+    world.threat.nameplate1 = 40
+    environment.__fireEvent("PLAYER_REGEN_DISABLED")
+    environment.__fireEvent("NAME_PLATE_UNIT_ADDED", "nameplate1")
+    switch.enabled = true
+    ns.NamePlateThreat:ApplyEnabled(true)
+    local tick = ns.NamePlateThreat.ticker.scripts.OnUpdate
+    assertTrue(tick ~= nil)
+    local indicator = plate.arsilusThreat
+    assertTrue(indicator ~= nil and ns.NamePlateThreat.indicators.nameplate1 == indicator)
+    assertEquals(indicator.percentText.points.RIGHT, { plate.UnitFrame.healthBar, "RIGHT", -4, 0 })
     assertEquals(indicator.percentText.text, "40%")
     assertTrue(indicator.percentText.shown)
+    assertEquals(ns.NamePlateThreat:ReadSummary(), { readable = 1, secret = 0, none = 0, unread = 0 })
+    -- Ya estaba a la vista: no cuenta como aparecida a mitad de la pelea.
+    local joined, recovered, unplaced = ns.NamePlateThreat:JoinedSummary()
+    assertEquals({ joined, recovered, unplaced }, { { readable = 0, secret = 0, none = 0, unread = 0 }, 0, 0 })
+    -- El primer repaso, en el siguiente fotograma.
+    world.threat.nameplate1 = 70
+    tick(ns.NamePlateThreat.ticker, 0)
+    assertEquals(indicator.percentText.text, "70%")
+    assertEquals(#ns.Diagnostics.errors, 0)
+  end)
+
+  it("picks up the plates in sight when turned on out of combat, without starting its clock", function()
+    local ns, environment, world = LoadThreat()
+    environment.__state.inCombat = false
+    local switch, plate = WithSwitch(ns, environment, world, false)
+    environment.__fireEvent("NAME_PLATE_UNIT_ADDED", "nameplate1")
+    assertEquals(plate.arsilusThreat, nil)
+    switch.enabled = true
+    ns.NamePlateThreat:ApplyEnabled(true)
+    assertTrue(plate.arsilusThreat.healthText.shown)
+    assertEquals(plate.arsilusThreat.healthText.text, "56%")
+    assertEquals(ns.NamePlateThreat.ticker.scripts.OnUpdate, nil)
+  end)
+
+  it("stops its clock and hides every text when turned off mid-fight, and still lets plates go", function()
+    local ns, environment, world = LoadThreat()
+    local switch, plate = WithSwitch(ns, environment, world, true)
+    world.threat.nameplate1 = 40
+    environment.__fireEvent("NAME_PLATE_UNIT_ADDED", "nameplate1")
+    environment.__fireEvent("PLAYER_REGEN_DISABLED")
+    assertTrue(ns.NamePlateThreat.ticker.scripts.OnUpdate ~= nil)
+    local indicator = plate.arsilusThreat
+    assertTrue(indicator.percentText.shown)
+    switch.enabled = false
+    ns.NamePlateThreat:ApplyEnabled(false)
+    assertEquals(ns.NamePlateThreat.ticker.scripts.OnUpdate, nil)
+    assertFalse(indicator.healthText.shown)
+    assertFalse(indicator.percentText.shown)
+    assertFalse(indicator.targetText.shown)
+    environment.__fireEvent("UNIT_THREAT_LIST_UPDATE", "nameplate1")
+    environment.__fireEvent("UNIT_HEALTH", "nameplate1")
+    assertFalse(indicator.percentText.shown)
+    assertFalse(indicator.healthText.shown)
+    environment.__fireEvent("NAME_PLATE_UNIT_REMOVED", "nameplate1")
+    assertEquals(ns.NamePlateThreat:Count(), 0)
+  end)
+
+  it("does no work on the plates it already had when tank is off and a fight starts", function()
+    local ns, environment, world = LoadThreat()
+    environment.__state.inCombat = false
+    local switch, plate = WithSwitch(ns, environment, world, true)
+    world.threat.nameplate1 = 40
+    environment.__fireEvent("NAME_PLATE_UNIT_ADDED", "nameplate1")
+    local indicator = plate.arsilusThreat
+    switch.enabled = false
+    ns.NamePlateThreat:ApplyEnabled(false)
+    -- Cuenta lo que se hace con la placa a partir de aquí.
+    local work = 0
+    for _, method in ipairs({ "Update", "UpdateHealth", "Reanchor", "MarkSeen" }) do
+      local original = ns.NamePlateThreat[method]
+      ns.NamePlateThreat[method] = function(...)
+        work = work + 1
+        return original(...)
+      end
+    end
+    environment.__state.inCombat = true
+    environment.__fireEvent("PLAYER_REGEN_DISABLED")
+    assertEquals(ns.NamePlateThreat.ticker.scripts.OnUpdate, nil)
+    for _, event in ipairs({ "UNIT_THREAT_LIST_UPDATE", "UNIT_TARGET", "UNIT_HEALTH", "UNIT_MAXHEALTH" }) do
+      environment.__fireEvent(event, "nameplate1")
+    end
+    assertEquals(work, 0)
+    assertEquals(ns.NamePlateThreat:ReadSummary(), { readable = 0, secret = 0, none = 0, unread = 0 })
+    assertFalse(indicator.percentText.shown)
+    assertFalse(indicator.healthText.shown)
+    assertEquals(#ns.Diagnostics.errors, 0)
+  end)
+
+  it("looks at the switch only when a walk is due, not on every frame", function()
+    local ns = LoadThreat()
+    local looks = 0
+    ns.Modules = {
+      IsEnabled = function()
+        looks = looks + 1
+        return true
+      end,
+    }
+    ns.NamePlateThreat.elapsed = 0
+    ns.NamePlateThreat:Tick(0.1)
+    ns.NamePlateThreat:Tick(0.1)
+    assertEquals(looks, 0)
+    ns.NamePlateThreat:Tick(0.1)
+    assertTrue(looks > 0)
+  end)
+
+  it("draws and walks nothing, without errors, when its section could not be prepared", function()
+    local ns, environment, world = LoadThreat()
+    local _, plate = WithSwitch(ns, environment, world, true)
+    ns.Profiles.active = false
+    world.threat.nameplate1 = 40
+    environment.__fireEvent("PLAYER_REGEN_DISABLED")
+    environment.__fireEvent("NAME_PLATE_UNIT_ADDED", "nameplate1")
+    environment.__fireEvent("UNIT_HEALTH", "nameplate1")
+    ns.Events:Fire("PROFILE_CHANGED")
+    environment.__fireEvent("PLAYER_ENTERING_WORLD")
+    ns.Events:Fire("SETTINGS_CHANGED", "plates")
+    ns.NamePlateThreat:Refresh()
+    ns.NamePlateThreat:Tick(1)
+    assertEquals(plate.arsilusThreat, nil)
+    assertEquals(ns.NamePlateThreat.ticker.scripts.OnUpdate, nil)
+    assertEquals(#ns.Diagnostics.errors, 0)
   end)
 
   it("does not walk the plates in combat while tank is off", function()

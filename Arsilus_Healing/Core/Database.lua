@@ -222,7 +222,6 @@ function Database.FillDefaults(target, defaults, path, fixes)
 end
 
 function Database.NormalizeProfile(profile, fixes)
-  fixes = fixes or Database.fixes
   Database.FillDefaults(profile, Database.DefaultProfile(), "", fixes)
   for key, binding in pairs(profile.bindings) do
     if not Database.IsValidBindingKey(key) or not Database.IsValidBinding(binding) then

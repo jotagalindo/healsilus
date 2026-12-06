@@ -7,17 +7,17 @@ local assertEquals, assertTrue, assertFalse = Harness.assertEquals, Harness.asse
 
 local FILES = { "Arsilus_Tank/Core/Database.lua", "Arsilus_Tank/Core/Bootstrap.lua" }
 
--- El tanque con sus placas cambiadas por un espía que cuenta cuántas veces se rehacen.
+-- El tanque con sus placas cambiadas por un espía que apunta cada encendido o apagado que se les pide.
 local function LoadBootstrap()
   local environment = Stubs.NewEnvironment()
   local addons = Loader.LoadAddons(environment, FILES)
-  local refreshed = { count = 0 }
+  local applied = {}
   addons.tank.NamePlateThreat = {
-    Refresh = function()
-      refreshed.count = refreshed.count + 1
+    ApplyEnabled = function(_, enabled)
+      applied[#applied + 1] = enabled
     end,
   }
-  return addons, environment, refreshed
+  return addons, environment, applied
 end
 
 -- El arranque como en el juego: ArsilusDB al cargarse (ADDON_LOADED) y, al entrar, el aviso antes del perfil, el
@@ -66,18 +66,18 @@ describe("Tank bootstrap", function()
     assertEquals(stored, { plates = { health = { show = false } } })
   end)
 
-  it("switches tank at once, also in combat, by refreshing the nameplates", function()
-    local addons, environment, refreshed = LoadBootstrap()
+  it("switches tank at once, also in combat, through its nameplates", function()
+    local addons, environment, applied = LoadBootstrap()
     Login(environment, addons)
     environment.__state.inCombat = true
     addons.core.Modules.SetEnabled("tank", false)
-    assertEquals(refreshed.count, 1)
+    assertEquals(applied, { false })
     assertTrue(environment.ArsilusDB.characters["Arsilus-Bah"].disabledModules.tank)
     local printed = environment.__state.printed
     assertEquals(printed[#printed], "|cff33ff99Arsilus:|r Module Tank: off for this character. Turn it on in the"
       .. " Modules tab, the minimap menu or with /ars on tank.")
     addons.core.Modules.SetEnabled("tank", true)
-    assertEquals(refreshed.count, 2)
+    assertEquals(applied, { false, true })
     assertTrue(addons.core.Modules.IsEnabled("tank"))
   end)
 end)

@@ -476,7 +476,12 @@ function NamePlateThreat:LayoutAll()
   end
 end
 
+-- Con el tanque apagado (Settings) no se monta ni se vigila ninguna placa: al encenderlo, ApplyEnabled recoge las
+-- que haya a la vista.
 function NamePlateThreat:OnPlateAdded(unit)
+  if not Settings() then
+    return
+  end
   local plate = C_NamePlate and C_NamePlate.GetNamePlateForUnit and C_NamePlate.GetNamePlateForUnit(unit)
   if not plate then
     return
@@ -586,10 +591,11 @@ local function InCombat()
 end
 
 -- Una placa de enemigo a la vista en combate entra en la cuenta de /ars diag aunque nunca llegue a
--- repasarse (se queda como "sin repasar"). Fuera de combate no hace nada. Si el cliente falla al decir si
--- es enemiga, también cuenta: su repaso fallará igual y así se ve en /ars diag. appeared: la placa acaba de
--- pasar a esta unidad con el combate ya empezado (un mob que se suma a la pelea o vuelve a verse); en
--- /ars diag cuenta además aparte.
+-- repasarse (se queda como "sin repasar"). Fuera de combate no hace nada; con el tanque apagado no se llega
+-- aquí (OnPlateAdded y OnCombatStarted no hacen nada), porque /ars diag daría por "sin repasar" placas que
+-- no se repasan a propósito. Si el cliente falla al decir si es enemiga, también cuenta: su repaso fallará
+-- igual y así se ve en /ars diag. appeared: la placa acaba de pasar a esta unidad con el combate ya
+-- empezado (un mob que se suma a la pelea o vuelve a verse); en /ars diag cuenta además aparte.
 function NamePlateThreat:MarkSeen(indicator, appeared)
   if self.combatReads[indicator.serial] or not indicator.unit or not InCombat() then
     return
@@ -1042,18 +1048,22 @@ end
 
 -- Empieza un combate: se olvida lo del anterior, se repasan las placas que hay, todas las de enemigo
 -- entran en la cuenta de /ars diag y el primer repaso se hace en el siguiente fotograma. Las placas que
--- recoge este repaso ya estaban a la vista: no cuentan como aparecidas a mitad del combate.
+-- recoge este repaso ya estaban a la vista: no cuentan como aparecidas a mitad del combate. Con el tanque
+-- apagado solo se olvida lo del anterior: ni reloj, ni repaso, ni cuenta. Al encenderlo a mitad de la pelea
+-- se llama otra vez (ApplyEnabled).
 function NamePlateThreat:OnCombatStarted()
-  self:SetTicking(true)
   self.combatReads = {}
   self.unplaced = {}
-  self:ProtectedResync()
-  self.joined = {}
   self.recovered = 0
-  for _, indicator in pairs(self.indicators) do
-    self:MarkSeen(indicator)
+  if Settings() then
+    self:SetTicking(true)
+    self:ProtectedResync()
+    for _, indicator in pairs(self.indicators) do
+      self:MarkSeen(indicator)
+    end
+    self.elapsed = NamePlateThreat.UPDATE_SECONDS
   end
-  self.elapsed = NamePlateThreat.UPDATE_SECONDS
+  self.joined = {}
 end
 
 -- En combate se repasan las placas cada UPDATE_SECONDS: el % cambia con cada golpe y cura. Es lo que
@@ -1061,9 +1071,10 @@ end
 -- casi no cambia y UNIT_THREAT_LIST_UPDATE apenas llega para ellos. Antes de cada repaso se miran las
 -- placas a la vista (Resync): un mob que se suma a la pelea solo se vigilaba si llegaba el aviso de su
 -- placa, y si ese aviso se perdía o llegaba desordenado se quedaba sin % hasta el siguiente combate. Por
--- eso el reloj corre también sin placas vigiladas. Con el tanque apagado no se repasa nada.
+-- eso el reloj corre también sin placas vigiladas. Con el tanque apagado el reloj está parado
+-- (ApplyEnabled); por si acaso, tampoco se repasa nada, y se mira solo cada UPDATE_SECONDS, no en cada fotograma.
 function NamePlateThreat:Tick(elapsed)
-  if not InCombat() or not Settings() then
+  if not InCombat() then
     self.elapsed = 0
     return
   end
@@ -1072,6 +1083,9 @@ function NamePlateThreat:Tick(elapsed)
     return
   end
   self.elapsed = 0
+  if not Settings() then
+    return
+  end
   self.recovered = self.recovered + self:ProtectedResync()
   self:UpdateAll()
 end
@@ -1095,13 +1109,18 @@ function NamePlateThreat:SetTicking(ticking)
   ticker:SetScript("OnUpdate", ticking and OnTick or nil)
 end
 
+-- El reloj corre en combate y con el tanque encendido.
+local function ShouldTick()
+  return InCombatLockdown() and Settings() ~= nil
+end
+
 -- Al recargar la interfaz en combate no llega el aviso de que empieza: se mira al cargar y al entrar al mundo.
-NamePlateThreat:SetTicking(InCombatLockdown())
+NamePlateThreat:SetTicking(ShouldTick())
 ns.Events:Register("COMBAT_STARTED", function()
-  NamePlateThreat:SetTicking(true)
+  NamePlateThreat:SetTicking(Settings() ~= nil)
 end)
 ns.Events:RegisterGameEvent("PLAYER_ENTERING_WORLD", function()
-  NamePlateThreat:SetTicking(InCombatLockdown())
+  NamePlateThreat:SetTicking(ShouldTick())
   NamePlateThreat:ForgetGroupHasTank()
   -- Tras /reload con placas a la vista, por si el cliente no vuelve a avisar de ellas.
   NamePlateThreat:ProtectedResync()
@@ -1124,9 +1143,10 @@ ticker:SetScript("OnEvent", function()
   end
 end)
 
+-- Con el tanque apagado los avisos de cada placa no hacen nada: sus textos ya están escondidos (ApplyEnabled).
 local function UpdateUnit(_, unit)
   local indicator = unit and NamePlateThreat.indicators[unit]
-  if indicator then
+  if indicator and Settings() then
     NamePlateThreat:SafeUpdate(indicator)
   end
 end
@@ -1143,7 +1163,7 @@ ns.Events:RegisterGameEvent("UNIT_TARGET", UpdateUnit)
 -- La vida cambia también fuera de combate: solo se rehace el % de vida de esa placa.
 local function UpdateUnitHealth(_, unit)
   local indicator = unit and NamePlateThreat.indicators[unit]
-  if indicator then
+  if indicator and Settings() then
     NamePlateThreat:Reanchor(indicator)
     NamePlateThreat:UpdateHealth(indicator)
     NamePlateThreat:SyncBackgrounds(indicator)
@@ -1157,11 +1177,27 @@ local function UpdateAll()
   NamePlateThreat:UpdateAll()
 end
 
--- Otro perfil, otros ajustes de las placas o el tanque encendido o apagado (Modules.Register en
--- Core/Bootstrap.lua): se recolocan los textos y se rehacen.
+-- Otro perfil, otros ajustes de las placas o el tanque encendido o apagado: se recolocan los textos y se rehacen
+-- (sin ajustes, todos se esconden).
 function NamePlateThreat:Refresh()
   self:LayoutAll()
   self:UpdateAll()
+end
+
+-- Interruptor del tanque (Modules.Register en Core/Bootstrap.lua), al momento también en combate: las placas no
+-- son marcos protegidos. Apagado: se para el reloj y se esconden los textos. Encendido: en combate, como si
+-- empezara (reloj, repaso de las placas a la vista sin contarlas como aparecidas a mitad de la pelea y primer
+-- repaso en el siguiente fotograma); fuera, se recogen las placas a la vista. Modules ya guardó la elección, así
+-- que Settings la ve.
+function NamePlateThreat:ApplyEnabled(enabled)
+  if not enabled then
+    self:SetTicking(false)
+  elseif ns.CombatQueue:InCombat() then
+    self:OnCombatStarted()
+  else
+    self:ProtectedResync()
+  end
+  self:Refresh()
 end
 
 ns.Events:Register("COMBAT_ENDED", function()

@@ -58,6 +58,10 @@ describe("Database.NormalizeProfile", function()
       },
     }, fixes)
     assertEquals(profile.plates.health, { show = true, position = "TOP", x = 0, y = 2, size = 10, background = false })
+    -- Si el texto ya tiene position, esa manda sobre el point antiguo.
+    local both = ns.Database.NormalizeProfile({ plates = { health = { point = "TOP", position = "LEFT" } } }, {})
+    assertEquals(both.plates.health.position, "LEFT")
+    assertEquals(both.plates.health.point, nil)
     assertEquals(profile.plates.threat, { show = false, position = "LEFT", x = 0, y = 0, size = 12, background = false })
     assertEquals(profile.plates.target, { show = true, position = "BELOW", x = 0, y = 0, size = 11, background = false })
     assertEquals(fixes, {})
@@ -89,6 +93,16 @@ describe("Tank section validation", function()
       local valid, field = ns.Database.ValidateProfile(case[1])
       assertFalse(valid, "case " .. case[2])
       assertEquals(field, case[2])
+    end
+    -- Un texto mal puesto se encuentra también detrás de otros que están bien.
+    for _, badKey in ipairs(ns.Database.PLATE_TEXTS) do
+      local plates = {}
+      for _, key in ipairs(ns.Database.PLATE_TEXTS) do
+        plates[key] = { position = key == badKey and "NOWHERE" or "CENTER" }
+      end
+      local valid, field = ns.Database.ValidateProfile({ plates = plates })
+      assertFalse(valid, badKey)
+      assertEquals(field, "plates." .. badKey .. ".position")
     end
   end)
 end)
@@ -157,9 +171,12 @@ describe("Tank section", function()
     local _, environment = StartTank({
       healsilus = {
         version = 7,
-        classProfiles = { DRUID = { frames = { showTanks = false, healthOnPlates = false, plateLooseWarning = true } } },
+        classProfiles = { DRUID = { frames = { showTanks = false, healthOnPlates = false, plateLooseWarning = false } } },
         characters = {
-          ["Arsilus-Bah"] = { class = "DRUID", specs = { [2] = { frames = { threatOnPlates = false } } } },
+          ["Arsilus-Bah"] = {
+            class = "DRUID",
+            specs = { [2] = { frames = { threatOnPlates = false, healthOnPlates = false, plateLooseWarning = true } } },
+          },
         },
       },
     })
@@ -167,9 +184,10 @@ describe("Tank section", function()
     local plates = stored.classProfiles.DRUID.tank.plates
     assertFalse(plates.health.show)
     assertTrue(plates.threat.show)
-    assertTrue(plates.target.show)
+    assertFalse(plates.target.show)
     assertEquals(plates.health.position, "CENTER")
-    assertFalse(stored.characters["Arsilus-Bah"].specs[2].tank.plates.threat.show)
+    local specPlates = stored.characters["Arsilus-Bah"].specs[2].tank.plates
+    assertEquals({ specPlates.health.show, specPlates.threat.show, specPlates.target.show }, { false, false, true })
     assertEquals(stored.classProfiles.DRUID.tank.frames, nil)
     assertTrue(stored.legacyImported.tank)
   end)
@@ -221,6 +239,10 @@ describe("Tank section", function()
     local broken = { version = 7, classProfiles = { DRUID = { frames = { healthOnPlates = "yes" } } } }
     ns.Database.UpgradeLegacy(broken)
     assertEquals(broken.classProfiles.DRUID.plates, nil)
+    -- Ni a un perfil sin frames: un texto HS2: así no trae apartado del tanque que pise el tuyo.
+    local withoutFrames = { version = 7, classProfiles = { DRUID = { clicks = { targetOnClick = true } } } }
+    ns.Database.UpgradeLegacy(withoutFrames)
+    assertEquals(withoutFrames.classProfiles.DRUID.plates, nil)
   end)
 
   it("keeps what an old profile already had in plates when it brings the checkboxes in", function()
@@ -244,8 +266,10 @@ describe("Tank section", function()
     sections = Serializer.Import(Serializer.Encode("HS2:", { plates = { target = { position = "ABOVE", size = 12 } } }))
     assertEquals(sections.tank.plates.target.position, "ABOVE")
     assertEquals(sections.tank.plates.target.size, 12)
-    local imported, failure = Serializer.Import(Serializer.Encode("HS2:", { frames = { showPets = true } }))
-    assertEquals(imported, nil)
-    assertEquals(failure, "nothing for the loaded modules")
+    for _, flat in ipairs({ { frames = { showPets = true } }, { clicks = { targetOnClick = true } } }) do
+      local imported, failure = Serializer.Import(Serializer.Encode("HS2:", flat))
+      assertEquals(imported, nil)
+      assertEquals(failure, "nothing for the loaded modules")
+    end
   end)
 end)

@@ -4,7 +4,7 @@ local _, ns = ...
 local CoreDatabase = ns.Core.Database
 local Handover = ns.Core.Handover
 
-local Database = { fixes = CoreDatabase.fixes }
+local Database = {}
 ns.Database = Database
 
 -- Textos en las placas (Frames/NamePlateThreat.lua), los tres a la vista de serie: health, el % de vida en
@@ -80,7 +80,6 @@ function Database.RemoveUnknownPlateFields(plates, fixes)
 end
 
 function Database.NormalizeProfile(profile, fixes)
-  fixes = fixes or Database.fixes
   Database.UpgradePlateTexts(profile.plates)
   CoreDatabase.FillDefaults(profile, Database.DefaultProfile(), "", fixes, Database.RULES)
   Database.RemoveUnknownPlateFields(profile.plates, fixes)
@@ -122,13 +121,12 @@ function Database.ValidateProfile(profile)
   return true
 end
 
--- Copia de los datos de Healsilus (Handover.SOURCE, en Handover.ImportSection) o perfil de un texto HS2:
+-- Copia de los datos de Healsilus (Handover.SOURCE, en Handover.ImportSection) o perfil de un texto HS2
 -- (Handover.SplitProfile) puesta al día en lo que toca al tanque. En las compilaciones de desarrollo de la 0.0.5
 -- (versión 7) las tres casillas de las placas estaban en frames (Handover.PLATE_FLAGS); pasan a plates con lo que
--- el usuario tenía marcado. Un perfil sin
--- ninguna de esas casillas no gana plates: así un texto de la 0.0.2 a la 0.0.4, que no trae nada del tanque, no
--- trae apartado del tanque y no pisa el tuyo al importarlo. Lo demás lo pone NormalizeProfile. Sin versión o con
--- una más nueva no se toca (la curación anota la más nueva en /ars diag).
+-- el usuario tenía marcado. Un perfil sin ninguna de esas casillas no gana plates: así un texto de la 0.0.2 a la
+-- 0.0.4, que no trae nada del tanque, no trae apartado del tanque y no pisa el tuyo al importarlo. Lo demás lo pone
+-- NormalizeProfile. Sin versión o con una más nueva no se toca (la curación anota la más nueva en /ars diag).
 function Database.UpgradeLegacy(copy)
   if type(copy.version) ~= "number" or copy.version >= Handover.LEGACY_VERSION then
     return

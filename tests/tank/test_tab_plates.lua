@@ -1,6 +1,7 @@
 local Harness = require("harness")
 local Stubs = require("wow_stubs")
 local Loader = require("loader")
+local SavedData = require("saved_data")
 local describe, it = Harness.describe, Harness.it
 local assertEquals, assertTrue, assertFalse = Harness.assertEquals, Harness.assertTrue, Harness.assertFalse
 
@@ -168,5 +169,23 @@ describe("TabPlates controls", function()
     local tab = ns.Config.tabs.plates
     assertEquals(tab.group, "tank")
     assertEquals(tab.icon, "Interface\\AddOns\\Arsilus_Tank\\Media\\Icons\\plates")
+  end)
+
+  it("registers its refresh, which repaints the sample from the active profile", function()
+    local environment = Stubs.NewEnvironment()
+    environment.StaticPopupDialogs = {}
+    local addons = Loader.LoadAddons(environment, FILES)
+    SavedData.Start(environment, addons)
+    addons.core.Profiles:Initialize()
+    local ns = addons.tank
+    local tab = addons.core.Config.tabs.plates
+    assertTrue(tab.refresh ~= nil)
+    local texts = { health = FakeText(), threat = FakeText(), target = FakeText() }
+    ns.TabPlates.sample = { bar = { name = "sample bar" }, texts = texts, level = { name = "level" } }
+    tab.refresh(Stubs.NewMock())
+    assertTrue(texts.threat.shown)
+    ns.Profiles.active.plates.threat.show = false
+    tab.refresh(Stubs.NewMock())
+    assertFalse(texts.threat.shown)
   end)
 end)

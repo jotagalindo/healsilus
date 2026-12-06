@@ -8,10 +8,11 @@ ns.TankDiagnostics = TankDiagnostics
 
 -- Textos en las placas: ¿está activada alguna casilla, cuántas placas de enemigo hay a la vista y, en el
 -- último combate (también las de mobs ya muertos), en cuántas placas de enemigo y cómo llegó tu % de
--- amenaza en ellas (legible, secreto, vacío o sin repasar)? Sin apartado del tanque (no se pudo preparar en
--- esta sesión: lo dice la línea del módulo) no sale ningún texto, así que dice que no.
+-- amenaza en ellas (legible, secreto, vacío o sin repasar)? Con el tanque apagado en este personaje o sin su
+-- apartado (no se pudo preparar en esta sesión) no sale ningún texto, así que dice que no; el porqué lo dice la
+-- línea del módulo.
 function TankDiagnostics.PlatesLine()
-  local plates = ns.Profiles.active and ns.Profiles.active.plates
+  local plates = ns.Modules.IsEnabled("tank") and ns.Profiles.active and ns.Profiles.active.plates
   local enabled = plates and (plates.health.show or plates.threat.show or plates.target.show)
   local summary = ns.NamePlateThreat:ReadSummary()
   local total = summary.readable + summary.secret + summary.none + summary.unread

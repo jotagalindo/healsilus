@@ -331,7 +331,6 @@ local function RemoveUnknown(target, defaults, path, fixes)
 end
 
 function StyleData.NormalizeStyle(style, fixes)
-  fixes = fixes or Database.fixes
   StyleData.UpgradeAuras(style)
   local defaults = StyleData.DefaultStyle()
   -- Las texturas y fuentes pueden venir de LibSharedMedia: cualquier nombre de texto vale.

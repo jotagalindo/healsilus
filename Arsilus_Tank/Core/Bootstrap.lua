@@ -7,7 +7,7 @@ ns.Database.Register()
 
 ns.Modules.Register("tank", {
   label = L.MODULE_NAME, order = 20,
-  setEnabled = function()
-    ns.NamePlateThreat:Refresh()
+  setEnabled = function(enabled)
+    ns.NamePlateThreat:ApplyEnabled(enabled)
   end,
 })
