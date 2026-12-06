@@ -2,18 +2,14 @@ local Harness = require("harness")
 local Stubs = require("wow_stubs")
 local Loader = require("loader")
 local describe, it = Harness.describe, Harness.it
-local assertEquals, assertTrue = Harness.assertEquals, Harness.assertTrue
+local assertEquals = Harness.assertEquals
 
-local FILES = {
-  "Arsilus/Core/Init.lua", "Arsilus/Locales/enUS.lua", "Arsilus/Core/Events.lua", "Arsilus/Core/CombatQueue.lua", "Arsilus_Healing/Core/Database.lua", "Arsilus_Healing/Core/StyleData.lua",
-  "Arsilus/UI/Widgets.lua",
-}
+local FILES = { "Arsilus/Core/Handover.lua", "Arsilus/Core/Database.lua", "Arsilus/UI/Widgets.lua" }
 
 -- Marcos permisivos que guardan sus scripts para poder lanzarlos a mano.
 local function LoadWidgets()
   local environment = Stubs.NewEnvironment()
-  environment.StaticPopupDialogs = {}
-  local ns = Loader.Load(environment, FILES)
+  local ns = Loader.LoadAddons(environment, FILES).core
   environment.CreateFrame = function()
     local frame = Stubs.NewMock()
     frame.scripts = {}
@@ -89,19 +85,18 @@ describe("Widgets slider", function()
   end)
 end)
 
-describe("Widgets style setter", function()
-  it("writes the value and names the part of the style that changed", function()
+describe("Widgets position options", function()
+  it("offers every anchor point and the outside sides, the same values the saved data accepts", function()
     local ns = LoadWidgets()
-    ns.Styles = { active = ns.StyleData.DefaultStyle() }
-    local changes = {}
-    ns.Config = {
-      Changed = function(_, section, part)
-        changes[#changes + 1] = { section, part }
-      end,
-    }
-    ns.Widgets.StyleSetter("power", "thickness")(6)
-    assertEquals(ns.Styles.active.power.thickness, 6)
-    assertEquals(changes, { { "style", "power" } })
-    assertTrue(ns.Widgets.StyleGetter("power", "thickness")() == 6)
+    local points, positions = {}, {}
+    for _, option in ipairs(ns.Widgets.POINT_OPTIONS) do
+      points[option.value] = true
+    end
+    for _, option in ipairs(ns.Widgets.POSITION_OPTIONS) do
+      positions[option.value] = true
+    end
+    assertEquals(points, ns.Database.ANCHOR_POINTS)
+    assertEquals(positions, ns.Database.POSITIONS)
+    assertEquals(ns.Widgets.POSITION_OPTIONS[1].label, "Top left")
   end)
 end)

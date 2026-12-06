@@ -9,7 +9,7 @@ local function LoadMedia()
   environment.CreateColor = function(red, green, blue, alpha)
     return { r = red, g = green, b = blue, a = alpha }
   end
-  local ns = Loader.Load(environment, { "Arsilus/Core/Init.lua", "Arsilus/Locales/enUS.lua", "Arsilus_Healing/Core/Database.lua", "Arsilus_Healing/Core/StyleData.lua", "Arsilus/Frames/Media.lua", "Arsilus/Frames/Curves.lua" })
+  local ns = Loader.LoadAddons(environment, { "Arsilus/Frames/Media.lua", "Arsilus/Frames/Curves.lua" }).core
   return ns, environment
 end
 
@@ -53,14 +53,6 @@ describe("Media", function()
     assertEquals({ ns.Media.ClassColor("DRUID") }, { 0.5, 0.5, 0.5 })
     environment.C_ClassColor = nil
     assertEquals({ ns.Media.ClassColor(nil) }, { 0.3, 0.7, 0.3 })
-  end)
-
-  it("builds the dispel color map from the profile colors, with defaults for missing types", function()
-    local ns = LoadMedia()
-    local map = ns.Media.DispelColorMap({ Magic = { r = 0.1, g = 0.2, b = 0.3 } })
-    assertEquals(map.Magic, { r = 0.1, g = 0.2, b = 0.3, a = 1 })
-    assertEquals(map.Poison, { r = 0, g = 0.6, b = 0, a = 1 })
-    assertEquals(map.Curse, { r = 0.6, g = 0, b = 1, a = 1 })
   end)
 end)
 
@@ -109,24 +101,6 @@ describe("Curves", function()
     assertFalse(ns.Curves.IsSupported())
     InstallCurveApi(environment)
     assertTrue(ns.Curves.IsSupported())
-  end)
-
-  it("builds the health color curve from the style's colors and thresholds and reuses it", function()
-    local ns, environment = LoadMedia()
-    local created = InstallCurveApi(environment)
-    local bar = ns.StyleData.DefaultStyle().bar
-    local curve = ns.Curves:HealthColor(bar)
-    assertTrue(ns.Curves:HealthColor(ns.DeepCopy(bar)) == curve)
-    assertEquals(#created, 1)
-    assertEquals(curve.points, {
-      { 0, { r = 1, g = 0, b = 0, a = 1 } },
-      { 0.3, { r = 1, g = 0, b = 0, a = 1 } },
-      { 0.65, { r = 1, g = 1, b = 0, a = 1 } },
-      { 1, { r = 0, g = 1, b = 0, a = 1 } },
-    })
-    bar.critical = { r = 0.5, g = 0, b = 0.5 }
-    assertTrue(ns.Curves:HealthColor(bar) ~= curve)
-    assertEquals(#created, 2)
   end)
 
   it("maps health fraction to 0-100 for the percent text", function()

@@ -67,7 +67,33 @@ end
 
 Widgets.MAX_LIST_ROWS = 12
 
-StaticPopupDialogs.HEALSILUS_CONFIRM = {
+-- Los nueve puntos de un marco y, para lo que se coloca fuera de él (iconos de auras de Curación, textos de las
+-- placas de Tanque), además sus cuatro lados. Los valores son los que acepta Database.POSITIONS.
+Widgets.POINT_OPTIONS = {
+  { value = "TOPLEFT", label = L.POINT_TOPLEFT },
+  { value = "TOP", label = L.POINT_TOP },
+  { value = "TOPRIGHT", label = L.POINT_TOPRIGHT },
+  { value = "LEFT", label = L.POINT_LEFT },
+  { value = "CENTER", label = L.POINT_CENTER },
+  { value = "RIGHT", label = L.POINT_RIGHT },
+  { value = "BOTTOMLEFT", label = L.POINT_BOTTOMLEFT },
+  { value = "BOTTOM", label = L.POINT_BOTTOM },
+  { value = "BOTTOMRIGHT", label = L.POINT_BOTTOMRIGHT },
+}
+Widgets.POSITION_OPTIONS = {}
+for _, option in ipairs(Widgets.POINT_OPTIONS) do
+  Widgets.POSITION_OPTIONS[#Widgets.POSITION_OPTIONS + 1] = option
+end
+for _, option in ipairs({
+  { value = "ABOVE", label = L.AURA_POSITION_ABOVE },
+  { value = "BELOW", label = L.AURA_POSITION_BELOW },
+  { value = "OUTSIDE_LEFT", label = L.AURA_POSITION_OUTSIDE_LEFT },
+  { value = "OUTSIDE_RIGHT", label = L.AURA_POSITION_OUTSIDE_RIGHT },
+}) do
+  Widgets.POSITION_OPTIONS[#Widgets.POSITION_OPTIONS + 1] = option
+end
+
+StaticPopupDialogs.ARSILUS_CONFIRM = {
   text = "%s",
   button1 = YES,
   button2 = NO,
@@ -79,48 +105,6 @@ StaticPopupDialogs.HEALSILUS_CONFIRM = {
   hideOnEscape = true,
   preferredIndex = 3,
 }
-
-function Widgets.SectionGetter(section, key)
-  return function()
-    return ns.Profiles.active[section][key]
-  end
-end
-
-function Widgets.SectionSetter(section, key, afterChange)
-  return function(value)
-    ns.Profiles.active[section][key] = value
-    if afterChange then
-      afterChange(value)
-    end
-    ns.Config:Changed(section)
-  end
-end
-
--- Controles que editan el estilo activo: StyleGetter("text", "name", "size") lee style.text.name.size.
-local function StyleTable(path, depth)
-  local current = ns.Styles.active
-  for position = 1, depth do
-    current = current[path[position]]
-  end
-  return current
-end
-
-function Widgets.StyleGetter(...)
-  local path = { ... }
-  return function()
-    return StyleTable(path, #path - 1)[path[#path]]
-  end
-end
-
--- Avisa con la parte del estilo que cambia (path[1]: "bar", "text", "layout", "auras"…): así cada
--- módulo rehace solo lo suyo (las auras, por ejemplo, solo con "auras").
-function Widgets.StyleSetter(...)
-  local path = { ... }
-  return function(value)
-    StyleTable(path, #path - 1)[path[#path]] = value
-    ns.Config:Changed("style", path[1])
-  end
-end
 
 -- Cada plantilla de texto tiene su papel en el tema: GameFontNormal son los títulos de sección (acento),
 -- las pequeñas son etiquetas y ayudas (gris), GameFontDisableSmall son notas (gris oscuro).
@@ -382,19 +366,6 @@ function Widgets.OpenMenu(owner, build)
     build(root)
   end)
   return true
-end
-
-function Widgets.OpenSpellMenu(owner, onPick)
-  Widgets.OpenMenu(owner, function(root)
-    if root.SetScrollMode then
-      root:SetScrollMode(400)
-    end
-    for _, entry in ipairs(ns.Spells:KnownList()) do
-      root:CreateButton(entry.name, function()
-        onPick(entry)
-      end)
-    end
-  end)
 end
 
 -- options: { { value = ..., label = ... } }. Sin MenuUtil, cada clic pasa a la opción siguiente.
@@ -754,7 +725,7 @@ function Widgets.ColorSwatch(parent, getColor, setColor)
 end
 
 local function BuildTextDialog()
-  local dialog = CreateFrame("Frame", "HealsilusTextDialog", UIParent, "BackdropTemplate")
+  local dialog = CreateFrame("Frame", "ArsilusTextDialog", UIParent, "BackdropTemplate")
   dialog:SetSize(480, 320)
   dialog:SetPoint("CENTER")
   dialog:SetFrameStrata("FULLSCREEN_DIALOG")
@@ -794,7 +765,7 @@ local function BuildTextDialog()
     dialog:Hide()
   end)
   close:SetPoint("BOTTOMLEFT", dialog, "BOTTOM", 4, 14)
-  table.insert(UISpecialFrames, "HealsilusTextDialog")
+  table.insert(UISpecialFrames, "ArsilusTextDialog")
   return dialog
 end
 
@@ -816,5 +787,5 @@ function Widgets.TextDialog(title, initialText, acceptLabel, onAccept)
 end
 
 function Widgets.Confirm(message, onAccept)
-  StaticPopup_Show("HEALSILUS_CONFIRM", message, nil, onAccept)
+  StaticPopup_Show("ARSILUS_CONFIRM", message, nil, onAccept)
 end

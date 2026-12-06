@@ -1,13 +1,16 @@
--- Ventana de configuración: barra lateral con el logo y las pestañas, cabecera con el perfil activo,
--- el aviso de cambios pendientes y los atajos, y una tarjeta con el contenido de la pestaña elegida.
--- Las pestañas se registran desde UI/Tab*.lua en el orden de carga del TOC.
+-- Ventana de configuración: barra lateral con el logo y las pestañas agrupadas por módulo (Curación, Tanque,
+-- Bolsas y General), cabecera con el perfil activo, el aviso de cambios pendientes y lo que añadan los módulos
+-- (botones y notas), y una tarjeta con el contenido de la pestaña elegida.
 local _, ns = ...
 local L = ns.L
 local Widgets = ns.Widgets
 local THEME = Widgets.THEME
 local ColorValues = Widgets.ColorValues
 
-local Config = { tabs = {}, tabOrder = {}, built = false, selected = nil }
+local Config = {
+  tabs = {}, tabOrder = {}, groups = {}, groupLabels = {}, headerButtons = {}, headerNotes = {}, built = false,
+  selected = nil,
+}
 ns.Config = Config
 
 -- Área de contenido de cada pestaña (780 × 480: la columna más alta, la de la barra en Aspecto, mide
@@ -19,16 +22,12 @@ local CARD_WIDTH = CONTENT_WIDTH + 2 * CARD_PADDING
 local CARD_HEIGHT = CONTENT_HEIGHT + CARD_TITLE_HEIGHT + 2 * CARD_PADDING
 local WIDTH = SIDEBAR_WIDTH + MARGIN + CARD_WIDTH + MARGIN
 local HEIGHT = HEADER_HEIGHT + CARD_HEIGHT + MARGIN
-local TAB_HEIGHT, TAB_GAP, TABS_TOP = 32, 4, -70
+local TAB_HEIGHT, TAB_GAP, TABS_TOP, GROUP_HEIGHT = 32, 4, -70, 20
 Config.SIZE = { width = WIDTH, height = HEIGHT, content = { CONTENT_WIDTH, CONTENT_HEIGHT } }
 
 -- Logo e iconos propios (Media/, generados desde tools/icons con build.py). Los de las pestañas son
 -- blancos y la barra lateral los tiñe: gris, claro al pasar el ratón y verde la pestaña elegida.
 local LOGO = ns.MEDIA_PATH .. "Logo"
-Config.TAB_ICONS = {}
-for _, key in ipairs({ "clicks", "frames", "appearance", "auras", "debuffs", "buffs", "plates", "styles", "profiles" }) do
-  Config.TAB_ICONS[key] = ns.MEDIA_PATH .. "Icons\\" .. key
-end
 
 local function ClassName(classToken)
   return (LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[classToken]) or tostring(classToken)
@@ -55,13 +54,93 @@ function Config.DescribeCopySource(source)
   return string.format(L.SOURCE_SPEC, source.characterKey, source.specIndex)
 end
 
--- icon (opcional): textura de la pestaña; sin él se usa el de Media/Icons con su clave. Si la ventana
--- ya está construida (un módulo que carga más tarde), la pestaña se crea al momento.
-function Config:RegisterTab(key, label, build, refresh, icon)
-  self.tabs[key] = { key = key, label = label, build = build, refresh = refresh, icon = icon }
+-- Grupo de la barra lateral: uno por módulo (Modules.Register lo registra) y General ("core") para el núcleo.
+function Config:RegisterGroup(key, label, order)
+  if self.groups[key] then
+    error("Arsilus: settings group " .. tostring(key) .. " registered twice")
+  end
+  self.groups[key] = { key = key, label = label, order = order }
+  if self.built then
+    self:LayoutSidebar()
+  end
+end
+
+-- icon (opcional): textura de la pestaña; sin ella, Media/Icons/<clave> del núcleo. group: su grupo ("core" si
+-- no se da). Si la ventana ya está construida (un módulo que carga más tarde), la pestaña se crea al momento.
+function Config:RegisterTab(key, label, build, refresh, icon, group)
+  self.tabs[key] = {
+    key = key, label = label, build = build, refresh = refresh, icon = icon or (ns.MEDIA_PATH .. "Icons\\" .. key),
+    group = group or "core",
+  }
   self.tabOrder[#self.tabOrder + 1] = key
   if self.built then
-    self:BuildTab(key, #self.tabOrder)
+    self:BuildTab(key)
+    self:LayoutSidebar()
+  end
+end
+
+local function ByGroupOrder(left, right)
+  if left.order ~= right.order then
+    return left.order < right.order
+  end
+  return left.key < right.key
+end
+
+-- Filas de la barra lateral: por cada grupo con pestañas, en su orden, su título y sus pestañas en el orden en que
+-- se registraron. Una pestaña de un grupo sin registrar va al final, con la clave del grupo como título.
+function Config:SidebarRows()
+  local byGroup, groups = {}, {}
+  for _, key in ipairs(self.tabOrder) do
+    local groupKey = self.tabs[key].group
+    if not byGroup[groupKey] then
+      byGroup[groupKey] = {}
+      groups[#groups + 1] = self.groups[groupKey] or { key = groupKey, label = groupKey, order = math.huge }
+    end
+    table.insert(byGroup[groupKey], key)
+  end
+  table.sort(groups, ByGroupOrder)
+  local rows = {}
+  for _, group in ipairs(groups) do
+    rows[#rows + 1] = { kind = "group", key = group.key, label = group.label }
+    for _, key in ipairs(byGroup[group.key]) do
+      rows[#rows + 1] = { kind = "tab", key = key }
+    end
+  end
+  return rows
+end
+
+-- Desplazamiento desde arriba de cada fila: un título de grupo ocupa GROUP_HEIGHT; una pestaña, su alto y el hueco.
+function Config.SidebarOffsets(rows)
+  local offsets, y = {}, TABS_TOP
+  for position, row in ipairs(rows) do
+    offsets[position] = y
+    y = y - (row.kind == "group" and GROUP_HEIGHT or (TAB_HEIGHT + TAB_GAP))
+  end
+  return offsets
+end
+
+-- Coloca los títulos de grupo y los botones de las pestañas (también tras añadir una pestaña o un grupo tarde).
+function Config:LayoutSidebar()
+  local rows = self:SidebarRows()
+  local offsets = Config.SidebarOffsets(rows)
+  for _, label in pairs(self.groupLabels) do
+    label:Hide()
+  end
+  for position, row in ipairs(rows) do
+    if row.kind == "group" then
+      local label = self.groupLabels[row.key]
+      if not label then
+        label = Widgets.Label(self.sidebar, row.label, "GameFontDisableSmall")
+        self.groupLabels[row.key] = label
+      end
+      label:ClearAllPoints()
+      label:SetPoint("TOPLEFT", self.sidebar, "TOPLEFT", 14, offsets[position] - 4)
+      label:Show()
+    else
+      local button = self.tabs[row.key].button
+      button:ClearAllPoints()
+      button:SetPoint("TOPLEFT", self.sidebar, "TOPLEFT", 8, offsets[position])
+    end
   end
 end
 
@@ -88,12 +167,13 @@ local function BuildSidebar(frame)
   badge:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -2)
   badge:SetTextColor(ColorValues(THEME.badge))
 
-  local version = Widgets.Label(sidebar, "v" .. tostring(ns.version) .. "  ·  /hs", "GameFontDisableSmall")
+  local version = Widgets.Label(sidebar, "v" .. tostring(ns.version) .. "  ·  /ars", "GameFontDisableSmall")
   version:SetPoint("BOTTOMLEFT", sidebar, "BOTTOMLEFT", 14, 12)
   return sidebar
 end
 
--- Franja superior derecha: perfil y estilo activos, aviso de pendientes y los atajos.
+-- Franja superior derecha: perfil activo con las notas de los módulos, aviso de pendientes y el botón de cerrar
+-- (los botones de los módulos se añaden con AddHeaderButton).
 function Config:BuildHeader(frame)
   local sourceText = Widgets.Label(frame, "", "GameFontHighlight")
   sourceText:SetPoint("TOPLEFT", frame, "TOPLEFT", SIDEBAR_WIDTH + MARGIN + 2, -18)
@@ -105,25 +185,59 @@ function Config:BuildHeader(frame)
 
   local close = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
   close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -6, -10)
-  -- Atajos siempre a mano: modo mover (rejilla y relleno de ejemplo) y activar/desactivar Healsilus.
-  local toggleButton = Widgets.Button(frame, "", 150, function()
-    ns.Headers:SetEnabled(not ns.Headers.IsEnabled())
-  end)
-  toggleButton:SetHeight(26)
-  toggleButton:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -44, -17)
-  local moveButton = Widgets.Button(frame, L.CONFIG_MOVE_FRAMES, 130, function()
-    ns.MoveMode:Start()
-  end)
-  moveButton:SetHeight(26)
-  moveButton:SetPoint("RIGHT", toggleButton, "LEFT", -8, 0)
-  moveButton:SetVariant("primary")
-  sourceText:SetPoint("RIGHT", moveButton, "LEFT", -12, 0)
+  sourceText:SetPoint("RIGHT", close, "LEFT", -12, 0)
 
   local divider = Widgets.Line(frame, THEME.border)
   divider:SetPoint("TOPLEFT", frame, "TOPLEFT", SIDEBAR_WIDTH + 1, -HEADER_HEIGHT + 4)
   divider:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -1, -HEADER_HEIGHT + 4)
   divider:SetHeight(1)
-  self.sourceText, self.pendingText, self.toggleButton = sourceText, pendingText, toggleButton
+  self.sourceText, self.pendingText = sourceText, pendingText
+end
+
+-- Botón de cabecera de un módulo (Curación: "Mover marcos"), de derecha a izquierda desde el de cerrar. Si la
+-- ventana ya existe se crea al momento.
+function Config:AddHeaderButton(label, width, onClick, variant)
+  local entry = { label = label, width = width, onClick = onClick, variant = variant }
+  self.headerButtons[#self.headerButtons + 1] = entry
+  if self.built then
+    self:BuildHeaderButton(#self.headerButtons)
+  end
+end
+
+function Config:BuildHeaderButton(position)
+  local entry = self.headerButtons[position]
+  local button = Widgets.Button(self.frame, entry.label, entry.width, entry.onClick)
+  button:SetHeight(26)
+  if entry.variant then
+    button:SetVariant(entry.variant)
+  end
+  local previous = self.headerButtons[position - 1]
+  if previous then
+    button:SetPoint("RIGHT", previous.button, "LEFT", -8, 0)
+  else
+    button:SetPoint("TOPRIGHT", self.frame, "TOPRIGHT", -44, -17)
+  end
+  entry.button = button
+  self.sourceText:SetPoint("RIGHT", button, "LEFT", -12, 0)
+end
+
+-- provider() devuelve un texto para la línea del perfil activo (Curación: el estilo activo) o nil.
+function Config:AddHeaderNote(provider)
+  self.headerNotes[#self.headerNotes + 1] = provider
+end
+
+-- Línea de la cabecera: el perfil activo y las notas de los módulos. Una nota que falla se anota y se salta.
+function Config.HeaderText()
+  local parts = { string.format(L.PROFILES_ACTIVE, Config.DescribeSource()) }
+  for _, provider in ipairs(Config.headerNotes) do
+    local ok, note = pcall(provider)
+    if not ok then
+      ns.RecordError("Config:note", note)
+    elseif note then
+      parts[#parts + 1] = note
+    end
+  end
+  return table.concat(parts, " · ")
 end
 
 -- Tarjeta con el título de la pestaña elegida y el área donde se dibuja su contenido.
@@ -144,14 +258,12 @@ function Config:BuildCard(frame)
   return content
 end
 
--- Botón de la barra lateral y panel de una pestaña, en su fila (position: su puesto en tabOrder).
-function Config:BuildTab(key, position)
+-- Botón de la barra lateral y panel de una pestaña (LayoutSidebar coloca el botón en su fila).
+function Config:BuildTab(key)
   local tab = self.tabs[key]
-  local icon = tab.icon or self.TAB_ICONS[key] or ns.MEDIA_PATH .. "Icons\\frames"
-  tab.button = Widgets.SidebarTab(self.sidebar, tab.label, icon, SIDEBAR_WIDTH - 16, function()
+  tab.button = Widgets.SidebarTab(self.sidebar, tab.label, tab.icon, SIDEBAR_WIDTH - 16, function()
     Config:SelectTab(key)
   end)
-  tab.button:SetPoint("TOPLEFT", self.sidebar, "TOPLEFT", 8, TABS_TOP - (position - 1) * (TAB_HEIGHT + TAB_GAP))
   tab.panel = CreateFrame("Frame", nil, self.content)
   tab.panel:SetAllPoints(self.content)
   tab.panel:Hide()
@@ -159,7 +271,7 @@ function Config:BuildTab(key, position)
 end
 
 function Config:Build()
-  local frame = CreateFrame("Frame", "HealsilusConfigFrame", UIParent, "BackdropTemplate")
+  local frame = CreateFrame("Frame", "ArsilusConfigFrame", UIParent, "BackdropTemplate")
   frame:SetSize(WIDTH, HEIGHT)
   frame:SetPoint("CENTER")
   frame:SetFrameStrata("DIALOG")
@@ -172,21 +284,30 @@ function Config:Build()
   frame:SetScript("OnDragStart", frame.StartMoving)
   frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
   frame:Hide()
-  table.insert(UISpecialFrames, "HealsilusConfigFrame")
+  table.insert(UISpecialFrames, "ArsilusConfigFrame")
+  -- Antes de construir nada: los botones de cabecera y las pestañas lo usan.
+  self.frame = frame
 
   self.sidebar = BuildSidebar(frame)
   self:BuildHeader(frame)
-  self.content = self:BuildCard(frame)
-  for position, key in ipairs(self.tabOrder) do
-    self:BuildTab(key, position)
+  for position in ipairs(self.headerButtons) do
+    self:BuildHeaderButton(position)
   end
-
-  self.frame = frame
+  self.content = self:BuildCard(frame)
+  for _, key in ipairs(self.tabOrder) do
+    self:BuildTab(key)
+  end
   self.built = true
+  self:LayoutSidebar()
   frame:SetScript("OnShow", function()
     Config:Refresh()
   end)
-  self:SelectTab(self.tabOrder[1])
+  for _, row in ipairs(self:SidebarRows()) do
+    if row.kind == "tab" then
+      self:SelectTab(row.key)
+      return
+    end
+  end
 end
 
 function Config:SelectTab(key)
@@ -218,14 +339,7 @@ function Config:Refresh()
   if not self.built or not self.frame:IsShown() or not ns.Profiles.active then
     return
   end
-  local header = string.format(L.PROFILES_ACTIVE, Config.DescribeSource())
-  if ns.Styles and ns.Styles.activeName then
-    header = header .. " · " .. string.format(L.CONFIG_STYLE, ns.Styles.activeName)
-  end
-  self.sourceText:SetText(header)
-  local enabled = ns.Headers.IsEnabled()
-  self.toggleButton:SetText(enabled and L.CONFIG_DISABLE or L.CONFIG_ENABLE)
-  self.toggleButton:SetVariant(enabled and "danger" or "primary")
+  self.sourceText:SetText(Config.HeaderText())
   self:UpdatePending()
   local tab = self.tabs[self.selected]
   if tab and tab.refresh then
@@ -260,7 +374,7 @@ function Config:RegisterSettingsCategory()
     Config.frame:Show()
   end)
   open:SetPoint("TOPLEFT", description, "BOTTOMLEFT", 0, -12)
-  local category = Settings.RegisterCanvasLayoutCategory(panel, "Healsilus")
+  local category = Settings.RegisterCanvasLayoutCategory(panel, "Arsilus")
   Settings.RegisterAddOnCategory(category)
   self.settingsCategory = category
 end
@@ -273,6 +387,8 @@ ns.Events:Register("COMBAT_QUEUE_CHANGED", function()
   Config:UpdatePending()
 end)
 
-ns.Events:Register("ADDON_TOGGLED", function()
+ns.Events:Register("MODULE_TOGGLED", function()
   Config:Refresh()
 end)
+
+Config:RegisterGroup("core", L.GROUP_GENERAL, 100)

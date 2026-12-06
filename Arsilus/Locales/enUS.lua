@@ -6,14 +6,14 @@ local L = ns.L
 L.ERROR_RECORDED = "error in %s: %s (see /ars diag)"
 
 -- Ventana de configuración
-L.CONFIG_TITLE = "Healsilus"
+L.CONFIG_TITLE = "Arsilus"
 L.CONFIG_PENDING = "Pending: applies when combat ends"
 L.PROFILES_ACTIVE = "Active profile: %s"
 L.SOURCE_SPEC = "%s · specialization %d"
 L.SOURCE_CHARACTER = "%s · own profile"
 L.SOURCE_CLASS = "%s · class profile"
-L.SETTINGS_DESCRIPTION = "Click-casting healing frames for WoW Forever. Type /hs to open the settings at any time."
-L.SETTINGS_OPEN = "Open Healsilus settings"
+L.SETTINGS_DESCRIPTION = "Arsilus: healing frames, nameplate aggro and bags for WoW Forever, each one a module you can turn off. Type /ars to open the settings at any time."
+L.SETTINGS_OPEN = "Open Arsilus settings"
 L.ACCEPT = "Accept"
 L.CLOSE = "Close"
 L.MENU_UNAVAILABLE = "Menus are not available in this client (see /ars diag)."
@@ -59,9 +59,10 @@ L.HELP = "Commands: /ars (settings), /ars diag, /ars debug, /ars minimap, /ars o
 
 -- Botón del minimapa
 L.MINIMAP_TOOLTIP_LEFT = "Left-click: settings"
+L.MINIMAP_TOOLTIP_RIGHT = "Right click: turn modules on or off"
 L.MINIMAP_TOOLTIP_DRAG = "Drag: move this button"
 L.MINIMAP_SHOW = "Minimap button"
-L.MINIMAP_HIDDEN = "Minimap button hidden. Type /hs minimap to show it again."
+L.MINIMAP_HIDDEN = "Minimap button hidden. Type /ars minimap to show it again."
 L.MINIMAP_SHOWN = "Minimap button shown."
 
 -- Fuentes
@@ -99,13 +100,6 @@ L.AURA_POSITION_BELOW = "Below the bar"
 L.AURA_POSITION_OUTSIDE_LEFT = "Left of the bar"
 L.AURA_POSITION_OUTSIDE_RIGHT = "Right of the bar"
 
--- Interruptor de activar y desactivar (clic derecho del minimapa y botón de la ventana)
-L.MINIMAP_TOOLTIP_RIGHT = "Right click: turn Healsilus off or on"
-L.MINIMAP_STATE_ON = "On for this character"
-L.MINIMAP_STATE_OFF = "Off for this character"
-L.CONFIG_DISABLE = "Turn Healsilus off"
-L.CONFIG_ENABLE = "Turn Healsilus on"
-
 -- Módulos (Core/Modules.lua): /ars on|off, pestaña Módulos, menú del minimapa y /ars diag.
 L.MODULE_ENABLED = "Module %s: on."
 L.MODULE_DISABLED = "Module %s: off for this character. Turn it on in the Modules tab, the minimap menu or with /ars on %s."
@@ -122,3 +116,11 @@ L.DIAG_NONE = "none"
 L.DIAG_MODULE_NOT_RUNNING = "Module %s: %s for this character · not running this session: its settings could not be prepared (see the errors below)"
 L.DIAG_MODULE_NOT_APPLIED = "the last switch is saved but could not be applied (see the errors below); it will apply the next time you log in"
 L.DIAG_SECTION_FAILED = "Section %s: settings could not be prepared (see the errors below)"
+
+-- Ventana: grupo del núcleo y pestaña Módulos.
+L.GROUP_GENERAL = "General"
+L.TAB_MODULES = "Modules"
+L.MODULES_TITLE = "On for this character"
+L.MODULES_NOTE = "Each switch applies at once and is saved for this character. The tabs of a module that is off stay here, so you can still change its options."
+L.MODULES_NONE = "No module is loaded: enable Arsilus_Healing, Arsilus_Tank or Arsilus_Bags in the AddOns list."
+L.MODULES_ACCOUNT = "Whole account"

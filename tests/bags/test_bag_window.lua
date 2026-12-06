@@ -253,7 +253,7 @@ describe("Bags window", function()
     assertEquals(delete.entries[1].text, "|cffffffffOtro|r")
     delete.entries[1].callback()
     local confirmation = world.confirmations[1]
-    assertEquals(confirmation.name, "HEALSILUS_CONFIRM")
+    assertEquals(confirmation.name, "ARSILUS_CONFIRM")
     assertEquals(confirmation.text, "Delete the saved bags and bank of Otro?")
     confirmation.data()
     assertNil(ns.db.characters["Otro-Bah"])

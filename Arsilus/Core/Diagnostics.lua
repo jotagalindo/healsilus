@@ -35,21 +35,26 @@ function Diagnostics.Status(present)
   return present and L.DIAG_OK or L.DIAG_MISSING
 end
 
--- Una línea por módulo cargado: encendido o apagado en este personaje. Si su apartado de los perfiles no se pudo
--- preparar en esta sesión (Database.failed), dice que no funciona en esta sesión: el módulo se queda apagado
--- hasta la próxima (Database.IsReady) y el error sale al final. Si su último cambio se guardó pero falló al
--- aplicarse (Modules.notApplied), lo añade. Un apartado que falló sin módulo registrado con su clave sale en una
--- línea aparte.
+-- Línea de un módulo cargado (también la del tooltip del minimapa): encendido o apagado en este personaje. Si su
+-- apartado de los perfiles no se pudo preparar en esta sesión (Database.failed), dice que no funciona en esta
+-- sesión: el módulo se queda apagado hasta la próxima (Database.IsReady) y el error sale al final de /ars diag.
+-- Si su último cambio se guardó pero falló al aplicarse (Modules.notApplied), lo añade.
+function Diagnostics.ModuleLine(key)
+  local state = ns.Modules.IsEnabled(key) and L.MODULE_ON or L.MODULE_OFF
+  local template = ns.Database.failed[key] and L.DIAG_MODULE_NOT_RUNNING or L.DIAG_MODULE
+  local line = string.format(template, ns.Modules.Label(key), state)
+  if ns.Modules.notApplied[key] then
+    line = line .. " · " .. L.DIAG_MODULE_NOT_APPLIED
+  end
+  return line
+end
+
+-- Una línea por módulo cargado (ModuleLine) y, aparte, una por cada apartado que falló sin módulo registrado con
+-- su clave.
 function Diagnostics.ModuleLines()
   local lines, failed = {}, ns.Database.failed
   for _, key in ipairs(ns.Modules.KeyList()) do
-    local state = ns.Modules.IsEnabled(key) and L.MODULE_ON or L.MODULE_OFF
-    local template = failed[key] and L.DIAG_MODULE_NOT_RUNNING or L.DIAG_MODULE
-    local line = string.format(template, ns.Modules.Label(key), state)
-    if ns.Modules.notApplied[key] then
-      line = line .. " · " .. L.DIAG_MODULE_NOT_APPLIED
-    end
-    lines[#lines + 1] = line
+    lines[#lines + 1] = Diagnostics.ModuleLine(key)
   end
   for _, name in ipairs(ns.Database.sectionOrder) do
     if failed[name] and not ns.Modules.registered[name] then

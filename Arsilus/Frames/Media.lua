@@ -90,15 +90,3 @@ function Media.ClassColor(classToken)
   local fallback = Media.FALLBACK_COLOR
   return fallback.r, fallback.g, fallback.b
 end
-
--- Mapa { Magic = color, ... } para AddDispelTypeTexture de los contenedores de auras.
--- Usa los colores del perfil (pestaña Debuffs); un tipo que falte toma su color de serie.
-function Media.DispelColorMap(colors)
-  local defaults = ns.Database.DefaultDispelColors()
-  local map = {}
-  for _, dispelType in ipairs(ns.Database.DISPEL_TYPES) do
-    local color = (colors and colors[dispelType]) or defaults[dispelType]
-    map[dispelType] = CreateColor(color.r, color.g, color.b, 1)
-  end
-  return map
-end

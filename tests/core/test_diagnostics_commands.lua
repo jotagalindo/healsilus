@@ -130,6 +130,17 @@ describe("Diagnostics", function()
     assertEquals(ns.Diagnostics.ModuleLines(), { "Module Tank: on" })
   end)
 
+  it("gives the line of one module, the same one the full list prints", function()
+    local ns = LoadTools()
+    ns.Modules.Register("healing", { label = "Healing", order = 10, setEnabled = function() end })
+    ns.Modules.Register("tank", { label = "Tank", order = 20, setEnabled = function() end })
+    assertFalse(ns.Database.RegisterSection("healing", BrokenSection()))
+    local lines = ns.Diagnostics.ModuleLines()
+    assertEquals(ns.Diagnostics.ModuleLine("healing"), lines[1])
+    assertEquals(ns.Diagnostics.ModuleLine("tank"), lines[2])
+    assertEquals(lines[2], "Module Tank: on")
+  end)
+
   it("still prints the errors when the saved data could not be loaded", function()
     local environment = Stubs.NewEnvironment()
     local ns = Loader.LoadAddons(environment, FILES).core

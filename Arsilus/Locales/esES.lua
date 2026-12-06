@@ -12,14 +12,14 @@ local L = ns.L
 L.ERROR_RECORDED = "error en %s: %s (consulta /ars diag)"
 
 -- Ventana de configuración
-L.CONFIG_TITLE = "Healsilus"
+L.CONFIG_TITLE = "Arsilus"
 L.CONFIG_PENDING = "Pendiente: se aplicará al salir de combate"
 L.PROFILES_ACTIVE = "Perfil activo: %s"
 L.SOURCE_SPEC = "%s · especialización %d"
 L.SOURCE_CHARACTER = "%s · perfil propio"
 L.SOURCE_CLASS = "%s · perfil de clase"
-L.SETTINGS_DESCRIPTION = "Marcos de curación con click-casting para WoW Forever. Escribe /hs para abrir la configuración cuando quieras."
-L.SETTINGS_OPEN = "Abrir la configuración de Healsilus"
+L.SETTINGS_DESCRIPTION = "Arsilus: marcos de curación, aggro en las placas y bolsas para WoW Forever, cada uno un módulo que puedes apagar. Escribe /ars para abrir la configuración cuando quieras."
+L.SETTINGS_OPEN = "Abrir la configuración de Arsilus"
 L.ACCEPT = "Aceptar"
 L.CLOSE = "Cerrar"
 L.MENU_UNAVAILABLE = "Los menús no están disponibles en este cliente (consulta /ars diag)."
@@ -65,9 +65,10 @@ L.HELP = "Comandos: /ars (configuración), /ars diag, /ars debug, /ars minimap, 
 
 -- Botón del minimapa
 L.MINIMAP_TOOLTIP_LEFT = "Clic izquierdo: configuración"
+L.MINIMAP_TOOLTIP_RIGHT = "Clic derecho: activar o desactivar módulos"
 L.MINIMAP_TOOLTIP_DRAG = "Arrastrar: mover este botón"
 L.MINIMAP_SHOW = "Botón del minimapa"
-L.MINIMAP_HIDDEN = "Botón del minimapa oculto. Escribe /hs minimap para volver a mostrarlo."
+L.MINIMAP_HIDDEN = "Botón del minimapa oculto. Escribe /ars minimap para volver a mostrarlo."
 L.MINIMAP_SHOWN = "Botón del minimapa visible."
 
 -- Fuentes
@@ -105,13 +106,6 @@ L.AURA_POSITION_BELOW = "Debajo de la barra"
 L.AURA_POSITION_OUTSIDE_LEFT = "A la izquierda de la barra"
 L.AURA_POSITION_OUTSIDE_RIGHT = "A la derecha de la barra"
 
--- Interruptor de activar y desactivar (clic derecho del minimapa y botón de la ventana)
-L.MINIMAP_TOOLTIP_RIGHT = "Clic derecho: desactivar o activar Healsilus"
-L.MINIMAP_STATE_ON = "Activado en este personaje"
-L.MINIMAP_STATE_OFF = "Desactivado en este personaje"
-L.CONFIG_DISABLE = "Desactivar Healsilus"
-L.CONFIG_ENABLE = "Activar Healsilus"
-
 -- Módulos (Core/Modules.lua): /ars on|off, pestaña Módulos, menú del minimapa y /ars diag.
 L.MODULE_ENABLED = "Módulo %s: activado."
 L.MODULE_DISABLED = "Módulo %s: desactivado en este personaje. Actívalo en la pestaña Módulos, en el menú del minimapa o con /ars on %s."
@@ -128,3 +122,11 @@ L.DIAG_NONE = "ninguno"
 L.DIAG_MODULE_NOT_RUNNING = "Módulo %s: %s en este personaje · no funciona en esta sesión: no se pudo preparar su configuración (mira los errores de abajo)"
 L.DIAG_MODULE_NOT_APPLIED = "el último cambio está guardado pero no se pudo aplicar (mira los errores de abajo); se aplicará la próxima vez que entres"
 L.DIAG_SECTION_FAILED = "Apartado %s: no se pudo preparar su configuración (mira los errores de abajo)"
+
+-- Ventana: grupo del núcleo y pestaña Módulos.
+L.GROUP_GENERAL = "General"
+L.TAB_MODULES = "Módulos"
+L.MODULES_TITLE = "Activados en este personaje"
+L.MODULES_NOTE = "Cada interruptor se aplica al momento y se guarda en este personaje. Las pestañas de un módulo apagado siguen aquí, para que puedas cambiar sus opciones igual."
+L.MODULES_NONE = "No hay ningún módulo cargado: activa Arsilus_Healing, Arsilus_Tank o Arsilus_Bags en la lista de addons."
+L.MODULES_ACCOUNT = "Toda la cuenta"
