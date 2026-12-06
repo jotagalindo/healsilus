@@ -1,4 +1,4 @@
--- Textos de Healsilus en la barra de vida de las placas de nombre (fuera, a la derecha está el recuadro
+-- Textos de Arsilus en la barra de vida de las placas de nombre (fuera, a la derecha está el recuadro
 -- del nivel y a la izquierda la calavera o el icono de élite). De serie:
 --   en el centro de la barra, el % de vida, en todas las placas y siempre;
 -- y en las de los enemigos, solo en combate:
@@ -18,7 +18,7 @@ local _, ns = ...
 -- combatReads: lo mejor que se supo de tu % en cada placa de enemigo del combate en curso o del último,
 -- por número de placa (serial, uno nuevo cada vez que una placa pasa a otra unidad); sobrevive a que se
 -- quite la placa, como al morir el mob. updateFailures: fallos al repasar una placa (o todas) ya anotados.
--- Para /hs diag, del combate en curso o del último: joined, las placas de enemigo que aparecieron con el
+-- Para /ars diag, del combate en curso o del último: joined, las placas de enemigo que aparecieron con el
 -- combate ya empezado (por serial); recovered, cuántas placas tuvo que recoger o soltar el repaso porque no
 -- llegó su aviso; unplaced, las placas en las que tu % se escribió pero no tenía sitio en pantalla.
 local NamePlateThreat = {
@@ -75,9 +75,16 @@ NamePlateThreat.STEPS = {
   { at = 100, color = { 1, 0.45, 0.45, 1 } },
 }
 
+-- Ajustes de las placas del perfil activo; nil sin perfil aún, con el apartado del tanque sin preparar en esta
+-- sesión (su vista da false; el error está en /ars diag) o con el tanque apagado en este personaje: así todo lo
+-- que se pinta se esconde (Update, UpdateHealth, SyncBackgrounds), nada se recoloca (Layout) y no se repasan las
+-- placas (Tick).
 local function Settings()
-  local profile = ns.Profiles and ns.Profiles.active
-  return profile and profile.plates
+  local profile = ns.Profiles.active
+  if not profile or not ns.Modules.IsEnabled("tank") then
+    return nil
+  end
+  return profile.plates
 end
 
 -- Color de un % legible según los tramos.
@@ -104,7 +111,7 @@ NamePlateThreat.STATUS_COLORS = {
 -- Si tampoco el estado se puede leer: blanco (no se sabe nada).
 NamePlateThreat.UNKNOWN_COLOR = { 1, 1, 1, 1 }
 -- Cómo llegó tu % en una placa, de menos a más: sin repasar en combate (la placa estaba pero nunca se
--- leyó tu %), fuera de su lista, secreto o legible. Para /hs diag cuenta lo mejor que se vio en cada
+-- leyó tu %), fuera de su lista, secreto o legible. Para /ars diag cuenta lo mejor que se vio en cada
 -- placa durante el combate.
 NamePlateThreat.READ_RANK = { unread = 0, none = 1, secret = 2, readable = 3 }
 
@@ -130,7 +137,7 @@ end
 
 -- Color de un % secreto: por el estado si es legible; si no, por "lo tienes tú" (isTanking), que si
 -- también es secreto lo elige el cliente con C_CurveUtil.EvaluateColorFromBoolean. Si eso falla, se
--- anota una vez en /hs diag y desde entonces el número sale en blanco.
+-- anota una vez en /ars diag y desde entonces el número sale en blanco.
 function NamePlateThreat:SecretPercentColor(isTanking, status)
   if not ns.IsSecret(status) and NamePlateThreat.STATUS_COLORS[status] then
     return NamePlateThreat.STATUS_COLORS[status]
@@ -401,11 +408,11 @@ function NamePlateThreat:Build(plate)
     local background = frame:CreateTexture(nil, "BACKGROUND")
     background:SetColorTexture(color[1], color[2], color[3], color[4])
     background:Hide()
-    background.healsilusShown = false
+    background.arsilusShown = false
     indicator.backgrounds[key] = background
   end
   indicator.healthText:SetTextColor(1, 1, 1, 1)
-  plate.healsilusThreat = indicator
+  plate.arsilusThreat = indicator
   return indicator
 end
 
@@ -474,7 +481,7 @@ function NamePlateThreat:OnPlateAdded(unit)
   if not plate then
     return
   end
-  local indicator = plate.healsilusThreat
+  local indicator = plate.arsilusThreat
   if not indicator then
     local ok, result = pcall(self.Build, self, plate)
     if not ok then
@@ -491,7 +498,7 @@ function NamePlateThreat:OnPlateAdded(unit)
     if previous and self.indicators[previous] == indicator then
       self.indicators[previous] = nil
     end
-    -- Otro mob en esta placa: cuenta aparte en /hs diag.
+    -- Otro mob en esta placa: cuenta aparte en /ars diag.
     self.serial = self.serial + 1
     indicator.serial = self.serial
     indicator.lastRead = nil
@@ -525,7 +532,7 @@ function NamePlateThreat:OnPlateRemoved(unit)
   indicator.healthText:Hide()
   for _, background in pairs(indicator.backgrounds) do
     background:Hide()
-    background.healsilusShown = false
+    background.arsilusShown = false
   end
   indicator.unit = nil
 end
@@ -578,11 +585,11 @@ local function InCombat()
   return not ns.IsSecret(fighting) and fighting == true
 end
 
--- Una placa de enemigo a la vista en combate entra en la cuenta de /hs diag aunque nunca llegue a
+-- Una placa de enemigo a la vista en combate entra en la cuenta de /ars diag aunque nunca llegue a
 -- repasarse (se queda como "sin repasar"). Fuera de combate no hace nada. Si el cliente falla al decir si
--- es enemiga, también cuenta: su repaso fallará igual y así se ve en /hs diag. appeared: la placa acaba de
+-- es enemiga, también cuenta: su repaso fallará igual y así se ve en /ars diag. appeared: la placa acaba de
 -- pasar a esta unidad con el combate ya empezado (un mob que se suma a la pelea o vuelve a verse); en
--- /hs diag cuenta además aparte.
+-- /ars diag cuenta además aparte.
 function NamePlateThreat:MarkSeen(indicator, appeared)
   if self.combatReads[indicator.serial] or not indicator.unit or not InCombat() then
     return
@@ -723,7 +730,7 @@ end
 
 -- Escribe un % secreto sin leerlo. Primero string.format, como el % de vida (el cliente devuelve un
 -- texto secreto que SetText acepta); si lo rechaza, FontString:SetFormattedText, que formatea dentro del
--- cliente. Cada forma que el cliente rechace se anota una vez en /hs diag y no se vuelve a intentar (se
+-- cliente. Cada forma que el cliente rechace se anota una vez en /ars diag y no se vuelve a intentar (se
 -- repasan las placas cada 0,3 s). Devuelve false si no se pudo escribir de ninguna.
 local function FormatPercent(text, percent)
   text:SetText(string.format("%.0f%%", percent))
@@ -774,7 +781,7 @@ function NamePlateThreat:ShowSecretPercent(text, percent, isTanking, status)
   text:Show()
 end
 
--- Apunta cómo llegó tu % en la placa: lo último (lastRead) y, para /hs diag, lo mejor del combate.
+-- Apunta cómo llegó tu % en la placa: lo último (lastRead) y, para /ars diag, lo mejor del combate.
 function NamePlateThreat:RecordRead(indicator, kind)
   indicator.lastRead = kind
   local best = self.combatReads[indicator.serial]
@@ -813,7 +820,7 @@ function NamePlateThreat:UpdatePercent(indicator)
     return
   end
   if percent == nil then
-    -- /hs diag la sigue contando como fuera de su lista, aunque se enseñe 0 % o 100 %.
+    -- /ars diag la sigue contando como fuera de su lista, aunque se enseñe 0 % o 100 %.
     self:RecordRead(indicator, "none")
     percent = NamePlateThreat.OffListPercent(indicator.unit)
     if percent == nil then
@@ -885,7 +892,7 @@ local function HasNoSpot(text)
   return ok and not ns.IsSecret(bottom) and bottom == nil
 end
 
--- Para /hs diag: placas en las que tu % se escribió pero no tenía sitio en pantalla.
+-- Para /ars diag: placas en las que tu % se escribió pero no tenía sitio en pantalla.
 function NamePlateThreat:CheckSpot(indicator)
   local text = indicator.percentText
   if text:IsShown() and HasNoSpot(text) then
@@ -913,18 +920,18 @@ function NamePlateThreat:Update(indicator)
   self:SyncBackgrounds(indicator)
 end
 
--- Muestra u oculta un fondo solo si cambia (healsilusShown: cómo se dejó la última vez). Se repasa en
+-- Muestra u oculta un fondo solo si cambia (arsilusShown: cómo se dejó la última vez). Se repasa en
 -- cada cambio de vida de cada placa y casi siempre sigue igual.
 local function SetBackgroundShown(background, shown)
-  if background.healsilusShown ~= shown then
-    background.healsilusShown = shown
+  if background.arsilusShown ~= shown then
+    background.arsilusShown = shown
     background:SetShown(shown)
   end
 end
 
 -- Update protegido: un fallo en una placa no deja sin repasar las demás. Antes un error cortaba el bucle
 -- de UpdateAll en la misma placa cada 0,3 s, y las que venían detrás no se repasaban nunca; el cliente no
--- enseña los errores de Lua de serie y /hs diag no los veía. Cada fallo distinto se anota una vez.
+-- enseña los errores de Lua de serie y /ars diag no los veía. Cada fallo distinto se anota una vez.
 function NamePlateThreat:SafeUpdate(indicator)
   local ok, failure = pcall(self.Update, self, indicator)
   if ok then
@@ -947,7 +954,7 @@ function NamePlateThreat:SyncBackgrounds(indicator)
   end
 end
 
--- Para /hs diag: en cuántas de las placas visibles se buscó el recuadro del nivel y en cuántas se encontró.
+-- Para /ars diag: en cuántas de las placas visibles se buscó el recuadro del nivel y en cuántas se encontró.
 function NamePlateThreat:LevelSummary()
   local found, searched = 0, 0
   for _, indicator in pairs(self.indicators) do
@@ -977,7 +984,7 @@ function NamePlateThreat:Count()
   return count
 end
 
--- Para /hs diag: placas de enemigo a la vista ahora.
+-- Para /ars diag: placas de enemigo a la vista ahora.
 function NamePlateThreat:EnemyCount()
   local count = 0
   for _, indicator in pairs(self.indicators) do
@@ -988,7 +995,7 @@ function NamePlateThreat:EnemyCount()
   return count
 end
 
--- Para /hs diag: en cuántas placas de enemigo del combate en curso o del último tu % llegó alguna vez
+-- Para /ars diag: en cuántas placas de enemigo del combate en curso o del último tu % llegó alguna vez
 -- legible, alguna vez secreto (y nunca legible), siempre vacío (no estabas en su lista) o nunca se
 -- llegó a leer (unread: la placa no se repasó en combate). Cuenta también las placas que ya se quitaron
 -- (mobs muertos): antes solo contaba las que seguían a la vista y, al mirarlo tras matar a todos, salía 0.
@@ -1000,7 +1007,7 @@ function NamePlateThreat:ReadSummary()
   return summary
 end
 
--- Para /hs diag, del combate en curso o del último: cómo llegó tu % en las placas que aparecieron con el
+-- Para /ars diag, del combate en curso o del último: cómo llegó tu % en las placas que aparecieron con el
 -- combate ya empezado (mismas claves que ReadSummary), cuántas placas recogió o soltó el repaso porque
 -- no llegó su aviso y en cuántas placas tu % se escribió sin sitio en pantalla.
 function NamePlateThreat:JoinedSummary()
@@ -1034,7 +1041,7 @@ function NamePlateThreat:ProtectedResync()
 end
 
 -- Empieza un combate: se olvida lo del anterior, se repasan las placas que hay, todas las de enemigo
--- entran en la cuenta de /hs diag y el primer repaso se hace en el siguiente fotograma. Las placas que
+-- entran en la cuenta de /ars diag y el primer repaso se hace en el siguiente fotograma. Las placas que
 -- recoge este repaso ya estaban a la vista: no cuentan como aparecidas a mitad del combate.
 function NamePlateThreat:OnCombatStarted()
   self:SetTicking(true)
@@ -1054,9 +1061,9 @@ end
 -- casi no cambia y UNIT_THREAT_LIST_UPDATE apenas llega para ellos. Antes de cada repaso se miran las
 -- placas a la vista (Resync): un mob que se suma a la pelea solo se vigilaba si llegaba el aviso de su
 -- placa, y si ese aviso se perdía o llegaba desordenado se quedaba sin % hasta el siguiente combate. Por
--- eso el reloj corre también sin placas vigiladas.
+-- eso el reloj corre también sin placas vigiladas. Con el tanque apagado no se repasa nada.
 function NamePlateThreat:Tick(elapsed)
-  if not InCombat() then
+  if not InCombat() or not Settings() then
     self.elapsed = 0
     return
   end
@@ -1150,19 +1157,22 @@ local function UpdateAll()
   NamePlateThreat:UpdateAll()
 end
 
--- Otro perfil u otros ajustes de las placas: se recolocan los textos y se rehacen.
-local function LayoutAndUpdateAll()
-  NamePlateThreat:LayoutAll()
-  NamePlateThreat:UpdateAll()
+-- Otro perfil, otros ajustes de las placas o el tanque encendido o apagado (Modules.Register en
+-- Core/Bootstrap.lua): se recolocan los textos y se rehacen.
+function NamePlateThreat:Refresh()
+  self:LayoutAll()
+  self:UpdateAll()
 end
 
 ns.Events:Register("COMBAT_ENDED", function()
   NamePlateThreat:SetTicking(false)
   UpdateAll()
 end)
-ns.Events:Register("PROFILE_CHANGED", LayoutAndUpdateAll)
+ns.Events:Register("PROFILE_CHANGED", function()
+  NamePlateThreat:Refresh()
+end)
 ns.Events:Register("SETTINGS_CHANGED", function(section)
   if section == "plates" then
-    LayoutAndUpdateAll()
+    NamePlateThreat:Refresh()
   end
 end)

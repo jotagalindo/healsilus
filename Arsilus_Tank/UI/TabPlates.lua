@@ -1,4 +1,4 @@
--- Pestaña Aggro: los textos que Healsilus pone en la barra de vida de las placas de nombre (% de vida,
+-- Pestaña Aggro: los textos que Arsilus pone en la barra de vida de las placas de nombre (% de vida,
 -- tu % de amenaza y a quién pega el mob). Para cada uno: si se ve, en cuál de los nueve puntos de la
 -- barra o en qué lado por fuera va, su desplazamiento y su tamaño. Edita el perfil activo (perfil →
 -- plates); un ejemplo debajo los coloca con el mismo código que las placas de verdad
@@ -17,10 +17,10 @@ TabPlates.TEXTS = {
   { key = "target", title = L.PLATES_TARGET_TITLE, showLabel = L.PLATES_TARGET_SHOW },
 }
 
--- Posiciones de cada texto: las de los iconos de auras (dentro y a los lados de la barra) y, además,
+-- Posiciones de cada texto: las comunes (dentro y a los lados de la barra, Widgets.POSITION_OPTIONS) y, además,
 -- justo encima del recuadro del nivel.
 TabPlates.POSITION_OPTIONS = {}
-for _, option in ipairs(ns.TabAppearance.AURA_POSITION_OPTIONS) do
+for _, option in ipairs(Widgets.POSITION_OPTIONS) do
   TabPlates.POSITION_OPTIONS[#TabPlates.POSITION_OPTIONS + 1] = option
 end
 TabPlates.POSITION_OPTIONS[#TabPlates.POSITION_OPTIONS + 1] = { value = "ABOVE_LEVEL", label = L.PLATES_POSITION_ABOVE_LEVEL }
@@ -191,4 +191,4 @@ function TabPlates.Refresh()
   TabPlates.PaintSample()
 end
 
-ns.Config:RegisterTab("plates", L.TAB_PLATES, TabPlates.Build, TabPlates.Refresh)
+ns.RegisterTab("plates", L.TAB_PLATES, TabPlates.Build, TabPlates.Refresh)

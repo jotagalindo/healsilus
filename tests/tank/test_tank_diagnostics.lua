@@ -4,38 +4,13 @@ local Loader = require("loader")
 local describe, it = Harness.describe, Harness.it
 local assertEquals, assertTrue = Harness.assertEquals, Harness.assertTrue
 
-local FILES = {
-  "Arsilus/Core/Init.lua", "Arsilus/Locales/enUS.lua", "Arsilus/Core/Events.lua", "Arsilus/Core/CombatQueue.lua", "Arsilus_Healing/Core/Database.lua", "Arsilus_Healing/Core/StyleData.lua",
-  "Arsilus_Healing/Data/Spells.lua", "Arsilus_Healing/Data/Druid.lua", "Arsilus_Healing/Auras/DispelOverride.lua", "Arsilus/Core/Diagnostics.lua", "Arsilus/Core/Commands.lua",
-}
-
-local KNOWN = {
-  [5185] = { name = "Toque de sanación" }, [774] = { name = "Rejuvenecimiento" }, [8936] = { name = "Recrecimiento" },
-  [2782] = { name = "Quitar maldición" }, [2893] = { name = "Suprimir veneno" }, [8946] = { name = "Curar envenenamiento" },
-  [20484] = { name = "Renacer" }, [1126] = { name = "Marca de lo Salvaje" }, [21849] = { name = "Don de lo Salvaje" },
-}
+local FILES = { "Arsilus_Tank/Core/Database.lua", "Arsilus_Tank/Core/TankDiagnostics.lua" }
 
 local function LoadTools()
-  local environment = Stubs.NewEnvironment({ spells = KNOWN })
-  environment.SlashCmdList = {}
-  environment.HealsilusDB = { debug = false, minimap = { angle = 225, hide = false } }
-  local ns = Loader.Load(environment, FILES)
-  local calls = {}
-  ns.Profiles = { active = ns.Database.NormalizeProfile(ns.ClassDefaults.DRUID(), {}), source = "class" }
-  ns.Config = {
-    Toggle = function()
-      calls[#calls + 1] = "toggle"
-    end,
-  }
-  ns.Preview = {
-    Show = function(_, count)
-      calls[#calls + 1] = "preview:" .. count
-    end,
-    Hide = function()
-      calls[#calls + 1] = "preview:hide"
-    end,
-  }
-  return ns, environment, calls
+  local environment = Stubs.NewEnvironment()
+  local ns = Loader.LoadAddons(environment, FILES).tank
+  ns.Profiles = { active = ns.Database.DefaultProfile() }
+  return ns, environment
 end
 
 describe("Tank diagnostics", function()
@@ -56,24 +31,65 @@ describe("Tank diagnostics", function()
         return { readable = 1, secret = 2, none = 1, unread = 0 }, 3, 1
       end,
     }
-    assertEquals(ns.Diagnostics.PlateJoinLine(), "Nameplates that showed up mid-fight in the last combat: 4,"
+    assertEquals(ns.TankDiagnostics.PlateJoinLine(), "Nameplates that showed up mid-fight in the last combat: 4,"
       .. " your % readable on 1, secret on 2, not on its list on 1, never refreshed on 0"
       .. " · plates picked up without notice: 3 · your % with no spot on screen on 1")
     local tail = " · last combat: 7 enemy plates, your % readable on 2, secret on 1, not on its list on 3,"
       .. " never refreshed on 1"
-    assertEquals(ns.Diagnostics.PlatesLine(), "Nameplates: yes · enemy plates in sight: 2" .. tail)
+    assertEquals(ns.TankDiagnostics.PlatesLine(), "Nameplates: yes · enemy plates in sight: 2" .. tail)
     ns.Profiles.active.plates.threat.show = false
     ns.Profiles.active.plates.health.show = false
-    assertEquals(ns.Diagnostics.PlatesLine(), "Nameplates: yes · enemy plates in sight: 2" .. tail)
+    assertEquals(ns.TankDiagnostics.PlatesLine(), "Nameplates: yes · enemy plates in sight: 2" .. tail)
     ns.Profiles.active.plates.target.show = false
-    assertEquals(ns.Diagnostics.PlateLevelLine(),
+    assertEquals(ns.TankDiagnostics.PlateLevelLine(),
       'Nameplates: level box found on 1 of 2 (if not, "Just above the level" uses an approximate spot)')
     -- Sin placas a la vista (mobs muertos) sigue contando las del último combate.
     count = 0
-    assertEquals(ns.Diagnostics.PlatesLine(), "Nameplates: no · enemy plates in sight: 0"
+    assertEquals(ns.TankDiagnostics.PlatesLine(), "Nameplates: no · enemy plates in sight: 0"
       .. " · last combat: 5 enemy plates, your % readable on 0, secret on 1, not on its list on 3,"
       .. " never refreshed on 1")
     -- Si no se ha buscado el recuadro del nivel en ninguna placa, no hay línea.
-    assertEquals(ns.Diagnostics.PlateLevelLine(), nil)
+    assertEquals(ns.TankDiagnostics.PlateLevelLine(), nil)
+  end)
+
+  it("gives its lines to /ars diag, the level line only when it was searched", function()
+    local ns = LoadTools()
+    local searched = 0
+    ns.NamePlateThreat = {
+      EnemyCount = function()
+        return 0
+      end,
+      ReadSummary = function()
+        return { readable = 0, secret = 0, none = 0, unread = 0 }
+      end,
+      LevelSummary = function()
+        return 0, searched
+      end,
+      JoinedSummary = function()
+        return { readable = 0, secret = 0, none = 0, unread = 0 }, 0, 0
+      end,
+    }
+    assertEquals(#ns.TankDiagnostics.Lines(), 2)
+    searched = 3
+    local lines = ns.TankDiagnostics.Lines()
+    assertEquals(#lines, 3)
+    assertEquals(lines[1], ns.TankDiagnostics.PlatesLine())
+    assertTrue(ns.Diagnostics.providers[1] == ns.TankDiagnostics.Lines)
+  end)
+
+  it("says the texts are off, without failing, when its section could not be prepared", function()
+    local ns = LoadTools()
+    ns.Profiles = { active = false }
+    ns.NamePlateThreat = {
+      EnemyCount = function()
+        return 1
+      end,
+      ReadSummary = function()
+        return { readable = 1, secret = 0, none = 0, unread = 0 }
+      end,
+    }
+    assertEquals(ns.TankDiagnostics.PlatesLine(), "Nameplates: no · enemy plates in sight: 1"
+      .. " · last combat: 1 enemy plates, your % readable on 1, secret on 0, not on its list on 0,"
+      .. " never refreshed on 0")
   end)
 end)

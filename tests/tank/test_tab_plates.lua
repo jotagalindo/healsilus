@@ -4,16 +4,12 @@ local Loader = require("loader")
 local describe, it = Harness.describe, Harness.it
 local assertEquals, assertTrue, assertFalse = Harness.assertEquals, Harness.assertTrue, Harness.assertFalse
 
-local FILES = {
-  "Arsilus/Core/Init.lua", "Arsilus/Locales/enUS.lua", "Arsilus/Core/Events.lua", "Arsilus/Core/CombatQueue.lua", "Arsilus_Healing/Core/Database.lua",
-  "Arsilus_Healing/Core/StyleData.lua", "Arsilus/Frames/Media.lua", "Arsilus/Frames/Curves.lua", "Arsilus_Tank/Frames/NamePlateThreat.lua",
-  "Arsilus/UI/Widgets.lua", "Arsilus/UI/Config.lua", "Arsilus_Healing/UI/TabAppearance.lua", "Arsilus_Tank/UI/TabPlates.lua",
-}
+local FILES = { "Arsilus_Tank/Core/Database.lua", "Arsilus_Tank/Frames/NamePlateThreat.lua", "Arsilus_Tank/UI/TabPlates.lua" }
 
 local function LoadTabPlates()
   local environment = Stubs.NewEnvironment()
   environment.StaticPopupDialogs = {}
-  local ns = Loader.Load(environment, FILES)
+  local ns = Loader.LoadAddons(environment, FILES).tank
   ns.Profiles = { active = ns.Database.NormalizeProfile(ns.Database.DefaultProfile(), {}) }
   local announced = {}
   ns.Events:Register("SETTINGS_CHANGED", function(section)
@@ -155,5 +151,22 @@ describe("TabPlates controls", function()
     ns.TabPlates.PaintSample()
     assertEquals(texts.target.points.TOP, { bar, "BOTTOM", 0, -2 })
     assertEquals(texts.target.justify, "CENTER")
+  end)
+
+  it("offers the shared positions plus the spot above the level", function()
+    local ns = LoadTabPlates()
+    local options = ns.TabPlates.POSITION_OPTIONS
+    assertEquals(#options, #ns.Widgets.POSITION_OPTIONS + 1)
+    for position, option in ipairs(ns.Widgets.POSITION_OPTIONS) do
+      assertTrue(options[position] == option)
+    end
+    assertEquals(options[#options], { value = "ABOVE_LEVEL", label = "Just above the level" })
+  end)
+
+  it("puts its tab in the tank group with its own icon", function()
+    local ns = LoadTabPlates()
+    local tab = ns.Config.tabs.plates
+    assertEquals(tab.group, "tank")
+    assertEquals(tab.icon, "Interface\\AddOns\\Arsilus_Tank\\Media\\Icons\\plates")
   end)
 end)

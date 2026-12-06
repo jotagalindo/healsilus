@@ -5,8 +5,7 @@ local describe, it = Harness.describe, Harness.it
 local assertEquals, assertTrue, assertFalse = Harness.assertEquals, Harness.assertTrue, Harness.assertFalse
 
 local FILES = {
-  "Arsilus/Core/Init.lua", "Arsilus/Locales/enUS.lua", "Arsilus/Core/Events.lua", "Arsilus/Core/CombatQueue.lua", "Arsilus/Core/Diagnostics.lua", "Arsilus_Healing/Core/Database.lua",
-  "Arsilus_Healing/Core/StyleData.lua", "Arsilus/Frames/Media.lua", "Arsilus/Frames/Curves.lua", "Arsilus_Tank/Frames/NamePlateThreat.lua",
+  "Arsilus_Tank/Core/Database.lua", "Arsilus_Tank/Frames/NamePlateThreat.lua", "Arsilus_Tank/Core/TankDiagnostics.lua",
 }
 
 local function FakeText()
@@ -208,7 +207,7 @@ local function LoadThreat()
     return world.maxHealth
   end
   environment.RAID_CLASS_COLORS = { PRIEST = { r = 1, g = 1, b = 1 }, WARRIOR = { r = 0.78, g = 0.61, b = 0.43 } }
-  local ns = Loader.Load(environment, FILES)
+  local ns = Loader.LoadAddons(environment, FILES).tank
   ns.Profiles = { active = ns.Database.NormalizeProfile(ns.Database.DefaultProfile(), {}) }
   environment.__state.inCombat = true
   return ns, environment, world
@@ -217,7 +216,7 @@ end
 local function AddPlate(environment, world, unit, plate)
   world.plates[unit] = plate or Plate()
   environment.__fireEvent("NAME_PLATE_UNIT_ADDED", unit)
-  return world.plates[unit].healsilusThreat
+  return world.plates[unit].arsilusThreat
 end
 
 describe("NamePlateThreat percent", function()
@@ -308,7 +307,7 @@ describe("NamePlateThreat percent", function()
     assertFalse(first.shown)
     assertTrue(second.shown)
     assertEquals(second.text, "0%")
-    -- /hs diag sigue contando esas placas como fuera de su lista.
+    -- /ars diag sigue contando esas placas como fuera de su lista.
     assertEquals(ns.NamePlateThreat:ReadSummary(), { readable = 1, secret = 0, none = 2, unread = 0 })
     assertEquals(#ns.Diagnostics.errors, 0)
   end)
@@ -920,7 +919,7 @@ describe("NamePlateThreat plates", function()
     assertEquals(ns.Diagnostics.errors[1].context, "NamePlateThreat:Build")
   end)
 
-  it("shows your % on every enemy plate of a pull and still counts them in /hs diag after they die", function()
+  it("shows your % on every enemy plate of a pull and still counts them in /ars diag after they die", function()
     local ns, environment, world = LoadThreat()
     world.threat.nameplate1, world.threat.nameplate2, world.threat.nameplate3 = 100, 35, 60
     local first = AddPlate(environment, world, "nameplate1")
@@ -941,7 +940,7 @@ describe("NamePlateThreat plates", function()
     environment.__fireEvent("PLAYER_REGEN_ENABLED")
     assertEquals(ns.NamePlateThreat:EnemyCount(), 0)
     assertEquals(ns.NamePlateThreat:ReadSummary(), { readable = 3, secret = 0, none = 0, unread = 0 })
-    assertEquals(ns.Diagnostics.PlatesLine(), "Nameplates: yes · enemy plates in sight: 0"
+    assertEquals(ns.TankDiagnostics.PlatesLine(), "Nameplates: yes · enemy plates in sight: 0"
       .. " · last combat: 3 enemy plates, your % readable on 3, secret on 0, not on its list on 0,"
       .. " never refreshed on 0")
     -- El siguiente combate empieza de cero.
@@ -1000,7 +999,7 @@ describe("NamePlateThreat plates", function()
     assertEquals(#ns.Diagnostics.errors, 0)
   end)
 
-  it("counts in /hs diag the enemy plates that were never refreshed in combat", function()
+  it("counts in /ars diag the enemy plates that were never refreshed in combat", function()
     local ns, environment, world = LoadThreat()
     environment.__state.inCombat = false
     environment.UnitCanAttack = function(_, unit)
@@ -1077,9 +1076,9 @@ describe("NamePlateThreat plates", function()
     assertTrue(indicator.percentText.shown)
     assertEquals(indicator.percentText.text, "90%")
     for position = 3, 5 do
-      assertEquals(world.plates["nameplate" .. position].healsilusThreat.percentText.text, "100%")
+      assertEquals(world.plates["nameplate" .. position].arsilusThreat.percentText.text, "100%")
     end
-    -- Dos mobs distintos en la misma placa cuentan como dos en /hs diag.
+    -- Dos mobs distintos en la misma placa cuentan como dos en /ars diag.
     assertEquals(ns.NamePlateThreat:ReadSummary(), { readable = 5, secret = 0, none = 0, unread = 0 })
     assertEquals(#ns.Diagnostics.errors, 0)
   end)
@@ -1101,10 +1100,10 @@ describe("NamePlateThreat plates", function()
     end
     environment.__fireEvent("PLAYER_REGEN_DISABLED")
     assertEquals(ns.NamePlateThreat:Count(), 1)
-    assertTrue(ns.NamePlateThreat.indicators.nameplate4 == seen.healsilusThreat)
+    assertTrue(ns.NamePlateThreat.indicators.nameplate4 == seen.arsilusThreat)
     ns.NamePlateThreat:UpdateAll()
-    assertEquals(seen.healsilusThreat.percentText.text, "55%")
-    assertFalse(stale.healsilusThreat.healthText.shown)
+    assertEquals(seen.arsilusThreat.percentText.text, "55%")
+    assertFalse(stale.arsilusThreat.healthText.shown)
     -- Y al entrar al mundo, igual.
     ns.NamePlateThreat.indicators = {}
     environment.__fireEvent("PLAYER_ENTERING_WORLD")
@@ -1139,7 +1138,7 @@ describe("NamePlateThreat plates", function()
     world.threat.nameplate2 = 100
     local tick = ns.NamePlateThreat.ticker.scripts.OnUpdate
     tick(ns.NamePlateThreat.ticker, 0.3)
-    local indicator = joiner.healsilusThreat
+    local indicator = joiner.arsilusThreat
     assertTrue(indicator ~= nil)
     assertTrue(indicator.percentText.shown)
     assertEquals(indicator.percentText.text, "100%")
@@ -1147,7 +1146,7 @@ describe("NamePlateThreat plates", function()
     assertEquals(summary, { readable = 1, secret = 0, none = 0, unread = 0 })
     assertEquals(recovered, 1)
     assertEquals(unplaced, 0)
-    assertEquals(ns.Diagnostics.PlateJoinLine(), "Nameplates that showed up mid-fight in the last combat: 1,"
+    assertEquals(ns.TankDiagnostics.PlateJoinLine(), "Nameplates that showed up mid-fight in the last combat: 1,"
       .. " your % readable on 1, secret on 0, not on its list on 0, never refreshed on 0"
       .. " · plates picked up without notice: 1 · your % with no spot on screen on 0")
     -- Los siguientes repasos ya no tienen nada que recoger.
@@ -1156,7 +1155,7 @@ describe("NamePlateThreat plates", function()
     assertEquals(#ns.Diagnostics.errors, 0)
   end)
 
-  it("counts apart in /hs diag the plates of mobs that join a fight already under way", function()
+  it("counts apart in /ars diag the plates of mobs that join a fight already under way", function()
     local ns, environment, world = LoadThreat()
     world.inGroup = false
     world.threat.nameplate1 = 100
@@ -1280,6 +1279,70 @@ describe("NamePlateThreat plates", function()
     environment.__state.inCombat = true
     environment.__fireEvent("PLAYER_ENTERING_WORLD")
     assertTrue(ticker.scripts.OnUpdate ~= nil)
+  end)
+
+  it("hides every text while tank is off and brings them back when it is on again", function()
+    local ns, environment, world = LoadThreat()
+    local enabled = true
+    ns.Modules = {
+      IsEnabled = function(key)
+        assertEquals(key, "tank")
+        return enabled
+      end,
+    }
+    world.health = 50
+    ns.Profiles.active.plates.health.background = true
+    local indicator = AddPlate(environment, world, "nameplate1")
+    assertTrue(indicator.healthText.shown)
+    assertTrue(indicator.backgrounds.health.shown)
+    enabled = false
+    ns.NamePlateThreat:Refresh()
+    assertFalse(indicator.healthText.shown)
+    assertFalse(indicator.percentText.shown)
+    assertFalse(indicator.targetText.shown)
+    assertFalse(indicator.backgrounds.health.shown)
+    environment.__fireEvent("UNIT_HEALTH", "nameplate1")
+    assertFalse(indicator.healthText.shown)
+    enabled = true
+    ns.NamePlateThreat:Refresh()
+    assertTrue(indicator.healthText.shown)
+    assertTrue(indicator.backgrounds.health.shown)
+  end)
+
+  it("places the texts of a plate that showed up while tank was off once it is on", function()
+    local ns, environment, world = LoadThreat()
+    local enabled = false
+    ns.Modules = {
+      IsEnabled = function()
+        return enabled
+      end,
+    }
+    world.threat.nameplate1 = 40
+    local indicator = AddPlate(environment, world, "nameplate1")
+    assertEquals(indicator.percentText.points.RIGHT, nil)
+    assertFalse(indicator.percentText.shown)
+    enabled = true
+    ns.NamePlateThreat:Refresh()
+    assertEquals(indicator.percentText.points.RIGHT, { world.plates.nameplate1.UnitFrame.healthBar, "RIGHT", -4, 0 })
+    assertEquals(indicator.percentText.text, "40%")
+    assertTrue(indicator.percentText.shown)
+  end)
+
+  it("does not walk the plates in combat while tank is off", function()
+    local ns = LoadThreat()
+    local walks = 0
+    ns.Modules = {
+      IsEnabled = function()
+        return false
+      end,
+    }
+    ns.NamePlateThreat.Resync = function()
+      walks = walks + 1
+      return 0
+    end
+    ns.NamePlateThreat:Tick(1)
+    assertEquals(walks, 0)
+    assertEquals(ns.NamePlateThreat.elapsed, 0)
   end)
 end)
 
