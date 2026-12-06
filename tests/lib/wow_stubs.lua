@@ -176,6 +176,12 @@ function Stubs.NewEnvironment(options)
     return NewFrame(state, frameType, name, parent)
   end
   environment.UIParent = NewFrame(state, "Frame", "UIParent")
+  -- Lo que el núcleo toca al cargarse (diálogos, ventanas que cierra Esc, comandos y textos de botones).
+  environment.StaticPopupDialogs = {}
+  environment.UISpecialFrames = {}
+  environment.SlashCmdList = {}
+  environment.YES = "Yes"
+  environment.NO = "No"
   environment.C_Timer = {
     After = function(delay, callback)
       state.timers[#state.timers + 1] = { delay = delay, callback = callback }

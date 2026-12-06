@@ -1,9 +1,12 @@
--- Ejecuta todas las pruebas offline: luajit tests/run.lua (desde la raíz del repositorio).
+-- Ejecuta las pruebas offline: luajit tests/run.lua [filtro] (desde la raíz del repositorio). Con filtro, solo
+-- los ficheros cuya ruta lo contiene: luajit tests/run.lua tests/core
 package.path = "./tests/lib/?.lua;" .. package.path
 local Harness = require("harness")
+local filter = arg and arg[1]
 
 local TEST_FILES = {
   "tests/core/test_init.lua",
+  "tests/core/test_loader.lua",
   "tests/core/test_events.lua",
   "tests/core/test_combat_queue.lua",
   "tests/healing/test_database.lua",
@@ -55,12 +58,14 @@ local TEST_FILES = {
 }
 
 for _, path in ipairs(TEST_FILES) do
-  local chunk, loadError = loadfile(path)
-  if not chunk then
-    Harness.failed = Harness.failed + 1
-    Harness.failures[#Harness.failures + 1] = path .. "\n" .. tostring(loadError)
-  else
-    Harness.describe(path, chunk)
+  if not filter or string.find(path, filter, 1, true) then
+    local chunk, loadError = loadfile(path)
+    if not chunk then
+      Harness.failed = Harness.failed + 1
+      Harness.failures[#Harness.failures + 1] = path .. "\n" .. tostring(loadError)
+    else
+      Harness.describe(path, chunk)
+    end
   end
 end
 
