@@ -7613,7 +7613,7 @@ un solo addon, Healsilus. Repo: GitHub `jotagalindo/arsilus` (antes `healsilus`)
 - Rework a Arsilus (núcleo + Healing, Tank, Bags + Healsilus de transición) en la rama
   `claude/arsiulus-core-rework-4daa8a`, PR contra `main`; versión 0.1.0. Plan:
   `docs/superpowers/plans/2026-12-06-arsilus-core-rework.md`.
-- Pendiente: probar en el juego el apartado 41 de la checklist (traspaso, módulos e interruptor).
+- Pendiente: probar en el juego el apartado 42 de la checklist (traspaso, módulos e interruptor).
 ```
 
    (Si en ese momento hay algo más abierto, se añade como punto; lo de las sesiones del 2026-12-01 y 12-02 ya está
@@ -7632,7 +7632,7 @@ un solo addon, Healsilus. Repo: GitHub `jotagalindo/arsilus` (antes `healsilus`)
   con cuentas de las versiones 6 y 8 (`tests/core/test_handover_flow.lua`).
 - Instalación: el fichero `Healsilus_Bags.lua` de `WTF` se renombra a mano a `Arsilus_Bags.lua` con la variable
   `ArsilusBagsDB` (las bolsas nunca salieron en una release).
-- Pendiente: apartado 41 de la checklist en el juego.
+- Pendiente: apartado 42 de la checklist en el juego.
 ```
 
 - [ ] **Step 3: `docs/releases/v0.1.0.md`**
@@ -7681,7 +7681,7 @@ y apagar por separado.
 4. Abre el juego y escribe `/ars`.
 
 ## Pendiente de comprobar en el juego
-Toda la lista está en [docs/testing/in-game-checklist.md](https://github.com/jotagalindo/arsilus/blob/v0.1.0/docs/testing/in-game-checklist.md). Para esta versión, el apartado 41.
+Toda la lista está en [docs/testing/in-game-checklist.md](https://github.com/jotagalindo/arsilus/blob/v0.1.0/docs/testing/in-game-checklist.md). Para esta versión, el apartado 42.
 ```
 
 - [ ] **Step 4: Checklist**
@@ -7689,13 +7689,13 @@ Toda la lista está en [docs/testing/in-game-checklist.md](https://github.com/jo
 1. En los apartados que siguen vigentes, `/hs` → `/ars` (los comandos viejos siguen funcionando, pero la
    checklist usa los nuevos) y "Healsilus" → "Arsilus" donde nombra el addon, no el estilo de serie "Healsilus".
 2. En el apartado 13, las dos últimas casillas (desactivar desde el minimapa y "Activar Healsilus") pasan a decir
-   que ahora va en el apartado 41.
+   que ahora va en el apartado 42.
 3. En el 40, "Healsilus Bags" → "Arsilus Bags" y la primera casilla: "La primera vez, tras cerrar y abrir el juego:
    "Arsilus Bags" sale en la lista de AddOns y se activa sin errores."
-4. Al final:
+4. Al final (el 41 es el repaso de rendimiento):
 
 ```markdown
-## 41. Arsilus: núcleo, módulos y traspaso desde Healsilus
+## 42. Arsilus: núcleo, módulos y traspaso desde Healsilus
 - [ ] Tras instalar (con el juego cerrado): en la lista de AddOns salen Arsilus, Arsilus Healing, Arsilus Tank, Arsilus Bags y Healsilus (Arsilus), todos activados y sin errores.
 - [ ] Al entrar: los bloques de curación están donde los tenías, con tus clics, tu estilo y tus plantillas; las placas con tus textos de Aggro (también "encima del nivel" con fondo); las bolsas con tus apartados a mano y tus otros personajes.
 - [ ] `/ars diag`: una línea por módulo ("Module Healing: on"…), "Settings brought over from HealsilusDB · modules done: healing, tank" y ningún error.
@@ -7723,7 +7723,7 @@ notas; `Healsilus_Bags` en las instrucciones de borrar la carpeta vieja; ninguna
 
 ```bash
 git add README.md CLAUDE.md docs/releases/v0.1.0.md docs/testing/in-game-checklist.md
-git commit -m "Docs: Arsilus en el README y CLAUDE.md, notas de la 0.1.0 y apartado 41 de la checklist
+git commit -m "Docs: Arsilus en el README y CLAUDE.md, notas de la 0.1.0 y apartado 42 de la checklist
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 ```
@@ -7782,7 +7782,7 @@ Splits Healsilus into the Arsilus core and its healing, tank and bags modules, w
 ## Pruebas
 - `luajit tools/check.lua` y `luajit tests/run.lua` en verde, con pruebas nuevas del traspaso de punta a punta (cuentas de las versiones 6 y 8), de los cinco addons cargados y arrancados juntos, del interruptor de cada módulo y del empaquetado.
 - `check.lua` comprueba además la misma versión en todas las TOC y que ningún módulo use otro.
-- Pendiente en el juego: apartado 41 de la checklist.
+- Pendiente en el juego: apartado 42 de la checklist.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 EOF
@@ -7915,7 +7915,7 @@ BOM, como lo escribe el cliente. `Healsilus.lua` (con `HealsilusDB`) se queda ta
 - [ ] **Step 5: Avisar al usuario**
 
 Decirle que abra el juego (arranque completo, no `/reload`: hay addons y ficheros nuevos), que la primera vez el
-traspaso trae su configuración, y que siga el apartado 41 de la checklist. Incluir las rutas de las copias de
+traspaso trae su configuración, y que siga el apartado 42 de la checklist. Incluir las rutas de las copias de
 seguridad del Step 2 por si hay que volver atrás: con el juego cerrado, borrar las cinco carpetas nuevas, devolver
 `Healsilus-backup-2026-12-06-arsilus` y `Healsilus_Bags-backup-2026-12-06-arsilus` a `AddOns` con su nombre y
 restaurar los `.backup-2026-12-06-arsilus` de `WTF` (borrando `Arsilus.lua` y `Arsilus_Bags.lua`).
@@ -7923,6 +7923,6 @@ restaurar los `.backup-2026-12-06-arsilus` de `WTF` (borrando `Arsilus.lua` y `A
 - [ ] **Step 6: Estado en CLAUDE.md**
 
 En `CLAUDE.md`, "Estado actual": `main` = v0.1.0 publicada, instalada en el juego el día de hoy desde el zip de la
-release, copias de seguridad con las rutas del Step 2, y pendiente el apartado 41. En una rama nueva desde
+release, copias de seguridad con las rutas del Step 2, y pendiente el apartado 42. En una rama nueva desde
 `origin/main` (`claude/arsilus-installed`), commit `docs: estado tras instalar Arsilus 0.1.0` y PR con el mismo
 formato de la tarea 18.
