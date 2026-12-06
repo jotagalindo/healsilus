@@ -6925,6 +6925,21 @@ local function IsTestFile(path)
 end
 ```
 
+- [ ] **Step 5b: No dar por bueno un repositorio sin ficheros**
+
+Hoy, si `git ls-files` falla (por ejemplo dentro de Docker desde un worktree, cuyo `.git` apunta a una ruta de
+Windows), `ListRepositoryFiles` devuelve una lista vacía y el script dice `check: OK (0 addon files, 0 Lua files)`:
+un error tragado. Al final de `ListRepositoryFiles`, antes del `return files`:
+
+```lua
+  if #files == 0 then
+    error("git ls-files listed no files: run tools/check.lua from the root of a git checkout", 0)
+  end
+```
+
+Run: `GIT_DIR=/nonexistent luajit tools/check.lua; echo "exit $?"`
+Expected: el mensaje de arriba y `exit 1`. Y `luajit tools/check.lua` sigue en `check: OK (...)`.
+
 - [ ] **Step 6: Ejecutar y comprobar que detecta lo que debe**
 
 Run: `luajit tools/check.lua`
@@ -7720,14 +7735,18 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 - [ ] **Step 1: Todo en verde en local**
 
 ```bash
+luajit tools/check.lua
+luajit tests/run.lua
 docker build -t arsilus-dev tools
-docker run --rm -v "$PWD:/addon" arsilus-dev
+docker run --rm -v "$PWD:/addon" arsilus-dev luajit tests/run.lua
 docker run --rm -v "$PWD:/addon" arsilus-dev shellcheck tools/package.sh
 docker run --rm -v "$PWD:/addon" arsilus-dev sh tools/package.sh
 git status --short
 ```
 
-Expected: `check: OK`, la suite sin fallos (con las cuatro pruebas del empaquetado ejecutándose, no saltadas),
+Expected: `check: OK` (en local: dentro de Docker, desde un worktree, `git ls-files` no funciona y el script
+falla a propósito desde la tarea 15; el CI lo pasa en Linux con un clon normal), la suite sin fallos en local y en
+Docker (en Docker con las cuatro pruebas del empaquetado ejecutándose, no saltadas),
 shellcheck sin avisos, `dist/Arsilus-0.1.0.zip` creado y el árbol limpio (`dist/` está en `.gitignore`; si no,
 añadirlo en un commit aparte).
 
