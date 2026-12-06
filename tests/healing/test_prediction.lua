@@ -6,7 +6,7 @@ local assertEquals, assertTrue, assertFalse = Harness.assertEquals, Harness.asse
 
 local function LoadPrediction()
   local environment = Stubs.NewEnvironment()
-  local ns = Loader.Load(environment, { "Arsilus/Core/Init.lua", "Arsilus/Locales/enUS.lua", "Arsilus/Frames/Media.lua", "Arsilus_Healing/Frames/Prediction.lua" })
+  local ns = Loader.LoadAddons(environment, { "Arsilus/Core/Init.lua", "Arsilus/Locales/enUS.lua", "Arsilus/Frames/Media.lua", "Arsilus_Healing/Frames/Prediction.lua" }).healing
   return ns, environment
 end
 

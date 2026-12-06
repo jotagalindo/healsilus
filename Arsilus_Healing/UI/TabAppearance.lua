@@ -20,18 +20,6 @@ TabAppearance.OUTLINE_OPTIONS = {
   { value = "THICKOUTLINE", label = L.OUTLINE_THICK },
 }
 
-TabAppearance.POINT_OPTIONS = {
-  { value = "TOPLEFT", label = L.POINT_TOPLEFT },
-  { value = "TOP", label = L.POINT_TOP },
-  { value = "TOPRIGHT", label = L.POINT_TOPRIGHT },
-  { value = "LEFT", label = L.POINT_LEFT },
-  { value = "CENTER", label = L.POINT_CENTER },
-  { value = "RIGHT", label = L.POINT_RIGHT },
-  { value = "BOTTOMLEFT", label = L.POINT_BOTTOMLEFT },
-  { value = "BOTTOM", label = L.POINT_BOTTOM },
-  { value = "BOTTOMRIGHT", label = L.POINT_BOTTOMRIGHT },
-}
-
 TabAppearance.HEALTH_MODE_OPTIONS = {
   { value = "NONE", label = L.TEXT_NONE },
   { value = "DEFICIT", label = L.TEXT_DEFICIT },
@@ -82,20 +70,6 @@ TabAppearance.AURA_GROUPS = {
   { value = "buffs", label = L.APPEARANCE_AURA_BUFFS },
 }
 TabAppearance.auraGroup = "hots"
-
--- Los nueve puntos de dentro de la barra y los cuatro lados de fuera.
-TabAppearance.AURA_POSITION_OPTIONS = {}
-for _, option in ipairs(TabAppearance.POINT_OPTIONS) do
-  TabAppearance.AURA_POSITION_OPTIONS[#TabAppearance.AURA_POSITION_OPTIONS + 1] = option
-end
-for _, option in ipairs({
-  { value = "ABOVE", label = L.AURA_POSITION_ABOVE },
-  { value = "BELOW", label = L.AURA_POSITION_BELOW },
-  { value = "OUTSIDE_LEFT", label = L.AURA_POSITION_OUTSIDE_LEFT },
-  { value = "OUTSIDE_RIGHT", label = L.AURA_POSITION_OUTSIDE_RIGHT },
-}) do
-  TabAppearance.AURA_POSITION_OPTIONS[#TabAppearance.AURA_POSITION_OPTIONS + 1] = option
-end
 
 TabAppearance.GROW_OPTIONS = {
   { value = "LEFT", label = L.GROW_LEFT },
@@ -308,7 +282,7 @@ local function BuildTextPage(page)
     TabAppearance.TextSetter("outline"))
 
   local position = right:Next(Widgets.Section(page, L.APPEARANCE_SECTION_POSITION, SECTION_WIDTH))
-  position:Add(Widgets.PointPicker(position.frame, L.APPEARANCE_POINT, TabAppearance.POINT_OPTIONS,
+  position:Add(Widgets.PointPicker(position.frame, L.APPEARANCE_POINT, Widgets.POINT_OPTIONS,
     TabAppearance.TextGetter("point"), TabAppearance.PointSetter()), PICKER_HEIGHT)
   Slider(position, L.APPEARANCE_OFFSET_X, "x", TabAppearance.TextGetter("x"), TabAppearance.TextSetter("x"), 1)
   Slider(position, L.APPEARANCE_OFFSET_Y, "y", TabAppearance.TextGetter("y"), TabAppearance.TextSetter("y"), 1)
@@ -327,7 +301,7 @@ local function BuildIconsPage(page)
     for _, check in ipairs(indicator.checks) do
       Checkbox(section, check.label, Widgets.StyleGetter(indicator.key, check.key), Widgets.StyleSetter(indicator.key, check.key))
     end
-    section:Add(Widgets.PointPicker(section.frame, indicator.pointLabel, TabAppearance.POINT_OPTIONS,
+    section:Add(Widgets.PointPicker(section.frame, indicator.pointLabel, Widgets.POINT_OPTIONS,
       Widgets.StyleGetter(indicator.key, "point"), TabAppearance.PointSetter(indicator.key)), PICKER_HEIGHT)
     Slider(section, indicator.sizeLabel, "size", Widgets.StyleGetter(indicator.key, "size"),
       Widgets.StyleSetter(indicator.key, "size"), 1)
@@ -346,7 +320,8 @@ local function BuildAurasPage(page)
     TabAppearance.auraGroup = key
     ns.Config:Refresh()
   end), 34)
-  place:Add(Widgets.PointPicker(place.frame, L.APPEARANCE_POINT, TabAppearance.AURA_POSITION_OPTIONS,
+  -- Los nueve puntos de dentro de la barra y los cuatro lados de fuera.
+  place:Add(Widgets.PointPicker(place.frame, L.APPEARANCE_POINT, Widgets.POSITION_OPTIONS,
     TabAppearance.AuraGetter("position"), TabAppearance.AuraPositionSetter), 96)
   local grow = Widgets.Label(place.frame, L.APPEARANCE_AURA_GROW, "GameFontNormalSmall")
   place:Add(grow, 16)
@@ -543,4 +518,4 @@ function TabAppearance.Refresh()
   TabAppearance.PaintSample()
 end
 
-ns.Config:RegisterTab("appearance", L.TAB_APPEARANCE, TabAppearance.Build, TabAppearance.Refresh)
+ns.RegisterTab("appearance", L.TAB_APPEARANCE, TabAppearance.Build, TabAppearance.Refresh)

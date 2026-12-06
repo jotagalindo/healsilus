@@ -6,7 +6,7 @@ local assertEquals = Harness.assertEquals
 
 local function LoadSnapping()
   local environment = Stubs.NewEnvironment()
-  return Loader.Load(environment, { "Arsilus/Core/Init.lua", "Arsilus/Locales/enUS.lua", "Arsilus_Healing/Frames/Snapping.lua" })
+  return Loader.LoadAddons(environment, { "Arsilus/Core/Init.lua", "Arsilus/Locales/enUS.lua", "Arsilus_Healing/Frames/Snapping.lua" }).healing
 end
 
 local function Rect(left, top, width, height)

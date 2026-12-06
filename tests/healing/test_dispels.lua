@@ -14,9 +14,9 @@ local function LoadDispels()
       [4987] = { name = "Limpiar" },
     },
   })
-  local ns = Loader.Load(environment, {
+  local ns = Loader.LoadAddons(environment, {
     "Arsilus/Core/Init.lua", "Arsilus/Locales/enUS.lua", "Arsilus_Healing/Core/Database.lua", "Arsilus_Healing/Core/StyleData.lua", "Arsilus_Healing/Data/Spells.lua", "Arsilus_Healing/Data/Druid.lua", "Arsilus_Healing/Data/Dispels.lua",
-  })
+  }).healing
   return ns
 end
 
@@ -59,9 +59,9 @@ describe("Dispels for the Debuffs tab", function()
         { spellID = 2893, name = "Suprimir veneno", subName = "" },
       },
     })
-    local ns = Loader.Load(environment, {
+    local ns = Loader.LoadAddons(environment, {
       "Arsilus/Core/Init.lua", "Arsilus/Locales/enUS.lua", "Arsilus_Healing/Core/Database.lua", "Arsilus_Healing/Core/StyleData.lua", "Arsilus_Healing/Data/Spells.lua", "Arsilus_Healing/Data/Druid.lua", "Arsilus_Healing/Data/Dispels.lua",
-    })
+    }).healing
     ns.Spells:Scan()
     return ns
   end

@@ -1,49 +1,18 @@
--- Casos que salen del núcleo (tarea 10) con lo que la curación añade a Widgets, Media y Curves. Copiados sin
--- cambios de tests/core; la tarea 11 los adapta a Arsilus_Healing/Core/Extensions.lua y los pone en tests/run.lua.
+-- Lo que la curación añade a piezas del núcleo (Arsilus_Healing/Core/Extensions.lua): controles de su apartado y
+-- del estilo activo en Widgets, el mapa de colores de dispel en Media y los estilos en Serializer. Las curvas son
+-- las del núcleo, compartidas.
 local Harness = require("harness")
 local Stubs = require("wow_stubs")
 local Loader = require("loader")
 local describe, it = Harness.describe, Harness.it
 local assertEquals, assertTrue = Harness.assertEquals, Harness.assertTrue
 
-local CONFIG_FILES = {
-  "Arsilus/Core/Init.lua", "Arsilus/Locales/enUS.lua", "Arsilus/Core/Events.lua", "Arsilus/Core/CombatQueue.lua", "Arsilus_Healing/Core/Database.lua", "Arsilus_Healing/Core/StyleData.lua",
-  "Arsilus/UI/Widgets.lua", "Arsilus/UI/Config.lua",
-}
+local FILES = { "Arsilus_Healing/Core/Database.lua", "Arsilus_Healing/Core/StyleData.lua" }
 
-local function LoadConfig()
-  local environment = Stubs.NewEnvironment()
-  environment.StaticPopupDialogs = {}
-  environment.LOCALIZED_CLASS_NAMES_MALE = { DRUID = "Druid" }
-  local ns = Loader.Load(environment, CONFIG_FILES)
-  ns.Profiles = {
-    source = "class", characterKey = "Arsilus-Bah", classToken = "DRUID", active = ns.Database.DefaultProfile(),
-    ActiveSpecGroup = function()
-      return 2
-    end,
-  }
-  return ns, environment
-end
-
-local WIDGETS_FILES = {
-  "Arsilus/Core/Init.lua", "Arsilus/Locales/enUS.lua", "Arsilus/Core/Events.lua", "Arsilus/Core/CombatQueue.lua", "Arsilus_Healing/Core/Database.lua", "Arsilus_Healing/Core/StyleData.lua",
-  "Arsilus/UI/Widgets.lua",
-}
-
--- Marcos permisivos que guardan sus scripts para poder lanzarlos a mano.
-local function LoadWidgets()
-  local environment = Stubs.NewEnvironment()
-  environment.StaticPopupDialogs = {}
-  local ns = Loader.Load(environment, WIDGETS_FILES)
-  environment.CreateFrame = function()
-    local frame = Stubs.NewMock()
-    frame.scripts = {}
-    frame.SetScript = function(self, kind, handler)
-      self.scripts[kind] = handler
-    end
-    return frame
-  end
-  return ns, environment
+-- La curación con el núcleo entero (sin arranque) y la tabla del núcleo.
+local function LoadHealing(environment)
+  local addons = Loader.LoadAddons(environment or Stubs.NewEnvironment(), FILES)
+  return addons.healing, addons.core
 end
 
 local function LoadMedia()
@@ -51,8 +20,7 @@ local function LoadMedia()
   environment.CreateColor = function(red, green, blue, alpha)
     return { r = red, g = green, b = blue, a = alpha }
   end
-  local ns = Loader.Load(environment, { "Arsilus/Core/Init.lua", "Arsilus/Locales/enUS.lua", "Arsilus_Healing/Core/Database.lua", "Arsilus_Healing/Core/StyleData.lua", "Arsilus/Frames/Media.lua", "Arsilus/Frames/Curves.lua" })
-  return ns, environment
+  return LoadHealing(environment), environment
 end
 
 local function InstallCurveApi(environment)
@@ -76,23 +44,74 @@ local function InstallCurveApi(environment)
   return created
 end
 
-describe("Config", function()
-  it("writes section settings into the active profile and announces the section", function()
-    local ns = LoadConfig()
-    local announced = {}
+describe("Healing extensions", function()
+  it("adds to the core pieces without changing them", function()
+    local ns, core = LoadHealing()
+    assertEquals(rawget(core.Widgets, "SectionGetter"), nil)
+    assertEquals(core.Media.DispelColorMap, nil)
+    assertEquals(core.Serializer.ExportStyle, nil)
+    assertTrue(ns.Widgets.THEME == core.Widgets.THEME)
+    assertTrue(ns.Media.FALLBACK_COLOR == core.Media.FALLBACK_COLOR)
+    assertTrue(ns.Serializer.Encode ~= nil)
+    assertTrue(type(ns.Widgets.SectionGetter) == "function")
+    assertTrue(type(ns.Widgets.OpenSpellMenu) == "function")
+  end)
+
+  it("writes section settings into the healing section of the profile and announces the section", function()
+    local ns = LoadHealing()
+    ns.Profiles = { active = ns.Database.DefaultProfile() }
+    local announced, after = {}, {}
     ns.Events:Register("SETTINGS_CHANGED", function(section)
       announced[#announced + 1] = section
     end)
-    ns.Widgets.SectionSetter("frames", "width")(90)
-    assertEquals(ns.Profiles.active.frames.width, 90)
-    assertEquals(ns.Widgets.SectionGetter("frames", "width")(), 90)
-    assertEquals(announced, { "frames" })
+    ns.Widgets.SectionSetter("frames", "showPets")(true)
+    ns.Widgets.SectionSetter("frames", "showTanks", function(value)
+      after[#after + 1] = value
+    end)(false)
+    assertTrue(ns.Profiles.active.frames.showPets)
+    assertTrue(ns.Widgets.SectionGetter("frames", "showPets")())
+    assertEquals(after, { false })
+    assertEquals(announced, { "frames", "frames" })
+  end)
+
+  it("lists the known spells in the spell menu and passes the picked one", function()
+    local environment = Stubs.NewEnvironment()
+    local ns = LoadHealing(environment)
+    local entries = { { name = "Rejuvenation" }, { name = "Healing Touch" } }
+    ns.Spells = {
+      KnownList = function()
+        return entries
+      end,
+    }
+    local root = { buttons = {} }
+    function root:SetScrollMode(height)
+      self.scrollHeight = height
+    end
+    function root:CreateButton(label, onClick)
+      self.buttons[#self.buttons + 1] = { label = label, onClick = onClick }
+    end
+    environment.MenuUtil = {
+      CreateContextMenu = function(owner, generator)
+        root.owner = owner
+        generator(owner, root)
+      end,
+    }
+    local picked = {}
+    ns.Widgets.OpenSpellMenu("owner", function(entry)
+      picked[#picked + 1] = entry
+    end)
+    assertEquals(root.owner, "owner")
+    assertEquals(root.scrollHeight, 400)
+    assertEquals(#root.buttons, 2)
+    assertEquals(root.buttons[2].label, "Healing Touch")
+    root.buttons[2].onClick()
+    assertTrue(picked[1] == entries[2])
   end)
 end)
 
 describe("Widgets style setter", function()
   it("writes the value and names the part of the style that changed", function()
-    local ns = LoadWidgets()
+    local ns = LoadHealing()
     ns.Styles = { active = ns.StyleData.DefaultStyle() }
     local changes = {}
     ns.Config = {

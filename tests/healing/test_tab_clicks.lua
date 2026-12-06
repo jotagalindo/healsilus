@@ -23,7 +23,7 @@ local function LoadTabClicks()
     },
   })
   environment.StaticPopupDialogs = {}
-  local ns = Loader.Load(environment, FILES)
+  local ns = Loader.LoadAddons(environment, FILES).healing
   ns.Spells:Scan()
   return ns
 end

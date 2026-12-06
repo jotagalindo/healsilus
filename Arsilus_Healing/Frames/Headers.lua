@@ -346,7 +346,7 @@ function Headers:ApplyBlizzardVisibility(hide)
 end
 
 -- En el modo mover se arrastra el bloque entero (UI/MoveMode.lua): los cuadrados azules solo salen al
--- desbloquear sin él (/hs lock).
+-- desbloquear sin él (/ars lock).
 function Headers:SetLocked(locked)
   local handles = not locked and not (ns.MoveMode and ns.MoveMode.active)
   for _, anchor in pairs(self.anchors) do
@@ -393,15 +393,15 @@ function Headers:Initialize()
   end)
 end
 
--- Healsilus apagado en este personaje (clic derecho en el botón del minimapa o /hs toggle): no se ve
--- ningún bloque y vuelven los marcos de Blizzard. Se guarda por personaje en disabledCharacters.
+-- Curación apagada en este personaje (pestaña Módulos, menú del minimapa, /ars off healing o /ars toggle): no se
+-- ve ningún bloque y vuelven los marcos de Blizzard. La elección la guarda Modules.
 function Headers.IsEnabled()
-  local db = ns.Database.db
-  return not (db and db.disabledCharacters and db.disabledCharacters[ns.CharacterKey()])
+  return ns.Modules.IsEnabled("healing")
 end
 
-function Headers:SetEnabled(enabled)
-  ns.Database.db.disabledCharacters[ns.CharacterKey()] = (not enabled) or nil
+-- Interruptor de la curación (Modules.Register en Core/Bootstrap.lua): aplica la elección ya guardada. En combate,
+-- ApplyProfile espera en la cola y se aplica al salir.
+function Headers:ApplyEnabled(enabled)
   if not enabled then
     if ns.MoveMode then
       ns.MoveMode:Stop()
@@ -414,11 +414,6 @@ function Headers:SetEnabled(enabled)
   if enabled and ns.UnitButton then
     ns.UnitButton:UpdateAllButtons()
   end
-  ns.Print(enabled and L.ADDON_ENABLED or L.ADDON_DISABLED)
-  if InCombatLockdown() then
-    ns.Print(L.ADDON_TOGGLE_AFTER_COMBAT)
-  end
-  ns.Events:Fire("ADDON_TOGGLED", enabled)
 end
 
 -- withClicks: además vuelve a escribir los clics en todos los botones (al cambiar de perfil o al
@@ -459,8 +454,8 @@ function Headers:ApplyProfile(profile, withClicks)
   end)
 end
 
-ns.Events:Register("PROFILE_CHANGED", function(profile)
-  Headers:ApplyProfile(profile, true)
+ns.Events:Register("PROFILE_CHANGED", function()
+  Headers:ApplyProfile(ns.Profiles.active, true)
 end)
 
 ns.Events:Register("STYLE_CHANGED", function()

@@ -1,12 +1,14 @@
 local Harness = require("harness")
 local Stubs = require("wow_stubs")
 local Loader = require("loader")
+local SavedData = require("saved_data")
 local describe, it = Harness.describe, Harness.it
 local assertEquals, assertTrue, assertFalse = Harness.assertEquals, Harness.assertTrue, Harness.assertFalse
 
 local FILES = {
-  "Arsilus/Core/Init.lua", "Arsilus/Locales/enUS.lua", "Arsilus/Core/Events.lua", "Arsilus/Core/CombatQueue.lua", "Arsilus_Healing/Core/Database.lua", "Arsilus_Healing/Core/StyleData.lua",
-  "Arsilus/Frames/Media.lua", "Arsilus_Healing/Frames/Snapping.lua", "Arsilus_Healing/Frames/Headers.lua", "Arsilus_Healing/Frames/Preview.lua", "Arsilus/UI/Widgets.lua", "Arsilus_Healing/UI/MoveMode.lua",
+  "Arsilus_Healing/Core/Database.lua", "Arsilus_Healing/Core/StyleData.lua", "Arsilus_Healing/Frames/Snapping.lua",
+  "Arsilus_Healing/Frames/Headers.lua", "Arsilus_Healing/Frames/Preview.lua", "Arsilus_Healing/UI/MoveMode.lua",
+  "Arsilus_Healing/Core/Bootstrap.lua",
 }
 
 local function FakeShown()
@@ -17,14 +19,16 @@ local function FakeShown()
   return frame
 end
 
--- Healsilus cargado con cabeceras falsas: lo justo para ApplyProfile, la vista previa y el modo mover.
+-- La curación cargada con cabeceras falsas: lo justo para ApplyProfile, la vista previa, el modo mover y su
+-- interruptor (Bootstrap registra el módulo).
 local function LoadMoveMode()
   local environment = Stubs.NewEnvironment()
   environment.StaticPopupDialogs = {}
   environment.RegisterStateDriver = function(frame, _, value)
     frame.visibility = value
   end
-  local ns = Loader.Load(environment, FILES)
+  local addons = Loader.LoadAddons(environment, FILES)
+  local ns = addons.healing
   -- La barra y la rejilla se construyen con marcos permisivos sobre una pantalla de 1920 × 1080.
   environment.CreateFrame = function()
     return Stubs.NewMock()
@@ -37,7 +41,8 @@ local function LoadMoveMode()
       return 1080
     end,
   }
-  ns.Database:Initialize()
+  SavedData.StartHealing(environment, addons)
+  addons.core.Profiles:Initialize()
   ns.Profiles = { active = ns.Database.NormalizeProfile(ns.Database.DefaultProfile(), {}) }
   ns.Styles = { active = ns.StyleData.DefaultStyle() }
   ns.ClickCast = { Apply = function() end }
@@ -62,7 +67,7 @@ local function LoadMoveMode()
     previews[#previews + 1] = "hide"
     ns.Preview.count = 0
   end
-  return ns, environment, previews
+  return ns, environment, previews, addons
 end
 
 describe("Snapping.ToGrid", function()
@@ -155,17 +160,17 @@ describe("MoveMode", function()
     assertTrue(ns.Profiles.active.frames.locked)
   end)
 
-  it("refuses to start while Healsilus is off for this character", function()
+  it("refuses to start while healing is off for this character", function()
     local ns = LoadMoveMode()
-    ns.Headers:SetEnabled(false)
+    ns.Modules.SetEnabled("healing", false)
     assertFalse(ns.MoveMode:Start())
     assertFalse(ns.MoveMode.active)
   end)
 end)
 
-describe("Turning Healsilus off and on", function()
+describe("Turning healing off and on", function()
   it("hides every block, gives Blizzard frames back and remembers it per character", function()
-    local ns, environment = LoadMoveMode()
+    local ns, environment, _, addons = LoadMoveMode()
     local party = {}
     function party:GetParent()
       return self.parent
@@ -182,9 +187,10 @@ describe("Turning Healsilus off and on", function()
     assertEquals(ns.Headers.singles.target.visibility, "[@target,help,exists] show; hide")
 
     ns.MoveMode:Start()
-    ns.Headers:SetEnabled(false)
+    ns.Modules.SetEnabled("healing", false)
     assertFalse(ns.Headers.IsEnabled())
-    assertTrue(ns.Database.db.disabledCharacters[ns.CharacterKey()])
+    local character = environment.ArsilusDB.characters["Arsilus-Bah"]
+    assertTrue(character.disabledModules.healing)
     assertFalse(ns.MoveMode.active)
     assertFalse(ns.Headers.byKind.party.shown)
     assertFalse(ns.Headers.byKind.tanks.shown)
@@ -192,22 +198,53 @@ describe("Turning Healsilus off and on", function()
     assertTrue(party.parent == original)
     assertTrue(ns.Headers.lockedState)
 
-    ns.Headers:SetEnabled(true)
+    ns.Modules.SetEnabled("healing", true)
     assertTrue(ns.Headers.IsEnabled())
-    assertEquals(ns.Database.db.disabledCharacters[ns.CharacterKey()], nil)
+    assertEquals(character.disabledModules.healing, nil)
     assertTrue(ns.Headers.byKind.party.shown)
     assertTrue(party.parent ~= original)
+    assertEquals(addons.core.Diagnostics.errors, {})
   end)
 
-  it("keeps the saved switch and move mode settings valid", function()
-    local ns, environment = LoadMoveMode()
-    environment.HealsilusDB.disabledCharacters = { ["Arsilus-Bah"] = true, ["Other-Realm"] = "yes" }
-    environment.HealsilusDB.moveMode = { grid = "on", gridSize = 50, snapToGrid = false, fill = 10 }
-    local db = ns.Database:Initialize()
-    assertEquals(db.disabledCharacters, { ["Arsilus-Bah"] = true })
+  it("waits for the end of combat to switch the blocks and redraws the buttons when turned back on", function()
+    local ns, environment, _, addons = LoadMoveMode()
+    local redrawn = 0
+    ns.UnitButton.UpdateAllButtons = function()
+      redrawn = redrawn + 1
+    end
+    ns.Headers:ApplyProfile(ns.Profiles.active)
+    environment.__state.inCombat = true
+    ns.Modules.SetEnabled("healing", false)
+    assertTrue(ns.Headers.byKind.party.shown)
+    local printed = environment.__state.printed
+    assertEquals(printed[#printed], "|cff33ff99Arsilus:|r It will apply when combat ends.")
+    environment.__state.inCombat = false
+    environment.__fireEvent("PLAYER_REGEN_ENABLED")
+    assertFalse(ns.Headers.byKind.party.shown)
+    assertEquals(redrawn, 0)
+    ns.Modules.SetEnabled("healing", true)
+    assertTrue(ns.Headers.byKind.party.shown)
+    assertEquals(redrawn, 1)
+    assertEquals(addons.core.Diagnostics.errors, {})
+  end)
+
+  it("closes an open preview when turned off and leaves it open when turned on again", function()
+    local ns, _, previews = LoadMoveMode()
+    ns.Preview:Show(10)
+    ns.Modules.SetEnabled("healing", true)
+    assertEquals(previews, { 10 })
+    ns.Modules.SetEnabled("healing", false)
+    assertEquals(previews, { 10, "hide" })
+  end)
+
+  it("keeps the saved move mode settings valid", function()
+    local ns, environment, _, addons = LoadMoveMode()
+    ns.Database.db.moveMode = { grid = "on", gridSize = 50, snapToGrid = false, fill = 10 }
+    local db = SavedData.StartHealing(environment, addons, { arsilus = environment.ArsilusDB })
     assertEquals(db.moveMode, { grid = true, gridSize = 32, snapToGrid = false, fill = 10 })
-    environment.HealsilusDB.moveMode = 3
-    assertEquals(ns.Database:Initialize().moveMode, ns.Database.DefaultMoveMode())
+    ns.Database.db.moveMode = 3
+    db = SavedData.StartHealing(environment, addons, { arsilus = environment.ArsilusDB })
+    assertEquals(db.moveMode, ns.Database.DefaultMoveMode())
   end)
 end)
 

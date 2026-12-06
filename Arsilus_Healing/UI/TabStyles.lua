@@ -167,7 +167,7 @@ function TabStyles.Refresh()
   TabStyles.pool:Render(TabStyles.Rows(), PaintRow, LIST_X, LIST_TOP, ROW_HEIGHT)
 end
 
-ns.Config:RegisterTab("styles", L.TAB_STYLES, TabStyles.Build, TabStyles.Refresh)
+ns.RegisterTab("styles", L.TAB_STYLES, TabStyles.Build, TabStyles.Refresh)
 
 local function RefreshWindow()
   ns.Config:Refresh()

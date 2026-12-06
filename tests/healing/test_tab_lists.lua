@@ -14,11 +14,11 @@ local function LoadTabs()
     },
   })
   environment.StaticPopupDialogs = {}
-  local ns = Loader.Load(environment, {
+  local ns = Loader.LoadAddons(environment, {
     "Arsilus/Core/Init.lua", "Arsilus/Locales/enUS.lua", "Arsilus/Core/Events.lua", "Arsilus/Core/CombatQueue.lua", "Arsilus_Healing/Core/Database.lua", "Arsilus_Healing/Core/StyleData.lua",
     "Arsilus_Healing/Data/Spells.lua", "Arsilus_Healing/Data/Druid.lua", "Arsilus/UI/Widgets.lua", "Arsilus/UI/Config.lua", "Arsilus_Healing/UI/TabAuras.lua", "Arsilus_Healing/UI/TabBuffs.lua",
     "Arsilus_Healing/UI/TabClicks.lua",
-  })
+  }).healing
   ns.Profiles = { active = ns.Database.NormalizeProfile(ns.ClassDefaults.DRUID(), {}) }
   return ns
 end

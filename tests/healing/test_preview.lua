@@ -6,9 +6,9 @@ local assertEquals = Harness.assertEquals
 
 local function LoadPreview()
   local environment = Stubs.NewEnvironment()
-  local ns = Loader.Load(environment, {
+  local ns = Loader.LoadAddons(environment, {
     "Arsilus/Core/Init.lua", "Arsilus/Locales/enUS.lua", "Arsilus/Core/Events.lua", "Arsilus_Healing/Core/Database.lua", "Arsilus_Healing/Core/StyleData.lua", "Arsilus_Healing/Frames/Preview.lua",
-  })
+  }).healing
   return ns, environment
 end
 
@@ -55,6 +55,6 @@ describe("Preview", function()
     environment.__state.inCombat = true
     ns.Preview:Show(5)
     assertEquals(ns.Preview.count, 0)
-    assertEquals(environment.__state.printed[1], "|cff33ff99Healsilus:|r Preview is not available in combat.")
+    assertEquals(environment.__state.printed[1], "|cff33ff99Arsilus:|r Preview is not available in combat.")
   end)
 end)

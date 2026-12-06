@@ -32,7 +32,7 @@ local function CleanName(name)
 end
 
 local function ReplaceRuleName(oldName, newName)
-  ns.Database.EachStoredProfile(ns.Database.db, function(profile)
+  ns.Database.EachStoredProfile(function(profile)
     if type(profile) == "table" and type(profile.styleRules) == "table" then
       for context, ruleName in pairs(profile.styleRules) do
         if ruleName == oldName then

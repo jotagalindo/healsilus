@@ -1,20 +1,21 @@
 local Harness = require("harness")
 local Stubs = require("wow_stubs")
 local Loader = require("loader")
+local SavedData = require("saved_data")
 local describe, it = Harness.describe, Harness.it
 local assertEquals, assertTrue = Harness.assertEquals, Harness.assertTrue
 
 local function LoadTabs()
   local environment = Stubs.NewEnvironment()
   environment.StaticPopupDialogs = {}
-  local ns = Loader.Load(environment, {
-    "Arsilus/Core/Init.lua", "Arsilus/Locales/enUS.lua", "Arsilus/Core/Events.lua", "Arsilus/Core/CombatQueue.lua", "Arsilus_Healing/Core/Database.lua",
-    "Arsilus_Healing/Core/StyleData.lua", "Arsilus_Healing/Data/Spells.lua", "Arsilus_Healing/Data/Druid.lua", "Arsilus/Core/Profiles.lua", "Arsilus_Healing/Core/Styles.lua",
-    "Arsilus/Frames/Media.lua", "Arsilus/Core/Serializer.lua", "Arsilus/UI/Widgets.lua", "Arsilus/UI/Config.lua", "Arsilus_Healing/UI/TabAppearance.lua", "Arsilus_Healing/UI/TabStyles.lua",
+  local addons = Loader.LoadAddons(environment, {
+    "Arsilus_Healing/Core/Database.lua", "Arsilus_Healing/Core/StyleData.lua", "Arsilus_Healing/Data/Spells.lua",
+    "Arsilus_Healing/Data/Druid.lua", "Arsilus_Healing/Core/Styles.lua", "Arsilus_Healing/UI/TabAppearance.lua",
+    "Arsilus_Healing/UI/TabStyles.lua",
   })
-  ns.Database:Initialize()
-  ns.Profiles:Initialize()
-  return ns, environment
+  SavedData.StartHealing(environment, addons)
+  addons.core.Profiles:Initialize()
+  return addons.healing, environment
 end
 
 local function Values(options)
@@ -29,7 +30,7 @@ describe("TabAppearance controls", function()
   it("offers exactly the allowed outlines, positions and health text modes", function()
     local ns = LoadTabs()
     assertEquals(Values(ns.TabAppearance.OUTLINE_OPTIONS), ns.Database.ENUMS.outline)
-    assertEquals(Values(ns.TabAppearance.POINT_OPTIONS), ns.Database.ENUMS.point)
+    assertEquals(Values(ns.Widgets.POINT_OPTIONS), ns.Database.ENUMS.point)
     assertEquals(Values(ns.TabAppearance.HEALTH_MODE_OPTIONS), ns.Database.ENUMS.mode)
   end)
 
@@ -87,7 +88,7 @@ describe("TabAppearance positions", function()
 
   it("offers every aura position and edits the chosen group only", function()
     local ns = LoadTabs()
-    assertEquals(Values(ns.TabAppearance.AURA_POSITION_OPTIONS), ns.Database.ENUMS.position)
+    assertEquals(Values(ns.Widgets.POSITION_OPTIONS), ns.Database.ENUMS.position)
     assertEquals(Values(ns.TabAppearance.GROW_OPTIONS), ns.Database.ENUMS.grow)
     ns.TabAppearance.auraGroup = "debuffs"
     ns.TabAppearance.AuraSetter("x")(7)

@@ -75,6 +75,12 @@ local function Start(saved, legacy, register)
 end
 
 describe("Handover", function()
+  it("knows the last Healsilus version and its old nameplate checkboxes", function()
+    local _, core = Start(nil, nil)
+    assertEquals(core.Handover.LEGACY_VERSION, 8)
+    assertEquals(core.Handover.PLATE_FLAGS, { health = "healthOnPlates", threat = "threatOnPlates", target = "plateLooseWarning" })
+  end)
+
   it("does nothing without HealsilusDB", function()
     local db = Start(nil, nil, TankSpec())
     assertEquals(db.migratedFrom, nil)

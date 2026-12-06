@@ -36,7 +36,7 @@ local function LoadUnitButton()
     end
     return tostring(value)
   end
-  local ns = Loader.Load(environment, FILES)
+  local ns = Loader.LoadAddons(environment, FILES).healing
   ns.Profiles = { active = ns.Database.DefaultProfile() }
   ns.Styles = { active = ns.StyleData.DefaultStyle() }
   -- Override de clics (Auras/DispelOverride.lua, no cargado aquí): se anota qué barras se marcan.

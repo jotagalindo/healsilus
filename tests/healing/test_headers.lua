@@ -11,7 +11,7 @@ local FILES = {
 
 local function LoadHeaders()
   local environment = Stubs.NewEnvironment()
-  local ns = Loader.Load(environment, FILES)
+  local ns = Loader.LoadAddons(environment, FILES).healing
   return ns, environment
 end
 
@@ -174,7 +174,6 @@ describe("Headers cheap updates", function()
         applied.count = applied.count + 1
       end,
     }
-    ns.Database.db = { disabledCharacters = {} }
     ns.Headers.initialized = true
     ns.Headers.singles.target = { healsilusVisibility = "[@target,help,exists] show; hide", SetSize = function() end }
     return ns, environment, applied
@@ -192,6 +191,12 @@ describe("Headers cheap updates", function()
     environment.__state.inCombat = false
     environment.__fireEvent("PLAYER_REGEN_ENABLED")
     assertEquals(applied.count, 2)
+  end)
+
+  it("rewrites the clicks when the profile changes", function()
+    local ns, _, applied = LoadApplied()
+    ns.Events:Fire("PROFILE_CHANGED")
+    assertEquals(applied.count, 1)
   end)
 
   it("registers the visibility driver of target and focus only when it changes", function()

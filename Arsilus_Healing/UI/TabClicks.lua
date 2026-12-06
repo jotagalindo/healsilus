@@ -232,7 +232,7 @@ function TabClicks.Refresh()
   end
 end
 
-ns.Config:RegisterTab("clicks", L.TAB_CLICKS, TabClicks.Build, TabClicks.Refresh)
+ns.RegisterTab("clicks", L.TAB_CLICKS, TabClicks.Build, TabClicks.Refresh)
 
 ns.Events:Register("SPELLBOOK_UPDATED", function()
   ns.Config:Refresh()

@@ -1,13 +1,14 @@
 local Harness = require("harness")
 local Stubs = require("wow_stubs")
 local Loader = require("loader")
+local SavedData = require("saved_data")
 local describe, it = Harness.describe, Harness.it
 local assertEquals, assertTrue, assertFalse = Harness.assertEquals, Harness.assertTrue, Harness.assertFalse
 
 local function LoadStyleData()
   local environment = Stubs.NewEnvironment()
-  local ns = Loader.Load(environment, { "Arsilus/Core/Init.lua", "Arsilus/Locales/enUS.lua", "Arsilus_Healing/Core/Database.lua", "Arsilus_Healing/Core/StyleData.lua" })
-  return ns, environment
+  local addons = Loader.LoadAddons(environment, { "Arsilus_Healing/Core/Database.lua", "Arsilus_Healing/Core/StyleData.lua" })
+  return addons.healing, environment, addons
 end
 
 describe("StyleData defaults and presets", function()
@@ -69,10 +70,11 @@ describe("StyleData defaults and presets", function()
 
   it("recreates a deleted Healsilus style with the healer layout", function()
     local environment = Stubs.NewEnvironment()
-    local ns = Loader.Load(environment, {
-      "Arsilus/Core/Init.lua", "Arsilus/Locales/enUS.lua", "Arsilus/Core/Events.lua", "Arsilus_Healing/Core/Database.lua", "Arsilus_Healing/Core/StyleData.lua", "Arsilus_Healing/Core/Styles.lua",
+    local addons = Loader.LoadAddons(environment, {
+      "Arsilus_Healing/Core/Database.lua", "Arsilus_Healing/Core/StyleData.lua", "Arsilus_Healing/Core/Styles.lua",
     })
-    ns.Database:Initialize()
+    local ns = addons.healing
+    SavedData.StartHealing(environment, addons)
     ns.Database.db.styles["Healsilus"] = nil
     local style = ns.Styles:Resolve({ styleRules = {} }, "solo")
     assertEquals(style.layout.width, 140)
@@ -137,9 +139,9 @@ end)
 
 describe("Database version 2", function()
   it("starts new saved data with the four presets and default style rules", function()
-    local ns = LoadStyleData()
-    local db = ns.Database:Initialize()
-    assertEquals(db.version, ns.Database.CURRENT_VERSION)
+    local ns, environment, addons = LoadStyleData()
+    local db = SavedData.StartHealing(environment, addons)
+    assertEquals(environment.ArsilusDB.sectionVersions.healing, 1)
     assertTrue(db.styles["Healsilus"] ~= nil and db.styles["Compact raid"] ~= nil)
     assertTrue(db.styles["Large party"] ~= nil and db.styles["Classic"] ~= nil)
     assertEquals(ns.Database.DefaultProfile().styleRules, {
@@ -148,17 +150,16 @@ describe("Database version 2", function()
   end)
 
   it("does not reinstall presets the user deleted", function()
-    local ns, environment = LoadStyleData()
-    local db = ns.Database:Initialize()
-    db.styles["Classic"] = nil
-    environment.HealsilusDB = db
-    ns.Database:Initialize()
+    local ns, environment, addons = LoadStyleData()
+    SavedData.StartHealing(environment, addons)
+    ns.Database.db.styles["Classic"] = nil
+    local db = SavedData.StartHealing(environment, addons, { arsilus = environment.ArsilusDB })
     assertEquals(db.styles["Classic"], nil)
   end)
 
   it("moves version 1 appearance into styles, sharing identical ones", function()
-    local ns, environment = LoadStyleData()
-    environment.HealsilusDB = {
+    local _, environment, addons = LoadStyleData()
+    local db = SavedData.StartHealing(environment, addons, { healsilus = {
       version = 1,
       classProfiles = {
         DRUID = {
@@ -176,9 +177,8 @@ describe("Database version 2", function()
           specs = { [2] = { frames = { width = 70 } } },
         },
       },
-    }
-    local db = ns.Database:Initialize()
-    assertEquals(db.version, ns.Database.CURRENT_VERSION)
+    } })
+    assertEquals(environment.ArsilusDB.sectionVersions.healing, 1)
     local migrated = db.styles["My style"]
     assertEquals(migrated.layout.width, 90)
     assertEquals(migrated.bar.texture, "RAID")
@@ -188,14 +188,15 @@ describe("Database version 2", function()
     assertEquals(migrated.auras.debuffs.iconSize, 18)
     assertEquals(migrated.auras.dispelColors.Curse, { r = 1, g = 0, b = 0 })
     assertEquals(db.styles["My style 2"].layout.width, 70)
-    local druid = db.classProfiles.DRUID
+    local stored = environment.ArsilusDB
+    local druid = stored.classProfiles.DRUID.healing
     assertEquals(druid.styleRules.raid40, "My style")
     assertEquals(druid.frames.width, nil)
     assertEquals(druid.frames.showTanks, false)
     assertEquals(druid.auras.hotsMax, 3)
     assertEquals(druid.auras.iconSize, nil)
-    assertEquals(db.characters["Arsilus-Bah"].own.styleRules.solo, "My style")
-    assertEquals(db.characters["Arsilus-Bah"].specs[2].styleRules.party, "My style 2")
+    assertEquals(stored.characters["Arsilus-Bah"].own.healing.styleRules.solo, "My style")
+    assertEquals(stored.characters["Arsilus-Bah"].specs[2].healing.styleRules.party, "My style 2")
   end)
 
   it("rejects imported profiles with unknown style contexts", function()
@@ -229,10 +230,9 @@ describe("Database version 7", function()
   end
 
   it("puts the healer and raid layouts on the saved preset styles and keeps their look", function()
-    local ns, environment = LoadStyleData()
-    environment.HealsilusDB = SavedVersion6(ns)
-    local db = ns.Database:Initialize()
-    assertEquals(db.version, ns.Database.CURRENT_VERSION)
+    local ns, environment, addons = LoadStyleData()
+    local db = SavedData.StartHealing(environment, addons, { healsilus = SavedVersion6(ns) })
+    assertEquals(environment.ArsilusDB.sectionVersions.healing, 1)
     local healsilus, compact = db.styles["Healsilus"], db.styles["Compact raid"]
     assertEquals({ healsilus.layout.width, healsilus.layout.height }, { 140, 52 })
     assertEquals(healsilus.role.show, true)
@@ -242,10 +242,10 @@ describe("Database version 7", function()
   end)
 
   it("moves 20-player raids to Compact raid and shows three HoTs, unless the user chose otherwise", function()
-    local ns, environment = LoadStyleData()
-    environment.HealsilusDB = SavedVersion6(ns)
-    local db = ns.Database:Initialize()
-    local druid, priest = db.classProfiles.DRUID, db.classProfiles.PRIEST
+    local ns, environment, addons = LoadStyleData()
+    SavedData.StartHealing(environment, addons, { healsilus = SavedVersion6(ns) })
+    local classProfiles = environment.ArsilusDB.classProfiles
+    local druid, priest = classProfiles.DRUID.healing, classProfiles.PRIEST.healing
     assertEquals(druid.styleRules.raid20, "Compact raid")
     assertEquals(druid.styleRules.party, "Mine")
     assertEquals(druid.auras.hotsMax, 3)
@@ -254,12 +254,11 @@ describe("Database version 7", function()
   end)
 
   it("leaves 20-player raids alone when the Compact raid style was deleted", function()
-    local ns, environment = LoadStyleData()
+    local ns, environment, addons = LoadStyleData()
     local saved = SavedVersion6(ns)
     saved.styles["Compact raid"] = nil
-    environment.HealsilusDB = saved
-    local db = ns.Database:Initialize()
-    assertEquals(db.classProfiles.DRUID.styleRules.raid20, "Healsilus")
+    SavedData.StartHealing(environment, addons, { healsilus = saved })
+    assertEquals(environment.ArsilusDB.classProfiles.DRUID.healing.styleRules.raid20, "Healsilus")
   end)
 end)
 
@@ -274,13 +273,12 @@ describe("Text positions", function()
   end)
 
   it("re-centers texts left off-center by version 4 when moved to the center", function()
-    local ns, environment = LoadStyleData()
+    local ns, environment, addons = LoadStyleData()
     local style = ns.StyleData.DefaultStyle()
     style.text.name.point = "CENTER"
     style.text.status = { size = 10, outline = "NONE", point = "TOP", x = 15, y = -3 }
-    environment.HealsilusDB = { version = 4, styles = { Mine = style } }
-    local db = ns.Database:Initialize()
-    assertEquals(db.version, ns.Database.CURRENT_VERSION)
+    local db = SavedData.StartHealing(environment, addons, { healsilus = { version = 4, styles = { Mine = style } } })
+    assertEquals(environment.ArsilusDB.sectionVersions.healing, 1)
     local name, status = db.styles.Mine.text.name, db.styles.Mine.text.status
     assertEquals({ name.x, name.y }, { 0, 0 })
     -- Un desplazamiento grande es una elección del usuario y se respeta; el eje de arriba no se toca.
@@ -300,12 +298,11 @@ end)
 
 describe("Aura groups", function()
   it("turns the old corner and shared icon size into one group per kind", function()
-    local ns, environment = LoadStyleData()
+    local ns, environment, addons = LoadStyleData()
     local style = ns.StyleData.DefaultStyle()
     style.auras.hots, style.auras.debuffs, style.auras.buffs = nil, nil, nil
     style.auras.hotsPoint, style.auras.debuffsPoint, style.auras.iconSize = "BELOW", "TOPLEFT", 18
-    environment.HealsilusDB = { version = 5, styles = { Old = style } }
-    local db = ns.Database:Initialize()
+    local db = SavedData.StartHealing(environment, addons, { healsilus = { version = 5, styles = { Old = style } } })
     local auras = db.styles.Old.auras
     assertEquals(auras.hots, { position = "BELOW", x = 0, y = 0, iconSize = 18, grow = "RIGHT" })
     assertEquals(auras.debuffs, { position = "TOPLEFT", x = 0, y = 0, iconSize = 18, grow = "RIGHT" })

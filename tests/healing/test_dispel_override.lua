@@ -61,7 +61,7 @@ local function LoadOverride()
   environment.UnitIsUnit = function(unit, other)
     return unit == other
   end
-  local ns = Loader.Load(environment, FILES)
+  local ns = Loader.LoadAddons(environment, FILES).healing
   ns.Spells:Scan()
   ns.Profiles = { active = ns.Database.NormalizeProfile(ns.ClassDefaults.DRUID(), {}) }
   -- Los clics de buff y de dispel vienen activados de serie; cada prueba enciende el que necesita.

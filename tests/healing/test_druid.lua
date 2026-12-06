@@ -6,7 +6,7 @@ local assertEquals, assertTrue = Harness.assertEquals, Harness.assertTrue
 
 local function LoadDruid()
   local environment = Stubs.NewEnvironment()
-  return Loader.Load(environment, { "Arsilus/Core/Init.lua", "Arsilus/Locales/enUS.lua", "Arsilus_Healing/Core/Database.lua", "Arsilus_Healing/Core/StyleData.lua", "Arsilus_Healing/Data/Druid.lua" })
+  return Loader.LoadAddons(environment, { "Arsilus/Core/Init.lua", "Arsilus/Locales/enUS.lua", "Arsilus_Healing/Core/Database.lua", "Arsilus_Healing/Core/StyleData.lua", "Arsilus_Healing/Data/Druid.lua" }).healing
 end
 
 describe("Druid defaults", function()

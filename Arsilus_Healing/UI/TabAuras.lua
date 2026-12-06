@@ -94,4 +94,4 @@ function TabAuras.Refresh()
   TabAuras.pool:Render(TabAuras.HotItems(), PaintRow, LIST_X, LIST_TOP, ROW_HEIGHT)
 end
 
-ns.Config:RegisterTab("auras", L.TAB_AURAS, TabAuras.Build, TabAuras.Refresh)
+ns.RegisterTab("auras", L.TAB_AURAS, TabAuras.Build, TabAuras.Refresh)

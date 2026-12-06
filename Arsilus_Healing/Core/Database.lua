@@ -1,24 +1,19 @@
--- Base de datos guardada (HealsilusDB): valores por defecto, normalización, validación estricta y migraciones.
--- Sin APIs de WoW: todo se prueba fuera del juego.
+-- Apartado "healing" de los perfiles de ArsilusDB (bindings, clicks, frames, auras, buffs, styleRules) y la parte
+-- de la cuenta de la curación (ArsilusDB.global.healing: estilos, plantillas, posiciones de los bloques y modo
+-- mover): valores de serie, normalización, validación estricta y el traspaso desde Healsilus. Sin APIs de WoW.
 local _, ns = ...
+local CoreDatabase = ns.Core.Database
+local Handover = ns.Core.Handover
+local IsPositiveInteger = CoreDatabase.IsPositiveInteger
 
-local Database = { CURRENT_VERSION = 8, MIGRATIONS = {}, fixes = {} }
+-- db: la parte de la cuenta de la curación desde que el núcleo la prepara (NormalizeGlobal). fixes: la lista del
+-- núcleo (/ars diag). LEGACY_STEPS: los pasos de los datos de Healsilus de la versión n a la n + 1 en lo que toca a
+-- la curación.
+local Database = { fixes = CoreDatabase.fixes, db = nil, LEGACY_STEPS = {} }
 ns.Database = Database
 
 -- Colecciones cuyo contenido decide el usuario: nunca se mezclan con los valores por defecto.
 Database.OPAQUE_KEYS = { bindings = true, hotSpellIDs = true, watched = true }
-
-local ANCHOR_POINTS = {
-  TOPLEFT = true, TOP = true, TOPRIGHT = true, LEFT = true, CENTER = true,
-  RIGHT = true, BOTTOMLEFT = true, BOTTOM = true, BOTTOMRIGHT = true,
-}
--- Iconos de auras: uno de los nueve puntos dentro de la barra o un lado por fuera (Auras/Containers.lua).
-local AURA_POSITIONS = {
-  TOPLEFT = true, TOP = true, TOPRIGHT = true, LEFT = true, CENTER = true, RIGHT = true,
-  BOTTOMLEFT = true, BOTTOM = true, BOTTOMRIGHT = true,
-  ABOVE = true, BELOW = true, OUTSIDE_LEFT = true, OUTSIDE_RIGHT = true,
-}
-Database.AURA_POSITIONS = AURA_POSITIONS
 
 -- Valores permitidos por nombre de campo (perfil y estilos, ver Core/StyleData.lua).
 Database.ENUMS = {
@@ -27,8 +22,9 @@ Database.ENUMS = {
   colorMode = { CLASS = true, HEALTH = true },
   mode = { NONE = true, DEFICIT = true, PERCENT = true, CURRENT = true, CURRENT_MAX = true, CURRENT_PERCENT = true },
   outline = { NONE = true, OUTLINE = true, THICKOUTLINE = true },
-  point = ANCHOR_POINTS,
-  position = AURA_POSITIONS,
+  point = CoreDatabase.ANCHOR_POINTS,
+  -- Iconos de auras: uno de los nueve puntos dentro de la barra o un lado por fuera (Auras/Containers.lua).
+  position = CoreDatabase.POSITIONS,
   grow = { LEFT = true, RIGHT = true },
   dispelMode = { RING = true, BAR = true, BOTH = true },
 }
@@ -98,8 +94,6 @@ local WATCHED_FIELDS = { spellID = true, groupSpellID = true, targets = true }
 
 local MAX_MACRO_LENGTH = 1023
 
-Database.DEFAULT_MINIMAP_ANGLE = 225
-
 -- Modo mover (UI/MoveMode.lua): rejilla, su tamaño en píxeles, pegar a ella y miembros de ejemplo.
 Database.GRID_SIZES = { 16, 32, 64 }
 Database.FILL_COUNTS = { 5, 10, 20, 40 }
@@ -130,39 +124,6 @@ function Database.DefaultStyleRules()
   }
 end
 
--- Textos de Healsilus en las placas de nombre (Frames/NamePlateThreat.lua), los tres a la vista de serie:
--- health, el % de vida en todas; threat, tu % de amenaza en la de cada enemigo; target, a quién pega el
--- mob ("» Nombre"). position es uno de los nueve puntos de la barra de vida de la placa, un lado por
--- fuera (ABOVE, BELOW, OUTSIDE_LEFT, OUTSIDE_RIGHT, como los iconos de auras) o justo encima del
--- recuadro del nivel (ABOVE_LEVEL); x e y, el desplazamiento desde ahí (además del margen con el
--- borde); size, el tamaño de la letra; background, un fondo oscuro detrás para leerlo mejor.
-Database.PLATE_TEXTS = { "health", "threat", "target" }
-
-Database.PLATE_POSITIONS = { ABOVE_LEVEL = true }
-for value in pairs(AURA_POSITIONS) do
-  Database.PLATE_POSITIONS[value] = true
-end
-
--- Valores permitidos que dependen de la ruta del campo y no solo de su nombre (ganan a ENUMS): la
--- posición de los textos de las placas admite una más que la de las auras.
-Database.PATH_ENUMS = {}
-for _, textKey in ipairs(Database.PLATE_TEXTS) do
-  Database.PATH_ENUMS["plates." .. textKey .. ".position"] = Database.PLATE_POSITIONS
-end
-
--- Valores permitidos de un campo: los de su ruta si tiene unos propios; si no, los de su nombre.
-function Database.EnumFor(key, fieldPath)
-  return Database.PATH_ENUMS[fieldPath] or Database.ENUMS[key]
-end
-
-function Database.DefaultPlates()
-  return {
-    health = { show = true, position = "CENTER", x = 0, y = 0, size = 10, background = false },
-    threat = { show = true, position = "RIGHT", x = 0, y = 0, size = 10, background = false },
-    target = { show = true, position = "BELOW", x = 0, y = 0, size = 10, background = false },
-  }
-end
-
 function Database.DefaultProfile()
   return {
     bindings = {},
@@ -185,7 +146,6 @@ function Database.DefaultProfile()
       showTanks = true, showPets = false, showTarget = true, showFocus = true,
       hideBlizzard = true, locked = true, castOnDown = false,
     },
-    plates = Database.DefaultPlates(),
     -- hotsMax 3 y debuffsMax 2: los que caben sin pisar nada en las disposiciones de serie.
     auras = {
       hotsEnabled = true, hotsMax = 3, hotSpellIDs = {},
@@ -198,11 +158,6 @@ function Database.DefaultProfile()
     styleRules = Database.DefaultStyleRules(),
   }
 end
-
-local function IsPositiveInteger(value)
-  return type(value) == "number" and value > 0 and value % 1 == 0
-end
-Database.IsPositiveInteger = IsPositiveInteger
 
 local function HasOnlyFields(record, allowed)
   for key in pairs(record) do
@@ -250,38 +205,24 @@ function Database.IsValidWatched(entry)
     and Database.WATCH_TARGETS[entry.targets] == true
 end
 
--- Completa 'target' con 'defaults' sin tocar lo que el usuario ya tiene bien.
--- Cada campo corregido se añade a 'fixes' con su ruta (p. ej. "frames.showTanks").
+-- Reglas de FillDefaults para el apartado y los estilos (Core/StyleData.lua): colecciones del usuario, valores
+-- permitidos por nombre de campo y rangos.
+Database.RULES = {
+  opaque = Database.OPAQUE_KEYS,
+  enumFor = function(key)
+    return Database.ENUMS[key]
+  end,
+  ranges = Database.RANGES,
+}
+
+-- Completa 'target' con 'defaults' sin tocar lo que el usuario ya tiene bien; cada campo corregido se añade a
+-- 'fixes' con su ruta (p. ej. "frames.showTanks").
 function Database.FillDefaults(target, defaults, path, fixes)
-  for key, defaultValue in pairs(defaults) do
-    local current = target[key]
-    local fieldPath = path == "" and key or (path .. "." .. key)
-    if current == nil then
-      target[key] = ns.DeepCopy(defaultValue)
-    elseif type(current) ~= type(defaultValue) then
-      target[key] = ns.DeepCopy(defaultValue)
-      fixes[#fixes + 1] = fieldPath
-    elseif type(defaultValue) == "table" then
-      if not Database.OPAQUE_KEYS[key] then
-        Database.FillDefaults(current, defaultValue, fieldPath, fixes)
-      end
-    elseif Database.EnumFor(key, fieldPath) and not Database.EnumFor(key, fieldPath)[current] then
-      target[key] = defaultValue
-      fixes[#fixes + 1] = fieldPath
-    elseif Database.RANGES[key] then
-      local range = Database.RANGES[key]
-      local clamped = math.min(range[2], math.max(range[1], current))
-      if clamped ~= current then
-        target[key] = clamped
-        fixes[#fixes + 1] = fieldPath
-      end
-    end
-  end
+  CoreDatabase.FillDefaults(target, defaults, path, fixes, Database.RULES)
 end
 
 function Database.NormalizeProfile(profile, fixes)
   fixes = fixes or Database.fixes
-  Database.UpgradePlateTexts(profile.plates)
   Database.FillDefaults(profile, Database.DefaultProfile(), "", fixes)
   for key, binding in pairs(profile.bindings) do
     if not Database.IsValidBindingKey(key) or not Database.IsValidBinding(binding) then
@@ -310,44 +251,7 @@ function Database.NormalizeProfile(profile, fixes)
       fixes[#fixes + 1] = "styleRules." .. tostring(context)
     end
   end
-  Database.RemoveUnknownPlateFields(profile.plates, fixes)
   return profile
-end
-
--- Placas guardadas por la versión 8 en desarrollo: cada texto tenía point (solo los nueve puntos de
--- dentro de la barra) en vez de position. Se pasa a position, salvo en target: el nombre de a quién pega
--- el mob iba dentro, a la izquierda, y el usuario lo quiere fuera, así que toma la posición de serie.
-function Database.UpgradePlateTexts(plates)
-  if type(plates) ~= "table" then
-    return
-  end
-  for textKey, text in pairs(plates) do
-    if type(text) == "table" and text.point ~= nil then
-      if text.position == nil and textKey ~= "target" then
-        text.position = text.point
-      end
-      text.point = nil
-    end
-  end
-end
-
--- Quita de plates lo que ya no existe: textos y campos desconocidos dentro de cada texto.
-function Database.RemoveUnknownPlateFields(plates, fixes)
-  local defaults = Database.DefaultPlates()
-  for textKey, text in pairs(plates) do
-    local textDefaults = defaults[textKey]
-    if textDefaults == nil then
-      plates[textKey] = nil
-      fixes[#fixes + 1] = "plates." .. tostring(textKey)
-    else
-      for field in pairs(text) do
-        if textDefaults[field] == nil then
-          text[field] = nil
-          fixes[#fixes + 1] = "plates." .. tostring(textKey) .. "." .. tostring(field)
-        end
-      end
-    end
-  end
 end
 
 function Database.IsValidColor(color)
@@ -385,7 +289,7 @@ function Database.ValidateProfile(profile)
       end
     end
   end
-  for _, section in ipairs({ "clicks", "frames", "plates", "auras", "buffs", "styleRules" }) do
+  for _, section in ipairs({ "clicks", "frames", "auras", "buffs", "styleRules" }) do
     local values = profile[section]
     if values ~= nil then
       if type(values) ~= "table" then
@@ -398,19 +302,6 @@ function Database.ValidateProfile(profile)
           return false, fieldPath
         end
         if Database.ENUMS[key] and not Database.ENUMS[key][value] then
-          return false, fieldPath
-        end
-      end
-    end
-  end
-  -- Cada texto de las placas (ya comprobado que es una tabla con nombre conocido): sus campos.
-  if profile.plates then
-    for textKey, text in pairs(profile.plates) do
-      for field, value in pairs(text) do
-        local fieldPath = "plates." .. tostring(textKey) .. "." .. tostring(field)
-        local defaultValue = defaults.plates[textKey][field]
-        local allowed = Database.EnumFor(field, fieldPath)
-        if defaultValue == nil or type(value) ~= type(defaultValue) or (allowed and not allowed[value]) then
           return false, fieldPath
         end
       end
@@ -436,37 +327,6 @@ function Database.ValidateProfile(profile)
   return true
 end
 
-function Database.NormalizeCharacter(character, fixes)
-  if type(character.class) ~= "string" then
-    character.class = nil
-  end
-  if type(character.useClassProfile) ~= "boolean" then
-    character.useClassProfile = true
-  end
-  if type(character.useSpecProfiles) ~= "boolean" then
-    character.useSpecProfiles = false
-  end
-  if character.own ~= nil then
-    if type(character.own) == "table" then
-      Database.NormalizeProfile(character.own, fixes)
-    else
-      character.own = nil
-      fixes[#fixes + 1] = "characters.own"
-    end
-  end
-  if type(character.specs) ~= "table" then
-    character.specs = {}
-  end
-  for specIndex, profile in pairs(character.specs) do
-    if IsPositiveInteger(specIndex) and type(profile) == "table" then
-      Database.NormalizeProfile(profile, fixes)
-    else
-      character.specs[specIndex] = nil
-      fixes[#fixes + 1] = "characters.specs." .. tostring(specIndex)
-    end
-  end
-end
-
 -- Versión 1 → 2: la parte visual de cada perfil pasa a un estilo con nombre ("My style", "My style 2"...).
 -- Perfiles con el mismo aspecto comparten estilo; el perfil se queda con una regla que lo usa siempre.
 local function SameValue(left, right)
@@ -489,25 +349,10 @@ local function SameValue(left, right)
   return true
 end
 
-local function EachStoredProfile(db, visit)
-  for _, profile in pairs(type(db.classProfiles) == "table" and db.classProfiles or {}) do
-    visit(profile)
-  end
-  for _, character in pairs(type(db.characters) == "table" and db.characters or {}) do
-    if type(character) == "table" then
-      visit(character.own)
-      for _, profile in pairs(type(character.specs) == "table" and character.specs or {}) do
-        visit(profile)
-      end
-    end
-  end
-end
-Database.EachStoredProfile = EachStoredProfile
-
-Database.MIGRATIONS[1] = function(db)
+Database.LEGACY_STEPS[1] = function(db)
   db.styles = type(db.styles) == "table" and db.styles or {}
   local migrated = {}
-  EachStoredProfile(db, function(profile)
+  Handover.EachLegacyProfile(db, function(profile)
     if type(profile) ~= "table" then
       return
     end
@@ -533,8 +378,8 @@ end
 
 -- Versión 2 → 3: el clic que pone el buff que falta pasa a estar activado de serie. Los perfiles
 -- guardados lo tenían a false solo porque era el valor por defecto anterior, así que se activa.
-Database.MIGRATIONS[2] = function(db)
-  EachStoredProfile(db, function(profile)
+Database.LEGACY_STEPS[2] = function(db)
+  Handover.EachLegacyProfile(db, function(profile)
     if type(profile) == "table" and type(profile.clicks) == "table" then
       profile.clicks.buffOverride = true
     end
@@ -542,8 +387,8 @@ Database.MIGRATIONS[2] = function(db)
 end
 
 -- Versión 3 → 4: lo mismo con el clic que quita el debuff (override de dispel), ahora activado de serie.
-Database.MIGRATIONS[3] = function(db)
-  EachStoredProfile(db, function(profile)
+Database.LEGACY_STEPS[3] = function(db)
+  Handover.EachLegacyProfile(db, function(profile)
     if type(profile) == "table" and type(profile.clicks) == "table" then
       profile.clicks.dispelOverride = true
     end
@@ -552,7 +397,7 @@ end
 
 -- Versión 4 → 5: al cambiar la posición de un texto a "Centro" (o Arriba/Abajo, Izquierda/Derecha) se
 -- quedaba el margen de la esquina anterior (4, -3) y el texto salía descentrado. Se quita ese sobrante.
-Database.MIGRATIONS[4] = function(db)
+Database.LEGACY_STEPS[4] = function(db)
   for _, style in pairs(type(db.styles) == "table" and db.styles or {}) do
     if type(style) == "table" and type(style.text) == "table" then
       for _, key in ipairs({ "name", "health", "status" }) do
@@ -564,7 +409,7 @@ end
 
 -- Versión 5 → 6: HoTs y debuffs pasan de una esquina y un tamaño común a su propio grupo (posición,
 -- desplazamiento, tamaño y dirección); el aviso de buff que falta también se puede colocar.
-Database.MIGRATIONS[5] = function(db)
+Database.LEGACY_STEPS[5] = function(db)
   for _, style in pairs(type(db.styles) == "table" and db.styles or {}) do
     if type(style) == "table" then
       ns.StyleData.UpgradeAuras(style)
@@ -576,7 +421,7 @@ end
 -- "Sanador" y "Banda compacta"; las bandas de 20 usan "Compacto banda" y se ven 3 HoTs (los que caben en
 -- esas disposiciones). Solo cambian tamaños y posiciones: colores, texturas y fuentes se quedan. Una regla
 -- o un número de HoTs distinto del valor de serie anterior es una elección del usuario y se respeta.
-Database.MIGRATIONS[6] = function(db)
+Database.LEGACY_STEPS[6] = function(db)
   local L = ns.L
   local styles = type(db.styles) == "table" and db.styles or {}
   for name, key in pairs({ [L.STYLE_DEFAULT_NAME] = "healer", [L.STYLE_COMPACT_NAME] = "raid" }) do
@@ -587,7 +432,7 @@ Database.MIGRATIONS[6] = function(db)
     end
   end
   local hasCompact = type(styles[L.STYLE_COMPACT_NAME]) == "table"
-  EachStoredProfile(db, function(profile)
+  Handover.EachLegacyProfile(db, function(profile)
     if type(profile) ~= "table" then
       return
     end
@@ -601,141 +446,121 @@ Database.MIGRATIONS[6] = function(db)
   end)
 end
 
--- Versión 7 → 8: las tres casillas de las placas de nombre (frames.healthOnPlates, threatOnPlates y
--- plateLooseWarning) pasan a su propia sección, plates, que guarda además la posición y el tamaño de
--- cada texto. Se conserva lo que el usuario tenía marcado; el resto lo pone NormalizeProfile.
-local PLATE_FLAGS = { health = "healthOnPlates", threat = "threatOnPlates", target = "plateLooseWarning" }
-
-Database.MIGRATIONS[7] = function(db)
-  EachStoredProfile(db, function(profile)
-    if type(profile) ~= "table" or type(profile.frames) ~= "table" then
-      return
-    end
-    local plates = type(profile.plates) == "table" and profile.plates or {}
-    for textKey, flag in pairs(PLATE_FLAGS) do
-      local shown = profile.frames[flag]
-      if type(shown) == "boolean" then
-        if type(plates[textKey]) ~= "table" then
-          plates[textKey] = {}
-        end
-        plates[textKey].show = shown
+-- Versión 7 → 8: las tres casillas de las placas salen de frames. Tanque las convierte en su apartado cuando trae
+-- su parte; aquí solo se quitan.
+Database.LEGACY_STEPS[7] = function(db)
+  Handover.EachLegacyProfile(db, function(profile)
+    if type(profile.frames) == "table" then
+      for _, flag in pairs(Handover.PLATE_FLAGS) do
+        profile.frames[flag] = nil
       end
-      profile.frames[flag] = nil
     end
-    profile.plates = plates
   end)
 end
 
--- Cada migración convierte los datos de la versión N a la N+1. Una versión sin migración es un error.
-function Database:Migrate(db)
-  if type(db.version) ~= "number" then
-    db.version = self.CURRENT_VERSION
+-- Copia de los datos de Healsilus (Handover.SOURCE) llevada a su última versión en lo que toca a la curación
+-- (Handover.ImportSection y los textos HS2:). Sin versión se toma como de la última, igual que hacía Healsilus; una
+-- más nueva no se toca (se anota en /ars diag).
+function Database.UpgradeLegacy(copy)
+  if type(copy.version) ~= "number" then
     return
   end
-  while db.version < self.CURRENT_VERSION do
-    local migration = self.MIGRATIONS[db.version]
-    if not migration then
-      error("Healsilus: no migration from version " .. db.version)
+  if copy.version > Handover.LEGACY_VERSION then
+    Database.fixes[#Database.fixes + 1] = Handover.SOURCE .. " version " .. copy.version .. " is newer than this addon"
+    return
+  end
+  for version = copy.version, Handover.LEGACY_VERSION - 1 do
+    local step = Database.LEGACY_STEPS[version]
+    if not step then
+      error("Arsilus: no legacy step from version " .. version)
     end
-    migration(db)
-    db.version = db.version + 1
+    step(copy)
   end
-  if db.version > self.CURRENT_VERSION then
-    self.fixes[#self.fixes + 1] = "version " .. db.version .. " is newer than this addon"
-  end
+  copy.version = Handover.LEGACY_VERSION
 end
 
-function Database:Initialize()
-  if type(HealsilusDB) ~= "table" then
-    HealsilusDB = {}
-  end
-  local db = HealsilusDB
-  self:Migrate(db)
-  if type(db.classProfiles) ~= "table" then
-    db.classProfiles = {}
-  end
-  if type(db.characters) ~= "table" then
-    db.characters = {}
-  end
-  if type(db.framePositions) ~= "table" then
-    db.framePositions = {}
-  end
-  if type(db.debug) ~= "boolean" then
-    db.debug = false
-  end
-  -- Botón del minimapa: común a toda la cuenta, no depende del perfil.
-  if type(db.minimap) ~= "table" then
-    db.minimap = {}
-  end
-  if type(db.minimap.angle) ~= "number" then
-    db.minimap.angle = Database.DEFAULT_MINIMAP_ANGLE
-  end
-  if type(db.minimap.hide) ~= "boolean" then
-    db.minimap.hide = false
-  end
-  -- Personajes con Healsilus desactivado (clic derecho en el botón del minimapa): clave → true.
-  if type(db.disabledCharacters) ~= "table" then
-    db.disabledCharacters = {}
-  end
-  for characterKey, disabled in pairs(db.disabledCharacters) do
-    if disabled ~= true then
-      db.disabledCharacters[characterKey] = nil
-    end
+-- Lo de la cuenta que la curación trae de Healsilus (ya puesto al día): estilos, plantillas, posiciones de los
+-- bloques y modo mover. Lo normaliza NormalizeGlobal.
+function Database.LegacyGlobal(copy)
+  return {
+    styles = copy.styles, barLayouts = copy.barLayouts, framePositions = copy.framePositions,
+    moveMode = copy.moveMode, presetsInstalled = copy.presetsInstalled,
+  }
+end
+
+-- La parte de la cuenta de la curación (ArsilusDB.global.healing). Los estilos de serie se instalan una sola vez
+-- (si luego borras uno, no vuelve).
+function Database.NormalizeGlobal(global, fixes)
+  if type(global.framePositions) ~= "table" then
+    global.framePositions = {}
   end
   local moveDefaults = Database.DefaultMoveMode()
-  if type(db.moveMode) ~= "table" then
-    db.moveMode = moveDefaults
+  if type(global.moveMode) ~= "table" then
+    global.moveMode = moveDefaults
   end
   for _, key in ipairs({ "grid", "snapToGrid" }) do
-    if type(db.moveMode[key]) ~= "boolean" then
-      db.moveMode[key] = moveDefaults[key]
+    if type(global.moveMode[key]) ~= "boolean" then
+      global.moveMode[key] = moveDefaults[key]
     end
   end
-  if not IsListed(Database.GRID_SIZES, db.moveMode.gridSize) then
-    db.moveMode.gridSize = moveDefaults.gridSize
+  if not IsListed(Database.GRID_SIZES, global.moveMode.gridSize) then
+    global.moveMode.gridSize = moveDefaults.gridSize
   end
-  if not IsListed(Database.FILL_COUNTS, db.moveMode.fill) then
-    db.moveMode.fill = moveDefaults.fill
+  if not IsListed(Database.FILL_COUNTS, global.moveMode.fill) then
+    global.moveMode.fill = moveDefaults.fill
   end
-  -- Estilos: comunes a toda la cuenta. Los de serie se instalan una sola vez (si luego borras uno, no vuelve).
-  if type(db.styles) ~= "table" then
-    db.styles = {}
+  if type(global.styles) ~= "table" then
+    global.styles = {}
   end
-  if not db.presetsInstalled then
-    ns.StyleData.InstallPresets(db.styles)
-    db.presetsInstalled = true
+  if global.presetsInstalled ~= true then
+    ns.StyleData.InstallPresets(global.styles)
+    global.presetsInstalled = true
   end
-  -- Plantillas de disposición guardadas (Core/BarLayouts.lua), también de toda la cuenta.
-  if type(db.barLayouts) ~= "table" then
-    db.barLayouts = {}
+  -- Plantillas de disposición guardadas (Core/BarLayouts.lua).
+  if type(global.barLayouts) ~= "table" then
+    global.barLayouts = {}
   end
   if ns.BarLayouts then
-    ns.BarLayouts.Normalize(db.barLayouts, self.fixes)
+    ns.BarLayouts.Normalize(global.barLayouts, fixes)
   end
-  for name, style in pairs(db.styles) do
+  for name, style in pairs(global.styles) do
     if type(style) == "table" and ns.StyleData.IsValidName(name) then
-      ns.StyleData.NormalizeStyle(style, self.fixes)
+      ns.StyleData.NormalizeStyle(style, fixes)
     else
-      db.styles[name] = nil
-      self.fixes[#self.fixes + 1] = "styles." .. tostring(name)
+      global.styles[name] = nil
+      fixes[#fixes + 1] = "styles." .. tostring(name)
     end
   end
-  for classToken, profile in pairs(db.classProfiles) do
-    if type(profile) == "table" then
-      Database.NormalizeProfile(profile, self.fixes)
-    else
-      db.classProfiles[classToken] = nil
-      self.fixes[#self.fixes + 1] = "classProfiles." .. tostring(classToken)
+  Database.db = global
+  return global
+end
+
+-- visit(apartado) por cada perfil guardado con apartado de curación (renombrar o borrar un estilo cambia sus
+-- reglas en todos).
+function Database.EachStoredProfile(visit)
+  CoreDatabase.EachProfile(CoreDatabase.db, function(profile)
+    if type(profile.healing) == "table" then
+      visit(profile.healing)
     end
-  end
-  for characterKey, character in pairs(db.characters) do
-    if type(character) == "table" then
-      Database.NormalizeCharacter(character, self.fixes)
-    else
-      db.characters[characterKey] = nil
-      self.fixes[#self.fixes + 1] = "characters." .. tostring(characterKey)
-    end
-  end
-  self.db = db
-  return db
+  end)
+end
+
+-- El apartado "healing" en el núcleo. El perfil de serie de una clase sale de ns.ClassDefaults (el del druida,
+-- Data/Druid.lua); las demás clases, el de serie.
+function Database.Register()
+  CoreDatabase.RegisterSection("healing", {
+    version = 1,
+    profile = {
+      defaults = Database.DefaultProfile,
+      classDefault = function(classToken)
+        local factory = ns.ClassDefaults and ns.ClassDefaults[classToken]
+        return factory and factory() or nil
+      end,
+      normalize = Database.NormalizeProfile,
+      validate = Database.ValidateProfile,
+    },
+    global = { normalize = Database.NormalizeGlobal },
+    migrations = {},
+    legacy = { upgrade = Database.UpgradeLegacy, global = Database.LegacyGlobal },
+  })
 end

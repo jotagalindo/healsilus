@@ -41,7 +41,7 @@ local function LoadContainers(options)
     containers[#containers + 1] = container
     return container
   end
-  local ns = Loader.Load(environment, FILES)
+  local ns = Loader.LoadAddons(environment, FILES).healing
   local profile = ns.Database.DefaultProfile()
   profile.auras.hotSpellIDs = { [774] = true }
   ns.Profiles = { active = profile }

@@ -1,19 +1,27 @@
 local Harness = require("harness")
 local Stubs = require("wow_stubs")
 local Loader = require("loader")
+local SavedData = require("saved_data")
 local describe, it = Harness.describe, Harness.it
 local assertEquals, assertTrue, assertFalse = Harness.assertEquals, Harness.assertTrue, Harness.assertFalse
 
+-- Los perfiles del núcleo con la curación cargada: su apartado trae los valores de serie del druida.
 local FILES = {
-  "Arsilus/Core/Init.lua", "Arsilus/Locales/enUS.lua", "Arsilus/Core/Events.lua", "Arsilus_Healing/Core/Database.lua", "Arsilus_Healing/Core/StyleData.lua",
-  "Arsilus_Healing/Data/Spells.lua", "Arsilus_Healing/Data/Druid.lua", "Arsilus/Core/Profiles.lua",
+  "Arsilus_Healing/Core/Database.lua", "Arsilus_Healing/Core/StyleData.lua", "Arsilus_Healing/Data/Spells.lua",
+  "Arsilus_Healing/Data/Druid.lua",
 }
 
+-- Devuelve el núcleo, el entorno, ArsilusDB y la curación (para crear apartados con NormalizeProfile).
 local function LoadProfiles(classToken)
   local environment = Stubs.NewEnvironment({ classToken = classToken })
-  local ns = Loader.Load(environment, FILES)
-  local db = ns.Database:Initialize()
-  return ns, environment, db
+  local addons = Loader.LoadAddons(environment, FILES)
+  local db = SavedData.Start(environment, addons)
+  return addons.core, environment, db, addons.healing
+end
+
+-- Un perfil con solo el apartado de la curación, normalizado.
+local function HealingProfile(healing, saved)
+  return { healing = healing.Database.NormalizeProfile(saved, {}) }
 end
 
 describe("Profiles.Resolve", function()
@@ -21,7 +29,7 @@ describe("Profiles.Resolve", function()
     local ns, _, db = LoadProfiles()
     local profile, source = ns.Profiles.Resolve(db, "Arsilus-Bah", "DRUID", 1)
     assertEquals(source, "class")
-    assertEquals(profile.bindings["2"], { kind = "spell", spellID = 774 })
+    assertEquals(profile.healing.bindings["2"], { kind = "spell", spellID = 774 })
     assertTrue(db.classProfiles.DRUID == profile)
     local again = ns.Profiles.Resolve(db, "Arsilus-Bah", "DRUID", 1)
     assertTrue(again == profile)
@@ -30,13 +38,13 @@ describe("Profiles.Resolve", function()
   it("gives classes without built-in defaults an empty click table", function()
     local ns, _, db = LoadProfiles("PRIEST")
     local profile = ns.Profiles.Resolve(db, "Sacer-Bah", "PRIEST", 1)
-    assertEquals(profile.bindings, {})
-    assertEquals(profile.frames.showTanks, true)
+    assertEquals(profile.healing.bindings, {})
+    assertEquals(profile.healing.frames.showTanks, true)
   end)
 
   it("uses the character profile only when the class profile is switched off", function()
-    local ns, _, db = LoadProfiles()
-    local own = ns.Database.NormalizeProfile({}, {})
+    local ns, _, db, healing = LoadProfiles()
+    local own = HealingProfile(healing, {})
     db.characters["Arsilus-Bah"] = { class = "DRUID", useClassProfile = true, useSpecProfiles = false, specs = {}, own = own }
     local _, source = ns.Profiles.Resolve(db, "Arsilus-Bah", "DRUID", 1)
     assertEquals(source, "class")
@@ -48,8 +56,8 @@ describe("Profiles.Resolve", function()
   end)
 
   it("uses a spec profile only when enabled and present for that spec", function()
-    local ns, _, db = LoadProfiles()
-    local second = ns.Database.NormalizeProfile({}, {})
+    local ns, _, db, healing = LoadProfiles()
+    local second = HealingProfile(healing, {})
     db.characters["Arsilus-Bah"] = { class = "DRUID", useClassProfile = true, useSpecProfiles = true, specs = { [2] = second } }
     local _, source = ns.Profiles.Resolve(db, "Arsilus-Bah", "DRUID", 1)
     assertEquals(source, "class")
@@ -78,7 +86,7 @@ describe("Profiles state", function()
   end)
 
   it("only announces when the active profile changes", function()
-    local ns, environment, db = LoadProfiles()
+    local ns, environment, db, healing = LoadProfiles()
     ns.Profiles:Initialize()
     local count = 0
     ns.Events:Register("PROFILE_CHANGED", function()
@@ -92,7 +100,7 @@ describe("Profiles state", function()
     ns.Profiles:Refresh()
     assertEquals(count, 2, "spec 2 has no profile yet, so the class profile becomes active")
     assertEquals(ns.Profiles.source, "class")
-    db.characters["Arsilus-Bah"].specs[2] = ns.Database.NormalizeProfile({}, {})
+    db.characters["Arsilus-Bah"].specs[2] = HealingProfile(healing, {})
     ns.Profiles:Refresh()
     assertEquals(count, 3)
     assertEquals(ns.Profiles.source, "spec")
@@ -101,64 +109,64 @@ describe("Profiles state", function()
   it("copies the class profile when switching to a character profile", function()
     local ns, _, db = LoadProfiles()
     ns.Profiles:Initialize()
-    ns.Profiles.active.auras.hotsMax = 7
+    ns.Profiles.active.healing.auras.hotsMax = 7
     ns.Profiles:SetUseClassProfile(false)
     local character = db.characters["Arsilus-Bah"]
     assertEquals(ns.Profiles.source, "character")
-    assertEquals(character.own.auras.hotsMax, 7)
+    assertEquals(character.own.healing.auras.hotsMax, 7)
     assertFalse(character.own == db.classProfiles.DRUID)
   end)
 
   it("copies the active profile into the current spec when spec profiles are enabled", function()
     local ns, _, db = LoadProfiles()
     ns.Profiles:Initialize()
-    ns.Profiles.active.auras.debuffsMax = 5
+    ns.Profiles.active.healing.auras.debuffsMax = 5
     ns.Profiles:SetUseSpecProfiles(true)
     local character = db.characters["Arsilus-Bah"]
     assertEquals(ns.Profiles.source, "spec")
-    assertEquals(character.specs[1].auras.debuffsMax, 5)
+    assertEquals(character.specs[1].healing.auras.debuffsMax, 5)
     assertFalse(character.specs[1] == db.classProfiles.DRUID)
   end)
 
   it("replaces the profile stored in the active slot", function()
-    local ns, _, db = LoadProfiles()
+    local ns, _, db, healing = LoadProfiles()
     ns.Profiles:Initialize()
-    local replacement = ns.Database.NormalizeProfile({ auras = { hotsMax = 6 } }, {})
+    local replacement = HealingProfile(healing, { auras = { hotsMax = 6 } })
     ns.Profiles:ReplaceActive(replacement)
     assertTrue(db.classProfiles.DRUID == replacement)
     ns.Profiles:SetUseClassProfile(false)
-    local own = ns.Database.NormalizeProfile({ auras = { hotsMax = 5 } }, {})
+    local own = HealingProfile(healing, { auras = { hotsMax = 5 } })
     ns.Profiles:ReplaceActive(own)
     assertTrue(db.characters["Arsilus-Bah"].own == own)
-    assertEquals(db.classProfiles.DRUID.auras.hotsMax, 6)
+    assertEquals(db.classProfiles.DRUID.healing.auras.hotsMax, 6)
   end)
 
   it("resets the active profile to the class defaults", function()
     local ns, _, db = LoadProfiles()
     ns.Profiles:Initialize()
-    ns.Profiles.active.frames.showTanks = false
-    ns.Profiles.active.bindings = {}
+    ns.Profiles.active.healing.frames.showTanks = false
+    ns.Profiles.active.healing.bindings = {}
     ns.Profiles:ResetActive()
-    assertEquals(db.classProfiles.DRUID.frames.showTanks, true)
-    assertEquals(db.classProfiles.DRUID.bindings["1"], { kind = "spell", spellID = 5185 })
+    assertEquals(db.classProfiles.DRUID.healing.frames.showTanks, true)
+    assertEquals(db.classProfiles.DRUID.healing.bindings["1"], { kind = "spell", spellID = 5185 })
   end)
 
   it("deep-copies another profile into the active slot", function()
-    local ns, _, db = LoadProfiles()
+    local ns, _, db, healing = LoadProfiles()
     ns.Profiles:Initialize()
-    local source = ns.Database.NormalizeProfile({ auras = { hotsMax = 1 } }, {})
+    local source = HealingProfile(healing, { auras = { hotsMax = 1 } })
     ns.Profiles:CopyFrom(source)
-    assertEquals(db.classProfiles.DRUID.auras.hotsMax, 1)
+    assertEquals(db.classProfiles.DRUID.healing.auras.hotsMax, 1)
     assertFalse(db.classProfiles.DRUID == source)
   end)
 
   it("lists every other stored profile as a copy source, sorted", function()
-    local ns, _, db = LoadProfiles()
+    local ns, _, db, healing = LoadProfiles()
     ns.Profiles:Initialize()
-    db.classProfiles.PRIEST = ns.Database.NormalizeProfile({}, {})
+    db.classProfiles.PRIEST = HealingProfile(healing, {})
     db.characters["Otro-Bah"] = {
       class = "DRUID", useClassProfile = false, useSpecProfiles = true,
-      own = ns.Database.NormalizeProfile({}, {}), specs = { [1] = ns.Database.NormalizeProfile({}, {}) },
+      own = HealingProfile(healing, {}), specs = { [1] = HealingProfile(healing, {}) },
     }
     local kinds = {}
     for _, source in ipairs(ns.Profiles:ListCopySources()) do

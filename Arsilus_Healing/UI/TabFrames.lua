@@ -61,7 +61,7 @@ TabFrames.CHECKBOXES = {
 }
 
 -- Recuadros de la pestaña en tres columnas, en orden de arriba abajo. Los textos de las placas de
--- nombre tienen su propia pestaña (UI/TabPlates.lua).
+-- nombre tienen su propia pestaña, la del módulo de tanque. El botón del minimapa está en la pestaña Módulos.
 TabFrames.GROUPS = {
   { key = "size", title = L.FRAMES_GROUP_SIZE, column = 1 },
   { key = "layout", title = L.FRAMES_GROUP_LAYOUT, column = 1 },
@@ -112,12 +112,6 @@ function TabFrames.Build(panel)
   moveButton:SetHeight(24)
   moveButton:SetVariant("primary")
   sections.move:Add(moveButton, 30)
-  -- El botón del minimapa es de toda la cuenta, no del perfil.
-  sections.other:Add(Widgets.Checkbox(sections.other.frame, L.MINIMAP_SHOW, function()
-    return not HealsilusDB.minimap.hide
-  end, function(shown)
-    ns.MinimapButton:SetHidden(not shown)
-  end), CHECKBOX_HEIGHT)
   TabFrames.stacks = columns
 
   local previewLabel = Widgets.Label(panel, L.PREVIEW_LABEL, "GameFontNormal")
@@ -142,4 +136,4 @@ function TabFrames.Refresh()
   end
 end
 
-ns.Config:RegisterTab("frames", L.TAB_FRAMES, TabFrames.Build, TabFrames.Refresh)
+ns.RegisterTab("frames", L.TAB_FRAMES, TabFrames.Build, TabFrames.Refresh)

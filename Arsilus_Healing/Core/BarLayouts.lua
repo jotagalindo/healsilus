@@ -1,7 +1,7 @@
 -- Plantillas de disposición: dónde va cada cosa dentro de la barra (nombre, vida, estado, rol, aggro,
 -- HoTs, debuffs y buff que falta), sus tamaños, el tamaño de la barra y cuántos iconos caben. Se aplican
 -- al estilo activo sin tocar colores, texturas ni fuentes. Las guardadas son de toda la cuenta
--- (HealsilusDB.barLayouts). Sin APIs de WoW: se prueba fuera del juego.
+-- (ArsilusDB.global.healing.barLayouts). Sin APIs de WoW: se prueba fuera del juego.
 local _, ns = ...
 local L = ns.L
 

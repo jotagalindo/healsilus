@@ -248,4 +248,4 @@ function TabDebuffs.Refresh()
   end
 end
 
-ns.Config:RegisterTab("debuffs", L.TAB_DEBUFFS, TabDebuffs.Build, TabDebuffs.Refresh)
+ns.RegisterTab("debuffs", L.TAB_DEBUFFS, TabDebuffs.Build, TabDebuffs.Refresh)

@@ -23,7 +23,7 @@ local SPELLBOOK = {
 
 local function LoadSpells()
   local environment = Stubs.NewEnvironment({ spells = SPELLS, spellbook = SPELLBOOK })
-  local ns = Loader.Load(environment, { "Arsilus/Core/Init.lua", "Arsilus/Locales/enUS.lua", "Arsilus_Healing/Data/Spells.lua" })
+  local ns = Loader.LoadAddons(environment, { "Arsilus/Core/Init.lua", "Arsilus/Locales/enUS.lua", "Arsilus_Healing/Data/Spells.lua" }).healing
   ns.Spells:Scan()
   return ns, environment
 end
@@ -89,7 +89,7 @@ describe("Spells", function()
       book[position] = entry
     end
     local environment = Stubs.NewEnvironment({ spells = SPELLS, spellbook = book })
-    local ns = Loader.Load(environment, { "Arsilus/Core/Init.lua", "Arsilus/Locales/enUS.lua", "Arsilus_Healing/Data/Spells.lua" })
+    local ns = Loader.LoadAddons(environment, { "Arsilus/Core/Init.lua", "Arsilus/Locales/enUS.lua", "Arsilus_Healing/Data/Spells.lua" }).healing
     assertTrue(ns.Spells:Scan())
     assertFalse(ns.Spells:Scan())
     book[#book + 1] = { spellID = 1430, name = "Rejuvenecimiento", subName = "Rango 3" }
@@ -103,7 +103,7 @@ describe("Spells", function()
   it("records an error when the spellbook API is missing", function()
     local environment = Stubs.NewEnvironment()
     environment.C_SpellBook = nil
-    local ns = Loader.Load(environment, { "Arsilus/Core/Init.lua", "Arsilus/Locales/enUS.lua", "Arsilus_Healing/Data/Spells.lua" })
+    local ns = Loader.LoadAddons(environment, { "Arsilus/Core/Init.lua", "Arsilus/Locales/enUS.lua", "Arsilus_Healing/Data/Spells.lua" }).healing
     ns.Spells:Scan()
     assertEquals(ns.Diagnostics.errors[1].context, "Spells:Scan")
   end)

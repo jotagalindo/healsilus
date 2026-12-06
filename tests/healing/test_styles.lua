@@ -1,12 +1,13 @@
 local Harness = require("harness")
 local Stubs = require("wow_stubs")
 local Loader = require("loader")
+local SavedData = require("saved_data")
 local describe, it = Harness.describe, Harness.it
 local assertEquals, assertTrue, assertNil = Harness.assertEquals, Harness.assertTrue, Harness.assertNil
 
 local FILES = {
-  "Arsilus/Core/Init.lua", "Arsilus/Locales/enUS.lua", "Arsilus/Core/Events.lua", "Arsilus/Core/CombatQueue.lua", "Arsilus_Healing/Core/Database.lua",
-  "Arsilus_Healing/Core/StyleData.lua", "Arsilus_Healing/Data/Spells.lua", "Arsilus_Healing/Data/Druid.lua", "Arsilus/Core/Profiles.lua", "Arsilus_Healing/Core/Styles.lua",
+  "Arsilus_Healing/Core/Database.lua", "Arsilus_Healing/Core/StyleData.lua", "Arsilus_Healing/Data/Spells.lua",
+  "Arsilus_Healing/Data/Druid.lua", "Arsilus_Healing/Core/Styles.lua",
 }
 
 local function LoadStyles()
@@ -21,13 +22,14 @@ local function LoadStyles()
   environment.GetNumGroupMembers = function()
     return group.members
   end
-  local ns = Loader.Load(environment, FILES)
-  ns.Database:Initialize()
+  local addons = Loader.LoadAddons(environment, FILES)
+  local ns = addons.healing
+  SavedData.StartHealing(environment, addons)
   local changes = {}
   ns.Events:Register("STYLE_CHANGED", function(_, name)
     changes[#changes + 1] = name
   end)
-  ns.Profiles:Initialize()
+  addons.core.Profiles:Initialize()
   return ns, environment, group, changes
 end
 
@@ -102,12 +104,13 @@ describe("Styles management", function()
   end)
 
   it("renames a style everywhere it is used", function()
-    local ns = LoadStyles()
-    ns.Database.db.characters["Otro-Bah"] = { class = "DRUID", useClassProfile = false, useSpecProfiles = false, specs = {},
-      own = ns.Database.NormalizeProfile({}, {}) }
+    local ns, environment = LoadStyles()
+    local characters = environment.ArsilusDB.characters
+    characters["Otro-Bah"] = { class = "DRUID", useClassProfile = false, useSpecProfiles = false, specs = {},
+      own = { healing = ns.Database.NormalizeProfile({}, {}) } }
     assertEquals(ns.Styles:Rename("Healsilus", "Main"), "Main")
     assertEquals(ns.Profiles.active.styleRules.solo, "Main")
-    assertEquals(ns.Database.db.characters["Otro-Bah"].own.styleRules.party, "Main")
+    assertEquals(characters["Otro-Bah"].own.healing.styleRules.party, "Main")
     assertEquals(ns.Styles.activeName, "Main")
     assertNil(ns.Database.db.styles["Healsilus"])
     local name, failure = ns.Styles:Rename("Main", "Classic")

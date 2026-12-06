@@ -15,6 +15,12 @@ Handover.PROFILE_OWNERS = {
   styleRules = "healing", plates = "tank",
 }
 
+-- Última versión de HealsilusDB: los pasos antiguos de cada módulo (UpgradeLegacy) llevan su copia hasta ella.
+Handover.LEGACY_VERSION = 8
+
+-- Casillas de las placas en frames hasta la versión 7 (texto de la placa → casilla). En la 8 pasaron a plates.
+Handover.PLATE_FLAGS = { health = "healthOnPlates", threat = "threatOnPlates", target = "plateLooseWarning" }
+
 local function TableOr(value)
   return type(value) == "table" and value or {}
 end

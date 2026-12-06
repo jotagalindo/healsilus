@@ -69,7 +69,7 @@ local function LoadMissingBuffs(options)
   environment.UnitIsUnit = function(unit, other)
     return unit == other
   end
-  local ns = Loader.Load(environment, options.withBars and FILES_WITH_BARS or FILES)
+  local ns = Loader.LoadAddons(environment, options.withBars and FILES_WITH_BARS or FILES).healing
   ns.Profiles = { active = ns.Database.NormalizeProfile(ns.ClassDefaults.DRUID(), {}) }
   if options.withBars then
     ns.Styles = { active = ns.StyleData.DefaultStyle() }

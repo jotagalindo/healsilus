@@ -17,7 +17,7 @@ local SPELLS = {
 
 local function LoadClickCast(spellbook)
   local environment = Stubs.NewEnvironment({ spells = SPELLS, spellbook = spellbook or {} })
-  local ns = Loader.Load(environment, FILES)
+  local ns = Loader.LoadAddons(environment, FILES).healing
   ns.Spells:Scan()
   ns.UnitButton = { buttons = {} }
   ns.Headers = { list = {} }

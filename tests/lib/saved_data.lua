@@ -20,4 +20,12 @@ function SavedData.Start(environment, addons, saved)
   return Database:Initialize()
 end
 
+-- Arranca ArsilusDB con la curación como en el juego (si se da un HealsilusDB, lo trae el traspaso con sus pasos
+-- antiguos) y devuelve la parte de la cuenta de la curación (ArsilusDB.global.healing: estilos, plantillas,
+-- posiciones de los bloques y modo mover), que es lo que antes devolvía Database:Initialize de Healsilus.
+function SavedData.StartHealing(environment, addons, saved)
+  SavedData.Start(environment, addons, saved)
+  return addons.healing.Database.db
+end
+
 return SavedData

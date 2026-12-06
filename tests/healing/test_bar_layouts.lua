@@ -1,16 +1,17 @@
 local Harness = require("harness")
 local Stubs = require("wow_stubs")
 local Loader = require("loader")
+local SavedData = require("saved_data")
 local describe, it = Harness.describe, Harness.it
 local assertEquals, assertTrue, assertFalse = Harness.assertEquals, Harness.assertTrue, Harness.assertFalse
 
 local function LoadBarLayouts()
   local environment = Stubs.NewEnvironment({ locale = "esES" })
-  local ns = Loader.Load(environment, {
-    "Arsilus/Core/Init.lua", "Arsilus/Locales/enUS.lua", "Arsilus/Locales/esES.lua", "Arsilus_Healing/Core/Database.lua", "Arsilus_Healing/Core/StyleData.lua", "Arsilus_Healing/Core/BarLayouts.lua",
+  local addons = Loader.LoadAddons(environment, {
+    "Arsilus_Healing/Core/Database.lua", "Arsilus_Healing/Core/StyleData.lua", "Arsilus_Healing/Core/BarLayouts.lua",
   })
-  ns.Database:Initialize()
-  return ns, environment
+  SavedData.StartHealing(environment, addons)
+  return addons.healing, environment, addons
 end
 
 -- Geometría de una barra fuera del juego: rectángulos en la zona de vida (x a la derecha, y hacia abajo).
@@ -165,14 +166,14 @@ describe("Saved bar layouts", function()
   end)
 
   it("drops saved layouts with unknown fields or bad values when loading", function()
-    local ns, environment = LoadBarLayouts()
+    local ns, environment, addons = LoadBarLayouts()
     local good = ns.BarLayouts.Preset("raid")
     local bad = ns.BarLayouts.Preset("raid")
     bad.style["auras.hots.position"] = "NOWHERE"
     local extra = ns.BarLayouts.Preset("raid")
     extra.style["bar.texture"] = "RAID"
-    environment.HealsilusDB.barLayouts = { Good = good, Bad = bad, Extra = extra, Broken = 4 }
-    local db = ns.Database:Initialize()
+    ns.Database.db.barLayouts = { Good = good, Bad = bad, Extra = extra, Broken = 4 }
+    local db = SavedData.StartHealing(environment, addons, { arsilus = environment.ArsilusDB })
     assertEquals(ns.BarLayouts.SavedNames(), { "Good" })
     assertTrue(db.barLayouts.Good ~= nil)
   end)

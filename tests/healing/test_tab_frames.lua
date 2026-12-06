@@ -7,10 +7,10 @@ local assertEquals, assertTrue = Harness.assertEquals, Harness.assertTrue
 local function LoadTabFrames()
   local environment = Stubs.NewEnvironment()
   environment.StaticPopupDialogs = {}
-  return Loader.Load(environment, {
+  return Loader.LoadAddons(environment, {
     "Arsilus/Core/Init.lua", "Arsilus/Locales/enUS.lua", "Arsilus/Core/Events.lua", "Arsilus/Core/CombatQueue.lua", "Arsilus_Healing/Core/Database.lua", "Arsilus_Healing/Core/StyleData.lua",
     "Arsilus/Frames/Media.lua", "Arsilus/UI/Widgets.lua", "Arsilus/UI/Config.lua", "Arsilus_Healing/UI/TabFrames.lua",
-  })
+  }).healing
 end
 
 describe("TabFrames controls", function()
