@@ -1,0 +1,435 @@
+-- Mundo falso para las pruebas del módulo de bolsas: carga la parte del núcleo de Healsilus que usa el
+-- módulo y luego los ficheros del módulo, con bolsas y objetos de mentira, marcos falsos, menús que se
+-- pueden recorrer, ventanas de bolsa de Blizzard y tooltips.
+local Stubs = require("wow_stubs")
+local Loader = require("loader")
+local FakeFrames = require("fake_frames")
+
+local BagsWorld = {}
+
+BagsWorld.CORE_FILES = {
+  "Core/Init.lua", "Locales/enUS.lua", "Core/Events.lua", "Core/CombatQueue.lua", "Core/Database.lua",
+  "Core/StyleData.lua", "Frames/Media.lua", "UI/Widgets.lua", "UI/Config.lua", "Core/Diagnostics.lua",
+  "Core/Commands.lua",
+}
+
+-- Objetos conocidos: clase 0 consumible, 2 arma, 7 comerciable, 12 misión, 15 miscelánea.
+BagsWorld.ITEMS = {
+  [118] = { name = "Minor Healing Potion", classID = 0, quality = 1, icon = 134830 },
+  [2140] = { name = "Carving Knife", classID = 2, quality = 2, icon = 135641 },
+  [2589] = { name = "Linen Cloth", classID = 7, quality = 1, icon = 132889 },
+  [2725] = { name = "Green Hills of Stranglethorn - Page 1", classID = 12, quality = 1, icon = 134332 },
+  [4306] = { name = "Silk Cloth", classID = 7, quality = 1, icon = 132905 },
+  [5374] = { name = "Small Pocket Watch", classID = 15, quality = 0, icon = 134376 },
+  [6948] = { name = "Hearthstone", classID = 15, quality = 1, icon = 134414 },
+  [19019] = { name = "Thunderfury", classID = 2, quality = 5, icon = 135349 },
+  [4245] = { name = "Small Silk Pack", classID = 1, quality = 1, icon = 133652 },
+  [14046] = { name = "Runecloth Bag", classID = 1, quality = 1, icon = 133654 },
+}
+
+-- Hueco de inventario de cada bolsa equipada (como CharacterBag0Slot = 20 para la bolsa 1).
+BagsWorld.FIRST_BAG_INVENTORY_SLOT = 20
+-- Banco por pestañas de Forever: la bolsa de cada pestaña está en (Characterbanktab, pestaña) y sus
+-- objetos en CharacterBankTab_1 + pestaña - 1. Aquí la primera pestaña es la bolsa 5, la primera del
+-- banco de este mundo (4 bolsas equipadas; en Forever, con la de componentes, es la 6).
+BagsWorld.BANK_TAB_BAG_SLOTS = -2
+BagsWorld.FIRST_BANK_TAB = 5
+
+local QUALITY_COLORS = {
+  [0] = { 0.62, 0.62, 0.62 }, [1] = { 1, 1, 1 }, [2] = { 0.12, 1, 0 }, [3] = { 0, 0.44, 0.87 },
+  [4] = { 0.64, 0.21, 0.93 }, [5] = { 1, 0.5, 0 },
+}
+BagsWorld.QUALITY_COLORS = QUALITY_COLORS
+
+function BagsWorld.Link(itemID)
+  return "|cffffffff|Hitem:" .. itemID .. "::::::::60:::::|h[" .. BagsWorld.ITEMS[itemID].name .. "]|h|r"
+end
+
+local function ItemIDFrom(item)
+  if type(item) == "number" then
+    return item
+  end
+  return tonumber(string.match(tostring(item), "item:(%d+)"))
+end
+
+-- Menú de MenuUtil que guarda sus entradas para recorrerlas en las pruebas.
+local function NewMenu()
+  local menu = { entries = {} }
+  function menu:CreateButton(text, callback)
+    local entry = NewMenu()
+    entry.kind, entry.text, entry.callback = "button", text, callback
+    self.entries[#self.entries + 1] = entry
+    return entry
+  end
+  function menu:CreateRadio(text, isSelected, setSelected, data)
+    local entry = { kind = "radio", text = text, isSelected = isSelected, callback = setSelected, data = data }
+    self.entries[#self.entries + 1] = entry
+    return entry
+  end
+  function menu:CreateTitle(text)
+    self.entries[#self.entries + 1] = { kind = "title", text = text }
+  end
+  function menu:CreateDivider()
+    self.entries[#self.entries + 1] = { kind = "divider" }
+  end
+  -- Primera entrada cuyo texto contiene text.
+  function menu:Find(text)
+    for _, entry in ipairs(self.entries) do
+      if entry.text and string.find(entry.text, text, 1, true) then
+        return entry
+      end
+    end
+    return nil
+  end
+  return menu
+end
+
+local World = {}
+World.__index = World
+
+-- options: locale ("enUS" de serie).
+function BagsWorld.New(options)
+  options = options or {}
+  local environment = Stubs.NewEnvironment({ locale = options.locale })
+  local state = environment.__state
+  local world = setmetatable({
+    environment = environment, state = state, bags = {}, money = 12345, menus = {}, confirmations = {},
+    tooltipLines = {}, bankCloses = 0, altDown = false, cooldowns = {},
+    -- equipped[hueco de inventario] = { itemID, locked }; cursorItem: lo que lleva el cursor;
+    -- bagActions: PutItemInBag y PickupBagFromSlot por orden ({ "put", hueco }).
+    equipped = {}, cursorItem = nil, bagActions = {},
+    -- Pestañas del banco: max (las que puede haber), purchased (compradas, la 1 incluida), cost de la
+    -- siguiente y bags[pestaña] = { itemID, locked } con la bolsa que lleva cada una.
+    bankTabs = { max = 0, purchased = 1, cost = 0, bags = {} },
+  }, World)
+
+  environment.CreateFrame = function(kind, name, parent, template)
+    return FakeFrames.New(state, kind, name, parent, template)
+  end
+  environment.UIParent = FakeFrames.New(state, "Frame", "UIParent")
+  environment.UISpecialFrames = {}
+  environment.StaticPopupDialogs = {}
+  environment.SlashCmdList = {}
+  environment.HealsilusDB = { debug = false, minimap = { angle = 225, hide = false } }
+  environment.RAID_CLASS_COLORS = {
+    DRUID = { r = 1, g = 0.49, b = 0.04 }, PRIEST = { r = 1, g = 1, b = 1 }, MAGE = { r = 0.25, g = 0.78, b = 0.92 },
+  }
+  environment.BACKPACK_CONTAINER = 0
+  environment.NUM_BAG_SLOTS = 4
+  environment.NUM_BANKBAGSLOTS = 2
+  environment.NUM_CONTAINER_FRAMES = 2
+  environment.GetMoney = function()
+    return world.money
+  end
+  -- Como en Forever: el oro con iconos solo está en C_CurrencyInfo; la global de antes no existe.
+  environment.GetCoinTextureString = nil
+  environment.C_CurrencyInfo = {
+    GetCoinTextureString = function(money)
+      return tostring(money) .. "c"
+    end,
+  }
+  environment.IsAltKeyDown = function()
+    return world.altDown
+  end
+  environment.IsModifiedClick = function()
+    return world.altDown
+  end
+  environment.HandleModifiedItemClick = function(link)
+    world.modifiedLink = link
+    return true
+  end
+  environment.SetItemButtonCount = function(button, count)
+    button.shownCount = count
+  end
+  environment.SetItemButtonDesaturated = function(button, desaturated)
+    button.desaturated = desaturated
+  end
+  environment.SetItemButtonTexture = function(button, texture)
+    button.icon:SetTexture(texture)
+  end
+  -- Como el de Blizzard, no acepta secretos (los compararía).
+  environment.CooldownFrame_Set = function(cooldown, start, duration, enable)
+    assert(not Stubs.IsSecret(start) and not Stubs.IsSecret(duration), "CooldownFrame_Set compares secrets")
+    cooldown.cooldownSet = { start, duration, enable }
+  end
+  environment.GetInventoryItemTexture = function(unit, inventorySlot)
+    local equipped = unit == "player" and world.equipped[inventorySlot]
+    return equipped and BagsWorld.ITEMS[equipped.itemID].icon or nil
+  end
+  environment.GetInventoryItemLink = function(unit, inventorySlot)
+    local equipped = unit == "player" and world.equipped[inventorySlot]
+    return equipped and BagsWorld.Link(equipped.itemID) or nil
+  end
+  environment.IsInventoryItemLocked = function(inventorySlot)
+    local equipped = world.equipped[inventorySlot]
+    return equipped ~= nil and equipped.locked == true
+  end
+  environment.CursorHasItem = function()
+    return world.cursorItem ~= nil
+  end
+  environment.PutItemInBag = function(inventorySlot)
+    world.bagActions[#world.bagActions + 1] = { "put", inventorySlot }
+    return true
+  end
+  environment.PickupBagFromSlot = function(inventorySlot)
+    world.bagActions[#world.bagActions + 1] = { "pickup", inventorySlot }
+  end
+  environment.Enum.BagIndex = {
+    Characterbanktab = BagsWorld.BANK_TAB_BAG_SLOTS, CharacterBankTab_1 = BagsWorld.FIRST_BANK_TAB,
+  }
+  environment.Enum.BankType = { Character = 0, Guild = 1, Account = 2 }
+  environment.ItemLocation = {
+    CreateFromBagAndSlot = function(_, bagID, slotIndex)
+      return { bagID = bagID, slotIndex = slotIndex }
+    end,
+  }
+  -- La bolsa de una pestaña del banco en ese sitio, o nil.
+  local function BankTabBag(bag, slot)
+    if bag ~= BagsWorld.BANK_TAB_BAG_SLOTS or slot > world.bankTabs.purchased then
+      return nil
+    end
+    return world.bankTabs.bags[slot]
+  end
+  world.BankTabBag = BankTabBag
+  environment.C_Container = {
+    ContainerIDToInventoryID = function(bag)
+      return BagsWorld.FIRST_BAG_INVENTORY_SLOT + bag - 1
+    end,
+    PickupContainerItem = function(bag, slot)
+      world.bagActions[#world.bagActions + 1] = { "container", bag, slot }
+    end,
+    GetContainerNumSlots = function(bag)
+      local container = world.bags[bag]
+      return container and container.size or 0
+    end,
+    GetContainerNumFreeSlots = function(bag)
+      local container = world.bags[bag]
+      if not container then
+        return 0, 0
+      end
+      local free = container.size
+      for _ in pairs(container.items) do
+        free = free - 1
+      end
+      return free, container.family
+    end,
+    GetContainerItemInfo = function(bag, slot)
+      local container = world.bags[bag]
+      local entry = container and container.items[slot]
+      if not entry then
+        return nil
+      end
+      local item = BagsWorld.ITEMS[entry.itemID]
+      return {
+        itemID = entry.secret and Stubs.MakeSecret() or entry.itemID, hyperlink = BagsWorld.Link(entry.itemID),
+        stackCount = entry.count, quality = item.quality, iconFileID = item.icon, isLocked = entry.locked,
+        isReadable = false,
+      }
+    end,
+    -- world.cooldowns["bolsa:hueco"] = { inicio, duración, activo }; sin entrada, sin enfriamiento.
+    GetContainerItemCooldown = function(bag, slot)
+      local cooldown = world.cooldowns[bag .. ":" .. slot]
+      if cooldown then
+        return cooldown[1], cooldown[2], cooldown[3]
+      end
+      return 0, 0, 1
+    end,
+  }
+  environment.C_Item = {
+    GetItemInfoInstant = function(item)
+      local itemID = ItemIDFrom(item)
+      local info = itemID and BagsWorld.ITEMS[itemID]
+      if not info then
+        return nil
+      end
+      return itemID, "Type", "Subtype", "", info.icon, info.classID, 0
+    end,
+    GetItemQualityByID = function(item)
+      local itemID = ItemIDFrom(item)
+      local info = itemID and BagsWorld.ITEMS[itemID]
+      return info and info.quality
+    end,
+    GetItemNameByID = function(itemID)
+      local info = BagsWorld.ITEMS[itemID]
+      return info and info.name
+    end,
+    GetItemQualityColor = function(quality)
+      local color = QUALITY_COLORS[quality]
+      return color[1], color[2], color[3]
+    end,
+    DoesItemExist = function(location)
+      return BankTabBag(location.bagID, location.slotIndex) ~= nil
+    end,
+    GetItemIcon = function(location)
+      local bag = BankTabBag(location.bagID, location.slotIndex)
+      return bag and BagsWorld.ITEMS[bag.itemID].icon or nil
+    end,
+    GetItemLink = function(location)
+      local bag = BankTabBag(location.bagID, location.slotIndex)
+      return bag and BagsWorld.Link(bag.itemID) or nil
+    end,
+    IsLocked = function(location)
+      local bag = BankTabBag(location.bagID, location.slotIndex)
+      return bag ~= nil and bag.locked == true
+    end,
+  }
+  environment.C_Bank = {
+    CloseBankFrame = function()
+      world.bankCloses = world.bankCloses + 1
+    end,
+    FetchMaxNumBankTabs = function(bankType)
+      return bankType == environment.Enum.BankType.Character and world.bankTabs.max or 0
+    end,
+    FetchPurchasedBankTabData = function()
+      local tabs = {}
+      for tab = 1, world.bankTabs.purchased do
+        tabs[tab] = { ID = BagsWorld.FIRST_BANK_TAB + tab - 1, name = "Tab " .. tab }
+      end
+      return tabs
+    end,
+    CanPurchaseBankTab = function()
+      return world.bankTabs.purchased < world.bankTabs.max
+    end,
+    FetchNextPurchasableBankTabData = function()
+      if world.bankTabs.purchased >= world.bankTabs.max then
+        return nil
+      end
+      return { tabCost = world.bankTabs.cost, canAfford = world.money >= world.bankTabs.cost }
+    end,
+  }
+  environment.MenuUtil = {
+    CreateContextMenu = function(owner, generator)
+      local root = NewMenu()
+      root.owner = owner
+      generator(owner, root)
+      world.menus[#world.menus + 1] = root
+    end,
+  }
+  environment.StaticPopup_Show = function(name, text, _, data)
+    world.confirmations[#world.confirmations + 1] = { name = name, text = text, data = data }
+  end
+  environment.hooksecurefunc = function(name, hook)
+    local original = environment[name]
+    environment[name] = function(...)
+      original(...)
+      hook(...)
+    end
+  end
+  environment.GameTooltip = FakeFrames.New(state, "GameTooltip", "GameTooltip", environment.UIParent)
+  environment.GameTooltip.AddDoubleLine = function(_, left, right, red, green, blue)
+    world.tooltipLines[#world.tooltipLines + 1] = { left = left, right = right, color = { red, green, blue } }
+  end
+  environment.GameTooltip.SetHyperlink = function(_, link)
+    world.tooltipLink = link
+  end
+  -- Como el cliente: true si en ese hueco hay algo.
+  environment.GameTooltip.SetInventoryItem = function(_, unit, inventorySlot)
+    world.tooltipInventorySlot = inventorySlot
+    return unit == "player" and world.equipped[inventorySlot] ~= nil
+  end
+  environment.GameTooltip.SetBagItem = function(_, bag, slot)
+    world.tooltipBagItem = { bag, slot }
+    return BankTabBag(bag, slot) ~= nil
+  end
+  environment.GameTooltip.SetText = function(_, text)
+    world.tooltipText = text
+  end
+  environment.GameTooltip.AddLine = function(_, text, red, green, blue)
+    world.tooltipLines[#world.tooltipLines + 1] = { left = text, color = { red, green, blue } }
+  end
+  environment.ItemRefTooltip = FakeFrames.New(state, "GameTooltip", "ItemRefTooltip", environment.UIParent)
+  environment.TooltipDataProcessor = {
+    AddTooltipPostCall = function(kind, callback)
+      world.tooltipKind, world.tooltipCallback = kind, callback
+    end,
+  }
+  environment.Enum.TooltipDataType = { Item = 0 }
+
+  -- Ventanas de bolsa de Blizzard: la 1 es la mochila cuando está abierta.
+  for index = 1, 2 do
+    local frame = FakeFrames.New(state, "Frame", "ContainerFrame" .. index, environment.UIParent)
+    frame.shown = false
+  end
+  environment.OpenAllBags = function()
+    environment.ContainerFrame1:SetID(0)
+    environment.ContainerFrame1:Show()
+  end
+  environment.CloseAllBags = function()
+    environment.ContainerFrame1:Hide()
+    environment.ContainerFrame2:Hide()
+  end
+  environment.ToggleAllBags = function()
+    if environment.ContainerFrame1:IsShown() then
+      environment.CloseAllBags()
+    else
+      environment.OpenAllBags()
+    end
+  end
+  environment.ToggleBackpack = function()
+    environment.ToggleAllBags()
+  end
+  environment.BankFrame = FakeFrames.New(state, "Frame", "BankFrame", environment.UIParent)
+  environment.BankFrame.shown = false
+  environment.BankFrame:SetScript("OnHide", function()
+    world.blizzardBankHidden = true
+  end)
+  -- El botón de comprar del banco de Blizzard (BankFrame.BankPanel.PurchaseButton en Forever).
+  environment.BankFrame.BankPanel = FakeFrames.New(state, "Frame", nil, environment.BankFrame)
+  environment.BankFrame.BankPanel.PurchaseButton = FakeFrames.New(state, "Button", nil, environment.BankFrame.BankPanel)
+  environment.ShowUIPanel = function(panel)
+    panel:Show()
+  end
+  environment.HideUIPanel = function(panel)
+    panel:Hide()
+  end
+
+  world:SetBag(0, 8)
+  world.core = Loader.Load(environment, BagsWorld.CORE_FILES)
+  return world
+end
+
+function BagsWorld.ModuleFiles()
+  return Loader.TocFiles("Healsilus_Bags/Healsilus_Bags.toc")
+end
+
+-- family: 0 bolsa normal; otra cifra, bolsa especial (carcaj, bolsa de almas...).
+function World:SetBag(bag, size, family)
+  self.bags[bag] = { size = size, family = family or 0, items = {} }
+end
+
+-- extra: { locked = true } o { secret = true } (el número de objeto llega secreto).
+function World:Put(bag, slot, itemID, count, extra)
+  extra = extra or {}
+  self.bags[bag].items[slot] = { itemID = itemID, count = count or 1, locked = extra.locked == true, secret = extra.secret == true }
+end
+
+function World:Clear(bag, slot)
+  self.bags[bag].items[slot] = nil
+end
+
+-- files: los del TOC del módulo si no se dicen otros.
+function World:LoadModule(files)
+  self.ns = Loader.Load(self.environment, files or BagsWorld.ModuleFiles(), {}, "Healsilus_Bags")
+  return self.ns
+end
+
+function World:Fire(event, ...)
+  self.environment.__fireEvent(event, ...)
+end
+
+function World:RunTimers()
+  self.environment.__runTimers()
+end
+
+-- Carga del módulo como en el juego: ADDON_LOADED con los datos guardados y luego PLAYER_LOGIN.
+function World:Login(saved)
+  self.environment.HealsilusBagsDB = saved
+  self:Fire("ADDON_LOADED", "Healsilus_Bags")
+  self:Fire("PLAYER_LOGIN")
+end
+
+function World:LastMenu()
+  return self.menus[#self.menus]
+end
+
+return BagsWorld

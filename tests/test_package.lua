@@ -25,7 +25,7 @@ local function TocVersion()
 end
 
 describe("tools/package.sh", function()
-  it("builds Healsilus-<version>.zip with the TOC, the code and the Media folder", function()
+  it("builds Healsilus-<version>.zip with both addons: TOC, code and Media", function()
     if not ToolsAvailable() then
       return
     end
@@ -38,11 +38,14 @@ describe("tools/package.sh", function()
     local archive = temporary .. "/Healsilus-" .. version .. ".zip"
     local _, listing = Run("unzip -Z1 " .. archive)
     for _, expected in ipairs({ "Healsilus/Healsilus.toc", "Healsilus/README.md", "Healsilus/Core/Init.lua",
-      "Healsilus/Core/BarLayouts.lua", "Healsilus/Media/Logo.tga", "Healsilus/Media/Icons/clicks.tga" }) do
+      "Healsilus/Core/BarLayouts.lua", "Healsilus/Media/Logo.tga", "Healsilus/Media/Icons/clicks.tga",
+      "Healsilus_Bags/Healsilus_Bags.toc", "Healsilus_Bags/Core/Bootstrap.lua", "Healsilus_Bags/Frames/BagWindow.lua",
+      "Healsilus_Bags/Media/Bags.tga" }) do
       assertTrue(string.find(listing, expected, 1, true) ~= nil, expected)
     end
     assertTrue(string.find(listing, "Healsilus/tests/", 1, true) == nil, "no tests in the package")
     assertTrue(string.find(listing, "Healsilus/tools/", 1, true) == nil, "no tools in the package")
+    assertTrue(string.find(listing, "Healsilus/Healsilus_Bags/", 1, true) == nil, "the module is not inside Healsilus")
     Run("rm -rf " .. temporary)
   end)
 

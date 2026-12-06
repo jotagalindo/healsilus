@@ -12,7 +12,7 @@ Marcos de curación con click-casting (estilo HealBot) para **World of Warcraft:
 ## Instalación
 
 1. Descarga `Healsilus-X.Y.Z.zip` de la última [release](https://github.com/jotagalindo/healsilus/releases).
-2. Descomprímelo en `World of Warcraft\_forever_\Interface\AddOns` (debe quedar la carpeta `AddOns\Healsilus`).
+2. Descomprímelo en `World of Warcraft\_forever_\Interface\AddOns` (deben quedar las carpetas `AddOns\Healsilus` y `AddOns\Healsilus_Bags`; la segunda son las bolsas y puedes desactivarla en la lista de AddOns del juego).
 3. Desactiva HealBot para que no compitan por los clics y entra al juego: `/hs`.
 
 Si actualizas desde otra versión, **cierra y abre el juego** (no basta `/reload`): las texturas nuevas de `Media` solo se cargan al arrancar.
@@ -30,6 +30,7 @@ Si actualizas desde otra versión, **cierra y abre el juego** (no basta `/reload
 - Perfiles por clase, por personaje y por especialización. Exportar e importar.
 - **Estilos (skins)** compartidos por toda la cuenta: tamaño y disposición, textura (también de LibSharedMedia), fondo, colores de la curva de vida, fuente y posición de cada texto, esquinas de los iconos y forma del aviso de dispel. Cuatro de serie, y cambio automático según estés solo, en grupo o en banda de 10/20/40. Se exportan e importan aparte.
 - Perfil de serie para druida.
+- **Bolsas** (addon aparte, `Healsilus_Bags`): todas tus bolsas en una ventana al estilo de Healsilus, repartidas en apartados (Equipo, Consumibles, Materiales, Misión, Otros y Basura; Alt + clic derecho cambia un objeto de apartado), con buscador, huecos libres y oro, tus bolsas equipadas en el pie (suelta una más grande encima para cambiarla), y se mueve arrastrándola a donde quieras (también en combate). El banco se abre al lado en el banquero, con sus huecos de bolsa en el pie (cambiar la bolsa de cada uno y comprar el siguiente), y puedes ver las bolsas y el banco guardados de tus otros personajes. En los tooltips de objeto, cuántos tiene cada personaje. Pestaña **Bolsas** en `/hs`.
 
 ## Normas de Blizzard
 
@@ -41,7 +42,9 @@ El addon nunca decide qué hechizo lanzar ni a quién: cada lanzamiento es un cl
 powershell -ExecutionPolicy Bypass -File tools/link-addon.ps1
 ```
 
-Luego, en el juego, `/reload` y `/hs`.
+Enlaza las dos carpetas: la raíz del repositorio como `AddOns\Healsilus` y `Healsilus_Bags` como
+`AddOns\Healsilus_Bags`. Luego, en el juego, `/reload` y `/hs` (la primera vez que aparece `Healsilus_Bags`, cierra
+y abre el juego).
 
 ## Comandos
 
@@ -52,6 +55,7 @@ Luego, en el juego, `/reload` y `/hs`.
 | `/hs lock` | Bloquea o desbloquea los marcos para moverlos |
 | `/hs move` | Modo mover (bloques de ejemplo, imán y rejilla) |
 | `/hs toggle` | Activa o desactiva Healsilus en este personaje |
+| `/hs bags` | Abre o cierra las bolsas |
 | `/hs preview 5` (10, 20, 40) | Vista previa con miembros falsos; `/hs preview` la cierra |
 | `/hs debug` | Mensajes de depuración |
 | `/hs minimap` | Muestra u oculta el botón del minimapa (clic izquierdo: configuración; derecho: bloquear marcos) |
@@ -79,8 +83,9 @@ Para generar el zip en local (queda en `dist/`):
 docker run --rm -v "${PWD}:/addon" healsilus-dev sh tools/package.sh
 ```
 
-El script comprueba que existen todos los ficheros que lista el TOC y que no hay ningún `.lua` del addon fuera del
-TOC (el juego no lo cargaría). En Windows sin Docker, `tools/package.ps1` hace el mismo zip.
+El zip lleva las dos carpetas, `Healsilus/` y `Healsilus_Bags/`. El script comprueba, en cada addon, que existen
+todos los ficheros que lista su TOC y que no hay ningún `.lua` fuera del TOC (el juego no lo cargaría).
+En Windows sin Docker, `tools/package.ps1` hace el mismo zip.
 
 ### Integración continua
 
@@ -91,8 +96,9 @@ TOC (el juego no lo cargaría). En Windows sin Docker, `tools/package.ps1` hace 
 
 ### Publicar una release
 
-1. Cambia `## Version:` en `Healsilus.toc` y `ns.version` en `Core/Init.lua` (por ejemplo a `0.0.3`) y escribe las
-   notas en `docs/releases/v0.0.3.md`.
+1. Cambia `## Version:` en `Healsilus.toc` y en `Healsilus_Bags/Healsilus_Bags.toc`, y `ns.version` en
+   `Core/Init.lua` y en `Healsilus_Bags/Core/Init.lua` (por ejemplo a `0.0.3`; `tools/package.sh` no empaqueta si los
+   dos TOC no tienen la misma versión) y escribe las notas en `docs/releases/v0.0.3.md`.
 2. Llévalo a `main` (merge de la pull request). No hace falta crear la etiqueta.
 
 [`.github/workflows/release.yml`](.github/workflows/release.yml) se ejecuta en cada push a `main`: si la versión del

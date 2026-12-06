@@ -55,9 +55,14 @@ function Config.DescribeCopySource(source)
   return string.format(L.SOURCE_SPEC, source.characterKey, source.specIndex)
 end
 
-function Config:RegisterTab(key, label, build, refresh)
-  self.tabs[key] = { key = key, label = label, build = build, refresh = refresh }
+-- icon (opcional): textura de la pestaña; sin él se usa el de Media/Icons con su clave. Si la ventana
+-- ya está construida (un módulo que carga más tarde), la pestaña se crea al momento.
+function Config:RegisterTab(key, label, build, refresh, icon)
+  self.tabs[key] = { key = key, label = label, build = build, refresh = refresh, icon = icon }
   self.tabOrder[#self.tabOrder + 1] = key
+  if self.built then
+    self:BuildTab(key, #self.tabOrder)
+  end
 end
 
 -- Columna izquierda: logo, nombre con la etiqueta beta, una pestaña por fila y la versión abajo.
@@ -139,6 +144,20 @@ function Config:BuildCard(frame)
   return content
 end
 
+-- Botón de la barra lateral y panel de una pestaña, en su fila (position: su puesto en tabOrder).
+function Config:BuildTab(key, position)
+  local tab = self.tabs[key]
+  local icon = tab.icon or self.TAB_ICONS[key] or ns.MEDIA_PATH .. "Icons\\frames"
+  tab.button = Widgets.SidebarTab(self.sidebar, tab.label, icon, SIDEBAR_WIDTH - 16, function()
+    Config:SelectTab(key)
+  end)
+  tab.button:SetPoint("TOPLEFT", self.sidebar, "TOPLEFT", 8, TABS_TOP - (position - 1) * (TAB_HEIGHT + TAB_GAP))
+  tab.panel = CreateFrame("Frame", nil, self.content)
+  tab.panel:SetAllPoints(self.content)
+  tab.panel:Hide()
+  tab.build(tab.panel)
+end
+
 function Config:Build()
   local frame = CreateFrame("Frame", "HealsilusConfigFrame", UIParent, "BackdropTemplate")
   frame:SetSize(WIDTH, HEIGHT)
@@ -155,19 +174,11 @@ function Config:Build()
   frame:Hide()
   table.insert(UISpecialFrames, "HealsilusConfigFrame")
 
-  local sidebar = BuildSidebar(frame)
+  self.sidebar = BuildSidebar(frame)
   self:BuildHeader(frame)
-  local content = self:BuildCard(frame)
+  self.content = self:BuildCard(frame)
   for position, key in ipairs(self.tabOrder) do
-    local tab = self.tabs[key]
-    tab.button = Widgets.SidebarTab(sidebar, tab.label, self.TAB_ICONS[key] or ns.MEDIA_PATH .. "Icons\\frames", SIDEBAR_WIDTH - 16, function()
-      Config:SelectTab(key)
-    end)
-    tab.button:SetPoint("TOPLEFT", sidebar, "TOPLEFT", 8, TABS_TOP - (position - 1) * (TAB_HEIGHT + TAB_GAP))
-    tab.panel = CreateFrame("Frame", nil, content)
-    tab.panel:SetAllPoints(content)
-    tab.panel:Hide()
-    tab.build(tab.panel)
+    self:BuildTab(key, position)
   end
 
   self.frame = frame

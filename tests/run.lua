@@ -40,6 +40,18 @@ local TEST_FILES = {
   "tests/test_package.lua",
   "tests/test_nameplate_threat.lua",
   "tests/test_tab_plates.lua",
+  "tests/bags/test_init.lua",
+  "tests/bags/test_categories.lua",
+  "tests/bags/test_database.lua",
+  "tests/bags/test_inventory.lua",
+  "tests/bags/test_character_store.lua",
+  "tests/bags/test_search.lua",
+  "tests/bags/test_tooltip_counts.lua",
+  "tests/bags/test_item_button.lua",
+  "tests/bags/test_bag_window.lua",
+  "tests/bags/test_blizzard_bags.lua",
+  "tests/bags/test_tab_bags.lua",
+  "tests/bags/test_bootstrap.lua",
 }
 
 for _, path in ipairs(TEST_FILES) do

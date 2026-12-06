@@ -12,6 +12,7 @@ from PIL import Image
 
 HERE = pathlib.Path(__file__).resolve().parent
 MEDIA = HERE.parent.parent / "Media"
+BAGS_MEDIA = HERE.parent.parent / "Healsilus_Bags" / "Media"
 TAB_ICONS = ["clicks", "frames", "appearance", "auras", "debuffs", "buffs", "plates", "styles", "profiles"]
 
 
@@ -27,7 +28,8 @@ def main():
     for name in TAB_ICONS:
         render(HERE / f"{name}.svg", 64, MEDIA / "Icons" / f"{name}.tga")
     render(HERE / "logo.svg", 128, MEDIA / "Logo.tga")
-    print("Media/Icons: %d iconos, Media/Logo.tga" % len(TAB_ICONS))
+    render(HERE / "bags.svg", 64, BAGS_MEDIA / "Bags.tga")
+    print("Media/Icons: %d iconos, Media/Logo.tga, Healsilus_Bags/Media/Bags.tga" % len(TAB_ICONS))
 
 
 if __name__ == "__main__":
