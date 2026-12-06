@@ -6,7 +6,7 @@ local assertEquals, assertTrue, assertFalse = Harness.assertEquals, Harness.asse
 
 local function LoadInit()
   local environment = Stubs.NewEnvironment()
-  local ns = Loader.Load(environment, { "Arsilus/Core/Init.lua", "Arsilus/Locales/enUS.lua" })
+  local ns = Loader.LoadAddons(environment, { "Arsilus/Core/Init.lua", "Arsilus/Locales/enUS.lua" }).core
   return ns, environment
 end
 
@@ -21,7 +21,7 @@ describe("Init", function()
   it("treats every value as readable when issecretvalue does not exist", function()
     local environment = Stubs.NewEnvironment()
     environment.issecretvalue = nil
-    local ns = Loader.Load(environment, { "Arsilus/Core/Init.lua" })
+    local ns = Loader.LoadAddons(environment, { "Arsilus/Core/Init.lua" }).core
     assertFalse(ns.IsSecret(Stubs.MakeSecret()))
   end)
 
@@ -48,20 +48,14 @@ describe("Init", function()
     assertEquals(#environment.__state.printed, 1)
   end)
 
-  it("exposes the namespace as the Healsilus global", function()
+  it("exposes the namespace as the Arsilus global", function()
     local ns, environment = LoadInit()
-    assertTrue(environment.Healsilus == ns)
+    assertTrue(environment.Arsilus == ns)
   end)
 
   it("falls back to the key for missing translations", function()
     local ns = LoadInit()
     assertEquals(ns.L.SOME_MISSING_KEY, "SOME_MISSING_KEY")
-  end)
-
-  it("lists every modifier prefix and mouse button", function()
-    local ns = LoadInit()
-    assertEquals(#ns.BINDING_PREFIXES, 8)
-    assertEquals(ns.MOUSE_BUTTONS, { "1", "2", "3", "4", "5" })
   end)
 
   it("accepts unknown events only when C_EventUtils is missing", function()
@@ -82,5 +76,83 @@ describe("Init", function()
     local toc = handle:read("*a")
     handle:close()
     assertEquals(ns.version, string.match(toc, "## Version: ([^\r\n]+)"))
+  end)
+
+  it("prints with the Arsilus prefix and shows debug lines only when debug is on", function()
+    local environment = Stubs.NewEnvironment()
+    local ns = Loader.LoadAddons(environment, { "Arsilus/Core/Init.lua" }).core
+    ns.Print("hello")
+    assertEquals(environment.__state.printed[1], "|cff33ff99Arsilus:|r hello")
+    ns.Debug("hidden")
+    assertEquals(#environment.__state.printed, 1)
+    ns.Database = { db = { global = { core = { debug = true } } } }
+    ns.Debug("shown")
+    assertEquals(environment.__state.printed[2], "|cff33ff99Arsilus:|r [debug] shown")
+  end)
+
+  it("reads additions first and calls the base functions with the base as self", function()
+    local ns = LoadInit()
+    local base = { count = 0, label = "base" }
+    function base:Add(amount)
+      self.count = self.count + amount
+      return self
+    end
+    function base.Twice(value)
+      return value * 2
+    end
+    local union = ns.Extend(base, { label = "union" })
+    assertEquals(union.label, "union")
+    assertTrue(union:Add(3) == base)
+    assertEquals(base.count, 3)
+    assertEquals(rawget(union, "count"), nil)
+    assertEquals(union.Twice(4), 8)
+    assertTrue(union.Add == union.Add, "the wrapper is reused")
+  end)
+
+  it("shares the core services with a module, with its own translations over the core ones", function()
+    local environment = Stubs.NewEnvironment()
+    local core = Loader.LoadAddons(environment, {
+      "Arsilus/Core/Init.lua", "Arsilus/Core/Events.lua", "Arsilus/Core/Profiles.lua",
+    }).core
+    local module = core.Share({}, "Arsilus_Tank", "tank")
+    assertEquals(module.name, "Arsilus_Tank")
+    assertEquals(module.version, core.version)
+    assertEquals(module.MEDIA_PATH, "Interface\\AddOns\\Arsilus_Tank\\Media\\")
+    assertTrue(module.Core == core)
+    for _, name in ipairs({ "Events", "Print", "RecordError", "IsSecret", "Extend" }) do
+      assertTrue(module[name] == core[name], name)
+    end
+    core.L.SHARED_EXAMPLE = "core text"
+    assertEquals(module.L.SHARED_EXAMPLE, "core text")
+    module.L.SHARED_EXAMPLE = "module text"
+    assertEquals(core.L.SHARED_EXAMPLE, "core text")
+    assertEquals(module.Profiles.active, false)
+  end)
+
+  it("gives a module a tab helper that uses its icon folder and its group", function()
+    local environment = Stubs.NewEnvironment()
+    local core = Loader.LoadAddons(environment, { "Arsilus/Core/Init.lua" }).core
+    local registered
+    core.Profiles = { View = function() return {} end }
+    core.Config = {
+      RegisterTab = function(_, ...)
+        registered = { ... }
+      end,
+    }
+    local module = core.Share({}, "Arsilus_Healing", "healing")
+    local build, refresh = function() end, function() end
+    module.RegisterTab("clicks", "Clicks", build, refresh)
+    assertEquals(registered, { "clicks", "Clicks", build, refresh, "Interface\\AddOns\\Arsilus_Healing\\Media\\Icons\\clicks", "healing" })
+  end)
+
+  it("matches the version of every TOC", function()
+    local ns = LoadInit()
+    for _, toc in ipairs({ "Arsilus/Arsilus.toc", "Arsilus_Healing/Arsilus_Healing.toc", "Arsilus_Tank/Arsilus_Tank.toc",
+      "Arsilus_Bags/Arsilus_Bags.toc", "Healsilus/Healsilus.toc" }) do
+      local handle = assert(io.open(toc, "rb"))
+      local version = string.match(handle:read("*a"), "## Version:%s*([^%s]+)")
+      handle:close()
+      assertEquals(version, ns.version, toc)
+    end
   end)
 end)

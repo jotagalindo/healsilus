@@ -1,21 +1,17 @@
--- Healsilus: tabla compartida del addon y utilidades seguras ante valores secretos.
+-- Arsilus: tabla del núcleo y utilidades seguras ante valores secretos. Los módulos (Arsilus_Healing,
+-- Arsilus_Tank, Arsilus_Bags) la leen en el global Arsilus.
 -- Este fichero solo usa APIs de WoW dentro de funciones, para poder probarse fuera del juego.
 local addonName, ns = ...
 
 ns.name = addonName
--- Debe coincidir con "## Version" de Healsilus.toc (lo comprueba tests/test_init.lua).
-ns.version = "0.0.5"
+-- Debe coincidir con "## Version" de las cinco TOC (tests/core/test_init.lua y tools/check.lua).
+ns.version = "0.1.0"
 -- Carpeta de las texturas propias (logo e iconos de la ventana), con el nombre real de la carpeta.
 ns.MEDIA_PATH = "Interface\\AddOns\\" .. tostring(addonName) .. "\\Media\\"
 
--- Global del addon: acceso desde /run y desde los comandos de depuración. Los otros globales son
--- HealsilusDB, los SLASH_HEALSILUS* y las funciones del desplegable de addons (UI/MinimapButton.lua).
-Healsilus = ns
-
--- Prefijos de modificador en orden canónico (alt, ctrl, shift) y botones del ratón admitidos.
--- La clave de una asignación es prefijo .. botón: "1", "shift-1", "alt-ctrl-2"...
-ns.BINDING_PREFIXES = { "", "alt-", "ctrl-", "shift-", "alt-ctrl-", "alt-shift-", "ctrl-shift-", "alt-ctrl-shift-" }
-ns.MOUSE_BUTTONS = { "1", "2", "3", "4", "5" }
+-- Global del núcleo: lo leen los módulos al cargarse y sirve para /run. Los otros globales son ArsilusDB,
+-- los SLASH_ARSILUS* y las funciones del desplegable de addons (UI/MinimapButton.lua).
+Arsilus = ns
 
 -- Traducciones: los ficheros de Locales rellenan esta tabla. Si falta una clave, se muestra la clave.
 ns.L = setmetatable({}, {
@@ -24,7 +20,7 @@ ns.L = setmetatable({}, {
   end,
 })
 
--- Errores y correcciones registrados para /hs diag. Nunca se tragan en silencio.
+-- Errores y correcciones registrados para /ars diag. Nunca se tragan en silencio.
 ns.Diagnostics = { errors = {}, reported = {} }
 
 -- Solo sirve para elegir ruta de dibujo; jamás para leer el contenido de un secreto.
@@ -88,11 +84,13 @@ function ns.DeepCopy(value)
 end
 
 function ns.Print(message)
-  print("|cff33ff99Healsilus:|r " .. tostring(message))
+  print("|cff33ff99Arsilus:|r " .. tostring(message))
 end
 
+-- La casilla de depuración vive en ArsilusDB.global.core (/ars debug).
 function ns.Debug(message)
-  if HealsilusDB and HealsilusDB.debug then
+  local db = ns.Database and ns.Database.db
+  if db and db.global.core.debug then
     ns.Print("[debug] " .. tostring(message))
   end
 end
@@ -119,4 +117,57 @@ function ns.IsEventValid(event)
     return C_EventUtils.IsEventValid(event) == true
   end
   return true
+end
+
+-- Une a una pieza del núcleo lo que le añade un módulo sin escribir en la tabla del núcleo: se lee primero lo
+-- añadido y, si no está, lo de base. Las funciones de base llamadas con ":" sobre la unión reciben base como
+-- self, así que lo que guardan se queda en la pieza del núcleo (que es la que ven los demás módulos).
+function ns.Extend(base, additions)
+  local wrappers = {}
+  return setmetatable(additions, {
+    __index = function(union, key)
+      local value = base[key]
+      if type(value) ~= "function" then
+        return value
+      end
+      local wrapper = wrappers[value]
+      if not wrapper then
+        wrapper = function(first, ...)
+          if first == union then
+            return value(base, ...)
+          end
+          return value(first, ...)
+        end
+        wrappers[value] = wrapper
+      end
+      return wrapper
+    end,
+  })
+end
+
+-- Servicios del núcleo que los módulos usan con el mismo nombre (ns.Events, ns.Print…): así el código que
+-- viene de Healsilus no cambia. Profiles no está: cada módulo recibe una vista con solo su apartado.
+ns.SHARED_NAMES = {
+  "IsSecret", "IsSet", "ReadableRole", "IsTank", "CanReadAuras", "DeepCopy", "Print", "Debug", "RecordError",
+  "CharacterKey", "IsEventValid", "Extend", "Diagnostics", "Events", "CombatQueue", "Modules", "Media", "Curves",
+  "Widgets", "Config", "Commands", "MinimapButton", "Serializer",
+}
+
+-- Prepara la tabla de un módulo: nombre, versión, carpeta de sus texturas, el núcleo (Core), los servicios
+-- compartidos, traducciones propias que caen en las del núcleo, la vista de su apartado de los perfiles
+-- (section) y RegisterTab, que pone sus pestañas en su grupo con su icono (Media/Icons/<clave>).
+function ns.Share(moduleNs, moduleName, section)
+  moduleNs.name = moduleName
+  moduleNs.version = ns.version
+  moduleNs.MEDIA_PATH = "Interface\\AddOns\\" .. tostring(moduleName) .. "\\Media\\"
+  moduleNs.Core = ns
+  moduleNs.L = setmetatable({}, { __index = ns.L })
+  for _, name in ipairs(ns.SHARED_NAMES) do
+    moduleNs[name] = ns[name]
+  end
+  moduleNs.Profiles = ns.Profiles:View(section)
+  function moduleNs.RegisterTab(key, label, build, refresh)
+    ns.Config:RegisterTab(key, label, build, refresh, moduleNs.MEDIA_PATH .. "Icons\\" .. key, section)
+  end
+  return moduleNs
 end
