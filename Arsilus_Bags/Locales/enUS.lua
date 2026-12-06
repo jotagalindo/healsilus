@@ -50,8 +50,12 @@ L.OPEN_BAGS = "Open the bags"
 L.RESET_POSITIONS = "Put the windows back in place"
 
 -- Comando y diagnóstico
-L.COMMAND_HELP = "/hs bags (open or close the bags)"
+L.COMMAND_HELP = "/ars bags (open or close the bags)"
 L.DIAG_LINE = "Bags: replaces Blizzard's %s, saved characters %d, items the client could not classify %d, item buttons %d for %d slots"
 L.DIAG_NOT_LOADED = "Bags: saved data not loaded yet"
 L.YES = "yes"
 L.NO = "no"
+
+-- Nombre del módulo (pestaña Módulos, menú del minimapa y grupo de la ventana) y aviso de /ars bags apagadas.
+L.MODULE_NAME = "Bags"
+L.DISABLED_NOTE = "Bags are off for this character: turn them on in the Modules tab, the minimap menu or with /ars on bags."

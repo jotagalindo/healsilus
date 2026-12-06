@@ -14,13 +14,15 @@ local function Load()
 end
 
 describe("Bags options tab", function()
-  it("is registered in Healsilus's options with its own icon", function()
+  it("is registered in the bags group of Arsilus's options with its own icon", function()
     local ns, world = Load()
     local Config = world.core.Config
     assertEquals(Config.tabOrder[#Config.tabOrder], "bags")
     assertEquals(Config.tabs.bags.label, "Bags")
-    assertEquals(Config.tabs.bags.icon, "Interface\\AddOns\\Healsilus_Bags\\Media\\Bags")
+    assertEquals(Config.tabs.bags.group, "bags")
+    assertEquals(Config.tabs.bags.icon, "Interface\\AddOns\\Arsilus_Bags\\Media\\Bags")
     assertEquals(ns.TabBags.ICON, Config.tabs.bags.icon)
+    assertEquals(Config.groups.bags.order, 30)
   end)
 
   it("shows the saved settings", function()

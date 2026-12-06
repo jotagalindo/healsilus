@@ -1,5 +1,5 @@
 -- A qué apartado va cada objeto: por su clase (C_Item.GetItemInfoInstant) y su calidad, o el que el
--- jugador eligió a mano (HealsilusBagsDB.overrides, por número de objeto, para todos los personajes).
+-- jugador eligió a mano (ArsilusBagsDB.overrides, por número de objeto, para todos los personajes).
 local _, ns = ...
 
 local Categories = {}

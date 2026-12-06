@@ -79,9 +79,9 @@ describe("Bags database", function()
 
   it("normalizes the saved variable on load and shares it with the module", function()
     local ns, world = Load()
-    world.environment.HealsilusBagsDB = { settings = { columns = 12 } }
+    world.environment.ArsilusBagsDB = { settings = { columns = 12 } }
     ns.Database:Initialize()
-    assertEquals(world.environment.HealsilusBagsDB.settings.columns, 12)
-    assertTrue(ns.db == world.environment.HealsilusBagsDB)
+    assertEquals(world.environment.ArsilusBagsDB.settings.columns, 12)
+    assertTrue(ns.db == world.environment.ArsilusBagsDB)
   end)
 end)

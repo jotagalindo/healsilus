@@ -1,17 +1,12 @@
--- Mundo falso para las pruebas del módulo de bolsas: carga la parte del núcleo de Healsilus que usa el
--- módulo y luego los ficheros del módulo, con bolsas y objetos de mentira, marcos falsos, menús que se
+-- Mundo falso para las pruebas del módulo de bolsas: carga el núcleo de Arsilus y luego los ficheros del
+-- módulo, con bolsas y objetos de mentira, marcos falsos, menús que se
 -- pueden recorrer, ventanas de bolsa de Blizzard y tooltips.
 local Stubs = require("wow_stubs")
 local Loader = require("loader")
+local SavedData = require("saved_data")
 local FakeFrames = require("fake_frames")
 
 local BagsWorld = {}
-
-BagsWorld.CORE_FILES = {
-  "Arsilus/Core/Init.lua", "Arsilus/Locales/enUS.lua", "Arsilus/Core/Events.lua", "Arsilus/Core/CombatQueue.lua", "Arsilus_Healing/Core/Database.lua",
-  "Arsilus_Healing/Core/StyleData.lua", "Arsilus/Frames/Media.lua", "Arsilus/UI/Widgets.lua", "Arsilus/UI/Config.lua", "Arsilus/Core/Diagnostics.lua",
-  "Arsilus/Core/Commands.lua",
-}
 
 -- Objetos conocidos: clase 0 consumible, 2 arma, 7 comerciable, 12 misión, 15 miscelánea.
 BagsWorld.ITEMS = {
@@ -110,7 +105,6 @@ function BagsWorld.New(options)
   environment.UISpecialFrames = {}
   environment.StaticPopupDialogs = {}
   environment.SlashCmdList = {}
-  environment.HealsilusDB = { debug = false, minimap = { angle = 225, hide = false } }
   environment.RAID_CLASS_COLORS = {
     DRUID = { r = 1, g = 0.49, b = 0.04 }, PRIEST = { r = 1, g = 1, b = 1 }, MAGE = { r = 0.25, g = 0.78, b = 0.92 },
   }
@@ -384,7 +378,6 @@ function BagsWorld.New(options)
   end
 
   world:SetBag(0, 8)
-  world.core = Loader.Load(environment, BagsWorld.CORE_FILES)
   return world
 end
 
@@ -407,9 +400,11 @@ function World:Clear(bag, slot)
   self.bags[bag].items[slot] = nil
 end
 
--- files: los del TOC del módulo si no se dicen otros.
+-- files: los del TOC del módulo si no se dicen otros. El núcleo entero (menos su arranque) se carga delante,
+-- como en el juego.
 function World:LoadModule(files)
-  self.ns = Loader.Load(self.environment, files or BagsWorld.ModuleFiles(), {}, "Healsilus_Bags")
+  local addons = Loader.LoadAddons(self.environment, files or BagsWorld.ModuleFiles())
+  self.core, self.ns = addons.core, addons.bags
   return self.ns
 end
 
@@ -421,11 +416,21 @@ function World:RunTimers()
   self.environment.__runTimers()
 end
 
--- Carga del módulo como en el juego: ADDON_LOADED con los datos guardados y luego PLAYER_LOGIN.
-function World:Login(saved)
-  self.environment.HealsilusBagsDB = saved
-  self:Fire("ADDON_LOADED", "Healsilus_Bags")
-  self:Fire("PLAYER_LOGIN")
+-- Entrada como en el juego: ADDON_LOADED con los datos de las bolsas (saved), el núcleo arranca ArsilusDB
+-- (arsilus: su contenido, opcional), elige el perfil del personaje y avisa de que está listo (READY), que es
+-- cuando las bolsas se ponen en marcha. Como el arranque del núcleo (Arsilus/Core/Bootstrap.lua): si no puede
+-- elegir el perfil, lo anota y no avisa PROFILES_READY, pero READY llega igual.
+function World:Login(saved, arsilus)
+  self.environment.ArsilusBagsDB = saved or false
+  self:Fire("ADDON_LOADED", "Arsilus_Bags")
+  SavedData.Start(self.environment, { core = self.core }, { arsilus = arsilus })
+  local profilesReady, failure = pcall(self.core.Profiles.Initialize, self.core.Profiles)
+  if profilesReady then
+    self.core.Events:FireProtected("PROFILES_READY")
+  else
+    self.core.RecordError("Login:profiles", failure)
+  end
+  self.core.Events:FireProtected("READY")
 end
 
 function World:LastMenu()

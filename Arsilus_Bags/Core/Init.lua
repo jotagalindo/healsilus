@@ -1,15 +1,15 @@
--- Healsilus Bags: tabla del módulo y acceso al núcleo de Healsilus (el global Healsilus).
+-- Arsilus Bags: tabla del módulo y acceso al núcleo de Arsilus (el global Arsilus).
 -- Este fichero solo usa APIs de WoW dentro de funciones, para poder probarse fuera del juego.
 local addonName, ns = ...
 
-ns.name = addonName
--- Debe coincidir con "## Version" de Healsilus_Bags.toc y de Healsilus.toc (tests/bags/test_init.lua).
-ns.version = "0.0.5"
-ns.MEDIA_PATH = "Interface\\AddOns\\" .. tostring(addonName) .. "\\Media\\"
+-- Núcleo de Arsilus: IsSecret, CharacterKey, RecordError, Print, CombatQueue, Events, Modules, Widgets,
+-- Config, Commands, Diagnostics y Media. El TOC declara la dependencia, así que ya está cargado.
+ns.Core = Arsilus
 
--- Núcleo de Healsilus: IsSecret, CharacterKey, RecordError, Print, CombatQueue, Widgets, Config,
--- Commands, Diagnostics y Media. El TOC declara la dependencia, así que ya está cargado.
-ns.Core = Healsilus
+ns.name = addonName
+-- La del núcleo: todas las TOC dicen la misma (tests/bags/test_init.lua, tools/check.lua).
+ns.version = ns.Core.version
+ns.MEDIA_PATH = "Interface\\AddOns\\" .. tostring(addonName) .. "\\Media\\"
 
 -- Traducciones: los ficheros de Locales rellenan esta tabla. Si falta una clave, se muestra la clave.
 ns.L = setmetatable({}, {
@@ -18,7 +18,7 @@ ns.L = setmetatable({}, {
   end,
 })
 
--- Los errores del módulo salen en /hs diag con el prefijo "Bags:".
+-- Los errores del módulo salen en /ars diag con el prefijo "Bags:".
 function ns.RecordError(context, message)
   ns.Core.RecordError("Bags:" .. context, message)
 end
@@ -34,4 +34,10 @@ function ns.Protect(context, action, ...)
     ns.RecordError(context, failure)
   end
   return ok
+end
+
+-- ¿Bolsas encendidas en este personaje? (pestaña Módulos, menú del minimapa, /ars on|off bags). Antes de que el
+-- núcleo conozca al personaje, encendidas.
+function ns.IsEnabled()
+  return ns.Core.Modules.IsEnabled("bags")
 end

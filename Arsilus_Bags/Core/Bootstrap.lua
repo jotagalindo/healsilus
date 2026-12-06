@@ -1,8 +1,10 @@
--- Arranque del módulo de bolsas. ADDON_LOADED: datos guardados. PLAYER_LOGIN: ventanas, sustitución de
--- las bolsas de Blizzard, tooltips, pestaña de opciones, /hs bags y la línea de /hs diag. Guarda lo que
--- lleva el personaje cada vez que cambia (como mucho una vez por fotograma) y su banco mientras habla
--- con el banquero. Cada evento hace solo su parte (Bags.EVENT_WORK): un candado repinta su hueco, un
--- enfriamiento los enfriamientos y el oro el pie; solo los cambios de objetos leen, guardan y recolocan.
+-- Arranque del módulo de bolsas. Al cargarse: su interruptor, la pestaña de opciones, /ars bags y la línea
+-- de /ars diag (una sola vez). ADDON_LOADED: datos guardados. READY del núcleo (ya conoce al personaje y su
+-- interruptor): ventanas, sustitución de las bolsas de Blizzard y tooltips. Guarda lo que lleva el
+-- personaje cada vez que cambia (como mucho una vez por fotograma) y su banco mientras habla con el
+-- banquero, también con las bolsas apagadas. Cada evento hace solo su parte (Bags.EVENT_WORK): un candado
+-- repinta su hueco, un enfriamiento los enfriamientos y el oro el pie; solo los cambios de objetos leen,
+-- guardan y recolocan.
 -- Las ventanas cerradas se rehacen al abrirse o al entrar en combate (PLAYER_REGEN_DISABLED llega
 -- antes del bloqueo). Ese mismo evento quita el botón seguro de comprar huecos del banco
 -- (BankSlots), que vuelve con PLAYER_REGEN_ENABLED. Tiene su propio marco de eventos y cada manejador
@@ -69,9 +71,13 @@ function Bags:RefreshAll(reads)
   end
 end
 
--- Rehace las ventanas cerradas que se quedaron atrás, para que se abran ya hechas (al entrar y justo
--- antes de entrar en combate, cuando aún se pueden crear y colocar botones).
+-- Rehace las ventanas cerradas que se quedaron atrás, para que se abran ya hechas (al entrar, al encender
+-- las bolsas y justo antes de entrar en combate, cuando aún se pueden crear y colocar botones). Con las
+-- bolsas apagadas no se rehace nada: no se pueden abrir.
 function Bags:RefreshClosed()
+  if not ns.IsEnabled() then
+    return
+  end
   for _, window in pairs(self.windows) do
     if window.dirty and not window:IsOpen() then
       window:Refresh()
@@ -172,7 +178,12 @@ function Bags:ResetPositions()
   end
 end
 
+-- /ars bags y el botón de la pestaña: con las bolsas apagadas en este personaje, solo un aviso.
 function Bags:ToggleBags()
+  if not ns.IsEnabled() then
+    ns.Print(L.DISABLED_NOTE)
+    return
+  end
   self.windows.bags:Toggle()
 end
 
@@ -183,16 +194,25 @@ function Bags:ShowSavedBank(key)
   bank:Open()
 end
 
-function Bags:BankOpened()
-  ns.bankOpen = true
-  self:SaveBank()
+-- Con el banquero (al llegar o al encender las bolsas): nuestra ventana de banco abierta con lo de ahora si
+-- sustituye a la de Blizzard. Si no (opción apagada o bolsas apagadas), abierta desde la de bolsas pasa a lo de
+-- ahora y cerrada solo se marca: se rehace al abrirse.
+function Bags:ShowLiveBank()
   local bank = self.windows.bank
   if ns.BlizzardBags.IsReplacing() then
     bank:ShowCharacter(nil)
     bank:Open()
-  else
+  elseif bank:IsOpen() then
     bank:Refresh()
+  else
+    bank.dirty = true
   end
+end
+
+function Bags:BankOpened()
+  ns.bankOpen = true
+  self:SaveBank()
+  self:ShowLiveBank()
 end
 
 -- La visita ya terminó: cerrar la ventana no la vuelve a cerrar (ns.bankOpen ya es false).
@@ -203,9 +223,10 @@ function Bags:BankClosed()
   bank.dirty = true
 end
 
--- Cerrar nuestra ventana de banco junto al banquero termina la visita, como la de Blizzard.
+-- Cerrar nuestra ventana de banco junto al banquero termina la visita, como la de Blizzard. Salvo al apagar
+-- las bolsas: la visita sigue en el banco de Blizzard, que ya ha vuelto (ApplyEnabled).
 function Bags:BankWindowClosed()
-  if ns.bankOpen then
+  if ns.bankOpen and ns.IsEnabled() then
     CloseBankVisit()
   end
 end
@@ -215,6 +236,32 @@ function Bags:SettingChanged(key)
     ns.BlizzardBags:Apply()
   end
   self:RefreshAll()
+end
+
+-- Interruptor de las bolsas (Modules.Register, abajo). Apagadas: vuelven las bolsas y el banco de Blizzard
+-- (si estaban abiertas siguen abiertas, y la visita al banco no se corta) y después se cierran nuestras
+-- ventanas, con el botón seguro de comprar huecos del banco. Encendidas: la sustitución vuelve según su opción, nuestra
+-- ventana de banco se abre si se está con el banquero y las ventanas cerradas se rehacen. Los tooltips y
+-- /ars bags miran el interruptor cada vez y el inventario se sigue guardando. En combate espera a salir
+-- (mover marcos de Blizzard y quitar botones seguros no se puede con el bloqueo); si se cambia dos veces, vale
+-- la última.
+function Bags:ApplyEnabled()
+  if not self.started then
+    return
+  end
+  ns.Core.CombatQueue:Run("BagsEnabled", function()
+    ns.BlizzardBags:ApplyNow()
+    if not ns.IsEnabled() then
+      for _, window in pairs(Bags.windows) do
+        window:Close()
+      end
+      return
+    end
+    if ns.bankOpen then
+      Bags:ShowLiveBank()
+    end
+    Bags:RefreshClosed()
+  end)
 end
 
 function Bags:DiagnosticLines()
@@ -237,7 +284,11 @@ function Bags:DiagnosticLines()
   return { string.format(L.DIAG_LINE, replacing, characters, unclassified, buttons, read.total) }
 end
 
+-- Una sola vez: si READY llegara otra vez, no se crean otras ventanas ni se engancha otra vez a los tooltips.
 function Bags:Start()
+  if self.started then
+    return
+  end
   if not ns.db then
     ns.Database:Initialize()
   end
@@ -263,19 +314,6 @@ function Bags:Start()
   self.windows.bags, self.windows.bank = bags, bank
   ns.TooltipCounts:Initialize()
   ns.BlizzardBags:Initialize(bags)
-  ns.TabBags.Register(function(key)
-    Bags:SettingChanged(key)
-  end, function()
-    Bags:ToggleBags()
-  end, function()
-    Bags:ResetPositions()
-  end)
-  ns.Core.Commands.Register("bags", function()
-    Bags:ToggleBags()
-  end, L.COMMAND_HELP)
-  ns.Core.Diagnostics.AddLines(function()
-    return Bags:DiagnosticLines()
-  end)
   self.started = true
   self:Update()
   self:RefreshClosed()
@@ -287,8 +325,6 @@ function Bags:OnEvent(event, ...)
     if loadedName == ns.name then
       ns.Database:Initialize()
     end
-  elseif event == "PLAYER_LOGIN" then
-    self:Start()
   elseif not self.started then
     return
   elseif event == "BANKFRAME_OPENED" then
@@ -307,8 +343,7 @@ end
 local eventFrame = CreateFrame("Frame")
 Bags.eventFrame = eventFrame
 local events = {
-  "ADDON_LOADED", "PLAYER_LOGIN", "BANKFRAME_OPENED", "BANKFRAME_CLOSED", "PLAYER_REGEN_DISABLED",
-  "PLAYER_REGEN_ENABLED",
+  "ADDON_LOADED", "BANKFRAME_OPENED", "BANKFRAME_CLOSED", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED",
 }
 for event in pairs(Bags.EVENT_WORK) do
   events[#events + 1] = event
@@ -320,4 +355,35 @@ for _, event in ipairs(events) do
 end
 eventFrame:SetScript("OnEvent", function(_, event, ...)
   ns.Protect("Event:" .. event, Bags.OnEvent, Bags, event, ...)
+end)
+
+ns.Core.Modules.Register("bags", {
+  label = L.MODULE_NAME, order = 30, deferredInCombat = true,
+  setEnabled = function()
+    Bags:ApplyEnabled()
+  end,
+})
+
+-- Pestaña, /ars bags y la línea de /ars diag: al cargarse el fichero, una sola vez (el núcleo rechaza una pestaña
+-- o un comando repetidos), aunque el arranque falle o READY llegue otra vez.
+ns.TabBags.Register(function(key)
+  Bags:SettingChanged(key)
+end, function()
+  Bags:ToggleBags()
+end, function()
+  Bags:ResetPositions()
+end)
+
+ns.Core.Commands.Register("bags", function()
+  Bags:ToggleBags()
+end, L.COMMAND_HELP)
+
+ns.Core.Diagnostics.AddLines(function()
+  return Bags:DiagnosticLines()
+end)
+
+-- Las bolsas se ponen en marcha cuando el núcleo ya sabe quién es el personaje (READY, tras elegir su perfil):
+-- antes no se puede leer su interruptor y se sustituirían las bolsas de Blizzard aunque estén apagadas.
+ns.Core.Events:Register("READY", function()
+  ns.Protect("Start", Bags.Start, Bags)
 end)

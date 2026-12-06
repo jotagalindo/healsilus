@@ -1,4 +1,4 @@
--- Datos guardados de las bolsas (HealsilusBagsDB, de la cuenta): opciones, cambios de apartado a mano,
+-- Datos guardados de las bolsas (ArsilusBagsDB, de la cuenta): opciones, cambios de apartado a mano,
 -- posiciones de las ventanas y lo que tiene cada personaje. Se normalizan al cargar: lo que falta se
 -- rellena con lo de serie y lo que no se entiende se descarta.
 local _, ns = ...
@@ -93,9 +93,9 @@ function Database.Normalize(saved)
   return normalized
 end
 
--- ADDON_LOADED: el cliente ya ha cargado HealsilusBagsDB.
+-- ADDON_LOADED: el cliente ya ha cargado ArsilusBagsDB.
 function Database:Initialize()
-  HealsilusBagsDB = Database.Normalize(HealsilusBagsDB)
-  ns.db = HealsilusBagsDB
+  ArsilusBagsDB = Database.Normalize(ArsilusBagsDB)
+  ns.db = ArsilusBagsDB
   return ns.db
 end

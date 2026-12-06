@@ -3,8 +3,8 @@
 -- de la mochila y "abrir todas las bolsas" las abren y cierran como siempre y la ventana del módulo copia
 -- su estado (hooksecurefunc: no se reemplaza ninguna función). Cerrar la nuestra cierra las suyas.
 -- La ventana de banco de Blizzard se esconde en un marco diminuto, abierta y sin su OnHide: cerrarla
--- terminaría la visita al banco. Todo vuelve a su sitio si se apaga la opción. Mover marcos de Blizzard
--- espera a salir de combate.
+-- terminaría la visita al banco. Todo vuelve a su sitio si se apaga la opción o el módulo. Mover marcos de
+-- Blizzard espera a salir de combate.
 local _, ns = ...
 
 local BlizzardBags = { installed = false, originalParents = {} }
@@ -17,8 +17,9 @@ BlizzardBags.HOOKED_FUNCTIONS = {
 BlizzardBags.DEFAULT_CONTAINER_FRAMES = 13
 BlizzardBags.BANK_SCALE = 0.001
 
+-- Se sustituyen las de Blizzard con la opción activada y las bolsas encendidas en este personaje.
 function BlizzardBags.IsReplacing()
-  return ns.db ~= nil and ns.db.settings.replaceBlizzard == true
+  return ns.db ~= nil and ns.db.settings.replaceBlizzard == true and ns.IsEnabled()
 end
 
 -- La ventana de bolsas combinadas (si el cliente la tiene) y las de cada bolsa.
@@ -68,10 +69,16 @@ function BlizzardBags:Initialize(bagsWindow)
   self:Apply()
 end
 
--- Pone o quita la sustitución según la opción; en combate, al salir.
+-- Pone o quita la sustitución según la opción y el interruptor, ya: solo fuera de combate (el interruptor la
+-- llama desde su propia espera de combate, Bags:ApplyEnabled).
+function BlizzardBags:ApplyNow()
+  self:SetInstalled(BlizzardBags.IsReplacing())
+end
+
+-- Lo mismo al cambiar la opción; en combate, al salir.
 function BlizzardBags:Apply()
   ns.Core.CombatQueue:Run("BagsBlizzard", function()
-    BlizzardBags:SetInstalled(BlizzardBags.IsReplacing())
+    BlizzardBags:ApplyNow()
   end)
 end
 

@@ -56,8 +56,12 @@ L.OPEN_BAGS = "Abrir las bolsas"
 L.RESET_POSITIONS = "Recolocar las ventanas"
 
 -- Comando y diagnóstico
-L.COMMAND_HELP = "/hs bags (abrir o cerrar las bolsas)"
+L.COMMAND_HELP = "/ars bags (abrir o cerrar las bolsas)"
 L.DIAG_LINE = "Bolsas: sustituye a las de Blizzard %s, personajes guardados %d, objetos que el cliente no supo clasificar %d, botones de objeto %d para %d huecos"
 L.DIAG_NOT_LOADED = "Bolsas: los datos guardados aún no se han cargado"
 L.YES = "sí"
 L.NO = "no"
+
+-- Nombre del módulo (pestaña Módulos, menú del minimapa y grupo de la ventana) y aviso de /ars bags apagadas.
+L.MODULE_NAME = "Bolsas"
+L.DISABLED_NOTE = "Las bolsas están desactivadas en este personaje: actívalas en la pestaña Módulos, en el menú del minimapa o con /ars on bags."

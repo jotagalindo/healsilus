@@ -3,7 +3,7 @@
 -- vender, equipar, partir montones, enfriamiento y tooltip. Cada uno es de un hueco fijo: cuelga de un
 -- marco por bolsa con el número de la bolsa como ID y lleva el hueco como su propio ID, como Bagnon (la
 -- plantilla saca la bolsa del ID del padre; nunca se escribe button.bagID). Se les quitan OnEvent y
--- OnShow: los repinta el módulo. Estilo de Healsilus: fondo del tema, borde de 1 px del color de la
+-- OnShow: los repinta el módulo. Estilo de Arsilus: fondo del tema, borde de 1 px del color de la
 -- calidad y sin el marco ni el borde de calidad de Blizzard.
 -- De solo lectura: botones propios para lo guardado (otros personajes, tu banco lejos del banquero):
 -- icono, borde, número y tooltip del enlace. No se usan ni se arrastran.

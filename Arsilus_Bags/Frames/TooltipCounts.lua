@@ -1,7 +1,7 @@
 -- Cuántos tienen tus personajes de cada objeto, al final de su tooltip: "Arsilus: 12 (bolsas 10,
 -- banco 2)" con el nombre del color de su clase y "Total: 14" si son dos o más. Se engancha con
 -- TooltipDataProcessor (todos los tooltips de objeto: bolsas, banco, tienda, botín, enlaces del chat).
--- Un objeto secreto o sin número no añade nada. Se puede apagar en las opciones.
+-- Un objeto secreto o sin número no añade nada. Se puede apagar en las opciones o apagando el módulo.
 local _, ns = ...
 local L = ns.L
 
@@ -34,7 +34,7 @@ local function IsCountedTooltip(tooltip)
 end
 
 function TooltipCounts.OnTooltipItem(tooltip, data)
-  if not ns.db or not ns.db.settings.tooltipCounts or not IsCountedTooltip(tooltip) then
+  if not ns.db or not ns.db.settings.tooltipCounts or not ns.IsEnabled() or not IsCountedTooltip(tooltip) then
     return
   end
   if data == nil or ns.Core.IsSecret(data) then

@@ -1,5 +1,5 @@
--- Pestaña "Bolsas" de la ventana de opciones de Healsilus. Sus opciones son de la cuenta
--- (HealsilusBagsDB.settings), no del perfil de curación: sustituir las bolsas de Blizzard, objetos por
+-- Pestaña "Bolsas" de la ventana de opciones de Arsilus. Sus opciones son de la cuenta
+-- (ArsilusBagsDB.settings), no del perfil de curación: sustituir las bolsas de Blizzard, objetos por
 -- fila, tamaño de los objetos y recuentos en los tooltips. También abre las bolsas y devuelve las
 -- ventanas a su sitio de serie.
 local _, ns = ...
@@ -8,7 +8,7 @@ local L = ns.L
 local TabBags = { controls = {} }
 ns.TabBags = TabBags
 
-TabBags.ICON = "Interface\\AddOns\\Healsilus_Bags\\Media\\Bags"
+TabBags.ICON = "Interface\\AddOns\\Arsilus_Bags\\Media\\Bags"
 TabBags.SECTION_WIDTH = 360
 
 local function Getter(key)
@@ -68,5 +68,5 @@ function TabBags.Register(onChanged, openBags, resetPositions)
   TabBags.onChanged = onChanged
   TabBags.openBags = openBags
   TabBags.resetPositions = resetPositions
-  ns.Core.Config:RegisterTab("bags", L.TAB_LABEL, TabBags.Build, TabBags.Refresh, TabBags.ICON)
+  ns.Core.Config:RegisterTab("bags", L.TAB_LABEL, TabBags.Build, TabBags.Refresh, TabBags.ICON, "bags")
 end

@@ -122,7 +122,7 @@ function Window:Build()
   Widgets.AccentStrip(frame)
   frame:EnableMouse(true)
   frame:SetMovable(true)
-  -- La posición la guarda el módulo (HealsilusBagsDB), no la caché de marcos del cliente.
+  -- La posición la guarda el módulo (ArsilusBagsDB), no la caché de marcos del cliente.
   if frame.SetDontSavePosition then
     frame:SetDontSavePosition(true)
   end

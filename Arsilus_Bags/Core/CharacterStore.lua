@@ -1,6 +1,6 @@
--- Lo que tiene cada personaje, guardado en HealsilusBagsDB.characters (compartido por la cuenta):
+-- Lo que tiene cada personaje, guardado en ArsilusBagsDB.characters (compartido por la cuenta):
 -- clase, oro y, de bolsas y banco, la lista de huecos ocupados (enlace y cantidad). La clave es la de
--- Healsilus ("Nombre-Reino"). Los recuentos por objeto (tooltips) usan un índice que se rehace solo
+-- Arsilus ("Nombre-Reino"). Los recuentos por objeto (tooltips) usan un índice que se rehace solo
 -- cuando algo cambia.
 local _, ns = ...
 
