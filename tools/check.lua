@@ -1,7 +1,9 @@
 -- Comprobaciones estáticas de los addons del repositorio: luajit tools/check.lua (desde la raíz).
--- Para Healsilus (en la raíz) y Healsilus_Bags (en su carpeta): 1) TOC y ficheros, 2) sintaxis,
--- 3) globales, 4) patrones prohibidos y abreviaturas, 5) traducciones (paridad y claves usadas),
--- 6) listas de pruebas de tests/run.lua (tests/test_*.lua y tests/bags/test_*.lua).
+-- Para Healsilus (addon de transición), Arsilus (núcleo) y sus módulos Arsilus_Healing, Arsilus_Tank y
+-- Arsilus_Bags: 1) TOC y ficheros, 2) sintaxis, 3) globales, 4) patrones prohibidos y abreviaturas,
+-- 5) traducciones (paridad, claves usadas; los módulos caen en las del núcleo), 6) listas de pruebas de
+-- tests/run.lua (tests/<parte>/test_*.lua), 7) la misma versión en todas las TOC y en el código del núcleo,
+-- 8) fronteras: un módulo solo usa el núcleo, nunca otro módulo (ni su código ni sus pruebas).
 local interpreter = (arg and arg[-1]) or "luajit"
 local problems = {}
 
@@ -28,25 +30,43 @@ local function ListRepositoryFiles()
     end
   end
   handle:close()
+  -- Sin ficheros (git falla, como en Docker desde un worktree cuyo .git apunta a una ruta de Windows) no se ha
+  -- comprobado nada: no se da por bueno.
+  if #files == 0 then
+    error("git ls-files listed no files: run tools/check.lua from the root of a git checkout", 0)
+  end
   return files
 end
 
--- root: carpeta del addon dentro del repositorio ("" para Healsilus, que vive en la raíz).
--- Las funciones Healsilus_OnAddonCompartment* las busca el cliente por nombre (líneas AddonCompartmentFunc del TOC).
+-- root: carpeta del addon. folders: subcarpetas con su Lua ("" = la carpeta entera). globals: las que puede
+-- escribir (Arsilus_OnAddonCompartment* las busca el cliente por nombre: líneas AddonCompartmentFunc del TOC).
+-- localeFallback: addon cuyos textos usa cuando le falta una clave (Arsilus.Share; las bolsas no usan Share y
+-- tienen solo los suyos). module: módulo del núcleo; tests: su carpeta de pruebas.
 local ADDONS = {
+  { name = "Healsilus", toc = "Healsilus/Healsilus.toc", root = "Healsilus/", folders = { "" }, globals = {} },
   {
-    name = "Healsilus", toc = "Healsilus.toc", root = "",
-    folders = { "Core/", "Data/", "Frames/", "Auras/", "UI/", "Locales/" },
+    name = "Arsilus", toc = "Arsilus/Arsilus.toc", root = "Arsilus/",
+    folders = { "Core/", "Frames/", "UI/", "Locales/" },
     globals = {
-      Healsilus = true, HealsilusDB = true, SLASH_HEALSILUS1 = true, SLASH_HEALSILUS2 = true,
-      Healsilus_OnAddonCompartmentClick = true, Healsilus_OnAddonCompartmentEnter = true,
-      Healsilus_OnAddonCompartmentLeave = true,
+      Arsilus = true, ArsilusDB = true, SLASH_ARSILUS1 = true, SLASH_ARSILUS2 = true, SLASH_ARSILUS3 = true,
+      Arsilus_OnAddonCompartmentClick = true, Arsilus_OnAddonCompartmentEnter = true,
+      Arsilus_OnAddonCompartmentLeave = true,
     },
   },
   {
-    name = "Healsilus_Bags", toc = "Healsilus_Bags/Healsilus_Bags.toc", root = "Healsilus_Bags/",
-    folders = { "Core/", "Frames/", "UI/", "Locales/" },
-    globals = { HealsilusBagsDB = true },
+    name = "Arsilus_Healing", toc = "Arsilus_Healing/Arsilus_Healing.toc", root = "Arsilus_Healing/",
+    folders = { "Core/", "Data/", "Frames/", "Auras/", "UI/", "Locales/" }, globals = {},
+    localeFallback = "Arsilus", module = true, tests = "tests/healing/",
+  },
+  {
+    name = "Arsilus_Tank", toc = "Arsilus_Tank/Arsilus_Tank.toc", root = "Arsilus_Tank/",
+    folders = { "Core/", "Frames/", "UI/", "Locales/" }, globals = {},
+    localeFallback = "Arsilus", module = true, tests = "tests/tank/",
+  },
+  {
+    name = "Arsilus_Bags", toc = "Arsilus_Bags/Arsilus_Bags.toc", root = "Arsilus_Bags/",
+    folders = { "Core/", "Frames/", "UI/", "Locales/" }, globals = { ArsilusBagsDB = true },
+    module = true, tests = "tests/bags/",
   },
 }
 
@@ -149,6 +169,9 @@ local function LoadLocale(addon, path, locale)
   return ns.L
 end
 
+-- englishByAddon[nombre] = sus textos en inglés. El núcleo va antes que los módulos en ADDONS, así que sus textos
+-- ya están cuando se comprueban los de un módulo.
+local englishByAddon = {}
 local function CheckLocales(addon, addonFiles)
   local englishPath, spanishPath = addon.root .. "Locales/enUS.lua", addon.root .. "Locales/esES.lua"
   local english = LoadLocale(addon, englishPath, "enUS") or {}
@@ -163,12 +186,20 @@ local function CheckLocales(addon, addonFiles)
       Problem(englishPath .. " is missing key " .. key)
     end
   end
+  englishByAddon[addon.name] = english
+  local fallback = addon.localeFallback and englishByAddon[addon.localeFallback] or {}
+  -- Una clave del módulo que ya está en el núcleo lo taparía con otro texto: cada texto vive en un solo sitio.
+  for key in pairs(english) do
+    if fallback[key] ~= nil then
+      Problem(englishPath .. " repeats core key " .. key)
+    end
+  end
   local localesFolder = addon.root .. "Locales/"
   for _, path in ipairs(addonFiles) do
     if string.sub(path, 1, #localesFolder) ~= localesFolder then
       local content = ReadFile(path)
       for key in string.gmatch(content, "%f[%w_]L%.([%a_][%w_]*)") do
-        if english[key] == nil then
+        if english[key] == nil and fallback[key] == nil then
           Problem(path .. ": uses undefined translation L." .. key)
         end
       end
@@ -176,14 +207,95 @@ local function CheckLocales(addon, addonFiles)
   end
 end
 
+-- 7) La misma versión en todas las TOC y en el código del núcleo (ns.version de Arsilus/Core/Init.lua; los
+-- módulos la toman de ahí).
+local function TocVersion(path)
+  return string.match(ReadFile(path) or "", "## Version:%s*([^%s]+)")
+end
+
+local function CheckVersions()
+  local coreVersion = TocVersion("Arsilus/Arsilus.toc")
+  for _, addon in ipairs(ADDONS) do
+    local version = TocVersion(addon.toc)
+    if version ~= coreVersion then
+      Problem(addon.toc .. " has version " .. tostring(version) .. ", the core has " .. tostring(coreVersion))
+    end
+  end
+  local codeVersion = string.match(ReadFile("Arsilus/Core/Init.lua") or "", 'ns%.version%s*=%s*"([^"]+)"')
+  if codeVersion ~= coreVersion then
+    Problem("Arsilus/Core/Init.lua has version " .. tostring(codeVersion) .. ", its TOC has " .. tostring(coreVersion))
+  end
+end
+
+-- 8) Fronteras. Nombres que unos ficheros ponen en la tabla tableName (tableName.Nombre = … o
+-- function tableName.Nombre…).
+local function DefinedNames(files, tableName)
+  local names = {}
+  for _, path in ipairs(files) do
+    local content = ReadFile(path) or ""
+    for name in string.gmatch(content, "%f[%w_]" .. tableName .. "%.(%u[%w_]*)%s*=[^=]") do
+      names[name] = true
+    end
+    for name in string.gmatch(content, "function " .. tableName .. "%.(%u[%w_]*)") do
+      names[name] = true
+    end
+  end
+  return names
+end
+
+-- filesByAddon[nombre] = sus ficheros Lua. Un módulo no nombra la carpeta de otro módulo ni usa ns.Nombre que solo
+-- define otro módulo (no él, ni el núcleo, ni Arsilus.Share); las pruebas de un módulo no cargan ficheros de otro.
+local function CheckBoundaries(filesByAddon)
+  local defined = {}
+  for name, files in pairs(filesByAddon) do
+    defined[name] = DefinedNames(files, "ns")
+  end
+  -- Lo que Arsilus.Share pone en la tabla de cada módulo (moduleNs.Nombre) además de los servicios de
+  -- SHARED_NAMES, que el núcleo ya define con ns.Nombre: no son de otro módulo aunque Bags los defina por su cuenta.
+  local shareNames = DefinedNames({ "Arsilus/Core/Init.lua" }, "moduleNs")
+  if next(shareNames) == nil then
+    Problem("Arsilus/Core/Init.lua: no moduleNs.Name found in Arsilus.Share (tools/check.lua reads them from there)")
+  end
+  for _, addon in ipairs(ADDONS) do
+    if addon.module then
+      for _, other in ipairs(ADDONS) do
+        if other.module and other ~= addon then
+          for _, path in ipairs(filesByAddon[addon.name]) do
+            local content = ReadFile(path)
+            if string.find(content, other.name, 1, true) then
+              Problem(path .. ": mentions the module " .. other.name)
+            end
+            for name in string.gmatch(content, "%f[%w_]ns%.(%u[%w_]*)") do
+              if defined[other.name][name] and not defined[addon.name][name] and not defined.Arsilus[name]
+                and not shareNames[name] then
+                Problem(path .. ": uses ns." .. name .. " from " .. other.name)
+              end
+            end
+          end
+          for _, path in ipairs(repositoryFiles) do
+            if string.sub(path, 1, #addon.tests) == addon.tests and string.match(path, "%.lua$")
+              and string.find(ReadFile(path), '"' .. other.root, 1, true) then
+              Problem(path .. ": loads files of " .. other.name)
+            end
+          end
+        end
+      end
+    end
+  end
+end
+
 local addonFileCount = 0
+local filesByAddon = {}
 for _, addon in ipairs(ADDONS) do
   local addonFiles = CheckToc(addon)
+  filesByAddon[addon.name] = addonFiles
   addonFileCount = addonFileCount + #addonFiles
   CheckGlobals(addon, addonFiles)
   CheckForbidden(addonFiles)
   CheckLocales(addon, addonFiles)
 end
+CheckVersions()
+CheckBoundaries(filesByAddon)
 
 -- 2) Sintaxis de todo el Lua del repositorio
 local luaFiles = {}
@@ -210,10 +322,9 @@ for _, path in ipairs(luaFiles) do
   end
 end
 
--- 6) Listas de pruebas
+-- 6) Listas de pruebas: tests/core, tests/healing, tests/tank y tests/bags (tests/lib son ayudantes).
 local function IsTestFile(path)
-  return string.match(path, "^tests/test_[%w_]+%.lua$") ~= nil
-    or string.match(path, "^tests/bags/test_[%w_]+%.lua$") ~= nil
+  return string.match(path, "^tests/[%w_]+/test_[%w_]+%.lua$") ~= nil
 end
 local runText = ReadFile("tests/run.lua") or ""
 local listed = {}
