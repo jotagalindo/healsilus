@@ -91,7 +91,7 @@ end
 -- En una partida PvP las auras son secretas toda la partida, también fuera de combate, y
 -- GetAuraDataBySpellName no devuelve nada de un aura secreta: no se distingue "lo lleva" de "no lo
 -- lleva". Solo se puede leer un buff que el juego marca como nunca secreto. Si el juego rechaza la
--- pregunta, se anota en /hs diag y el buff cuenta como secreto.
+-- pregunta, se anota en /ars diag y el buff cuenta como secreto.
 function MissingBuffs.SpellNeverSecret(name)
   local check = C_Secrets and C_Secrets.ShouldSpellAuraBeSecret
   if not check then
@@ -116,7 +116,7 @@ local function EntryNeverSecret(entry)
   return true
 end
 
--- Qué buffs vigilados se pueden leer aunque las auras sean secretas, para /hs diag.
+-- Qué buffs vigilados se pueden leer aunque las auras sean secretas, para /ars diag.
 function MissingBuffs:AlwaysReadable()
   local list = {}
   for _, entry in ipairs(self.resolved) do
@@ -301,7 +301,7 @@ function MissingBuffs.IsVisible(unit)
   return ns.IsSet(UnitIsVisible(unit))
 end
 
--- Cómo acabó el último intento de leer los buffs de cada barra, para /hs diag (Diagnostics.AuraReadsLine):
+-- Cómo acabó el último intento de leer los buffs de cada barra, para /ars diag (HealingDiagnostics.AuraReadsLine):
 -- READ (leídos), FAR (unidad fuera de la vista), SECRET (el cliente devolvió un aura secreta), BLOCKED (no
 -- se podía leer: combate, auras secretas o estado secreto), NATIVE (marca nativa en una partida PvP, ver
 -- NativeMode) o nil (sin unidad, muerta o desconectada).

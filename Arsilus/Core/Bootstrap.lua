@@ -12,18 +12,26 @@ ns.Events:RegisterGameEvent("ADDON_LOADED", function(_, loadedName)
   end
 end)
 
--- Paso del arranque que no debe impedir los siguientes: si falla, se anota en /ars diag con context.
+-- Paso del arranque que no debe impedir los siguientes: si falla, se anota en /ars diag con context. Devuelve si
+-- salió bien.
 local function RunStep(context, step)
   local ok, failure = pcall(step)
   if not ok then
     ns.RecordError(context, failure)
   end
+  return ok
 end
 
 ns.Events:RegisterGameEvent("PLAYER_LOGIN", function()
   ns.Events:FireProtected("LOGIN_STARTED")
-  ns.Profiles:Initialize()
-  ns.Events:FireProtected("PROFILES_READY")
+  -- Sin perfil activo ningún módulo crea sus marcos (no hay PROFILES_READY), pero la página de Opciones, el botón
+  -- del minimapa y READY llegan igual: /ars diag cuenta qué pasó.
+  local profilesReady = RunStep("Login:profiles", function()
+    ns.Profiles:Initialize()
+  end)
+  if profilesReady then
+    ns.Events:FireProtected("PROFILES_READY")
+  end
   RunStep("Login:settings", function()
     ns.Config:RegisterSettingsCategory()
   end)

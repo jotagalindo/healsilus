@@ -539,7 +539,7 @@ end
 
 -- Nombre en verde mientras alguien le lanza una resurrección (como HealBot). Si el juego da el dato como
 -- secreto, el color lo elige el cliente (C_CurveUtil.EvaluateColorFromBoolean); si eso no existe o
--- falla, el nombre se queda blanco y el fallo se anota una vez en /hs diag.
+-- falla, el nombre se queda blanco y el fallo se anota una vez en /ars diag.
 UnitButton.RESURRECT_COLOR = { r = 0.25, g = 1, b = 0.25 }
 -- El mismo verde como { r, g, b } para visual.nameColor (PaintName lo lee y nadie lo modifica).
 local RESURRECT_NAME_COLOR = {
@@ -610,7 +610,7 @@ local function PaintFullHealthFade(visual, unit, style)
 end
 
 -- Muertos y desconectados no están "llenos": siempre opacos. Si el cliente rechaza el alfa secreto, se
--- anota una vez en /hs diag y la opción deja de aplicarse (barras opacas).
+-- anota una vez en /ars diag y la opción deja de aplicarse (barras opacas).
 function UnitButton:UpdateFade(button)
   local visual = button.healsilus
   if self.fadeFailed or button.healsilusState then
@@ -627,7 +627,7 @@ function UnitButton:UpdateFade(button)
 end
 
 -- Si el cliente no deja escribir un número de vida (secreto que AbbreviateLargeNumbers rechaza), esa
--- barra pasa a porcentaje hasta el próximo cambio de estilo y el error queda en /hs diag.
+-- barra pasa a porcentaje hasta el próximo cambio de estilo y el error queda en /ars diag.
 function UnitButton:FallBackToPercent(button, context, message)
   button.healsilusTextMode = "PERCENT"
   ns.RecordError(context, message)
@@ -698,7 +698,7 @@ end
 
 -- Con la vida secreta no se sabe si falta algo: el color del texto sale de una curva que el cliente
 -- evalúa con la vida (sin curación entrante) y lo deja transparente cuando la unidad está a tope.
--- Si el cliente no lo permite, se anota una vez en /hs diag y se deja de intentar.
+-- Si el cliente no lo permite, se anota una vez en /ars diag y se deja de intentar.
 function UnitButton:FadeDeficitWhenFull(button)
   if self.deficitFadeFailed or not ns.Curves.IsSupported() then
     return
@@ -925,7 +925,7 @@ function UnitButton:UpdateRange(button)
 end
 
 -- En zonas o combates restringidos la amenaza llega como secreto: no se puede comparar ni convertir
--- en puntos, así que se oculta (lo mismo hace HealBot en Forever). /hs diag dice si se puede leer.
+-- en puntos, así que se oculta (lo mismo hace HealBot en Forever). /ars diag dice si se puede leer.
 function UnitButton:UpdateThreat(button)
   local status = UnitThreatSituation(button.unit)
   if ns.IsSecret(status) then

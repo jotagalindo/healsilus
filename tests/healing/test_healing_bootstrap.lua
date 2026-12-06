@@ -109,10 +109,12 @@ describe("Healing bootstrap", function()
     environment.SlashCmdList.ARSILUS("preview 10")
     environment.SlashCmdList.ARSILUS("preview 99")
     environment.SlashCmdList.ARSILUS("preview 2.5")
+    environment.SlashCmdList.ARSILUS("preview 1")
     environment.SlashCmdList.ARSILUS("preview")
     environment.SlashCmdList.ARSILUS("preview 0")
     assertEquals(calls, {
-      "MoveMode:Toggle", "Preview:Show:10", "Preview:Show:40", "Preview:Show:2", "Preview:Hide", "Preview:Hide",
+      "MoveMode:Toggle", "Preview:Show:10", "Preview:Show:40", "Preview:Show:2", "Preview:Show:1", "Preview:Hide",
+      "Preview:Hide",
     })
     assertEquals(core.Diagnostics.errors, {})
   end)
@@ -126,6 +128,7 @@ describe("Healing bootstrap", function()
     assertTrue(string.find(printed[#printed], "/ars move", 1, true) ~= nil, printed[#printed])
     assertEquals(core.Config.headerButtons[1].label, "Move frames")
     assertEquals(core.Config.headerButtons[1].variant, "primary")
+    assertEquals(core.Config.headerButtons[1].width, 130)
     core.Config.headerButtons[1].onClick()
     assertEquals(calls, { "MoveMode:Start" })
     ns.Styles = { activeName = nil }

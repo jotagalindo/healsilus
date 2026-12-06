@@ -1,5 +1,5 @@
 -- Perfil de serie del druida. IDs de vanilla (rango 1): el atributo usa el nombre, así que se lanza
--- el rango más alto aprendido. /hs diag avisa si algún ID no existe en el cliente de Forever.
+-- el rango más alto aprendido. /ars diag avisa si algún ID no existe en el cliente de Forever.
 local _, ns = ...
 
 ns.ClassDefaults = ns.ClassDefaults or {}

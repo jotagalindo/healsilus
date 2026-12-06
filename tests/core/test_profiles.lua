@@ -85,6 +85,21 @@ describe("Profiles state", function()
     assertTrue(ns.Profiles.active == db.classProfiles.DRUID)
   end)
 
+  it("records a receiver that fails on the new profile and still tells the next ones", function()
+    local ns = LoadProfiles()
+    ns.Profiles:Initialize()
+    local told = 0
+    ns.Events:Register("PROFILE_CHANGED", function()
+      error("broken module")
+    end)
+    ns.Events:Register("PROFILE_CHANGED", function()
+      told = told + 1
+    end)
+    ns.Profiles:Refresh(true)
+    assertEquals(told, 1)
+    assertEquals(ns.Diagnostics.errors[1].context, "Event:PROFILE_CHANGED")
+  end)
+
   it("only announces when the active profile changes", function()
     local ns, environment, db, healing = LoadProfiles()
     ns.Profiles:Initialize()

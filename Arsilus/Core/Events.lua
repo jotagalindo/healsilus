@@ -29,8 +29,9 @@ function Events:Fire(name, ...)
 end
 
 -- Como Fire, pero cada receptor va protegido: el que falla se anota (/ars diag) y los demás siguen. Para los
--- avisos que escuchan los módulos al arrancar (LOGIN_STARTED, PROFILES_READY, READY) y al encender o apagar uno
--- (MODULE_TOGGLED): un módulo roto no deja al núcleo ni a los otros módulos a medias.
+-- avisos que escuchan los módulos al arrancar (LOGIN_STARTED, PROFILES_READY, READY), al cambiar de perfil
+-- (PROFILE_CHANGED) y al encender o apagar uno (MODULE_TOGGLED): un módulo roto no deja al núcleo ni a los otros
+-- módulos a medias.
 function Events:FireProtected(name, ...)
   local list = self.callbacks[name]
   if not list then

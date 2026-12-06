@@ -293,16 +293,32 @@ describe("Healing section", function()
     assertTrue(addons.healing.Database.ValidateProfile(healing))
   end)
 
-  it("brings the account part of Healsilus", function()
-    local _, _, db = StartHealing({
+  it("brings the account part of Healsilus: positions, move mode, styles and saved layouts", function()
+    local environment = Stubs.NewEnvironment()
+    local addons = Loader.LoadAddons(environment, HEALING_FILES)
+    local healing = addons.healing
+    local mine = healing.StyleData.DefaultStyle()
+    mine.layout.width = 200
+    -- El usuario borró "Compact raid": con los estilos de serie ya instalados, no vuelve.
+    local db = SavedData.StartHealing(environment, addons, {
       healsilus = {
         version = 8, framePositions = { party = { "BOTTOMLEFT", 10, 20 } },
         moveMode = { grid = false, gridSize = 16, snapToGrid = false, fill = 10 },
+        styles = { Healsilus = healing.StyleData.HealsilusStyle(), Mine = mine }, presetsInstalled = true,
+        barLayouts = { Raid = healing.BarLayouts.Preset("raid") },
       },
     })
     assertEquals(db.framePositions.party, { "BOTTOMLEFT", 10, 20 })
     assertEquals(db.moveMode, { grid = false, gridSize = 16, snapToGrid = false, fill = 10 })
-    assertTrue(db.styles["Healsilus"] ~= nil)
+    assertEquals(db.styles.Mine.layout.width, 200)
+    assertEquals(db.styles["Compact raid"], nil)
+    assertTrue(db.presetsInstalled)
+    assertEquals(db.barLayouts.Raid, healing.BarLayouts.Preset("raid"))
+  end)
+
+  it("installs the presets when Healsilus never did", function()
+    local _, _, db = StartHealing({ healsilus = { version = 8, styles = {} } })
+    assertTrue(db.styles["Healsilus"] ~= nil and db.styles["Compact raid"] ~= nil)
   end)
 
   it("runs the old steps in order, refuses a missing one and leaves newer data alone", function()

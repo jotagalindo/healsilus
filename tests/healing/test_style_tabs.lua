@@ -10,7 +10,8 @@ local function LoadTabs()
   environment.StaticPopupDialogs = {}
   local addons = Loader.LoadAddons(environment, {
     "Arsilus_Healing/Core/Database.lua", "Arsilus_Healing/Core/StyleData.lua", "Arsilus_Healing/Data/Spells.lua",
-    "Arsilus_Healing/Data/Druid.lua", "Arsilus_Healing/Core/Styles.lua", "Arsilus_Healing/UI/TabAppearance.lua",
+    "Arsilus_Healing/Data/Druid.lua", "Arsilus_Healing/Core/Styles.lua", "Arsilus_Healing/Core/BarLayouts.lua",
+    "Arsilus_Healing/UI/TabAppearance.lua",
     "Arsilus_Healing/UI/TabStyles.lua",
   })
   SavedData.StartHealing(environment, addons)
@@ -101,6 +102,34 @@ describe("TabAppearance positions", function()
     for _, group in ipairs(ns.TabAppearance.AURA_GROUPS) do
       assertTrue(ns.Styles.active.auras[group.value] ~= nil, group.value)
     end
+  end)
+end)
+
+describe("TabAppearance pages", function()
+  it("offers the outside sides only in the aura position picker", function()
+    local ns, environment = LoadTabs()
+    -- Los controles se construyen sobre marcos permisivos; se guardan las opciones de cada selector de punto.
+    environment.CreateFrame = function()
+      return Stubs.NewMock()
+    end
+    local pickers = {}
+    local PointPicker = ns.Widgets.PointPicker
+    ns.Widgets.PointPicker = function(parent, label, options, ...)
+      pickers[#pickers + 1] = { label = label, options = options }
+      return PointPicker(parent, label, options, ...)
+    end
+    ns.TabAppearance.Build(Stubs.NewMock())
+    local auraPickers, otherPickers = 0, 0
+    for _, picker in ipairs(pickers) do
+      if picker.options == ns.Widgets.POSITION_OPTIONS then
+        auraPickers = auraPickers + 1
+      else
+        assertTrue(picker.options == ns.Widgets.POINT_OPTIONS, picker.label)
+        otherPickers = otherPickers + 1
+      end
+    end
+    assertEquals(auraPickers, 1)
+    assertTrue(otherPickers > 0)
   end)
 end)
 

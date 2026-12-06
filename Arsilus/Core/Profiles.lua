@@ -62,7 +62,9 @@ function Profiles:Character()
 end
 
 -- Elige el perfil activo y pone al día las vistas siempre (también sin cambio de perfil: así una vista recoge un
--- apartado registrado más tarde); PROFILE_CHANGED solo se anuncia si cambió el perfil o se fuerza.
+-- apartado registrado más tarde); PROFILE_CHANGED solo se anuncia si cambió el perfil o se fuerza. El aviso va
+-- protegido: un módulo que falla con el perfil nuevo se anota y no deja sin aviso a los demás ni corta el
+-- arranque.
 function Profiles:Refresh(force)
   local profile, source = Profiles.Resolve(ns.Database.db, self.characterKey, self.classToken, Profiles.ActiveSpecGroup())
   ns.Database.EnsureSections(profile, self.classToken)
@@ -70,7 +72,7 @@ function Profiles:Refresh(force)
   self.active, self.source = profile, source
   self:UpdateViews()
   if changed then
-    ns.Events:Fire("PROFILE_CHANGED", profile, source)
+    ns.Events:FireProtected("PROFILE_CHANGED", profile, source)
   end
   return profile, source
 end

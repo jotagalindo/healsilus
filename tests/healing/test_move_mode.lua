@@ -160,6 +160,21 @@ describe("MoveMode", function()
     assertTrue(ns.Profiles.active.frames.locked)
   end)
 
+  it("refuses to start, from /ars move or the header button, when its settings could not be prepared", function()
+    local ns, environment, previews, addons = LoadMoveMode()
+    addons.core.Database.failed.healing = "broken"
+    ns.Database.db = nil
+    assertFalse(ns.MoveMode:Start())
+    environment.SlashCmdList.ARSILUS("move")
+    addons.core.Config.headerButtons[1].onClick()
+    assertFalse(ns.MoveMode.active)
+    assertEquals(previews, {})
+    local printed = environment.__state.printed
+    assertEquals(printed[#printed],
+      "|cff33ff99Arsilus:|r Healing is not running this session: its settings could not be prepared (see /ars diag).")
+    assertEquals(addons.core.Diagnostics.errors, {})
+  end)
+
   it("refuses to start while healing is off for this character", function()
     local ns = LoadMoveMode()
     ns.Modules.SetEnabled("healing", false)

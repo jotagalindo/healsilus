@@ -239,6 +239,16 @@ describe("Database version 7", function()
     assertEquals({ healsilus.bar.texture, healsilus.bar.colorMode }, { "RAID", "HEALTH" })
     assertEquals({ compact.layout.width, compact.layout.height, compact.layout.columns }, { 90, 36, 5 })
     assertEquals(db.styles.Mine.layout.width, 200)
+    assertEquals(addons.core.Database.fixes, {})
+  end)
+
+  it("reports once in /ars diag what it had to repair in a preset style", function()
+    local ns, environment, addons = LoadStyleData()
+    local saved = SavedVersion6(ns)
+    saved.styles["Healsilus"].text.name.outline = "GLOW"
+    local db = SavedData.StartHealing(environment, addons, { healsilus = saved })
+    assertEquals(db.styles["Healsilus"].text.name.outline, "NONE")
+    assertEquals(addons.core.Database.fixes, { "style.text.name.outline" })
   end)
 
   it("moves 20-player raids to Compact raid and shows three HoTs, unless the user chose otherwise", function()
@@ -277,13 +287,18 @@ describe("Text positions", function()
     local style = ns.StyleData.DefaultStyle()
     style.text.name.point = "CENTER"
     style.text.status = { size = 10, outline = "NONE", point = "TOP", x = 15, y = -3 }
-    local db = SavedData.StartHealing(environment, addons, { healsilus = { version = 4, styles = { Mine = style } } })
+    local centered = ns.StyleData.DefaultStyle()
+    centered.text.status = { size = 10, outline = "NONE", point = "CENTER", x = 4, y = -3 }
+    local db = SavedData.StartHealing(environment, addons, {
+      healsilus = { version = 4, styles = { Mine = style, Centered = centered } },
+    })
     assertEquals(environment.ArsilusDB.sectionVersions.healing, 1)
     local name, status = db.styles.Mine.text.name, db.styles.Mine.text.status
     assertEquals({ name.x, name.y }, { 0, 0 })
     -- Un desplazamiento grande es una elección del usuario y se respeta; el eje de arriba no se toca.
     assertEquals({ status.x, status.y }, { 15, -3 })
     assertEquals({ db.styles.Mine.text.health.x, db.styles.Mine.text.health.y }, { 4, 3 })
+    assertEquals({ db.styles.Centered.text.status.x, db.styles.Centered.text.status.y }, { 0, 0 })
   end)
 
   it("starts every style fully opaque at full health", function()

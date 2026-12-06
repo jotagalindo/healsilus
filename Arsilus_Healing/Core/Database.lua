@@ -420,14 +420,15 @@ end
 -- Versión 6 → 7: los estilos de serie "Healsilus" y "Compacto banda" pasan a llevar las disposiciones
 -- "Sanador" y "Banda compacta"; las bandas de 20 usan "Compacto banda" y se ven 3 HoTs (los que caben en
 -- esas disposiciones). Solo cambian tamaños y posiciones: colores, texturas y fuentes se quedan. Una regla
--- o un número de HoTs distinto del valor de serie anterior es una elección del usuario y se respeta.
+-- o un número de HoTs distinto del valor de serie anterior es una elección del usuario y se respeta. Lo que haya
+-- que reparar en esos estilos se anota en /ars diag (después ya están bien y no se vuelve a anotar).
 Database.LEGACY_STEPS[6] = function(db)
   local L = ns.L
   local styles = type(db.styles) == "table" and db.styles or {}
   for name, key in pairs({ [L.STYLE_DEFAULT_NAME] = "healer", [L.STYLE_COMPACT_NAME] = "raid" }) do
     local style = styles[name]
     if type(style) == "table" then
-      ns.StyleData.NormalizeStyle(style, {})
+      ns.StyleData.NormalizeStyle(style, Database.fixes)
       ns.StyleData.ApplyLayoutShape(style, key)
     end
   end

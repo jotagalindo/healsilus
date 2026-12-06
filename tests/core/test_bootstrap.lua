@@ -1,6 +1,7 @@
 local Harness = require("harness")
 local Stubs = require("wow_stubs")
 local Loader = require("loader")
+local SavedData = require("saved_data")
 local describe, it = Harness.describe, Harness.it
 local assertEquals = Harness.assertEquals
 
@@ -80,6 +81,16 @@ describe("Bootstrap", function()
     end
   end)
 
+  it("builds no module frames without a profile, but still finishes the login", function()
+    local ns, environment, calls = LoadBootstrap()
+    ns.Profiles.Initialize = function()
+      error("broken profiles")
+    end
+    environment.__fireEvent("PLAYER_LOGIN")
+    assertEquals(calls, { "LOGIN_STARTED", "Config:RegisterSettingsCategory", "MinimapButton:Initialize", "READY" })
+    assertEquals(ns.Diagnostics.errors[1].context, "Login:profiles")
+  end)
+
   it("refreshes the profile when the player's specialization changes", function()
     local ns, environment, calls = LoadBootstrap()
     ns.Profiles.active = {}
@@ -93,5 +104,37 @@ describe("Bootstrap", function()
     local _, environment, calls = LoadBootstrap()
     environment.__fireEvent("PLAYER_SPECIALIZATION_CHANGED", "player")
     assertEquals(calls, {})
+  end)
+end)
+
+describe("Login with the healing module", function()
+  -- Con los perfiles de verdad y la curación cargada. El entorno estricto no tiene cabeceras seguras ni la página de
+  -- Opciones: esos fallos también se anotan, detrás del del módulo roto.
+  it("goes on to PROFILES_READY and READY when another module fails on the new profile", function()
+    local environment = Stubs.NewEnvironment()
+    local files = Loader.TocFiles("Arsilus_Healing/Arsilus_Healing.toc")
+    table.insert(files, 1, "Arsilus/Core/Bootstrap.lua")
+    local addons = Loader.LoadAddons(environment, files)
+    local core = addons.core
+    local seen = {}
+    for _, event in ipairs({ "PROFILES_READY", "READY" }) do
+      core.Events:Register(event, function()
+        seen[#seen + 1] = event
+      end)
+    end
+    -- Un módulo roto que carga después de la curación y otro detrás de él.
+    core.Events:Register("PROFILE_CHANGED", function()
+      error("broken module")
+    end)
+    local told = 0
+    core.Events:Register("PROFILE_CHANGED", function()
+      told = told + 1
+    end)
+    SavedData.Start(environment, addons)
+    environment.__fireEvent("PLAYER_LOGIN")
+    assertEquals(seen, { "PROFILES_READY", "READY" })
+    assertEquals(told, 1)
+    assertEquals(addons.healing.Styles.activeName, "Healsilus")
+    assertEquals(core.Diagnostics.errors[1].context, "Event:PROFILE_CHANGED")
   end)
 end)
