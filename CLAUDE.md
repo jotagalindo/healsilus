@@ -79,7 +79,7 @@ Repo: GitHub `jotagalindo/healsilus`. Versiones publicadas como beta (0.0.x, pre
 - Volver al enlace con el repo: borrar la copia y
   `cmd /c mklink /J "<AddOns>\Healsilus" "C:\Users\Jonás\Documents\Personal\repos\healsilus"`.
 
-## Estado actual (2026-12-01)
+## Estado actual (2026-12-02)
 
 - `main` = v0.0.5 (PR #4: pestaña Aggro, resucitar con un clic, maná más claro).
 - Checkout principal en la rama `feat/click-resurrect` con **cambios sin commit** en 20 ficheros
@@ -100,6 +100,8 @@ Repo: GitHub `jotagalindo/healsilus`. Versiones publicadas como beta (0.0.x, pre
   + el PR #6. 399 pruebas OK. El usuario pidió borrar todas las copias de seguridad
   (`Interface\Healsilus-backup-*`, mandadas a la papelera de Windows): ahora solo existe la instalada.
 - El usuario tiene tu % de amenaza en "encima del nivel" con fondo (perfil activo, `plates.threat`).
+- **PR #7** (rama `claude/amenaza-mobs-sin-porcentaje`, sobre el PR #5): 0 % / 100 % en los mobs que
+  pelean sin tenerte en su lista. Instalado en el juego encima de la copia combinada. Checklist apartado 35.
 - Pendiente: que el usuario pruebe el apartado 33 de la checklist (3+ mobs pegándole y mobs que se suman
   a una pelea ya empezada: el % en todas las placas) y, si a algún mob nuevo le falta el %, pase las
   líneas "último combate" y "Placas que aparecieron a mitad del último combate" de `/hs diag`.
@@ -166,6 +168,23 @@ Repo: GitHub `jotagalindo/healsilus`. Versiones publicadas como beta (0.0.x, pre
 - Pruebas nuevas: "picks up in the middle of a fight the plate of a mob whose plate notice never
   arrived" (falla sin el repaso) y "counts apart in /hs diag the plates of mobs that join…".
 - Si vuelve a fallar: pedir esas dos líneas del diag antes de tocar nada.
+
+### 2026-12-02 — Mobs que pelean sin % (PR #7, sobre el PR #5)
+
+- Síntoma (captura): en grupo, nueve "Cresa de baba" iguales; cuatro llevaban tu % (0 %, 0 %, 5 %, 0 %)
+  y otras cuatro, nada. Sin `/hs diag`: el usuario pidió arreglarlo sin más pruebas ("haz lo que tengas
+  que hacer, pero que funcione").
+- Lo que encaja: con el repaso de 0,3 s y el `Resync`, una placa de enemigo en combate sin % solo puede
+  ser que `UnitDetailedThreatSituation` no devuelve nada (no estás en la lista de ese mob: no le has
+  pegado ni él a ti). Los 0 % de la captura son mobs que sí te tienen en su lista. Visto en el código
+  de Blizzard (`forever`): `plate:GetUnit()` existe, así que el repaso no se salta placas.
+- Arreglo: `NamePlateThreat.OffListPercent`. Sin dato del cliente: "100%" si el mob va a por ti
+  (`UnitIsUnit(placa.."target", "player")`), "0%" si pelea (`UnitAffectingCombat(placa)`, que no es
+  secreto según la documentación de la API) y nada si no pelea o llega secreto. `/hs diag` las sigue
+  contando como "fuera de su lista".
+- Prueba nueva: "shows 0% on a fighting mob that has you off its list and 100% on one that goes for you".
+- En el juego se instaló el mismo cambio a mano sobre la copia combinada (copia de seguridad en
+  `Interface\Healsilus-backup-2026-12-02`).
 
 ### 2026-12-03 — El druida gastaba Renacer con cualquier clic (PR #9)
 
