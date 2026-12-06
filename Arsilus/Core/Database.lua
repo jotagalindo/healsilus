@@ -3,7 +3,8 @@
 -- Sin APIs de WoW: todo se prueba fuera del juego.
 local _, ns = ...
 
-local Database = { CURRENT_VERSION = 1, sections = {}, sectionOrder = {}, fixes = {}, db = nil }
+-- failed: apartados que no se pudieron preparar en esta sesión (nombre → true); se vacía en cada Initialize.
+local Database = { CURRENT_VERSION = 1, sections = {}, sectionOrder = {}, failed = {}, fixes = {}, db = nil }
 ns.Database = Database
 
 Database.DEFAULT_MINIMAP_ANGLE = 225
@@ -25,14 +26,16 @@ end
 
 -- Completa target con defaults sin tocar lo que el usuario ya tiene bien, y anota en fixes la ruta de cada
 -- campo corregido ("frames.showTanks"). rules: opaque (claves cuyo contenido decide el usuario y nunca se
--- mezcla), enumFor(clave, ruta) (valores permitidos o nil) y ranges[clave] = { mínimo, máximo }.
+-- mezcla), enumFor(clave, ruta) (valores permitidos o nil) y ranges[clave] = { mínimo, máximo }; sin rules,
+-- solo tipos. Un número NaN no vale nada (ni se puede comparar con un rango): vuelve al valor de serie.
 function Database.FillDefaults(target, defaults, path, fixes, rules)
+  rules = rules or {}
   for key, defaultValue in pairs(defaults) do
     local current = target[key]
-    local fieldPath = path == "" and key or (path .. "." .. key)
+    local fieldPath = path == "" and tostring(key) or (path .. "." .. tostring(key))
     if current == nil then
       target[key] = ns.DeepCopy(defaultValue)
-    elseif type(current) ~= type(defaultValue) then
+    elseif type(current) ~= type(defaultValue) or current ~= current then
       target[key] = ns.DeepCopy(defaultValue)
       fixes[#fixes + 1] = fieldPath
     elseif type(defaultValue) == "table" then
@@ -74,7 +77,11 @@ end
 
 -- Apartado de un módulo. spec: version, profile = { defaults, classDefault, normalize, validate },
 -- global = { normalize }, migrations[n] = { profile, global } (de la versión n a la n + 1) y legacy =
--- { upgrade, global } (traspaso desde Healsilus). Si ArsilusDB ya está cargado se prepara al momento.
+-- { upgrade, global } (traspaso desde Healsilus). Las migraciones de la cuenta van primero, todas;
+-- después, cada perfil recibe profile(apartado, cuenta) con la parte de la cuenta ya en la versión final
+-- (nil si el apartado no tiene). Si ArsilusDB ya está cargado se prepara al momento. Devuelve
+-- Database.IsReady(name): false también si ArsilusDB aún no está cargado (lo prepara Initialize; el módulo lo
+-- comprueba después con IsReady).
 function Database.RegisterSection(name, spec)
   if Database.sections[name] then
     error("Arsilus: section " .. tostring(name) .. " registered twice")
@@ -87,6 +94,13 @@ function Database.RegisterSection(name, spec)
   if Database.db then
     Database:InitializeSection(name)
   end
+  return Database.IsReady(name)
+end
+
+-- true si ArsilusDB está cargado y el apartado name, registrado, se preparó bien en esta sesión. Un módulo
+-- cuyo apartado no está listo se queda apagado: sus datos guardados no se tocan hasta la próxima sesión.
+function Database.IsReady(name)
+  return Database.db ~= nil and Database.sections[name] ~= nil and not Database.failed[name]
 end
 
 -- Apartado name de serie para un perfil de esa clase (la de la clase si el módulo tiene una), normalizado.
@@ -96,21 +110,28 @@ function Database.NewSection(name, classToken)
   return profileSpec.normalize(section, {})
 end
 
--- Perfil nuevo con todos los apartados registrados.
+-- ¿Lleva el apartado name parte en cada perfil y se puede crear ahora? Uno que falló al prepararse no: su
+-- versión guardada sigue siendo la antigua, y una parte nueva (ya en la actual) se migraría otra vez en la
+-- próxima sesión.
+local function BuildsProfiles(name)
+  return Database.sections[name].profile ~= nil and not Database.failed[name]
+end
+
+-- Perfil nuevo con todos los apartados registrados que están listos.
 function Database.NewProfile(classToken)
   local profile = {}
   for _, name in ipairs(Database.sectionOrder) do
-    if Database.sections[name].profile then
+    if BuildsProfiles(name) then
       profile[name] = Database.NewSection(name, classToken)
     end
   end
   return profile
 end
 
--- Pone de serie los apartados registrados que le falten a un perfil. Devuelve el mismo perfil.
+-- Pone de serie los apartados registrados y listos que le falten a un perfil. Devuelve el mismo perfil.
 function Database.EnsureSections(profile, classToken)
   for _, name in ipairs(Database.sectionOrder) do
-    if Database.sections[name].profile and type(profile[name]) ~= "table" then
+    if BuildsProfiles(name) and type(profile[name]) ~= "table" then
       profile[name] = Database.NewSection(name, classToken)
     end
   end
@@ -118,8 +139,9 @@ function Database.EnsureSections(profile, classToken)
 end
 
 -- Lleva datos del apartado name (kind: "profile" o "global") de la versión from a la actual con sus
--- migraciones. Una versión sin migración es un error.
-function Database.UpgradeSection(name, kind, data, from)
+-- migraciones; los pasos de perfil reciben además global, la parte de la cuenta ya en la versión final. Una
+-- versión sin migración es un error.
+function Database.UpgradeSection(name, kind, data, from, global)
   local spec = Database.sections[name]
   for version = from, spec.version - 1 do
     local step = spec.migrations and spec.migrations[version]
@@ -127,7 +149,7 @@ function Database.UpgradeSection(name, kind, data, from)
       error("Arsilus: section " .. tostring(name) .. " has no migration from version " .. version)
     end
     if step[kind] then
-      step[kind](data)
+      step[kind](data, global)
     end
   end
 end
@@ -145,41 +167,53 @@ end
 -- Lleva lo guardado del apartado name (su parte de la cuenta y la de cada perfil) de la versión from a la
 -- actual. Todo o nada: las migraciones trabajan sobre copias y solo se guardan si todas salen bien; si no, un
 -- paso que falla a medias dejaría unos perfiles migrados y otros no, y al reintentarlo en la próxima sesión
--- los ya migrados lo serían dos veces.
+-- los ya migrados lo serían dos veces. La cuenta va primero y sus pasos de perfil la reciben ya migrada.
 function Database:UpgradeStored(name, from)
   local spec, db = self.sections[name], self.db
-  local stored = {}
+  local upgradedGlobal
   if spec.global and type(db.global[name]) == "table" then
-    stored[#stored + 1] = { kind = "global", data = db.global[name] }
+    upgradedGlobal = ns.DeepCopy(db.global[name])
+    Database.UpgradeSection(name, "global", upgradedGlobal, from)
   end
+  local sections, upgraded = {}, {}
   if spec.profile then
     Database.EachProfile(db, function(profile)
       if type(profile[name]) == "table" then
-        stored[#stored + 1] = { kind = "profile", data = profile[name] }
+        sections[#sections + 1] = profile[name]
       end
     end)
   end
-  local upgraded = {}
-  for position, entry in ipairs(stored) do
-    upgraded[position] = ns.DeepCopy(entry.data)
-    Database.UpgradeSection(name, entry.kind, upgraded[position], from)
+  for position, section in ipairs(sections) do
+    upgraded[position] = ns.DeepCopy(section)
+    Database.UpgradeSection(name, "profile", upgraded[position], from, upgradedGlobal)
   end
-  for position, entry in ipairs(stored) do
-    ReplaceContents(entry.data, upgraded[position])
+  if upgradedGlobal then
+    ReplaceContents(db.global[name], upgradedGlobal)
+  end
+  for position, section in ipairs(sections) do
+    ReplaceContents(section, upgraded[position])
   end
 end
 
--- Prepara el apartado name: lo trae de Healsilus si es su primera carga tras un traspaso, lo lleva a su
--- versión, normaliza su parte de la cuenta y la de cada perfil (de serie donde falte).
+-- Prepara el apartado name: lo trae de Healsilus si es su primera carga tras un traspaso (nunca dos veces:
+-- legacyImported lo recuerda aunque se pierda su versión), lo lleva a su versión, normaliza su parte de la
+-- cuenta y la de cada perfil (de serie donde falte). Datos de una versión más nueva también se normalizan
+-- (el módulo necesita valores que entienda), y se avisa de lo que eso puede haber deshecho.
 function Database:PrepareSection(name)
   local spec, db, fixes = self.sections[name], self.db, self.fixes
   local versions = db.sectionVersions
-  if versions[name] == nil and db.migratedFrom == ns.Handover.SOURCE and spec.legacy then
-    ns.Handover.ImportSection(db, name, spec)
+  if versions[name] == nil and not db.legacyImported[name] and db.migratedFrom == ns.Handover.SOURCE
+    and spec.legacy then
+    if not ns.Handover.ImportSection(db, name, spec) then
+      fixes[#fixes + 1] = string.format("section %s: %s not loaded, Healsilus settings not brought over",
+        name, ns.Handover.SOURCE)
+    end
   end
   local stored = versions[name] or spec.version
   if stored > spec.version then
-    fixes[#fixes + 1] = string.format("section %s version %d is newer than this addon", name, stored)
+    fixes[#fixes + 1] = string.format(
+      "section %s version %d is newer than this addon: settings only that version allows may have been reset",
+      name, stored)
   elseif stored < spec.version then
     self:UpgradeStored(name, stored)
     stored = spec.version
@@ -202,10 +236,14 @@ function Database:PrepareSection(name)
   end
 end
 
--- PrepareSection protegido: un módulo roto se anota en /ars diag y no impide preparar los demás.
+-- PrepareSection protegido: un módulo roto se anota en /ars diag, queda en failed (sin partes nuevas en esta
+-- sesión, ver BuildsProfiles) y no impide preparar los demás. Devuelve si salió bien.
 function Database:InitializeSection(name)
   local ok, failure = pcall(self.PrepareSection, self, name)
-  if not ok then
+  if ok then
+    self.failed[name] = nil
+  else
+    self.failed[name] = true
     ns.RecordError("Database:" .. tostring(name), failure)
   end
   return ok
@@ -265,11 +303,15 @@ local function NormalizeCore(global)
   end
 end
 
--- ADDON_LOADED: el cliente ya ha cargado ArsilusDB (y HealsilusDB, si el addon de transición está).
+-- ADDON_LOADED: el cliente ya ha cargado ArsilusDB (y HealsilusDB, si el addon de transición está). El
+-- ArsilusDB nuevo se guarda en el global solo después del traspaso: si este falla, no queda uno a medias y la
+-- próxima sesión lo vuelve a intentar.
 function Database:Initialize()
+  self.failed = {}
   if type(ArsilusDB) ~= "table" then
-    ArsilusDB = { version = Database.CURRENT_VERSION }
-    ns.Handover.ImportCore(ArsilusDB)
+    local created = { version = Database.CURRENT_VERSION }
+    ns.Handover.ImportCore(created)
+    ArsilusDB = created
   end
   local db, fixes = ArsilusDB, self.fixes
   if type(db.version) ~= "number" then

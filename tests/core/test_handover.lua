@@ -147,6 +147,38 @@ describe("Handover", function()
     assertEquals(db.legacyImported, { tank = true })
   end)
 
+  it("never imports a section again once it was imported, even if its version entry is lost", function()
+    local first = Start(nil, Legacy(), TankSpec())
+    first.classProfiles.DRUID.tank.plates.threat.show = true
+    first.sectionVersions.tank = 0
+    local second, core = Start(first, Legacy(), TankSpec())
+    assertEquals(second.classProfiles.DRUID.tank.plates.threat.show, true)
+    assertEquals(core.Database.fixes, { "sectionVersions.tank" })
+    second.sectionVersions.tank = nil
+    local db = Start(second, Legacy(), TankSpec())
+    assertEquals(db.classProfiles.DRUID.tank.plates.threat.show, true)
+  end)
+
+  it("warns when a module first loads after a handover without HealsilusDB", function()
+    local first = Start(nil, Legacy())
+    local db, core = Start(first, nil, TankSpec())
+    assertEquals(core.Database.fixes, { "section tank: HealsilusDB not loaded, Healsilus settings not brought over" })
+    assertEquals(db.legacyImported, {})
+    assertEquals(db.classProfiles.DRUID.tank, {})
+  end)
+
+  it("leaves ArsilusDB unset when the handover fails, so the next session tries again", function()
+    local environment = Stubs.NewEnvironment()
+    local core = Loader.LoadAddons(environment, FILES).core
+    environment.HealsilusDB = setmetatable({}, {
+      __index = function()
+        error("unreadable HealsilusDB")
+      end,
+    })
+    assertEquals(pcall(core.Database.Initialize, core.Database), false)
+    assertEquals(rawget(environment, "ArsilusDB"), nil)
+  end)
+
   it("splits a Healsilus profile into sections and names a field it does not know", function()
     local _, core = Start(nil, nil)
     local sections = core.Handover.SplitProfile({ bindings = {}, frames = { locked = true }, plates = {} })

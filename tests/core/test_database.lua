@@ -204,7 +204,95 @@ describe("Database (core)", function()
     core.Database.RegisterSection("example", ExampleSpec(core.Database))
     local db = core.Database:Initialize()
     assertEquals(db.sectionVersions.example, 5)
-    assertEquals(core.Database.fixes, { "section example version 5 is newer than this addon" })
+    assertEquals(core.Database.fixes, {
+      "section example version 5 is newer than this addon: settings only that version allows may have been reset",
+    })
+  end)
+
+  it("gives profile migration steps the account part already at the final version", function()
+    local seen = {}
+    local core = Load({
+      sectionVersions = { example = 1 },
+      classProfiles = { DRUID = { example = { size = 4, mode = "A" } } },
+      global = { example = { count = 0 } },
+    })
+    local function Record(section, global)
+      seen[#seen + 1] = global.count
+      section.size = section.size + 1
+    end
+    local function Count(global)
+      global.count = global.count + 1
+    end
+    core.Database.RegisterSection("example", ExampleSpec(core.Database, {
+      version = 3,
+      global = {
+        normalize = function(global)
+          return global
+        end,
+      },
+      migrations = { [1] = { profile = Record, global = Count }, [2] = { profile = Record, global = Count } },
+    }))
+    local db = core.Database:Initialize()
+    assertEquals(seen, { 2, 2 })
+    assertEquals(db.global.example, { count = 2 })
+    assertEquals(db.classProfiles.DRUID.example.size, 6)
+  end)
+
+  it("leaves a failed section out of new profiles so the next session migrates every part exactly once", function()
+    local function Spec(core, broken)
+      return ExampleSpec(core.Database, {
+        version = 2,
+        migrations = {
+          [1] = {
+            profile = function(section)
+              if broken and section.mode == "B" then
+                error("broken migration")
+              end
+              section.size = section.size * 2
+            end,
+          },
+        },
+      })
+    end
+    local core = Load({
+      sectionVersions = { example = 1 },
+      classProfiles = { DRUID = { example = { size = 5, mode = "A" } }, MAGE = { example = { size = 5, mode = "B" } } },
+    })
+    core.Database.RegisterSection("example", Spec(core, true))
+    local first = core.Database:Initialize()
+    assertEquals(core.Diagnostics.errors[1].context, "Database:example")
+    assertEquals(core.Database.IsReady("example"), false)
+    first.classProfiles.PRIEST = core.Database.NewProfile("PRIEST")
+    assertEquals(first.classProfiles.PRIEST, {})
+    assertEquals(core.Database.EnsureSections(first.classProfiles.PRIEST, "PRIEST"), {})
+    assertEquals(first.classProfiles.DRUID.example, { size = 5, mode = "A" })
+    assertEquals(first.sectionVersions.example, 1)
+    local nextCore = Load(first)
+    nextCore.Database.RegisterSection("example", Spec(nextCore, false))
+    local db = nextCore.Database:Initialize()
+    assertEquals(db.classProfiles.DRUID.example, { size = 10, mode = "A" })
+    assertEquals(db.classProfiles.MAGE.example, { size = 10, mode = "B" })
+    assertEquals(db.classProfiles.PRIEST.example, { size = 10, mode = "A" })
+    assertEquals(db.sectionVersions.example, 2)
+    assertEquals(nextCore.Database.IsReady("example"), true)
+  end)
+
+  it("says from RegisterSection whether the section is ready", function()
+    local core = Load({ classProfiles = { DRUID = {} } })
+    assertEquals(core.Database.RegisterSection("example", ExampleSpec(core.Database)), false)
+    assertEquals(core.Database.IsReady("example"), false)
+    core.Database:Initialize()
+    assertEquals(core.Database.IsReady("example"), true)
+    assertEquals(core.Database.RegisterSection("other", ExampleSpec(core.Database)), true)
+    assertEquals(core.Database.RegisterSection("broken", ExampleSpec(core.Database, {
+      profile = {
+        defaults = function()
+          error("broken defaults")
+        end,
+      },
+    })), false)
+    assertEquals(core.Database.IsReady("broken"), false)
+    assertEquals(core.Database.IsReady("unknown"), false)
   end)
 
   it("records a failing section and still prepares the others", function()
@@ -254,5 +342,16 @@ describe("Database (core)", function()
       })
     assertEquals(target, { list = { 7 }, size = 20, mode = "A", nested = { flag = true }, extra = { 1 } })
     assertEquals(Sorted(fixes), { "mode", "nested.flag", "size" })
+  end)
+
+  it("names numeric keys in fix paths, resets NaN once and works without rules", function()
+    local core = Load(nil)
+    local fixes = {}
+    local target = { [1] = "x", list = { [2] = "y" }, size = 0 / 0 }
+    core.Database.FillDefaults(target, { [1] = 5, list = { [2] = 7 }, size = 10 }, "", fixes, nil)
+    assertEquals(target, { [1] = 5, list = { [2] = 7 }, size = 10 })
+    assertEquals(Sorted(fixes), { "1", "list.2", "size" })
+    core.Database.FillDefaults(target, { [1] = 5, list = { [2] = 7 }, size = 10 }, "", fixes, nil)
+    assertEquals(#fixes, 3)
   end)
 end)
