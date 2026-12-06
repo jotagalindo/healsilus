@@ -216,3 +216,26 @@ Haz cada paso en un druida con Healsilus enlazado (`tools/link-addon.ps1`) y Hea
 - [ ] Con un combate ya empezado, deja que se sumen mobs nuevos (o mata uno y entra otro): sus placas también sacan tu %, en su sitio. Pruébalo con el % "encima del nivel" y en su sitio de serie (dentro, a la derecha), y con el % de vida en el centro de su propia barra.
 - [ ] Al terminar, con los mobs ya muertos, `/hs diag`: "placas de enemigo a la vista: 0" y en "último combate" el número de mobs de la pelea (no 0). Lo normal es todo en "legible" o "secreto". Si alguna placa no mostró tu %, pasa esa línea entera: "sin repasar" quiere decir que no llegó a repasarse; "fuera de su lista", que el juego no dio tu amenaza con ese mob. Pasa también cualquier error "NamePlateThreat:Update", "NamePlateThreat:Resync" o "NamePlateThreat:CombatStart".
 - [ ] Tras una pelea en la que se sumaron mobs a mitad (sobre todo si alguno no sacó tu %), `/hs diag`, línea "Placas que aparecieron a mitad del último combate": cuántas fueron y cómo llegó tu % en ellas. "placas recogidas sin aviso" mayor que 0 quiere decir que el juego no avisó de alguna placa y el repaso la recogió; "tu % sin sitio en pantalla" mayor que 0, que el % se escribió anclado a algo que no se ve. Si algún mob nuevo se quedó sin %, pasa esa línea y la de "último combate".
+
+## 34. Buffs que faltan en un campo de batalla
+(El 33 ya lo usan el PR de amenaza en las placas y el repaso de rendimiento.)
+- [ ] En grupo, fuera de combate: a quien no tiene Marca ni Don le sale el icono de la Marca con el marco naranja (y la barra naranja si está activado); al ponérsela, se quita en medio segundo.
+- [ ] Entra y sal de combate (pégale a un mob): en combate no hay marcas; **nada más salir** vuelven en todos los que siguen sin el buff, sin esperar a que les cambie ninguna aura. Pasa el ratón por encima: el tooltip dice qué buff falta.
+- [ ] En un campo de batalla (banda de 10), en la cueva antes de abrir las puertas: llevan marca exactamente los que no tienen Marca ni Don; los que la tienen, no.
+- [ ] Ya dentro, un compañero lejos (en otra base, fuera de la vista) que lleva la Marca **no** sale con marca. Si de lejos no se sabe nada de él, su barra no enseña aviso; al acercarse (a unos 40 m) el aviso se pone al día en menos de un segundo.
+- [ ] Cuando entra o sale gente de la banda (también en mitad de una pelea), ninguna barra enseña lo que le faltaba a otra persona: tras salir de combate, cada barra dice lo de quien está en ella.
+- [ ] En el campo de batalla, fuera de combate, `/hs diag`: pásame las líneas "Auras legibles ahora" y "Última lectura de buffs por barra". Lo normal es casi todo en "leídas" y algunas en "lejos". Si "Auras legibles ahora" dice "no" fuera de combate, o hay muchas en "auras secretas", el juego no deja leer las auras de los demás ahí y Healsilus no puede saber quién tiene el buff.
+- [ ] Espinas solo se avisa en tanques (rol de tanque o tanque principal). En un campo de batalla nadie tiene rol, así que ahí no sale: es lo esperado.
+
+## 36. Buffs que faltan durante una partida PvP
+(El 35 ya lo usa el PR de amenaza en mobs sin %.) Con la partida empezada (puertas abiertas), el juego vuelve secretas todas las auras hasta que acaba, también fuera de combate. Healsilus solo puede vigilar ahí los buffs que el juego marca como nunca secretos.
+- [ ] En el campo de batalla, con la partida empezada y fuera de combate, `/hs diag`: la línea "Buffs legibles aunque las auras sean secretas (partida PvP)" dice, por cada buff vigilado, "sí" o "no". Pásame esa línea.
+- [ ] Si la Marca sale con "sí": fuera de combate, a quien no tiene Marca ni Don le sale la marca, y a quien la lleva no. En "Última lectura de buffs por barra" casi todas salen como "leídas".
+- [ ] Si la Marca sale con "no": durante la partida las marcas no se ponen al día (el juego no deja saber quién la lleva). Las de la cueva se quedan hasta que alguien entra o sale de la banda, y entonces se quitan. En "Última lectura de buffs por barra" salen como "sin poder leer".
+- [ ] En combate no sale ninguna marca, como siempre, y vuelven al salir.
+- [ ] Si `/hs diag` anota un error "MissingBuffs.ShouldSpellAuraBeSecret", pásamelo.
+- [ ] **Marca nativa** (la Marca sale "no" en esa línea): en la partida, fuera de combate, cada barra a la vista enseña el aviso de la Marca (icono con marco naranja) y, en quien sí la lleva, el juego lo tapa con un cuadrado oscuro con un visto verde. Así, el aviso naranja solo queda en quien no la tiene. Ponle la Marca a alguien: en menos de un segundo su aviso pasa a visto. La barra no cambia de color y el tooltip no dice nada del buff (Healsilus no sabe a quién le falta).
+- [ ] El visto tapa el aviso entero (mismo sitio y tamaño). Si se ve descolocado o el aviso asoma por debajo, haz una captura.
+- [ ] En combate no sale ni aviso ni visto; al salir vuelven. Los compañeros lejos no enseñan nada.
+- [ ] Al acabar la partida (o al salir), vuelve el aviso normal: solo en quien le falta, sin vistos.
+- [ ] `/hs diag` en la partida: "Última lectura de buffs por barra" cuenta las barras con "marca nativa".

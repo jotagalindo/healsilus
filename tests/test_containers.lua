@@ -334,6 +334,102 @@ describe("Containers", function()
   end)
 end)
 
+-- Partida PvP con la Marca secreta (Auras/MissingBuffs.lua, NativeMode): un contenedor de la Marca, en el
+-- sitio y del tamaño del aviso de buff que falta y por encima de él, que la tapa en quien la lleva.
+local function LastCall(container, first, second)
+  local found
+  for _, call in ipairs(container.calls) do
+    if call[1] == first or call[1] == second then
+      found = call[1]
+    end
+  end
+  return found
+end
+
+describe("Containers cover for the missing-buff mark", function()
+  local function WithCover(ns)
+    ns.MissingBuffs = {
+      CoverInfo = function()
+        return { label = "Marca de lo Salvaje", spellIDs = { [1126] = true, [21849] = true } }
+      end,
+    }
+  end
+
+  it("builds a one-icon container of the watched Mark over the mark, hidden until asked", function()
+    local ns = LoadContainers()
+    WithCover(ns)
+    local button = FakeButton("party1")
+    ns.Containers:Attach(button)
+    local cover = button.healsilusAuras.buffCover
+    local group = GroupCall(cover)
+    assertEquals(group[3], "HELPFUL")
+    assertEquals(group[4].maxFrameCount, 1)
+    assertEquals(group[4].candidateFilters.includeSpellIDs, { [1126] = true, [21849] = true })
+    assertEquals(group[4].layout.elementWidth, ns.Styles.active.auras.buffs.iconSize)
+    assertEquals(LastCall(cover, "Show", "Hide"), "Hide")
+    assertEquals(LastCall(button.healsilusAuras.hots, "Show", "Hide"), "Show")
+  end)
+
+  it("shows the cover only while the native mark is on and keeps that through updates", function()
+    local ns = LoadContainers()
+    WithCover(ns)
+    local button = FakeButton("party1")
+    ns.Containers:Attach(button)
+    local cover = button.healsilusAuras.buffCover
+    ns.Containers:ShowCover(button, true)
+    assertEquals(LastCall(cover, "Show", "Hide"), "Show")
+    ns.Containers:UpdateVisibility(button)
+    assertEquals(LastCall(cover, "Show", "Hide"), "Show")
+    ns.Containers:ShowCover(button, false)
+    ns.Containers:UpdateVisibility(button)
+    assertEquals(LastCall(cover, "Show", "Hide"), "Hide")
+  end)
+
+  it("paints an opaque square with a tick over the whole mark", function()
+    local ns, _, containers = LoadContainers()
+    WithCover(ns)
+    local button = FakeButton("party1")
+    ns.Containers:Attach(button)
+    local options = GroupCall(button.healsilusAuras.buffCover)[4]
+    local auraButton = FakeAuraButton()
+    auraButton.textures = {}
+    function auraButton:CreateTexture()
+      local texture = { points = {} }
+      function texture:SetAllPoints(relative)
+        self.allPoints = relative
+      end
+      function texture:SetColorTexture(red, green, blue, alpha)
+        self.color = { red, green, blue, alpha }
+      end
+      function texture:SetTexture(path)
+        self.path = path
+      end
+      self.textures[#self.textures + 1] = texture
+      return texture
+    end
+    options.initializeFrame(auraButton)
+    assertEquals(#auraButton.textures, 2)
+    assertTrue(auraButton.textures[1].allPoints == auraButton)
+    assertTrue(auraButton.textures[2].allPoints == auraButton)
+    assertEquals(auraButton.textures[1].color[4], 1)
+    assertTrue(auraButton.textures[2].path ~= nil)
+    assertTrue(#containers > 0)
+  end)
+
+  it("builds no cover when no buff is watched on everyone", function()
+    local ns = LoadContainers()
+    ns.MissingBuffs = {
+      CoverInfo = function()
+        return nil
+      end,
+    }
+    local button = FakeButton("party1")
+    ns.Containers:Attach(button)
+    assertNil(button.healsilusAuras.buffCover)
+    ns.Containers:ShowCover(button, true)
+  end)
+end)
+
 local function LastEnabled(container)
   local enabled
   for _, call in ipairs(container.calls) do

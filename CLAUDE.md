@@ -40,6 +40,13 @@ Repo: GitHub `jotagalindo/healsilus`. Versiones publicadas como beta (0.0.x, pre
   sale en `/hs diag`.
 - El bus `ns.Events` (Core/Events.lua) no protege a los receptores: si uno falla, los siguientes del
   mismo evento no se ejecutan. Lo crítico se escucha en un marco propio o protegido con `pcall`.
+- Los receptores del bus van en el orden del TOC: un receptor no puede fiarse de un estado que cambia
+  otro módulo en el mismo aviso. "¿En combate?" se lee siempre de `ns.CombatQueue:InCombat()`, que
+  cambia antes de avisar `COMBAT_STARTED`/`COMBAT_ENDED`.
+- De una unidad que no está a la vista (`UnitIsVisible` falso: lejos en un campo de batalla, otro mapa)
+  no hay auras: `GetAuraDataBySpellName` devuelve nil aunque lleve el buff. Y en una banda el mismo token
+  (`raid3`) es otra persona tras un `GROUP_ROSTER_UPDATE`: nada leído de un token vale tras ese aviso.
+  `UnitGUID` puede llegar secreto en PvP (`UnitTokenPvPRestrictedForAddOns`): no sirve de identidad.
 
 ## Cómo se trabaja
 
@@ -96,6 +103,18 @@ Repo: GitHub `jotagalindo/healsilus`. Versiones publicadas como beta (0.0.x, pre
 - Pendiente: que el usuario pruebe el apartado 33 de la checklist (3+ mobs pegándole y mobs que se suman
   a una pelea ya empezada: el % en todas las placas) y, si a algún mob nuevo le falta el %, pase las
   líneas "último combate" y "Placas que aparecieron a mitad del último combate" de `/hs diag`.
+- **Arreglo de buffs que faltan en campos de batalla** (**PR #6**, rama `claude/zealous-payne-d2ca96`, contra
+  `main`): ver Registro. Aplica limpio sobre los cambios sin commit salvo el final de
+  `tests/test_missing_buffs.lua` y de la checklist (las dos tandas añaden cosas al final).
+- **En el juego está instalada una copia combinada**: el checkout principal con sus cambios sin commit
+  + todo el PR #5, incluido el arreglo del marco interior de las placas (conflictos resueltos, 397
+  pruebas OK), **+ el código del PR #6** (aplicado limpio sobre esa copia; mismos ficheros, basta
+  `/reload`). Copias de seguridad: sin el PR #6,
+  `C:\Program Files (x86)\World of Warcraft\_forever_\Interface\Healsilus-backup-2026-12-01-buffs`;
+  la anterior a todo, `...\Interface\Healsilus-backup-2026-12-01`.
+- El usuario tiene tu % de amenaza en "encima del nivel" con fondo (perfil activo, `plates.threat`).
+- Pendiente: que el usuario pruebe el apartado 33 de la checklist (3+ mobs pegándole y mobs que se suman
+  a una pelea ya empezada: el % en todas las placas) y pase la línea de placas de `/hs diag`.
 
 ## Registro
 
@@ -293,3 +312,64 @@ Repo: GitHub `jotagalindo/healsilus`. Versiones publicadas como beta (0.0.x, pre
 - 487 pruebas OK. Instalado (7 ficheros, uno nuevo en el TOC): **hay que cerrar y abrir el juego**. Copia anterior:
   `Interface\Healsilus_Bags-backup-2026-12-05-banktabs`. Checklist apartado 40 (línea nueva del banco). Sin probar en
   el juego: que el clic del botón seguro llegue al de Blizzard y la compra no salga bloqueada.
+
+### 2026-12-01 — Buffs que faltan mal en un campo de batalla (PR #6)
+
+- Síntoma, en un campo de batalla con banda de 10: no se veía a quién le faltaba tu buff, y una persona
+  que sí lo llevaba salía como que le faltaba.
+- Causas (las tres en `main` y en la copia instalada; los cambios sin commit no tocan esta lógica):
+  1. Al salir de combate, `MissingBuffs` (antes en el TOC) repintaba con `RefreshAll` cuando
+     `UnitButton.inCombat` aún era cierto (lo apagaba `UnitButton` después, en el mismo aviso): las
+     marcas se pintaban ocultas y no volvían hasta que a esa unidad le cambiaba alguna aura. En un campo
+     de batalla, tras la primera pelea, casi nadie tenía marca. Reproducido con una prueba que carga
+     `MissingBuffs` y `UnitButton` en el orden del TOC.
+  2. Un compañero lejos (fuera de la vista) no tiene auras en el cliente: `GetAuraDataBySpellName`
+     devuelve nil y Healsilus decía "le falta" aunque llevara la Marca.
+  3. El resultado era de la barra, no de la persona: si no se podía leer (combate, auras secretas) tras
+     un cambio de banda o de token, la barra seguía enseñando lo que le faltaba a quien estaba antes.
+- Arreglo: `CombatQueue.inCombat` / `CombatQueue:InCombat()` como único estado de combate (cambia antes
+  de avisar; se quita `UnitButton.inCombat`). `MissingBuffs.IsVisible` (`UnitIsVisible`, secreto = no):
+  sin vista no se lee. `KeepOrForget`: lo guardado solo vale para el mismo token y la misma
+  `rosterVersion` (sube con `GROUP_ROSTER_UPDATE` y `PLAYER_ENTERING_WORLD`); si no, la barra queda sin
+  aviso. `UNIT_IN_RANGE_UPDATE` vuelve a mirar los buffs al acercarse. Checklist apartado 34.
+- Captura posterior del usuario (copia instalada, sin el arreglo): banda de 12 en un campo de batalla y
+  solo sus dos botones (él, druida en forma de gato) con marca; nadie más. Encaja con la causa 1: sus
+  auras cambian sin parar (formas), así que solo sus botones se volvían a evaluar tras el combate. Todos
+  llevaban el icono de rol DPS (círculo rojo arriba a la izquierda): el rol de los demás sí se lee.
+- Sin confirmar en el juego: que el juego no devuelva secretas en PvP las auras de los demás (eso daría la
+  misma captura). Para distinguirlo, `/hs diag` tiene una línea nueva, "Última lectura de buffs por
+  barra" (`Diagnostics.AuraReadsLine`, `button.healsilusBuffRead`: leídas, lejos, auras secretas, sin
+  poder leer), además de "Auras legibles ahora". Pendiente que el usuario las pase desde un campo de batalla.
+- 2026-12-02, con el PR #6 instalado: "sigen sin verse en bgs los bufos". En la documentación de Blizzard
+  (rama `forever`, `SecretPredicatesDocumentation.lua`), las auras se vuelven secretas también con la
+  restricción de partida PvP (`Enum.AddOnRestrictionType.PvPMatch` = 3, "partida PvP activa e
+  incompleta"), no solo en combate. `GetAuraDataBySpellName` lleva `RequiresNonSecretAura`: con un aura
+  secreta devuelve nil, así que no se distingue "lo lleva" de "no lo lleva". Si `ShouldAurasBeSecret()`
+  es cierto toda la partida, `CanRead` es falso y no sale ninguna marca en todo el campo de batalla. La
+  única salida posible: que el juego marque esos buffs como nunca secretos
+  (`C_Secrets.ShouldSpellAuraBeSecret`). HealBot tampoco lee buffs en "pvp"/"arena" (usa sus marcos
+  nativos). Pedido al usuario un `/run` que imprime las tres cosas dentro de un campo de batalla.
+- Arreglo (PR #6, sin confirmar en el juego): `MissingBuffs:ReadableWatched()`. Si las auras se pueden
+  leer, se vigilan todos los buffs; con las auras secretas fuera de combate, solo los buffs cuyas
+  versiones (Marca y Don) son todas nunca secretas (`SpellNeverSecret`, con `pcall` y `RecordError`);
+  en combate, ninguno. Si el juego marca la Marca como secreta, en una partida PvP no sale ninguna marca
+  y no hay manera de arreglarlo. Línea nueva en `/hs diag`: "Buffs legibles aunque las auras sean
+  secretas (partida PvP)" (`Diagnostics.NeverSecretBuffsLine`). Checklist apartado 36.
+- Instalado el 2026-12-02 sobre la copia combinada (cambios sin commit + PR #5, #6 y #7): solo
+  `Auras/MissingBuffs.lua`, `Core/Diagnostics.lua` y `Locales/enUS.lua`/`esES.lua`, basta `/reload`.
+  Copia de seguridad anterior: `Interface\Healsilus-backup-2026-12-02-pvp`. Sobre esa copia fallan 7
+  pruebas de placas, igual que sin el arreglo (son las pruebas de `main`, no las de los PR #5 y #7).
+- El usuario pasó `/hs diag` desde el campo de batalla: "Auras legibles ahora: no" y "Marca de lo Salvaje:
+  no · Espinas: no". La Marca no es nunca secreta: no se puede leer en la partida. Captura: nadie con
+  aviso, tampoco él (las barras naranjas son el color de clase de druida, no el aviso). HealBot tampoco
+  avisa ahí (`HealBot_Aura_CheckGeneralBuff` no mira nada con la lectura incompleta).
+- Salida (commit 8ed2ca7, sin probar en el juego): **marca nativa**. Los contenedores nativos sí pueden
+  filtrar buffs por ID en miembros del grupo aunque sean secretos (`Blizzard_AuraContainerUtil.lua`,
+  `CanApplyIdentityCandidateFilters`). `MissingBuffs:NativeMode()` (auras secretas, fuera de combate,
+  contenedores, un buff vigilado para todos): la marca sale en todas las barras a la vista y el
+  contenedor `buffCover` (Auras/Containers.lua; `includeSpellIDs` = rangos de Marca y Don, mismo sitio y
+  tamaño que el aviso, nivel +10) pinta encima un cuadrado oscuro con un visto en quien la lleva. Sin
+  color de barra, tooltip ni clic de buff (`healsilusMissingNative`, no `healsilusMissing`). Se vuelve a
+  mirar con `ADDON_RESTRICTION_STATE_CHANGED`. Del contenedor no se puede leer nada (su recuento de marcos
+  va en tandas de 10 y los botones se cierran al código del addon). Checklist apartado 36. Instalado (5
+  ficheros, basta `/reload`); copia anterior: `Interface\Healsilus-backup-2026-12-02-native`.

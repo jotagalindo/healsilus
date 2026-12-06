@@ -160,6 +160,33 @@ local function MakeBarTintInitializer(unitButton)
   end
 end
 
+-- Tapa del aviso de buff que falta (partida PvP, ver MissingBuffs:NativeMode): un cuadrado opaco con un
+-- visto, del tamaño del aviso. El juego solo lo enseña en quien lleva la Marca, y lo pone encima del aviso.
+local COVER_TICK = "Interface\\RaidFrame\\ReadyCheck-Ready"
+local COVER_BACKGROUND = { 0.05, 0.05, 0.05, 1 }
+
+local function MakeCoverInitializer(size)
+  return function(auraButton)
+    if auraButton.healsilusReady then
+      return
+    end
+    local ok, failure = pcall(function()
+      auraButton:SetSize(size, size)
+      DisableMouse(auraButton)
+      local background = auraButton:CreateTexture(nil, "BACKGROUND")
+      background:SetAllPoints(auraButton)
+      background:SetColorTexture(COVER_BACKGROUND[1], COVER_BACKGROUND[2], COVER_BACKGROUND[3], COVER_BACKGROUND[4])
+      local tick = auraButton:CreateTexture(nil, "ARTWORK")
+      tick:SetAllPoints(auraButton)
+      tick:SetTexture(COVER_TICK)
+      auraButton.healsilusReady = true
+    end)
+    if not ok then
+      ns.RecordError("Containers:InitializeCover", failure)
+    end
+  end
+end
+
 -- El anclaje de cada grupo (posición, desplazamiento, dirección) se calcula en Core/StyleData.lua, que
 -- también usan el aviso de buff que falta y la vista previa.
 Containers.Anchor = ns.StyleData.AuraAnchor
@@ -313,6 +340,15 @@ function Containers:Specs(button)
       }
     end
   end
+  local cover = ns.MissingBuffs and ns.MissingBuffs:CoverInfo()
+  if cover then
+    local size = look.buffs.iconSize
+    specs.buffCover = {
+      key = "healsilusBuffCover", filter = "HELPFUL", maxCount = 1, size = size,
+      initializer = MakeCoverInitializer(size), group = look.buffs, levelOffset = 10,
+      candidateFilters = { includeSpellIDs = cover.spellIDs },
+    }
+  end
   return specs
 end
 
@@ -366,14 +402,36 @@ function Containers:UpdateVisibility(button)
   if not built then
     return
   end
-  -- Muertos y desconectados no enseñan iconos: su texto de estado puede ir donde estaban.
-  for _, container in pairs(built) do
-    if button.unit and not button.healsilusState then
+  -- Muertos y desconectados no enseñan iconos: su texto de estado puede ir donde estaban. La tapa del aviso
+  -- de buff solo va mientras MissingBuffs la pide (ShowCover).
+  for name, container in pairs(built) do
+    local wanted = name ~= "buffCover" or button.healsilusCoverShown == true
+    if button.unit and not button.healsilusState and wanted then
       container:Show()
       container:UpdateAllAuras()
     else
       container:Hide()
     end
+  end
+end
+
+-- MissingBuffs pide o quita la tapa del aviso de buff (Show/Hide se permiten también en combate).
+-- Solo se toca la tapa cuando cambia: MissingBuffs la pide en cada repaso de la barra.
+function Containers:ShowCover(button, shown)
+  local wanted = shown == true
+  if button.healsilusCoverShown == wanted then
+    return
+  end
+  button.healsilusCoverShown = wanted
+  local cover = button.healsilusAuras and button.healsilusAuras.buffCover
+  if not cover then
+    return
+  end
+  if wanted and button.unit and not button.healsilusState then
+    cover:Show()
+    cover:UpdateAllAuras()
+  else
+    cover:Hide()
   end
 end
 
