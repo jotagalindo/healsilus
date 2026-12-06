@@ -1,5 +1,6 @@
--- Bus de eventos: internos del addon (Register/Fire) y del juego (RegisterGameEvent) en un único marco.
--- Los errores de un receptor no se capturan: el cliente los muestra con su traza.
+-- Bus de eventos: internos del addon (Register/Fire/FireProtected) y del juego (RegisterGameEvent) en un único
+-- marco. Con Fire, los errores de un receptor no se capturan: el cliente los muestra con su traza. Con
+-- FireProtected (avisos que escuchan varios módulos) se anotan y los demás receptores siguen.
 local _, ns = ...
 
 local Events = { callbacks = {}, gameHandlers = {} }
@@ -24,6 +25,22 @@ function Events:Fire(name, ...)
   end
   for _, callback in ipairs(list) do
     callback(...)
+  end
+end
+
+-- Como Fire, pero cada receptor va protegido: el que falla se anota (/ars diag) y los demás siguen. Para los
+-- avisos que escuchan los módulos al arrancar (LOGIN_STARTED, PROFILES_READY, READY) y al encender o apagar uno
+-- (MODULE_TOGGLED): un módulo roto no deja al núcleo ni a los otros módulos a medias.
+function Events:FireProtected(name, ...)
+  local list = self.callbacks[name]
+  if not list then
+    return
+  end
+  for _, callback in ipairs(list) do
+    local ok, failure = pcall(callback, ...)
+    if not ok then
+      ns.RecordError("Event:" .. name, failure)
+    end
   end
 end
 

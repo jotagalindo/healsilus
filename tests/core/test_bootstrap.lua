@@ -6,7 +6,7 @@ local assertEquals = Harness.assertEquals
 
 local function LoadBootstrap()
   local environment = Stubs.NewEnvironment()
-  local ns = Loader.Load(environment, { "Arsilus/Core/Init.lua", "Arsilus/Locales/enUS.lua", "Arsilus/Core/Events.lua", "Arsilus/Core/Bootstrap.lua" })
+  local ns = Loader.LoadAddons(environment, { "Arsilus/Core/Events.lua", "Arsilus/Core/Bootstrap.lua" }).core
   local calls = {}
   local function Spy(name)
     return function()
@@ -14,47 +14,35 @@ local function LoadBootstrap()
     end
   end
   ns.Database = { Initialize = Spy("Database:Initialize") }
-  ns.Spells = { Scan = Spy("Spells:Scan") }
   ns.Profiles = { Initialize = Spy("Profiles:Initialize"), Refresh = Spy("Profiles:Refresh") }
-  ns.UnitButton = { Initialize = Spy("UnitButton:Initialize") }
-  ns.Headers = { Initialize = Spy("Headers:Initialize") }
   ns.Config = { RegisterSettingsCategory = Spy("Config:RegisterSettingsCategory") }
   ns.MinimapButton = { Initialize = Spy("MinimapButton:Initialize") }
-  ns.Events:Register("READY", Spy("READY"))
-  ns.Events:Register("SPELLBOOK_UPDATED", Spy("SPELLBOOK_UPDATED"))
+  for _, event in ipairs({ "LOGIN_STARTED", "PROFILES_READY", "READY" }) do
+    ns.Events:Register(event, Spy(event))
+  end
   return ns, environment, calls
 end
 
 describe("Bootstrap", function()
-  it("initializes the saved data only for this addon, then everything else at login", function()
+  it("initializes the saved data only for the core, then logs in in the order the modules rely on", function()
     local _, environment, calls = LoadBootstrap()
-    environment.__fireEvent("ADDON_LOADED", "SomeOtherAddon")
-    environment.__fireEvent("ADDON_LOADED", "Healsilus")
+    environment.__fireEvent("ADDON_LOADED", "Arsilus_Healing")
+    environment.__fireEvent("ADDON_LOADED", "Arsilus")
     environment.__fireEvent("PLAYER_LOGIN")
     assertEquals(calls, {
-      "Database:Initialize", "Spells:Scan", "Profiles:Initialize", "UnitButton:Initialize",
-      "Headers:Initialize", "Config:RegisterSettingsCategory", "MinimapButton:Initialize", "READY",
+      "Database:Initialize", "LOGIN_STARTED", "Profiles:Initialize", "PROFILES_READY",
+      "Config:RegisterSettingsCategory", "MinimapButton:Initialize", "READY",
     })
   end)
 
-  it("rescans the spellbook after login only", function()
+  it("finishes the login even if a module fails while the profiles get ready", function()
     local ns, environment, calls = LoadBootstrap()
-    environment.__fireEvent("SPELLS_CHANGED")
-    assertEquals(calls, {})
-    ns.Profiles.active = {}
-    environment.__fireEvent("SPELLS_CHANGED")
-    assertEquals(calls, { "Spells:Scan", "SPELLBOOK_UPDATED" })
-  end)
-
-  it("does not announce a spellbook update when the rescan found no change", function()
-    local ns, environment, calls = LoadBootstrap()
-    ns.Profiles.active = {}
-    ns.Spells.Scan = function()
-      calls[#calls + 1] = "Spells:Scan"
-      return false
-    end
-    environment.__fireEvent("SPELLS_CHANGED")
-    assertEquals(calls, { "Spells:Scan" })
+    ns.Events:Register("PROFILES_READY", function()
+      error("broken module")
+    end)
+    environment.__fireEvent("PLAYER_LOGIN")
+    assertEquals(calls[#calls], "READY")
+    assertEquals(ns.Diagnostics.errors[1].context, "Event:PROFILES_READY")
   end)
 
   it("refreshes the profile when the player's specialization changes", function()
@@ -64,5 +52,11 @@ describe("Bootstrap", function()
     environment.__fireEvent("PLAYER_SPECIALIZATION_CHANGED", "player")
     environment.__fireEvent("ACTIVE_TALENT_GROUP_CHANGED")
     assertEquals(calls, { "Profiles:Refresh", "Profiles:Refresh" })
+  end)
+
+  it("does not refresh a profile before login", function()
+    local _, environment, calls = LoadBootstrap()
+    environment.__fireEvent("PLAYER_SPECIALIZATION_CHANGED", "player")
+    assertEquals(calls, {})
   end)
 end)

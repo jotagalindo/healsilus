@@ -1,68 +1,79 @@
--- Comandos: /hs (configuración), /hs diag, /hs debug, /hs lock, /hs move, /hs toggle, /hs preview N,
--- /hs minimap, y los que añadan los módulos con ns.Commands.Register (Healsilus Bags: /hs bags).
+-- Comandos: /ars, /arsilus y /hs (el de Healsilus, que se mantiene). El núcleo tiene config (o nada: abre la
+-- ventana), diag, debug, minimap, on y off; los módulos añaden los suyos con Commands.Register (Curación: move,
+-- toggle, lock, preview; Bolsas: bags).
 local _, ns = ...
 local L = ns.L
 
-local MAX_PREVIEW = 40
-
--- Comandos de los módulos: nombre en minúsculas → función(argumento). Los del núcleo mandan.
+-- Comandos de los módulos: nombre en minúsculas → función(argumento).
 local Commands = { handlers = {}, help = {} }
 ns.Commands = Commands
 
--- help: línea que sale en la ayuda de /hs, después de la del núcleo.
+-- /ars on|off <módulo>
+local function SwitchModule(enabled)
+  return function(argument)
+    ns.Modules.SetEnabled(string.lower(argument), enabled)
+  end
+end
+
+local function ToggleSettings()
+  ns.Config:Toggle()
+end
+
+local CORE_COMMANDS = {
+  [""] = ToggleSettings,
+  config = ToggleSettings,
+  diag = function()
+    ns.Diagnostics:Run()
+  end,
+  debug = function()
+    local core = ns.Database.db.global.core
+    core.debug = not core.debug
+    ns.Print(core.debug and L.DEBUG_ON or L.DEBUG_OFF)
+  end,
+  minimap = function()
+    ns.MinimapButton:SetHidden(not ns.MinimapButton:IsHidden())
+  end,
+  on = SwitchModule(true),
+  off = SwitchModule(false),
+}
+
+-- help: línea que sale en la ayuda de /ars, después de la del núcleo. Un módulo no puede tapar un comando del
+-- núcleo.
 function Commands.Register(name, handler, help)
   local key = string.lower(name)
+  if CORE_COMMANDS[key] then
+    error("Arsilus: /ars " .. key .. " is a core command")
+  end
   if not Commands.handlers[key] and help then
     Commands.help[#Commands.help + 1] = help
   end
   Commands.handlers[key] = handler
 end
 
+local function PrintHelp()
+  ns.Print(L.HELP)
+  for _, line in ipairs(Commands.help) do
+    ns.Print(line)
+  end
+end
+
+-- Cada comando va protegido: uno que falla se anota en /ars diag y no rompe los demás.
 local function HandleCommand(message)
   local command, argument = string.match(strtrim(message or ""), "^(%S*)%s*(.-)$")
   command = string.lower(command or "")
-  if command == "" or command == "config" then
-    ns.Config:Toggle()
-  elseif command == "diag" then
-    ns.Diagnostics:Run()
-  elseif command == "debug" then
-    HealsilusDB.debug = not HealsilusDB.debug
-    ns.Print(HealsilusDB.debug and L.DEBUG_ON or L.DEBUG_OFF)
-  elseif command == "lock" then
-    local frames = ns.Profiles.active.frames
-    frames.locked = not frames.locked
-    ns.Events:Fire("SETTINGS_CHANGED", "frames")
-    ns.Print(frames.locked and L.LOCKED or L.UNLOCKED)
-  elseif command == "move" then
-    ns.MoveMode:Toggle()
-  elseif command == "toggle" then
-    ns.Headers:SetEnabled(not ns.Headers.IsEnabled())
-  elseif command == "preview" then
-    local count = tonumber(argument)
-    if count and count >= 1 then
-      ns.Preview:Show(math.min(MAX_PREVIEW, math.floor(count)))
-    else
-      ns.Preview:Hide()
-    end
-  elseif command == "minimap" then
-    ns.MinimapButton:SetHidden(not HealsilusDB.minimap.hide)
-  else
-    local handler = Commands.handlers[command]
-    if handler then
-      local ok, failure = pcall(handler, argument)
-      if not ok then
-        ns.RecordError("Command:" .. command, failure)
-      end
-    else
-      ns.Print(L.HELP)
-      for _, line in ipairs(Commands.help) do
-        ns.Print(line)
-      end
-    end
+  local handler = CORE_COMMANDS[command] or Commands.handlers[command]
+  if not handler then
+    PrintHelp()
+    return
+  end
+  local ok, failure = pcall(handler, argument or "")
+  if not ok then
+    ns.RecordError("Command:" .. command, failure)
   end
 end
 ns.HandleCommand = HandleCommand
 
-SLASH_HEALSILUS1 = "/hs"
-SLASH_HEALSILUS2 = "/healsilus"
-SlashCmdList.HEALSILUS = HandleCommand
+SLASH_ARSILUS1 = "/ars"
+SLASH_ARSILUS2 = "/arsilus"
+SLASH_ARSILUS3 = "/hs"
+SlashCmdList.ARSILUS = HandleCommand

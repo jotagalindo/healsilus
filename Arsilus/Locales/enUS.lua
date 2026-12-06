@@ -3,7 +3,7 @@ local _, ns = ...
 local L = ns.L
 
 -- Errores registrados
-L.ERROR_RECORDED = "error in %s: %s (see /hs diag)"
+L.ERROR_RECORDED = "error in %s: %s (see /ars diag)"
 
 -- Ventana de configuración
 L.CONFIG_TITLE = "Healsilus"
@@ -16,7 +16,7 @@ L.SETTINGS_DESCRIPTION = "Click-casting healing frames for WoW Forever. Type /hs
 L.SETTINGS_OPEN = "Open Healsilus settings"
 L.ACCEPT = "Accept"
 L.CLOSE = "Close"
-L.MENU_UNAVAILABLE = "Menus are not available in this client (see /hs diag)."
+L.MENU_UNAVAILABLE = "Menus are not available in this client (see /ars diag)."
 L.REMOVE = "Remove"
 
 -- Texturas de barra
@@ -39,14 +39,14 @@ L.PROFILES_RESET_CONFIRM = "Reset the active profile to its defaults?"
 L.PROFILES_EXPORT = "Export"
 L.PROFILES_EXPORT_TITLE = "Copy this text (Ctrl+C) to share the profile"
 L.PROFILES_IMPORT = "Import"
-L.PROFILES_IMPORT_TITLE = "Paste a Healsilus profile (Ctrl+V)"
+L.PROFILES_IMPORT_TITLE = "Paste an Arsilus or Healsilus profile (Ctrl+V)"
 L.IMPORT_FAILED = "Import failed: %s"
-L.IMPORT_CONFIRM = "Replace the active profile with the imported one?"
+L.IMPORT_CONFIRM = "Replace in the active profile the settings this text brings? The rest of the profile stays as it is."
 L.PROFILES_NO_SOURCES = "No other profiles yet."
 L.PROFILES_COMBAT_NOTE = "Changes made in combat apply when combat ends."
 
 -- Diagnóstico y comandos
-L.DIAG_HEADER = "Healsilus %s · client %s (%s) · Interface %s"
+L.DIAG_HEADER = "Arsilus %s · client %s (%s) · Interface %s"
 L.DIAG_OK = "OK"
 L.DIAG_MISSING = "MISSING"
 L.DIAG_EVENT = "event %s: %s"
@@ -55,7 +55,7 @@ L.DIAG_FIXES = "Saved data corrected: %s"
 L.DIAG_NO_ERRORS = "No errors recorded."
 L.DEBUG_ON = "Debug messages on."
 L.DEBUG_OFF = "Debug messages off."
-L.HELP = "Commands: /hs (settings), /hs move (move frames with grid), /hs toggle (turn Healsilus off/on), /hs diag, /hs debug, /hs lock, /hs preview 5|10|20|40, /hs preview (hide), /hs minimap"
+L.HELP = "Commands: /ars (settings), /ars diag, /ars debug, /ars minimap, /ars on|off <module> (/arsilus and /hs work too)"
 
 -- Botón del minimapa
 L.MINIMAP_TOOLTIP_LEFT = "Left-click: settings"
@@ -105,3 +105,15 @@ L.MINIMAP_STATE_ON = "On for this character"
 L.MINIMAP_STATE_OFF = "Off for this character"
 L.CONFIG_DISABLE = "Turn Healsilus off"
 L.CONFIG_ENABLE = "Turn Healsilus on"
+
+-- Módulos (Core/Modules.lua): /ars on|off, pestaña Módulos, menú del minimapa y /ars diag.
+L.MODULE_ENABLED = "Module %s: on."
+L.MODULE_DISABLED = "Module %s: off for this character. Turn it on in the Modules tab, the minimap menu or with /ars on."
+L.MODULE_AFTER_COMBAT = "It will apply when combat ends."
+L.MODULE_UNKNOWN = "Unknown module. Modules: %s"
+L.MODULE_ON = "on"
+L.MODULE_OFF = "off"
+L.DIAG_MODULE = "Module %s: %s"
+L.DIAG_HANDOVER = "Settings brought over from %s · modules done: %s"
+L.DIAG_SECTION = "Section %s: %s"
+L.DIAG_SECTION_FAILED = "settings could not be prepared (see the errors below)"

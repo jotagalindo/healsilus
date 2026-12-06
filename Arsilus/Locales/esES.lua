@@ -9,7 +9,7 @@ end
 local L = ns.L
 
 -- Errores registrados
-L.ERROR_RECORDED = "error en %s: %s (consulta /hs diag)"
+L.ERROR_RECORDED = "error en %s: %s (consulta /ars diag)"
 
 -- Ventana de configuración
 L.CONFIG_TITLE = "Healsilus"
@@ -22,7 +22,7 @@ L.SETTINGS_DESCRIPTION = "Marcos de curación con click-casting para WoW Forever
 L.SETTINGS_OPEN = "Abrir la configuración de Healsilus"
 L.ACCEPT = "Aceptar"
 L.CLOSE = "Cerrar"
-L.MENU_UNAVAILABLE = "Los menús no están disponibles en este cliente (consulta /hs diag)."
+L.MENU_UNAVAILABLE = "Los menús no están disponibles en este cliente (consulta /ars diag)."
 L.REMOVE = "Quitar"
 
 -- Texturas de barra
@@ -45,14 +45,14 @@ L.PROFILES_RESET_CONFIRM = "¿Restablecer el perfil activo a los valores de seri
 L.PROFILES_EXPORT = "Exportar"
 L.PROFILES_EXPORT_TITLE = "Copia este texto (Ctrl+C) para compartir el perfil"
 L.PROFILES_IMPORT = "Importar"
-L.PROFILES_IMPORT_TITLE = "Pega un perfil de Healsilus (Ctrl+V)"
+L.PROFILES_IMPORT_TITLE = "Pega un perfil de Arsilus o de Healsilus (Ctrl+V)"
 L.IMPORT_FAILED = "No se pudo importar: %s"
-L.IMPORT_CONFIRM = "¿Sustituir el perfil activo por el importado?"
+L.IMPORT_CONFIRM = "¿Sustituir en el perfil activo los ajustes que trae este texto? El resto del perfil se queda como está."
 L.PROFILES_NO_SOURCES = "Aún no hay otros perfiles."
 L.PROFILES_COMBAT_NOTE = "Los cambios hechos en combate se aplican al salir de combate."
 
 -- Diagnóstico y comandos
-L.DIAG_HEADER = "Healsilus %s · cliente %s (%s) · Interface %s"
+L.DIAG_HEADER = "Arsilus %s · cliente %s (%s) · Interface %s"
 L.DIAG_OK = "OK"
 L.DIAG_MISSING = "FALTA"
 L.DIAG_EVENT = "evento %s: %s"
@@ -61,7 +61,7 @@ L.DIAG_FIXES = "Datos guardados corregidos: %s"
 L.DIAG_NO_ERRORS = "Sin errores registrados."
 L.DEBUG_ON = "Mensajes de depuración activados."
 L.DEBUG_OFF = "Mensajes de depuración desactivados."
-L.HELP = "Comandos: /hs (configuración), /hs move (mover marcos con rejilla), /hs toggle (desactivar/activar Healsilus), /hs diag, /hs debug, /hs lock, /hs preview 5|10|20|40, /hs preview (ocultar), /hs minimap"
+L.HELP = "Comandos: /ars (configuración), /ars diag, /ars debug, /ars minimap, /ars on|off <módulo> (también valen /arsilus y /hs)"
 
 -- Botón del minimapa
 L.MINIMAP_TOOLTIP_LEFT = "Clic izquierdo: configuración"
@@ -111,3 +111,15 @@ L.MINIMAP_STATE_ON = "Activado en este personaje"
 L.MINIMAP_STATE_OFF = "Desactivado en este personaje"
 L.CONFIG_DISABLE = "Desactivar Healsilus"
 L.CONFIG_ENABLE = "Activar Healsilus"
+
+-- Módulos (Core/Modules.lua): /ars on|off, pestaña Módulos, menú del minimapa y /ars diag.
+L.MODULE_ENABLED = "Módulo %s: activado."
+L.MODULE_DISABLED = "Módulo %s: desactivado en este personaje. Actívalo en la pestaña Módulos, en el menú del minimapa o con /ars on."
+L.MODULE_AFTER_COMBAT = "Se aplicará al salir de combate."
+L.MODULE_UNKNOWN = "Módulo desconocido. Módulos: %s"
+L.MODULE_ON = "activado"
+L.MODULE_OFF = "desactivado"
+L.DIAG_MODULE = "Módulo %s: %s"
+L.DIAG_HANDOVER = "Configuración traída de %s · módulos ya traspasados: %s"
+L.DIAG_SECTION = "Apartado %s: %s"
+L.DIAG_SECTION_FAILED = "no se pudo preparar su configuración (mira los errores de abajo)"

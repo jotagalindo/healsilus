@@ -1,33 +1,24 @@
--- Arranque: datos guardados al cargar el addon, todo lo demás al entrar al mundo.
--- También reacciona a cambios del libro de hechizos y de especialización.
+-- Arranque del núcleo: ArsilusDB al cargarse el núcleo y, al entrar al mundo, el orden en que confían los
+-- módulos: LOGIN_STARTED (Curación lee el libro de hechizos), perfil activo, PROFILES_READY (Curación crea sus
+-- marcos), página de Opciones, botón del minimapa y READY. Los avisos a los módulos van protegidos.
+-- También elige otro perfil al cambiar de especialización.
 local addonName, ns = ...
 
+-- El orden de ADDON_LOADED del núcleo y de los módulos da igual: Database.RegisterSection prepara al momento el
+-- apartado de un módulo si ArsilusDB ya está cargado y, si no, lo prepara Database:Initialize.
 ns.Events:RegisterGameEvent("ADDON_LOADED", function(_, loadedName)
-  if loadedName ~= addonName then
-    return
+  if loadedName == addonName then
+    ns.Database:Initialize()
   end
-  ns.Database:Initialize()
 end)
 
 ns.Events:RegisterGameEvent("PLAYER_LOGIN", function()
-  ns.Spells:Scan()
+  ns.Events:FireProtected("LOGIN_STARTED")
   ns.Profiles:Initialize()
-  ns.UnitButton:Initialize()
-  ns.Headers:Initialize()
+  ns.Events:FireProtected("PROFILES_READY")
   ns.Config:RegisterSettingsCategory()
   ns.MinimapButton:Initialize()
-  ns.Events:Fire("READY")
-end)
-
-ns.Events:RegisterGameEvent("SPELLS_CHANGED", function()
-  if not ns.Profiles.active then
-    return
-  end
-  -- Solo si el libro cambió de verdad: el aviso llega a menudo sin cambios.
-  if ns.Spells:Scan() == false then
-    return
-  end
-  ns.Events:Fire("SPELLBOOK_UPDATED")
+  ns.Events:FireProtected("READY")
 end)
 
 local function OnSpecializationChanged(_, unit)
