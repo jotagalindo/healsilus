@@ -15,6 +15,7 @@ local TEST_FILES = {
   "tests/healing/test_spells.lua",
   "tests/healing/test_druid.lua",
   "tests/core/test_profiles.lua",
+  "tests/core/test_profile_views.lua",
   "tests/core/test_serializer.lua",
   "tests/core/test_media_curves.lua",
   "tests/healing/test_click_cast.lua",

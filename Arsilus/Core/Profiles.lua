@@ -1,8 +1,11 @@
--- Perfiles: elige el activo (especialización → PJ → clase → serie) y gestiona copiar, restablecer y sustituir.
--- El perfil activo es una tabla de HealsilusDB: la configuración la edita directamente.
+-- Perfiles: elige el activo (especialización → PJ → clase → serie) y gestiona copiar, restablecer, sustituir
+-- e importar. Un perfil es una tabla de ArsilusDB con un apartado por módulo; cada módulo lo ve a través de
+-- su vista (View), cuyo .active es solo su apartado. La configuración edita esas tablas directamente.
+-- Solo se crean o cambian los apartados listos en esta sesión (Database.IsReady): los de módulos sin cargar o
+-- que fallaron al prepararse se quedan como estaban guardados.
 local _, ns = ...
 
-local Profiles = { active = nil, source = nil, characterKey = nil, classToken = nil }
+local Profiles = { active = nil, source = nil, characterKey = nil, classToken = nil, views = {} }
 ns.Profiles = Profiles
 
 function Profiles.ActiveSpecGroup()
@@ -19,9 +22,7 @@ function Profiles.ActiveSpecGroup()
 end
 
 function Profiles.CreateClassDefault(classToken)
-  local factory = ns.ClassDefaults and ns.ClassDefaults[classToken]
-  local profile = factory and factory() or ns.Database.DefaultProfile()
-  return ns.Database.NormalizeProfile(profile, {})
+  return ns.Database.NewProfile(classToken)
 end
 
 function Profiles.Resolve(db, characterKey, classToken, specIndex)
@@ -49,7 +50,7 @@ function Profiles:Initialize()
   self.classToken = classToken
   local character = db.characters[self.characterKey]
   if not character then
-    character = { class = classToken, useClassProfile = true, useSpecProfiles = false, specs = {} }
+    character = { class = classToken, useClassProfile = true, useSpecProfiles = false, specs = {}, disabledModules = {} }
     db.characters[self.characterKey] = character
   end
   character.class = classToken
@@ -62,15 +63,35 @@ end
 
 function Profiles:Refresh(force)
   local profile, source = Profiles.Resolve(ns.Database.db, self.characterKey, self.classToken, Profiles.ActiveSpecGroup())
+  ns.Database.EnsureSections(profile, self.classToken)
   if force or profile ~= self.active or source ~= self.source then
     self.active, self.source = profile, source
+    self:UpdateViews()
     ns.Events:Fire("PROFILE_CHANGED", profile, source)
   end
   return profile, source
 end
 
--- Sustituye el perfil guardado en el hueco activo (especialización, PJ o clase).
+-- Deja en profile los apartados no listos tal como estaban en previous: los que previous tenía, con su misma
+-- tabla, y los que no tenía, fuera. Uno que falló sigue en su versión guardada: una parte nueva o cambiada se
+-- volvería a migrar en la próxima sesión.
+local function KeepSectionsNotReady(profile, previous)
+  for name, part in pairs(previous) do
+    if not ns.Database.IsReady(name) then
+      profile[name] = part
+    end
+  end
+  for name in pairs(profile) do
+    if previous[name] == nil and not ns.Database.IsReady(name) then
+      profile[name] = nil
+    end
+  end
+end
+
+-- Sustituye el perfil guardado en el hueco activo (especialización, PJ o clase). Los apartados que no están
+-- listos en esta sesión se quedan como estaban en el perfil activo (KeepSectionsNotReady).
 function Profiles:ReplaceActive(profile)
+  KeepSectionsNotReady(profile, self.active)
   local character = self:Character()
   if self.source == "spec" then
     character.specs[Profiles.ActiveSpecGroup()] = profile
@@ -88,6 +109,50 @@ end
 
 function Profiles:CopyFrom(sourceProfile)
   self:ReplaceActive(ns.DeepCopy(sourceProfile))
+end
+
+-- Apartados importados (Serializer.Import) sobre una copia del perfil activo: los apartados de módulos que
+-- no venían en el texto, o que no están cargados, se quedan como estaban. Serializer.Import solo devuelve
+-- apartados listos; uno que no lo esté es un error de quien llama y no cambia nada.
+function Profiles:ImportSections(sections)
+  for name in pairs(sections) do
+    if not ns.Database.IsReady(name) then
+      error("Arsilus: section " .. tostring(name) .. " is not ready to import")
+    end
+  end
+  local merged = ns.DeepCopy(self.active)
+  for name, section in pairs(sections) do
+    merged[name] = section
+  end
+  self:ReplaceActive(merged)
+end
+
+-- Lo que ve en .active la vista del apartado name: su parte del perfil activo, o false sin perfil o con el
+-- apartado no listo (sin registrar, o falló al prepararse y sus datos siguen en la versión guardada). false y
+-- no nil: con nil, la vista (Extend) dejaría ver el perfil entero de Profiles.active.
+local function ViewedSection(name)
+  local active = Profiles.active
+  if active and ns.Database.IsReady(name) and type(active[name]) == "table" then
+    return active[name]
+  end
+  return false
+end
+
+-- Vista de un módulo: .active es su apartado del perfil activo (ViewedSection) y lo demás (source,
+-- Character, ActiveSpecGroup, ReplaceActive…) es lo de Profiles. Una por apartado.
+function Profiles:View(name)
+  local view = self.views[name]
+  if not view then
+    view = ns.Extend(Profiles, { section = name, active = ViewedSection(name) })
+    self.views[name] = view
+  end
+  return view
+end
+
+function Profiles:UpdateViews()
+  for name, view in pairs(self.views) do
+    view.active = ViewedSection(name)
+  end
 end
 
 function Profiles:SetUseClassProfile(enabled)
