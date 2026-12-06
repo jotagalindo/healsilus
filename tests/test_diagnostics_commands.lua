@@ -80,27 +80,36 @@ describe("Diagnostics", function()
     local ns = LoadTools()
     local count = 2
     ns.NamePlateThreat = {
-      Count = function()
+      EnemyCount = function()
         return count
       end,
       ReadSummary = function()
-        return { readable = count, secret = 1, none = 0 }
+        return { readable = count, secret = 1, none = 3, unread = 1 }
       end,
       LevelSummary = function()
         return count - 1, count
       end,
+      JoinedSummary = function()
+        return { readable = 1, secret = 2, none = 1, unread = 0 }, 3, 1
+      end,
     }
-    local tail = " · your % last combat: readable 2, secret 1, not on its list 0"
-    assertEquals(ns.Diagnostics.PlatesLine(), "Nameplates: yes · enemy plates watched: 2" .. tail)
+    assertEquals(ns.Diagnostics.PlateJoinLine(), "Nameplates that showed up mid-fight in the last combat: 4,"
+      .. " your % readable on 1, secret on 2, not on its list on 1, never refreshed on 0"
+      .. " · plates picked up without notice: 3 · your % with no spot on screen on 1")
+    local tail = " · last combat: 7 enemy plates, your % readable on 2, secret on 1, not on its list on 3,"
+      .. " never refreshed on 1"
+    assertEquals(ns.Diagnostics.PlatesLine(), "Nameplates: yes · enemy plates in sight: 2" .. tail)
     ns.Profiles.active.plates.threat.show = false
     ns.Profiles.active.plates.health.show = false
-    assertEquals(ns.Diagnostics.PlatesLine(), "Nameplates: yes · enemy plates watched: 2" .. tail)
+    assertEquals(ns.Diagnostics.PlatesLine(), "Nameplates: yes · enemy plates in sight: 2" .. tail)
     ns.Profiles.active.plates.target.show = false
     assertEquals(ns.Diagnostics.PlateLevelLine(),
       'Nameplates: level box found on 1 of 2 (if not, "Just above the level" uses an approximate spot)')
+    -- Sin placas a la vista (mobs muertos) sigue contando las del último combate.
     count = 0
-    assertEquals(ns.Diagnostics.PlatesLine(),
-      "Nameplates: no · enemy plates watched: 0 · your % last combat: readable 0, secret 1, not on its list 0")
+    assertEquals(ns.Diagnostics.PlatesLine(), "Nameplates: no · enemy plates in sight: 0"
+      .. " · last combat: 5 enemy plates, your % readable on 0, secret on 1, not on its list on 3,"
+      .. " never refreshed on 1")
     -- Si no se ha buscado el recuadro del nivel en ninguna placa, no hay línea.
     assertEquals(ns.Diagnostics.PlateLevelLine(), nil)
   end)

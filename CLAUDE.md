@@ -1,0 +1,295 @@
+# Healsilus — contexto para Claude
+
+Este fichero lo carga cada conversación de Claude en este proyecto. **Mantenlo al día:** al terminar
+cada tarea, añade en "Registro" qué se hizo, en qué rama o PR está y qué queda pendiente, y corrige
+"Estado actual".
+
+El usuario escribe en español: responde en español.
+
+## Qué es
+
+Addon de marcos de curación con click-casting, estilo HealBot, para **World of Warcraft: Forever**
+(modo de época vanilla de Blizzard, nivel 60). Hecho desde cero, no es un fork de HealBot.
+Repo: GitHub `jotagalindo/healsilus`. Versiones publicadas como beta (0.0.x, prerelease).
+
+- Cliente: `C:\Program Files (x86)\World of Warcraft\_forever_\`, TOC `## Interface: 16001`.
+- Referencia de la API: GitHub `Gethe/wow-ui-source`, rama `forever`
+  (`Interface/AddOns/Blizzard_APIDocumentationGenerated/*.lua`). Se consulta con `gh api`.
+- HealBot instalado (`AddOns\HealBot`, ficheros `HealBot_Forever*.lua`) sirve de referencia de técnicas que funcionan.
+- Personaje de pruebas: druida sanador.
+
+## Reglas de Forever (restricciones de Midnight)
+
+- En combate muchos valores son **secretos**: no se puede hacer aritmética, comparar ni indexar con
+  ellos, solo pasarlos a widgets nativos. Antes de usar un valor: `ns.IsSecret(valor)`.
+- Para saber si las auras son secretas: `C_Secrets.ShouldAurasBeSecret()` (+ `InCombatLockdown()`).
+  **Nunca** `C_Secrets.HasSecretRestrictions()`: en Forever siempre es cierto.
+- Amenaza: `UnitDetailedThreatSituation` puede llegar secreta (`ShouldUnitThreatValuesBeSecret`) y no
+  devuelve nada si no estás en la lista del mob.
+- `ColorCurve:Evaluate` con un secreto falla en código de addon; para colores con un booleano secreto,
+  `C_CurveUtil.EvaluateColorFromBoolean`.
+- Nada seguro (atributos, marcos protegidos) se toca en combate: pasa por `ns.CombatQueue`.
+- En mazmorras y bandas, comparar una unidad compuesta (`nameplate3target`, `boss1target`) con otra da
+  siempre un secreto, y su nombre y su clase también. Para saber a quién va un mob: la amenaza de cada uno
+  del grupo con él (`UnitThreatSituation(miembro, placa)`), que no es secreta.
+- `PLAYER_REGEN_DISABLED` llega justo **antes** del bloqueo: en ese momento `InCombatLockdown()` aún es falso.
+- Antes de usar una función global de Blizzard, comprobar que existe en la rama `forever` (muchas pasaron a
+  `C_*`). Ejemplo: `GetCoinTextureString` no existe, es `C_CurrencyInfo.GetCoinTextureString`. El mundo falso
+  de las pruebas solo debe tener lo que tiene Forever.
+- Los errores de Lua no se ven de serie en el juego: lo importante se anota con `ns.RecordError` y
+  sale en `/hs diag`.
+- El bus `ns.Events` (Core/Events.lua) no protege a los receptores: si uno falla, los siguientes del
+  mismo evento no se ejecutan. Lo crítico se escucha en un marco propio o protegido con `pcall`.
+
+## Cómo se trabaja
+
+- Comprobaciones (las mismas que el CI): `luajit tools/check.lua` (TOC, sintaxis, globales,
+  abreviaturas prohibidas, traducciones) y `luajit tests/run.lua`. LuaJIT está instalado con scoop.
+- Cada clave de `Locales/enUS.lua` tiene que estar en `Locales/esES.lua` y al revés.
+- Prohibido abreviar nombres (`buf`, `len`, `cnt`, `tmp`, `val`, `idx`): lo comprueba check.lua.
+- Comentarios del código en español; mensajes de commit en inglés (`fix: …`, `feat: …`).
+- Diseño en `docs/superpowers/specs/`, pruebas en el juego en `docs/testing/in-game-checklist.md`
+  (un apartado numerado por cambio), notas de release en `docs/releases/vX.Y.Z.md`.
+- PR contra `main`: título en español; cuerpo con una línea en inglés y secciones en español
+  ("Qué pasaba", "Arreglo", "Pruebas"...). El auto-merge está desactivado: se espera al CI y se hace
+  `gh pr merge --squash` **solo cuando el usuario lo pide**.
+- Release: al llegar a `main` una versión nueva del TOC (`## Version:`), el workflow `release.yml`
+  crea la etiqueta y la release con el zip. Subir la versión = TOC + `Core/Init.lua` + notas.
+- Las sesiones en worktrees (`.claude/worktrees/`) no pueden escribir en el checkout principal.
+
+## Instalar en el juego
+
+- **Cada arreglo se instala en el juego en cuanto está hecho**, sin esperar a que el usuario lo pida
+  (lo pidió el 2026-12-02), y se le dice si basta `/reload` o hay que reiniciar el juego.
+- `AddOns\Healsilus` es una **copia**, no el enlace (junction) al repo: los cambios del repo no llegan
+  solos al juego. Suele ser una copia combinada (checkout principal + varios PR): se parchean solo los
+  ficheros del arreglo, sin `/MIR` de una sola rama encima.
+- Para instalar: copiar `Healsilus.toc` y las carpetas `Core Data Frames Auras UI Locales Media` con
+  `robocopy <origen> "<AddOns>\Healsilus" /MIR`. Antes, copia de seguridad de la carpeta instalada.
+- Con el juego abierto basta `/reload` si no hay ficheros nuevos en el TOC; si los hay, cerrar y abrir el juego.
+- `AddOns\Healsilus_Bags` (módulo de bolsas) es otra carpeta copiada aparte, desde `Healsilus_Bags/` del repo
+  (su TOC y `Core Frames UI Locales Media`). Una carpeta de addon nueva siempre pide cerrar y abrir el juego.
+- Volver al enlace con el repo: borrar la copia y
+  `cmd /c mklink /J "<AddOns>\Healsilus" "C:\Users\Jonás\Documents\Personal\repos\healsilus"`.
+
+## Estado actual (2026-12-01)
+
+- `main` = v0.0.5 (PR #4: pestaña Aggro, resucitar con un clic, maná más claro).
+- Checkout principal en la rama `feat/click-resurrect` con **cambios sin commit** en 20 ficheros
+  (pasada de rendimiento y arreglos: `Frames/NamePlateThreat.lua`, `UnitButton.lua`, `Curves.lua`,
+  `ClickCast.lua`, `Auras/*`...). No los toques sin preguntar: son trabajo pendiente del usuario.
+- **PR #5 abierto** (rama `claude/vibrant-pare-c61fa8`): amenaza en todas las placas de enemigo y
+  `/hs diag` que las cuenta. Va contra `main` y chocará con los cambios sin commit de
+  `Frames/NamePlateThreat.lua`. Al juntarlos, el reloj de la pasada de rendimiento (`SetTicking`) debe
+  encenderse desde `OnCombatStarted` del módulo (marco propio), no desde el bus, y el `Tick` de esa
+  pasada debe llevar el `Resync` de cada repaso (sin cortar cuando no hay placas vigiladas).
+- **PR #6 abierto** (rama `claude/zealous-payne-d2ca96`, otra sesión): buffs que faltan en grupos de BG.
+- **PR #10 abierto** (rama `claude/target-in-dungeon`, contra la rama del PR #7): "» Nombre" de a quién pega
+  el mob también en mazmorras. Instalado en el juego.
+- **PR #11 abierto** (rama `claude/bags-module`, contra `main`): módulo de bolsas `Healsilus_Bags`, addon
+  aparte que depende de Healsilus. Instalado en el juego (`AddOns\Healsilus_Bags`). Ver el registro del 2026-12-03.
+- **En el juego está instalada una copia combinada**: el checkout principal con sus cambios sin commit
+  + todo el PR #5 (también el repaso de placas en cada vuelta del reloj y la línea nueva de `/hs diag`)
+  + el PR #6. 399 pruebas OK. El usuario pidió borrar todas las copias de seguridad
+  (`Interface\Healsilus-backup-*`, mandadas a la papelera de Windows): ahora solo existe la instalada.
+- El usuario tiene tu % de amenaza en "encima del nivel" con fondo (perfil activo, `plates.threat`).
+- Pendiente: que el usuario pruebe el apartado 33 de la checklist (3+ mobs pegándole y mobs que se suman
+  a una pelea ya empezada: el % en todas las placas) y, si a algún mob nuevo le falta el %, pase las
+  líneas "último combate" y "Placas que aparecieron a mitad del último combate" de `/hs diag`.
+
+## Registro
+
+### 2026-12-01 — Amenaza solo en 1 de 3 placas (PR #5)
+
+- Síntoma: 3 mobs pegando al usuario a la vez, el % de amenaza solo salía en una placa. `/hs diag`
+  después: "placas de enemigo vigiladas: 0", todo a 0, sin errores.
+- Primera hipótesis (equivocada, el usuario la corrigió): que no estaba en la lista de amenaza. Se
+  añadió y luego se quitó un "0%" en grupo.
+- Causa que encaja: una placa solo se pone al día con `UNIT_THREAT_LIST_UPDATE` de su mob o con el
+  repaso de cada 0,3 s. La lista de un mob que te pega pero al que no golpeas casi no cambia, así que
+  sin repaso solo el mob golpeado mantiene su %. En la copia instalada el repaso arrancaba con
+  `COMBAT_STARTED` por el bus, detrás de otros módulos sin protección. Además, el primer aviso de
+  amenaza puede llegar antes del bloqueo de combate y ocultaba el %. No está confirmado en el juego.
+- El diag daba 0 porque solo contaba placas a la vista, y al morir los mobs se quitan.
+- Arreglo: entrada en combate en el marco propio del módulo y protegida; "en combate" =
+  `InCombatLockdown()` o `UnitAffectingCombat("player")`; `SafeUpdate` por placa; protección contra el
+  REMOVED tardío de una placa reciclada; `Resync` al entrar al mundo y en combate; `/hs diag` cuenta por
+  combate (también mobs muertos): legible, secreto, fuera de su lista y **sin repasar**.
+
+### 2026-12-01 — Sin % en los mobs que se suman a una pelea ya empezada (PR #5)
+
+- Síntoma, tras instalar lo anterior: los mobs de antes del combate ya sacan el %, pero los que se suman
+  a mitad de pelea no (captura: placa con el 30 % de vida en el centro y nada encima del nivel).
+- Causa (vista en el código de Blizzard, rama `forever`, `Blizzard_NamePlates`): el marco interior de
+  cada placa (`plate.UnitFrame`, con la barra y el recuadro del nivel) sale de un conjunto compartido con
+  cada `NAME_PLATE_UNIT_ADDED` y vuelve con el REMOVED (`NamePlateBaseMixin:AcquireUnitFrame`).
+  Healsilus guardaba la barra al crear el indicador y el recuadro del nivel la primera vez; con placas
+  recicladas, el % quedaba anclado al recuadro del nivel de otro marco (escondido o en otra placa).
+- Arreglo: `NamePlateThreat.FollowUnitFrame` / `Reanchor`: al añadir la placa y en cada repaso o cambio
+  de vida, si `plate.UnitFrame` cambió, se cogen su barra y su recuadro y se recoloca. Prueba nueva
+  "follows the inner frame Blizzard hands a plate…". Lección: nada de lo que hay dentro de
+  `plate.UnitFrame` se puede guardar por placa.
+
+### 2026-12-01 — "A veces" sigue sin salir el % en mobs que se suman (PR #5)
+
+- Síntoma, tras instalar el arreglo del marco interior: a veces los mobs que entran en una pelea ya
+  empezada siguen sin su %. Sin `/hs diag` ni captura de esa pelea.
+- Revisado sin encontrar la causa exacta: el código de Blizzard (`Blizzard_NamePlates`,
+  `CompactUnitFrame`) y todo el camino del módulo. El recuadro del nivel de Forever tiene dos textos:
+  `LevelFrame.LevelText` dice "55" a secas (es el que se busca) y `PlayerLevelDiffFrame` lo lleva con
+  código de color. El único hueco del código: un mob nuevo solo se vigilaba si llegaba el aviso de su
+  placa (`NAME_PLATE_UNIT_ADDED`); el repaso de placas solo se hacía al entrar en combate.
+- Arreglo: `Resync` antes de cada repaso de 0,3 s en combate (devuelve cuántas placas corrigió); el reloj
+  corre en combate aunque no haya placas vigiladas; fallos de `Resync` anotados una vez cada uno.
+- `/hs diag`, línea nueva "Placas que aparecieron a mitad del último combate": cómo llegó tu % en
+  ellas, placas recogidas sin aviso (`recovered`) y % sin sitio en pantalla (`GetBottom` nil). Con esa
+  línea se sabe si el fallo es de vigilancia, de la API (fuera de su lista) o de colocación.
+- Pruebas nuevas: "picks up in the middle of a fight the plate of a mob whose plate notice never
+  arrived" (falla sin el repaso) y "counts apart in /hs diag the plates of mobs that join…".
+- Si vuelve a fallar: pedir esas dos líneas del diag antes de tocar nada.
+
+### 2026-12-03 — El druida gastaba Renacer con cualquier clic (PR #9)
+
+- Queja del usuario: fuera de combate, cualquier clic sobre un muerto lanzaba **Renacer** (opción
+  "cualquier clic sobre alguien muerto lo resucita", de v0.0.5). En Forever el druida tiene además
+  **Revivir** (resurrección de fuera de combate); Renacer lo elige él en combate con su clic.
+- Arreglo (rama `claude/no-rebirth-click`, contra `main`, PR #9): `DispelOverride.RESURRECT_SPELLS` es una
+  lista de IDs por clase y el druida usa Revivir (437138, el de HealBot para Forever; 50769 de reserva).
+  Renacer no está nunca. `/hs diag` solo avisa si no reconoce ninguno de los IDs. Checklist apartado 38.
+- Instalado (5 ficheros; las dos líneas de traducción, a mano), basta `/reload`. Copia anterior:
+  `Interface\Healsilus-backup-2026-12-03-revive`. Sin probar en el juego: si Revivir no sale, buscar su ID
+  (`/hs diag`, línea de IDs que no existen).
+
+### 2026-12-03 — En mazmorra no salía a quién pega el mob (PR #10)
+
+- Síntoma: en mazmorra el % de amenaza salía bien en todas las placas, pero nunca el "» Nombre" de a quién
+  pega el mob, y el usuario confirmó que los mobs pegaban a jugadores que no eran el tanque.
+- Causa (documentación de Forever, `SecretPredicatesDocumentation`): en mapas restringidos (mazmorras y
+  bandas), `UnitIsUnit("nameplateNtarget", "player")` es siempre secreto (`SecretWhenUnitComparisonRestricted`),
+  y `UnitName`/`UnitClass` del objetivo de un mob también (`SecretWhenUnitIdentityRestricted`).
+  `LooseTarget` veía el secreto y se callaba.
+- Arreglo (rama `claude/target-in-dungeon`, PR #10 contra la rama del PR #7): `NamePlateThreat.AttackedMember`
+  busca quién del grupo tiene al mob (`UnitThreatSituation(miembro, placa)` 2 o 3): primero tú y luego
+  `party1..4` o `raid1..40`. Nombre y clase de esa unidad del grupo. Pruebas nuevas en mazmorra y en banda.
+  Checklist apartado 39.
+- Instalado (solo `Frames/NamePlateThreat.lua`, portado a mano a la versión de la pasada de rendimiento),
+  basta `/reload`. Copia anterior: `Interface\Healsilus-backup-2026-12-03-dungeontarget`. Sin probar en el juego.
+
+### 2026-12-03 — Módulo de bolsas Healsilus_Bags (PR #11)
+
+- Petición: hacer de Healsilus un "super addon" con módulos, empezando por unas bolsas como Bagnon pero a
+  nuestro estilo. Diseño aprobado: `docs/superpowers/specs/2026-12-03-healsilus-bags-design.md`. Plan:
+  `docs/superpowers/plans/2026-12-03-healsilus-bags.md`.
+- Es un addon aparte (`Healsilus_Bags/` dentro del repo, `## Dependencies: Healsilus`), que usa el núcleo por
+  la global `Healsilus`. Incluye:
+  - todas las bolsas en una ventana;
+  - apartados apilados automáticos (Alt + clic derecho los cambia a mano, para todos los personajes);
+  - buscador;
+  - el banco al lado de las bolsas;
+  - bolsas y banco guardados de otros personajes;
+  - recuentos en los tooltips;
+  - pestaña Bolsas en `/hs`, `/hs bags` y una línea en `/hs diag`.
+- Ganchos nuevos en el núcleo para módulos: `Config:RegisterTab` (pestañas aunque la ventana ya exista),
+  `Commands.Register` y `Diagnostics.AddLines`.
+- Botones de objeto como Bagnon, sacado de `AddOns\BagBrother`:
+  - `CreateFrame("ItemButton", …, "ContainerFrameItemButtonTemplate")`;
+  - cuelgan de un marco por bolsa con `SetID(bolsa)`, y el ID del botón es el hueco;
+  - sin `OnEvent`/`OnShow`;
+  - campos `hasItem`/`readable`;
+  - `SetItemButtonTexture`/`Count`/`Desaturated` y `CooldownFrame_Set`.
+
+  Si el enfriamiento es secreto, va directo a `cooldown:SetCooldown`.
+- Las ventanas de Blizzard siguen abiertas fuera de la vista:
+  - `ContainerFrame*` van a un marco oculto;
+  - `BankFrame` va a uno de escala 0,001, sin su `OnHide`.
+
+  La nuestra copia su estado abierto con `hooksecurefunc`. En combate no se crea ni se recoloca nada: se
+  repinta en su sitio y se reordena al salir.
+- El zip de la release lleva `Healsilus/` y `Healsilus_Bags/`; los dos TOC deben tener la misma versión.
+  `tools/link-addon.ps1` enlaza las dos carpetas. `tools/check.lua` revisa los dos addons. 465 pruebas OK.
+- Instalado:
+  - `Healsilus_Bags` copiado a `AddOns\Healsilus_Bags`;
+  - los cambios del núcleo, aplicados con `patch` a la copia combinada (`UI/Config.lua`,
+    `Core/Commands.lua`, `Core/Diagnostics.lua`).
+
+  Sobre la copia combinada, las pruebas de la rama no dan ningún fallo nuevo: los 14 que salen ya
+  estaban antes, porque son de otras ramas. Hay que **cerrar y abrir el juego**. Copia anterior:
+  `Interface\Healsilus-backup-2026-12-03-bags`.
+- Sin probar en el juego: checklist apartado 40. A vigilar las bolsas combinadas de Blizzard: Bagnon las manda
+  a un marco diminuto y nosotros a uno oculto.
+
+### 2026-12-03 — Bolsas que se mueven a gusto y menos trabajo por evento (PR #11)
+
+- Petición: que la ventana de bolsas se pueda mover por toda la pantalla, sin quedarse bloqueada, y
+  optimizar el código.
+- Mover:
+  - las dos ventanas se arrastran por cualquier parte que no sea un objeto, un botón o el buscador, con
+    el cursor de mover encima;
+  - también en combate: `ContainerFrameItemButtonTemplate` no es protegida (visto en
+    `ContainerFrame.xml` de la rama `forever`);
+  - cerrada a mitad de arrastre, se suelta donde esté;
+  - la posición solo la guarda el módulo (`SetDontSavePosition`);
+  - "Recolocar las ventanas" en la pestaña Bolsas.
+- Rendimiento:
+  - una sola lectura de bolsas por cambio, para guardar y pintar;
+  - `ITEM_LOCK_CHANGED` repinta solo su hueco; `BAG_UPDATE_COOLDOWN` solo los enfriamientos;
+    `PLAYER_MONEY` solo el pie y el oro guardado;
+  - las ventanas cerradas solo se marcan (`dirty`) y se rehacen al abrirse o con `PLAYER_REGEN_DISABLED`
+    (antes del bloqueo), para abrirse ya hechas en combate;
+  - el índice de recuentos de los tooltips solo se rehace si cambian los huecos guardados;
+  - sin búsqueda no se sacan nombres.
+- 474 pruebas OK. Instalado (7 ficheros de `Healsilus_Bags`), basta `/reload`. Copia anterior:
+  `Interface\Healsilus_Bags-backup-2026-12-03-move`. Checklist apartado 40 (primera línea nueva).
+
+### 2026-12-05 — Error en BagWindow.lua:554 en cada actualización (PR #11)
+
+- Síntoma (capturas del usuario): "error en Bags:Window:Show" y "Bags:Update: BagWindow.lua:554: attempt to call a
+  nil value", repetido decenas de veces en `/hs diag`.
+- Causa: el pie de la ventana usaba la global `GetCoinTextureString`, que en Forever no existe (está en
+  `C_CurrencyInfo`). Cada repintado se cortaba en el pie. Las pruebas no lo vieron porque el mundo falso sí la
+  tenía.
+- Arreglo: `BagWindow.MoneyText` usa `C_CurrencyInfo.GetCoinTextureString`, si no la global, si no el número.
+  El mundo falso ya no tiene la global. Revisadas contra la rama `forever` todas las demás globales y funciones
+  `C_*` del módulo: existen. 475 pruebas OK.
+- Instalado (solo `Frames/BagWindow.lua`), basta `/reload`. Copia anterior:
+  `Interface\Healsilus_Bags-backup-2026-12-05-money`.
+
+### 2026-12-05 — Ver y cambiar las bolsas equipadas (PR #11)
+
+- Petición: ver las bolsas para cambiar una por otra de más casillas.
+- `Frames/BagSlots.lua` (nuevo): en el pie de la ventana de bolsas, una casilla por bolsa equipada (sin la
+  mochila), como Bagnon y la barra de bolsas de Blizzard: icono (o el de hueco vacío), número de casillas y
+  tooltip (`SetInventoryItem` y una línea de ayuda).
+  - Soltar una bolsa encima o hacer clic con ella en el cursor: `PutItemInBag(hueco de inventario)`; la vieja va
+    a tus bolsas. Arrastrar: `PickupBagFromSlot`. Mayús + clic la enlaza.
+  - El hueco de inventario sale de `C_Container.ContainerIDToInventoryID(bolsa)` (como
+    `Blizzard_MainMenuBarBagButtons` en Forever).
+  - Con el ratón encima, solo se encienden los objetos de esa bolsa (`Window:FocusBag`).
+  - En combate no hace nada. Con las bolsas guardadas de otro personaje no se ven. El banco no tiene (en Forever
+    son pestañas de banco: `C_Bank`, `BankItemButtonBagTemplate`).
+- Un `ITEM_LOCK_CHANGED` sin hueco (es un hueco de inventario) solo repinta estas casillas.
+- El pie pasa a 34 px y el ancho mínimo a 300.
+- 481 pruebas OK. Instalado (6 ficheros, uno nuevo en el TOC): **hay que cerrar y abrir el juego**, `/reload` no
+  basta. Copia anterior: `Interface\Healsilus_Bags-backup-2026-12-05-bagslots`. Checklist apartado 40 (línea
+  nueva del pie).
+
+### 2026-12-05 — Huecos de bolsa del banco: ver, cambiar y comprar (PR #11)
+
+- Petición: lo mismo que las bolsas equipadas, para el banco (ver y comprar sus huecos).
+- En Forever (`Blizzard_UIPanels_Game/Camelot/BankFrame.lua`) se llaman pestañas: la 1 es el banco de serie y cada
+  una de las demás lleva una bolsa en `(Enum.BagIndex.Characterbanktab, pestaña)`; sus objetos están en la bolsa
+  `CharacterBankTab_1 + pestaña - 1`. Cambiar la bolsa es `C_Container.PickupContainerItem` con ese sitio.
+- `BagSlots` es ahora una fila con fuente (`BagSlots.EQUIPPED` o la del banco). `Frames/BankSlots.lua` (nuevo): fila
+  del pie de la ventana del banco, solo en el banquero:
+  - comprados: su bolsa y casillas, se cambian como las equipadas;
+  - el siguiente sin comprar: borde de color, precio en el tooltip (rojo si no llega) y clic para comprar;
+  - los demás: candado.
+- Comprar (`C_Bank.PurchaseBankTab`) es acción restringida: un botón seguro invisible
+  (`SecureActionButtonTemplate`, type "click", `HealsilusBankPurchaseButton`) encima del hueco hace clic en el botón
+  de comprar de Blizzard (`BankFrame.BankPanel.PurchaseButton`, su banco sigue abierto escondido), que pide
+  confirmar. Solo se coloca fuera de combate: se quita con `PLAYER_REGEN_DISABLED` y al cerrar, vuelve con
+  `PLAYER_REGEN_ENABLED` y al abrir (si no, la ventana no se podría mover ni cerrar en combate).
+- `BANK_TABS_CHANGED` rehace todo; el oro repinta los huecos.
+- 487 pruebas OK. Instalado (7 ficheros, uno nuevo en el TOC): **hay que cerrar y abrir el juego**. Copia anterior:
+  `Interface\Healsilus_Bags-backup-2026-12-05-banktabs`. Checklist apartado 40 (línea nueva del banco). Sin probar en
+  el juego: que el clic del botón seguro llegue al de Blizzard y la compra no salga bloqueada.
