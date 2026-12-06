@@ -88,6 +88,42 @@ describe("Profile views", function()
     assertEquals(seen, { value = 9 })
   end)
 
+  it("moves the views to the spec or own profile that becomes active", function()
+    local core, environment = Start(nil)
+    local view = core.Profiles:View("first")
+    core.Profiles:Initialize()
+    local seen = {}
+    core.Events:Register("PROFILE_CHANGED", function()
+      seen[#seen + 1] = view.active
+    end)
+    local character = environment.ArsilusDB.characters["Arsilus-Bah"]
+    core.Profiles:SetUseSpecProfiles(true)
+    assertTrue(view.active == character.specs[1].first)
+    assertTrue(seen[1] == character.specs[1].first)
+    assertTrue(view.active ~= environment.ArsilusDB.classProfiles.DRUID.first)
+    character.specs[2] = { first = { value = 6 } }
+    environment.__state.specGroup = 2
+    core.Profiles:Refresh()
+    assertTrue(view.active == character.specs[2].first)
+    assertTrue(seen[2] == character.specs[2].first)
+    core.Profiles:SetUseSpecProfiles(false)
+    core.Profiles:SetUseClassProfile(false)
+    assertTrue(view.active == character.own.first)
+    assertTrue(seen[#seen] == character.own.first)
+    assertTrue(view.active ~= environment.ArsilusDB.classProfiles.DRUID.first)
+  end)
+
+  it("shows a section registered after the profile was chosen from the next refresh", function()
+    local core = Start(nil)
+    local view = core.Profiles:View("late")
+    core.Profiles:Initialize()
+    assertEquals(view.active, false)
+    core.Database.RegisterSection("late", Section({ value = 3 }))
+    core.Profiles:Refresh()
+    assertTrue(view.active == core.Profiles.active.late)
+    assertEquals(view.active, { value = 3 })
+  end)
+
   it("gives the active profile the registered sections it lacks", function()
     local core = Start({ classProfiles = { DRUID = { first = { value = 5 } } } })
     core.Profiles:Initialize()

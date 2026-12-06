@@ -61,12 +61,15 @@ function Profiles:Character()
   return ns.Database.db.characters[self.characterKey]
 end
 
+-- Elige el perfil activo y pone al día las vistas siempre (también sin cambio de perfil: así una vista recoge un
+-- apartado registrado más tarde); PROFILE_CHANGED solo se anuncia si cambió el perfil o se fuerza.
 function Profiles:Refresh(force)
   local profile, source = Profiles.Resolve(ns.Database.db, self.characterKey, self.classToken, Profiles.ActiveSpecGroup())
   ns.Database.EnsureSections(profile, self.classToken)
-  if force or profile ~= self.active or source ~= self.source then
-    self.active, self.source = profile, source
-    self:UpdateViews()
+  local changed = force or profile ~= self.active or source ~= self.source
+  self.active, self.source = profile, source
+  self:UpdateViews()
+  if changed then
     ns.Events:Fire("PROFILE_CHANGED", profile, source)
   end
   return profile, source
@@ -132,6 +135,8 @@ end
 -- no nil: con nil, la vista (Extend) dejaría ver el perfil entero de Profiles.active.
 local function ViewedSection(name)
   local active = Profiles.active
+  -- EnsureSections siempre deja una tabla en los apartados listos: comprobar el tipo solo protege de algo que no
+  -- sea una tabla escrito directamente en un perfil.
   if active and ns.Database.IsReady(name) and type(active[name]) == "table" then
     return active[name]
   end
@@ -139,7 +144,9 @@ local function ViewedSection(name)
 end
 
 -- Vista de un módulo: .active es su apartado del perfil activo (ViewedSection) y lo demás (source,
--- Character, ActiveSpecGroup, ReplaceActive…) es lo de Profiles. Una por apartado.
+-- Character, ActiveSpecGroup, ReplaceActive…) es lo de Profiles. Una por apartado. Los módulos registran su
+-- apartado al cargarse sus ficheros, antes de PLAYER_LOGIN; uno registrado más tarde se ve desde el siguiente
+-- Refresh.
 function Profiles:View(name)
   local view = self.views[name]
   if not view then
