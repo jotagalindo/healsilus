@@ -185,4 +185,47 @@ describe("Bags item buttons", function()
     ns.ItemButton.UpdateSaved(button, ns.Inventory.FromSaved({ { link = BagsWorld.Link(2589), count = 1 } })[1])
     assertFalse(quest:IsShown())
   end)
+
+  it("gives the quest gold to the 1 px border of a quest item instead of its quality, as Blizzard's bags do", function()
+    local ns, world = Load()
+    local button = NewLive(ns, world, 0, 1)
+    local border = button.healsilusBorder
+    world:Put(0, 1, 2140, 1)
+    ns.ItemButton.UpdateLive(button, ns.Inventory.ReadSlot(0, 1))
+    assertEquals(border.borderColor, { 0.12, 1, 0 })
+
+    world.quests["0:1"] = { questID = 1001, isActive = false }
+    ns.ItemButton.UpdateLive(button, ns.Inventory.ReadSlot(0, 1))
+    assertEquals(border.borderColor, { 1, 0.84, 0.32 })
+    world.quests["0:1"] = { questID = 1001, isActive = true }
+    ns.ItemButton.UpdateLive(button, ns.Inventory.ReadSlot(0, 1))
+    assertEquals(border.borderColor, { 1, 0.84, 0.32 })
+
+    world.quests["0:1"] = nil
+    ns.ItemButton.UpdateLive(button, ns.Inventory.ReadSlot(0, 1))
+    assertEquals(border.borderColor, { 0.12, 1, 0 })
+    ns.ItemButton.UpdateLive(button, nil)
+    local theme = world.core.Widgets.THEME.border
+    assertEquals(border.borderColor, { theme[1], theme[2], theme[3] })
+  end)
+
+  it("gives the quest gold to the border of a saved quest item, and its quality to the rest", function()
+    local ns, world = Load()
+    local button = ns.ItemButton.CreateSaved(world.environment.UIParent, 36, function() end)
+    local items = ns.Inventory.FromSaved({
+      { link = BagsWorld.Link(2725), count = 1 }, { link = BagsWorld.Link(2140), count = 1 },
+    })
+    ns.ItemButton.UpdateSaved(button, items[1])
+    assertEquals(button.healsilusBorder.borderColor, { 1, 0.84, 0.32 })
+    ns.ItemButton.UpdateSaved(button, items[2])
+    assertEquals(button.healsilusBorder.borderColor, { 0.12, 1, 0 })
+  end)
+
+  it("picks the quest gold over any quality for the border colour", function()
+    local ns = Load()
+    for _, mark in ipairs({ "bang", "border" }) do
+      assertEquals({ ns.ItemButton.BorderColor(5, mark) }, { 1, 0.84, 0.32 }, mark)
+    end
+    assertEquals({ ns.ItemButton.BorderColor(2, nil) }, { 0.12, 1, 0 })
+  end)
 end)

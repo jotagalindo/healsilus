@@ -214,7 +214,10 @@ objetos de misión igual que las bolsas de Blizzard:
 - Un objeto que empieza una misión que aún no tienes lleva la exclamación de Blizzard
   (`TEXTURE_ITEM_QUEST_BANG`).
 - Cualquier otro objeto de misión lleva el reborde amarillo de Blizzard (`TEXTURE_ITEM_QUEST_BORDER`).
-- El resto, nada. El borde de 1 px del color de la calidad sigue igual.
+- El resto, nada.
+- El borde de 1 px de cada casilla lleva el color de la calidad, salvo en los objetos de misión (con
+  exclamación o reborde): ahí lleva el dorado de la línea de fuera del reborde de misión, porque en la
+  interfaz normal la marca de misión va por encima del borde de calidad.
 
 En las bolsas y el banco en vivo se lee `C_Container.GetContainerItemQuestInfo(bolsa, hueco)`, como
 la interfaz normal: con `questID` y sin `isActive` es exclamación; con `questID` o `isQuestItem` es
@@ -235,6 +238,7 @@ No se añade ninguna función nueva de curación, tanque o bolsas: el rework reo
 juego tiene que comportarse igual que antes. Las únicas diferencias visibles son las pedidas: el
 nombre (Arsilus, `/ars`), las pestañas agrupadas por módulo, la pestaña Módulos y el interruptor de
 cada módulo, que sustituye al de "Desactivar Healsilus" (cabecera de la ventana y clic derecho del
-minimapa), y las marcas de misión en las bolsas (apartado anterior). Los nombres internos de los marcos de curación y de bolsas (`HealsilusPartyHeader`,
+minimapa), y las marcas de misión en las bolsas (apartado anterior; el borde de 1 px sigue con el color de la
+calidad salvo en los objetos de misión, que llevan el dorado de misión como en la interfaz normal). Los nombres internos de los marcos de curación y de bolsas (`HealsilusPartyHeader`,
 `HealsilusBagsFrame`…) y el nombre del estilo de serie "Healsilus" no cambian: el estilo es un dato
 guardado y los marcos no se ven por su nombre.

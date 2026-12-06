@@ -285,7 +285,8 @@ Haz cada paso en un druida con Healsilus enlazado (`tools/link-addon.ps1`) y Hea
 - [ ] Pestaña Bolsas en `/hs`: objetos por fila y tamaño cambian la ventana al momento; desmarcar "Usar estas bolsas en vez de las de Blizzard" devuelve las de Blizzard (la nuestra solo con `/hs bags`); desmarcar los tooltips los quita.
 - [ ] `/hs diag` muestra la línea "Bolsas: …" sin errores de "Bags:".
 - [ ] Objetos de misión, como en las bolsas de Blizzard: el que empieza una misión que aún no tienes lleva la exclamación; al aceptar la misión pasa al reborde amarillo sin que se mueva nada (también en combate), y si la abandonas vuelve la exclamación. Los demás objetos de misión llevan el reborde amarillo. En las bolsas guardadas de otro personaje, los objetos de misión llevan el reborde y nunca la exclamación.
-- [ ] Las marcas de misión cubren la casilla entera con cualquier tamaño de objeto de la pestaña Bolsas (del más pequeño al más grande), igual que en las bolsas de Blizzard, y el borde de 1 px del color de la calidad sigue viéndose.
+- [ ] Las marcas de misión cubren la casilla entera con cualquier tamaño de objeto de la pestaña Bolsas (del más pequeño al más grande). En los objetos de misión (con exclamación o con reborde) la línea de fuera de la casilla es dorada, la del reborde de misión, y no la del color de la calidad, como en las bolsas de Blizzard; el resto de objetos sigue con su borde de 1 px del color de la calidad. Al dejar de ser de misión (entregada la misión, objeto cambiado) vuelve el color de la calidad.
+- [ ] Entra en el juego llevando un objeto de una misión que ya tienes en el diario y abre las bolsas enseguida: sale con el reborde amarillo, no con la exclamación.
 
 ## 41. Repaso de rendimiento (todo debe funcionar igual que antes)
 - [ ] En grupo o banda, en combate: la vida, el color por vida, el texto de vida, la curación entrante, el aggro y la opacidad de "vida llena" se actualizan como siempre en todas las barras.

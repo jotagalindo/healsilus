@@ -4,7 +4,8 @@
 -- marco por bolsa con el número de la bolsa como ID y lleva el hueco como su propio ID, como Bagnon (la
 -- plantilla saca la bolsa del ID del padre; nunca se escribe button.bagID). Se les quitan OnEvent y
 -- OnShow: los repinta el módulo. Estilo de Arsilus: fondo del tema, borde de 1 px del color de la
--- calidad y sin el marco ni el borde de calidad de Blizzard; las marcas de misión sí, las de Blizzard.
+-- calidad (dorado en los objetos de misión) y sin el marco ni el borde de calidad de Blizzard; las marcas
+-- de misión sí, las de Blizzard.
 -- De solo lectura: botones propios para lo guardado (otros personajes, tu banco lejos del banquero):
 -- icono, borde, número, marca de misión y tooltip del enlace. No se usan ni se arrastran.
 -- Nuestros campos en los botones llevan el prefijo healsilus.
@@ -51,9 +52,18 @@ function ItemButton.PaintQuest(button, mark)
   end
 end
 
--- Color del borde: el de la calidad si es poco común o mejor; el gris del tema si es común, pobre o
--- el cliente aún no la sabe.
-function ItemButton.BorderColor(quality)
+-- Color del borde de 1 px de un objeto de misión: el de la línea de fuera de UI-Icon-QuestBorder y
+-- UI-Icon-QuestBang (255, 215, 82). Nuestro borde va por encima de la marca de misión y taparía esa línea;
+-- en las bolsas de Blizzard la marca va por encima del borde de calidad, así que la misión gana a la calidad.
+ItemButton.QUEST_BORDER_COLOR = { 1, 0.84, 0.32 }
+
+-- Color del borde: el dorado de misión si el objeto lleva marca de misión (questMark); si no, el de la
+-- calidad si es poco común o mejor; el gris del tema si es común, pobre o el cliente aún no la sabe.
+function ItemButton.BorderColor(quality, questMark)
+  if questMark then
+    local gold = ItemButton.QUEST_BORDER_COLOR
+    return gold[1], gold[2], gold[3]
+  end
   if type(quality) == "number" and quality > COMMON_QUALITY and C_Item and C_Item.GetItemQualityColor then
     local red, green, blue = C_Item.GetItemQualityColor(quality)
     if red then
@@ -64,8 +74,9 @@ function ItemButton.BorderColor(quality)
   return border[1], border[2], border[3]
 end
 
-function ItemButton.PaintBorder(button, quality)
-  button.healsilusBorder:SetBackdropBorderColor(ItemButton.BorderColor(quality))
+-- questMark: el de Inventory ("bang", "border" o nil).
+function ItemButton.PaintBorder(button, quality, questMark)
+  button.healsilusBorder:SetBackdropBorderColor(ItemButton.BorderColor(quality, questMark))
 end
 
 -- Fondo del tema debajo del icono y borde de 1 px por encima.
@@ -151,7 +162,7 @@ function ItemButton.UpdateLive(button, item)
   SetItemButtonCount(button, item and item.count or 0)
   SetItemButtonDesaturated(button, item ~= nil and item.locked == true)
   ItemButton.UpdateCooldown(button)
-  ItemButton.PaintBorder(button, item and item.quality)
+  ItemButton.PaintBorder(button, item and item.quality, item and item.questMark)
   ItemButton.PaintQuest(button, item and item.questMark)
 end
 
@@ -216,6 +227,6 @@ function ItemButton.UpdateSaved(button, item)
   button.healsilusItem = item
   button.icon:SetTexture(item.icon)
   button.Count:SetText(item.count > 1 and tostring(item.count) or "")
-  ItemButton.PaintBorder(button, item.quality)
+  ItemButton.PaintBorder(button, item.quality, item.questMark)
   ItemButton.PaintQuest(button, item.questMark)
 end

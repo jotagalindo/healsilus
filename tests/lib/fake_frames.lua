@@ -14,8 +14,9 @@ function Methods:ClearAllPoints()
   self.points = {}
 end
 
+-- No quita los puntos que ya tuviera: el código llama antes a ClearAllPoints, como el de Blizzard.
 function Methods:SetAllPoints(target)
-  self.points = { { point = "ALL", relativeTo = target } }
+  self.points[#self.points + 1] = { point = "ALL", relativeTo = target }
 end
 
 function Methods:GetPoint(index)
@@ -247,7 +248,10 @@ function FakeFrames.New(state, kind, name, parent, template)
     object.Count = FakeFrames.New(state, "FontString", nil, object)
     object.Cooldown = FakeFrames.New(state, "Cooldown", nil, object)
     object.IconBorder = FakeFrames.New(state, "Texture", nil, object)
+    -- Como en ContainerFrame.xml de Forever: 37 x 38, anclada arriba del botón.
     object.IconQuestTexture = FakeFrames.New(state, "Texture", nil, object)
+    object.IconQuestTexture:SetSize(37, 38)
+    object.IconQuestTexture:SetPoint("TOP", object, "TOP", 0, 0)
     object.EmptyBagIcon = FakeFrames.New(state, "Texture", nil, object)
     object.NewItemTexture = FakeFrames.New(state, "Texture", nil, object)
     object.BattlepayItemTexture = FakeFrames.New(state, "Texture", nil, object)

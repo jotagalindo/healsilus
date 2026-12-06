@@ -674,25 +674,30 @@ describe("Bags quest marks", function()
     assertEquals(world.core.Diagnostics.errors, {})
   end)
 
-  it("repaints each slot once when a lock and the quest log change in the same frame", function()
-    local ns, world = Load(nil, QuestStarter)
+  it("repaints every slot once when a lock and the quest log change in the same frame", function()
+    -- Aceptar una misión con otro objeto en el cursor (0:2 con el candado): el hueco de la misión también cambia.
+    local ns, world = Load(nil, function(world)
+      QuestStarter(world)
+      world:Put(0, 2, 2589, 3)
+    end)
     local window = ns.Bags.windows.bags
     window:Open()
-    local button = window.liveButtons["0:1"]
-    local paints = 0
+    local quested, locked = window.liveButtons["0:1"], window.liveButtons["0:2"]
+    local paints = {}
     local updateLive = ns.ItemButton.UpdateLive
     ns.ItemButton.UpdateLive = function(painted, ...)
-      if painted == button then
-        paints = paints + 1
-      end
+      paints[painted] = (paints[painted] or 0) + 1
       return updateLive(painted, ...)
     end
     world.quests["0:1"].isActive = true
-    world:Fire("ITEM_LOCK_CHANGED", 0, 1)
+    world:Put(0, 2, 2589, 3, { locked = true })
+    world:Fire("ITEM_LOCK_CHANGED", 0, 2)
     world:Fire("QUEST_ACCEPTED", 1001)
     world:RunTimers()
-    assertEquals(paints, 1)
-    assertEquals(button.IconQuestTexture.texture, BORDER)
+    assertEquals(quested.IconQuestTexture.texture, BORDER)
+    assertEquals(locked.desaturated, true)
+    assertEquals(paints[quested], 1)
+    assertEquals(paints[locked], 1)
   end)
 
   it("repaints only for the player's own quest log, and never compares a secret unit", function()
