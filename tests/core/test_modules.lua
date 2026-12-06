@@ -33,13 +33,19 @@ local function Recorder(calls, key)
   end
 end
 
-local function Printed(environment, text)
+-- Cuántas líneas del chat contienen text.
+local function PrintedCount(environment, text)
+  local count = 0
   for _, line in ipairs(environment.__state.printed) do
     if string.find(line, text, 1, true) then
-      return true
+      count = count + 1
     end
   end
-  return false
+  return count
+end
+
+local function Printed(environment, text)
+  return PrintedCount(environment, text) > 0
 end
 
 describe("Modules", function()
@@ -52,11 +58,35 @@ describe("Modules", function()
     assertEquals(groups, { { "tank", "Tank", 20 }, { "healing", "Healing", 10 } })
   end)
 
+  it("puts modules with the same order by their key", function()
+    local core = Start(nil)
+    core.Modules.Register("tank", { label = "Tank", order = 10, setEnabled = function() end })
+    core.Modules.Register("bags", { label = "Bags", order = 10, setEnabled = function() end })
+    assertEquals(core.Modules.KeyList(), { "bags", "tank" })
+  end)
+
   it("refuses a module registered twice or without setEnabled", function()
     local core = Start(nil)
     core.Modules.Register("tank", { label = "Tank", order = 20, setEnabled = function() end })
     assertFalse(pcall(core.Modules.Register, "tank", { label = "Tank", order = 20, setEnabled = function() end }))
     assertFalse(pcall(core.Modules.Register, "bags", { label = "Bags", order = 30 }))
+  end)
+
+  it("refuses a module without a label or an order and leaves nothing half registered", function()
+    local core, _, groups = Start(nil)
+    local registerGroup = core.Config.RegisterGroup
+    assertFalse(pcall(core.Modules.Register, "bags", { label = "Bags", setEnabled = function() end }))
+    assertFalse(pcall(core.Modules.Register, "bags", { order = 30, setEnabled = function() end }))
+    core.Config.RegisterGroup = function()
+      error("group taken")
+    end
+    assertFalse(pcall(core.Modules.Register, "tank", { label = "Tank", order = 20, setEnabled = function() end }))
+    assertEquals(core.Modules.KeyList(), {})
+    assertEquals(core.Modules.registered, {})
+    assertEquals(groups, {})
+    core.Config.RegisterGroup = registerGroup
+    core.Modules.Register("tank", { label = "Tank", order = 20, setEnabled = function() end })
+    assertEquals(core.Modules.KeyList(), { "tank" })
   end)
 
   it("is on by default and switches at once for this character only", function()
@@ -68,6 +98,7 @@ describe("Modules", function()
     assertFalse(core.Modules.IsEnabled("tank"))
     assertEquals(core.Database.db.characters["Arsilus-Bah"].disabledModules, { tank = true })
     assertTrue(Printed(environment, "Module Tank: off for this character."))
+    assertTrue(Printed(environment, "or with /ars on tank."))
     assertTrue(core.Modules.SetEnabled("tank", true))
     assertEquals(core.Database.db.characters["Arsilus-Bah"].disabledModules, {})
     assertEquals(core.Database.db.characters["Other-Bah"].disabledModules, { tank = true })
@@ -112,11 +143,38 @@ describe("Modules", function()
     local core, environment = Start(nil)
     core.Modules.Register("healing", { label = "Healing", order = 10, deferredInCombat = true, setEnabled = function() end })
     core.Modules.Register("tank", { label = "Tank", order = 20, setEnabled = function() end })
+    core.Modules.SetEnabled("healing", false)
+    assertFalse(Printed(environment, "It will apply when combat ends."))
     environment.__state.inCombat = true
     core.Modules.SetEnabled("tank", false)
     assertFalse(Printed(environment, "It will apply when combat ends."))
-    core.Modules.SetEnabled("healing", false)
+    core.Modules.SetEnabled("healing", true)
     assertTrue(Printed(environment, "It will apply when combat ends."))
+  end)
+
+  it("says each time a switch could not be applied and remembers it until one works", function()
+    local core, environment = Start(nil)
+    local broken = true
+    core.Modules.Register("healing", { label = "Healing", order = 10, deferredInCombat = true, setEnabled = function()
+      if broken then
+        error("broken")
+      end
+    end })
+    environment.__state.inCombat = true
+    environment.__state.printed = {}
+    assertFalse(core.Modules.SetEnabled("healing", false))
+    assertFalse(core.Modules.SetEnabled("healing", true))
+    local notApplied = "Module Healing: saved, but it could not be applied now (see /ars diag);"
+      .. " it will apply the next time you log in."
+    assertEquals(PrintedCount(environment, notApplied), 2)
+    assertFalse(Printed(environment, "Module Healing: on."))
+    assertFalse(Printed(environment, "Module Healing: off"))
+    assertFalse(Printed(environment, "It will apply when combat ends."))
+    assertTrue(core.Modules.notApplied.healing)
+    broken = false
+    assertTrue(core.Modules.SetEnabled("healing", false))
+    assertEquals(core.Modules.notApplied.healing, nil)
+    assertTrue(Printed(environment, "Module Healing: off for this character."))
   end)
 
   it("records a module that fails to switch and keeps the saved choice", function()
@@ -140,6 +198,22 @@ describe("Modules", function()
     core.Modules.Register("healing", { label = "Healing", order = 10, setEnabled = function() end })
     assertFalse(core.Modules.SetEnabled("bank", false))
     assertTrue(Printed(environment, "Unknown module. Modules: healing, tank"))
+    assertFalse(Printed(environment, "Usage:"))
+  end)
+
+  it("shows how to use the switch when no module is named or none is loaded", function()
+    local core, environment = Start(nil)
+    assertFalse(core.Modules.SetEnabled("", false))
+    assertTrue(Printed(environment, "Usage: /ars on|off <module>."))
+    assertFalse(Printed(environment, "Modules:"))
+    environment.__state.printed = {}
+    assertFalse(core.Modules.SetEnabled("bank", false))
+    assertTrue(Printed(environment, "Unknown module. Usage: /ars on|off <module>."))
+    core.Modules.Register("tank", { label = "Tank", order = 20, setEnabled = function() end })
+    environment.__state.printed = {}
+    assertFalse(core.Modules.SetEnabled("", true))
+    assertTrue(Printed(environment, "Usage: /ars on|off <module>. Modules: tank"))
+    assertFalse(Printed(environment, "Unknown module."))
   end)
 
   it("knows when every module is off", function()

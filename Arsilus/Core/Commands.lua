@@ -38,13 +38,16 @@ local CORE_COMMANDS = {
 }
 
 -- help: línea que sale en la ayuda de /ars, después de la del núcleo. Un módulo no puede tapar un comando del
--- núcleo.
+-- núcleo ni el de otro módulo.
 function Commands.Register(name, handler, help)
   local key = string.lower(name)
   if CORE_COMMANDS[key] then
     error("Arsilus: /ars " .. key .. " is a core command")
   end
-  if not Commands.handlers[key] and help then
+  if Commands.handlers[key] then
+    error("Arsilus: /ars " .. key .. " is already registered by a module")
+  end
+  if help then
     Commands.help[#Commands.help + 1] = help
   end
   Commands.handlers[key] = handler

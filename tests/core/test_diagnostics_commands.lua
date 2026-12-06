@@ -50,12 +50,17 @@ local function BrokenSection()
   }
 end
 
+-- Versión del cliente que lee /ars diag en su primera línea.
+local function SetBuildInfo(environment)
+  environment.GetBuildInfo = function()
+    return "1.60.1", "71139", "Nov 2026", 16001
+  end
+end
+
 describe("Diagnostics", function()
   it("prints the client header first, each module's state and the error summary last", function()
     local ns, environment = LoadTools()
-    environment.GetBuildInfo = function()
-      return "1.60.1", "71139", "Nov 2026", 16001
-    end
+    SetBuildInfo(environment)
     ns.Modules.Register("healing", { label = "Healing", order = 10, setEnabled = function() end })
     ns.Modules.Register("tank", { label = "Tank", order = 20, setEnabled = function() end })
     ns.Modules.SetEnabled("tank", false)
@@ -69,31 +74,80 @@ describe("Diagnostics", function()
     assertTrue(string.find(printed[#printed], "No errors recorded.", 1, true) ~= nil)
   end)
 
-  it("names where the settings came from and which modules brought theirs", function()
-    local ns = LoadTools({ migratedFrom = "HealsilusDB", legacyImported = { tank = true, healing = true } })
-    assertEquals(ns.Diagnostics.HandoverLine(), "Settings brought over from HealsilusDB · modules done: healing, tank")
+  it("names where the settings came from and which modules brought theirs, sorted", function()
+    local ns = LoadTools({
+      migratedFrom = "HealsilusDB",
+      legacyImported = { tank = true, healing = true, bags = true, zeta = true, alpha = true },
+    })
+    assertEquals(ns.Diagnostics.HandoverLine(),
+      "Settings brought over from HealsilusDB · modules done: alpha, bags, healing, tank, zeta")
+    local none = LoadTools({ migratedFrom = "HealsilusDB" })
+    assertEquals(none.Diagnostics.HandoverLine(), "Settings brought over from HealsilusDB · modules done: none")
     local fresh = LoadTools()
     assertEquals(fresh.Diagnostics.HandoverLine(), nil)
   end)
 
-  it("marks the modules whose settings could not be prepared and names any other such section", function()
+  it("prints the handover line and the lines of each module", function()
+    local ns, environment = LoadTools({ migratedFrom = "HealsilusDB", legacyImported = { tank = true } })
+    SetBuildInfo(environment)
+    ns.Diagnostics.AddLines(function()
+      return { "Bags: line one" }
+    end)
+    ns.Diagnostics:Run()
+    assertTrue(Printed(environment, "Settings brought over from HealsilusDB · modules done: tank"))
+    assertTrue(Printed(environment, "Bags: line one"))
+  end)
+
+  it("says a module whose settings could not be prepared is not running and names any other such section", function()
     local ns = LoadTools()
     ns.Modules.Register("healing", { label = "Healing", order = 10, setEnabled = function() end })
     ns.Modules.Register("tank", { label = "Tank", order = 20, setEnabled = function() end })
     assertFalse(ns.Database.RegisterSection("healing", BrokenSection()))
     assertFalse(ns.Database.RegisterSection("bank", BrokenSection()))
     assertEquals(ns.Diagnostics.ModuleLines(), {
-      "Module Healing: on · settings could not be prepared (see the errors below)",
+      "Module Healing: on for this character · not running this session: its settings could not be prepared"
+        .. " (see the errors below)",
       "Module Tank: on",
       "Section bank: settings could not be prepared (see the errors below)",
     })
   end)
 
+  it("notes a module whose last switch could not be applied until a switch works", function()
+    local ns = LoadTools()
+    local broken = true
+    ns.Modules.Register("tank", { label = "Tank", order = 20, setEnabled = function()
+      if broken then
+        error("broken")
+      end
+    end })
+    ns.Modules.SetEnabled("tank", false)
+    assertEquals(ns.Diagnostics.ModuleLines(), {
+      "Module Tank: off · the last switch is saved but could not be applied (see the errors below);"
+        .. " it will apply the next time you log in",
+    })
+    broken = false
+    ns.Modules.SetEnabled("tank", true)
+    assertEquals(ns.Diagnostics.ModuleLines(), { "Module Tank: on" })
+  end)
+
+  it("still prints the errors when the saved data could not be loaded", function()
+    local environment = Stubs.NewEnvironment()
+    local ns = Loader.LoadAddons(environment, FILES).core
+    ns.Config = { RegisterGroup = function() end }
+    SetBuildInfo(environment)
+    ns.Modules.Register("tank", { label = "Tank", order = 20, setEnabled = function() end })
+    -- Como si Database:Initialize hubiera fallado en ADDON_LOADED: no hay ArsilusDB y queda un error anotado.
+    ns.RecordError("Database:core", "could not load")
+    environment.__state.printed = {}
+    ns.Diagnostics:Run()
+    local printed = environment.__state.printed
+    assertTrue(Printed(environment, "Module Tank: on"))
+    assertTrue(string.find(printed[#printed], "1. Database:core: could not load", 1, true) ~= nil, printed[#printed])
+  end)
+
   it("prints each corrected saved data apart, the handover warnings included", function()
     local ns, environment = LoadTools({ migratedFrom = "HealsilusDB", characters = { ["Arsilus-Bah"] = { own = 5 } } })
-    environment.GetBuildInfo = function()
-      return "1.60.1", "71139", "Nov 2026", 16001
-    end
+    SetBuildInfo(environment)
     ns.Database.RegisterSection("tank", {
       version = 1,
       profile = {
@@ -194,7 +248,7 @@ describe("Commands", function()
     environment.SlashCmdList.ARSILUS("on tank")
     environment.SlashCmdList.ARSILUS("off")
     assertEquals(calls, { false, true })
-    assertTrue(Printed(environment, "Unknown module. Modules: tank"))
+    assertTrue(Printed(environment, "Usage: /ars on|off <module>. Modules: tank"))
   end)
 
   it("prints the help for unknown commands", function()
@@ -234,5 +288,19 @@ describe("Commands", function()
   it("refuses a module command with the name of a core command", function()
     local ns = LoadTools()
     assertFalse(pcall(ns.Commands.Register, "DIAG", function() end, "help"))
+  end)
+
+  it("refuses a module command that another module already registered", function()
+    local ns, environment = LoadTools()
+    local ran = {}
+    ns.Commands.Register("toggle", function()
+      ran[#ran + 1] = "healing"
+    end, "/ars toggle (healing)")
+    assertFalse(pcall(ns.Commands.Register, "TOGGLE", function()
+      ran[#ran + 1] = "bags"
+    end, "/ars toggle (bags)"))
+    environment.SlashCmdList.ARSILUS("toggle")
+    assertEquals(ran, { "healing" })
+    assertEquals(ns.Commands.help, { "/ars toggle (healing)" })
   end)
 end)

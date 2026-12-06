@@ -12,12 +12,24 @@ ns.Events:RegisterGameEvent("ADDON_LOADED", function(_, loadedName)
   end
 end)
 
+-- Paso del arranque que no debe impedir los siguientes: si falla, se anota en /ars diag con context.
+local function RunStep(context, step)
+  local ok, failure = pcall(step)
+  if not ok then
+    ns.RecordError(context, failure)
+  end
+end
+
 ns.Events:RegisterGameEvent("PLAYER_LOGIN", function()
   ns.Events:FireProtected("LOGIN_STARTED")
   ns.Profiles:Initialize()
   ns.Events:FireProtected("PROFILES_READY")
-  ns.Config:RegisterSettingsCategory()
-  ns.MinimapButton:Initialize()
+  RunStep("Login:settings", function()
+    ns.Config:RegisterSettingsCategory()
+  end)
+  RunStep("Login:minimap", function()
+    ns.MinimapButton:Initialize()
+  end)
   ns.Events:FireProtected("READY")
 end)
 

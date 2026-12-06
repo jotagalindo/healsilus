@@ -35,32 +35,35 @@ function Diagnostics.Status(present)
   return present and L.DIAG_OK or L.DIAG_MISSING
 end
 
--- Una línea por módulo cargado: encendido o apagado en este personaje y, si su apartado de los perfiles no se
--- pudo preparar en esta sesión (Database.failed), que no lo está: el módulo se queda apagado hasta la próxima
--- sesión (Database.IsReady) y el error sale al final. Un apartado que falló sin módulo registrado con su clave
--- sale en una línea aparte.
+-- Una línea por módulo cargado: encendido o apagado en este personaje. Si su apartado de los perfiles no se pudo
+-- preparar en esta sesión (Database.failed), dice que no funciona en esta sesión: el módulo se queda apagado
+-- hasta la próxima (Database.IsReady) y el error sale al final. Si su último cambio se guardó pero falló al
+-- aplicarse (Modules.notApplied), lo añade. Un apartado que falló sin módulo registrado con su clave sale en una
+-- línea aparte.
 function Diagnostics.ModuleLines()
   local lines, failed = {}, ns.Database.failed
   for _, key in ipairs(ns.Modules.KeyList()) do
     local state = ns.Modules.IsEnabled(key) and L.MODULE_ON or L.MODULE_OFF
-    local line = string.format(L.DIAG_MODULE, ns.Modules.Label(key), state)
-    if failed[key] then
-      line = line .. " · " .. L.DIAG_SECTION_FAILED
+    local template = failed[key] and L.DIAG_MODULE_NOT_RUNNING or L.DIAG_MODULE
+    local line = string.format(template, ns.Modules.Label(key), state)
+    if ns.Modules.notApplied[key] then
+      line = line .. " · " .. L.DIAG_MODULE_NOT_APPLIED
     end
     lines[#lines + 1] = line
   end
   for _, name in ipairs(ns.Database.sectionOrder) do
     if failed[name] and not ns.Modules.registered[name] then
-      lines[#lines + 1] = string.format(L.DIAG_SECTION, name, L.DIAG_SECTION_FAILED)
+      lines[#lines + 1] = string.format(L.DIAG_SECTION_FAILED, name)
     end
   end
   return lines
 end
 
--- De dónde se trajo la configuración y qué módulos ya trajeron su parte; nil si no hubo traspaso.
+-- De dónde se trajo la configuración y qué módulos ya trajeron su parte; nil si no hubo traspaso o si ArsilusDB
+-- no llegó a cargarse (Database:Initialize falló: /ars diag sigue hasta los errores).
 function Diagnostics.HandoverLine()
   local db = ns.Database.db
-  if not db.migratedFrom then
+  if not db or not db.migratedFrom then
     return nil
   end
   local imported = {}
@@ -68,7 +71,7 @@ function Diagnostics.HandoverLine()
     imported[#imported + 1] = name
   end
   table.sort(imported)
-  local done = #imported > 0 and table.concat(imported, ", ") or L.DIAG_NO
+  local done = #imported > 0 and table.concat(imported, ", ") or L.DIAG_NONE
   return string.format(L.DIAG_HANDOVER, db.migratedFrom, done)
 end
 
@@ -93,6 +96,7 @@ function Diagnostics:RunProviders()
   end
 end
 
+-- Funciona también sin ArsilusDB (si Database:Initialize falló): así se llega a la lista de errores.
 function Diagnostics:Run()
   local version, build, _, interface = GetBuildInfo()
   ns.Print(string.format(L.DIAG_HEADER, ns.version, tostring(version), tostring(build), tostring(interface)))

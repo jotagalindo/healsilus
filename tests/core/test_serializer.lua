@@ -382,7 +382,7 @@ describe("Profiles tab import", function()
     assertEquals(core.Profiles.active.tank.plates.show, true)
     assertEquals(#popups, 1)
     assertEquals(popups[1].message,
-      "Replace in the active profile the settings this text brings? The rest of the profile stays as it is.")
+      "Replace the settings this text brings in the active profile? The rest of the profile stays as it is.")
     popups[1].action()
     assertEquals(core.Profiles.active.tank.plates.show, false)
     assertEquals(core.Database.db.classProfiles.DRUID.tank, { plates = { show = false } })
