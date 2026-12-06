@@ -10,8 +10,8 @@
 -- debajo, a la izquierda, a la derecha o justo encima del recuadro del nivel), desplazar, agrandar y
 -- poner sobre un fondo oscuro (perfil → plates, pestaña Aggro).
 -- El % de amenaza puede llegar secreto en combate: el número lo escribe el cliente sin leerlo (ver
--- WriteSecretPercent) y el color sale del estado de amenaza (ver SecretPercentColor). A quién pega y su
--- rol hay que compararlos: si llegan secretos, el aviso no sale.
+-- WriteSecretPercent) y el color sale del estado de amenaza (ver SecretPercentColor). A quién pega sale
+-- de la amenaza de cada uno del grupo con el mob (ver AttackedMember); si llega secreta, el aviso no sale.
 local _, ns = ...
 
 -- layoutVersion sube con cada cambio de posición o tamaño: una placa reciclada con otra versión se recoloca.
@@ -608,40 +608,76 @@ function NamePlateThreat.GroupHasTank()
   return false
 end
 
-local function InYourGroup(unit)
-  local inParty = UnitInParty and UnitInParty(unit)
-  local inRaid = UnitInRaid and UnitInRaid(unit)
-  if ns.IsSecret(inParty) or ns.IsSecret(inRaid) then
+-- Unidades del grupo, montadas una vez y no en cada repaso de cada placa.
+local RAID_UNITS, PARTY_UNITS = {}, {}
+for position = 1, 40 do
+  RAID_UNITS[position] = "raid" .. position
+end
+for position = 1, 4 do
+  PARTY_UNITS[position] = "party" .. position
+end
+
+-- ¿Va el mob de la placa (unit) a por member? Lo dice el estado de amenaza de member con ese mob: 2 y 3 =
+-- lo tiene. Si llega secreto o sin estado (no está en su lista), no.
+local function IsAttacking(member, unit)
+  local status = UnitThreatSituation(member, unit)
+  return not ns.IsSecret(status) and type(status) == "number" and status >= 2
+end
+
+-- A quién del grupo va el mob de la placa: "player" si eres tú, su unidad ("party2", "raid7") si es otro o
+-- nil si no es nadie del grupo o no se sabe. Se pregunta a la amenaza de cada uno con el mob y no al
+-- objetivo del mob ("nameplate3target"): en mazmorras y bandas comparar ese objetivo contigo da siempre un
+-- secreto, y su nombre también (C_Secrets, SecretWhenUnitComparisonRestricted y
+-- SecretWhenUnitIdentityRestricted). En cambio la amenaza de alguien del grupo con una placa no lo es. Antes
+-- se comparaba el objetivo y en mazmorra el nombre no salía nunca (en el juego, 2026-12-03).
+function NamePlateThreat.AttackedMember(unit)
+  if not UnitThreatSituation then
     return nil
   end
-  return (inParty ~= nil and inParty ~= false) or (inRaid ~= nil and inRaid ~= false)
+  if IsAttacking("player", unit) then
+    return "player"
+  end
+  local count = GetNumGroupMembers and GetNumGroupMembers() or 0
+  if IsInRaid and IsInRaid() then
+    -- Tú también estás entre las unidades de la banda: ya se miró arriba.
+    for position = 1, math.min(count, #RAID_UNITS) do
+      if IsAttacking(RAID_UNITS[position], unit) then
+        return RAID_UNITS[position]
+      end
+    end
+    return nil
+  end
+  for position = 1, math.min(count - 1, #PARTY_UNITS) do
+    if IsAttacking(PARTY_UNITS[position], unit) then
+      return PARTY_UNITS[position]
+    end
+  end
+  return nil
 end
 
 -- Texto y color del aviso de a quién pega el mob, o nil si no hay que avisar (o no se puede saber).
--- Si te pega a ti no se avisa: ya lo dice tu % de amenaza.
+-- Si te pega a ti no se avisa: ya lo dice tu % de amenaza. Si el objetivo del mob se puede leer y no es
+-- un jugador (no tiene objetivo o va a por una mascota), no se pregunta al grupo.
 function NamePlateThreat.LooseTarget(unit, groupHasTank)
   local target = unit .. "target"
   local exists = UnitExists(target)
-  if ns.IsSecret(exists) or not exists then
+  if not ns.IsSecret(exists) and not exists then
     return nil
   end
   local isPlayer = UnitIsPlayer(target)
-  if ns.IsSecret(isPlayer) or not isPlayer then
+  if not ns.IsSecret(isPlayer) and not isPlayer then
     return nil
   end
-  local isYou = UnitIsUnit(target, "player")
-  if ns.IsSecret(isYou) or isYou then
-    return nil
-  end
+  local member = NamePlateThreat.AttackedMember(unit)
   -- Sin nadie con rol de tanque no se sabe quién debería tenerlo: se dice siempre a quién pega.
-  if InYourGroup(target) ~= true or (groupHasTank and ns.IsTank(target)) then
+  if member == nil or member == "player" or (groupHasTank and ns.IsTank(member)) then
     return nil
   end
-  local name = UnitName(target)
+  local name = UnitName(member)
   if ns.IsSecret(name) or not name then
     return nil
   end
-  local _, classToken = UnitClass(target)
+  local _, classToken = UnitClass(member)
   if ns.IsSecret(classToken) then
     classToken = nil
   end
