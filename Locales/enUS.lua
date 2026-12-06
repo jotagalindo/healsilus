@@ -269,8 +269,11 @@ L.TARGETS_SELF = "Only me"
 L.BUFFS_COLOR_BAR = "Color the bar of whoever misses a buff (out of combat)"
 L.BUFFS_BAR_COLOR = "Bar color when a buff is missing"
 L.BUFFS_REFRESH_BELOW = "Also warn when less than this many minutes remain (0 = off)"
-L.BUFFS_HELP = "Out of combat, the bar of whoever misses one of your buffs gets the color you pick and a mark in its corner. To recast it just click the bar (option below, on by default) or assign \"Cast the missing buff\" to one click in the Clicks tab. In combat the bars only show health and the clicks do their usual thing."
+L.BUFFS_HELP = "Out of combat, the bar of whoever misses one of your buffs gets the color you pick and a mark in its corner. Click the bar to cast it (option below), and use the click picked for the group version to cast that one instead (Gift instead of Mark). In combat the clicks do their usual thing."
 L.BINDING_BUFF = "Cast the missing buff"
+L.BINDING_BUFF_GROUP = "Cast the group version of the missing buff"
+L.BUFFS_CLICK_BUFF = "Click for the missing buff"
+L.BUFFS_CLICK_GROUP = "Click for its group version"
 
 -- Bloques: imán, mover juntos, bloque principal
 L.FRAMES_SHOW_MAIN = "Main block (party/raid)"

@@ -240,11 +240,19 @@ Haz cada paso en un druida con Healsilus enlazado (`tools/link-addon.ps1`) y Hea
 - [ ] Si la Marca sale con "no": durante la partida las marcas no se ponen al día (el juego no deja saber quién la lleva). Las de la cueva se quedan hasta que alguien entra o sale de la banda, y entonces se quitan. En "Última lectura de buffs por barra" salen como "sin poder leer".
 - [ ] En combate no sale ninguna marca, como siempre, y vuelven al salir.
 - [ ] Si `/hs diag` anota un error "MissingBuffs.ShouldSpellAuraBeSecret", pásamelo.
-- [ ] **Marca nativa** (la Marca sale "no" en esa línea): en la partida, fuera de combate, cada barra a la vista enseña el aviso de la Marca (icono con marco naranja) y, en quien sí la lleva, el juego lo tapa con un cuadrado oscuro con un visto verde. Así, el aviso naranja solo queda en quien no la tiene. Ponle la Marca a alguien: en menos de un segundo su aviso pasa a visto. La barra no cambia de color y el tooltip no dice nada del buff (Healsilus no sabe a quién le falta).
-- [ ] El visto tapa el aviso entero (mismo sitio y tamaño). Si se ve descolocado o el aviso asoma por debajo, haz una captura.
-- [ ] En combate no sale ni aviso ni visto; al salir vuelven. Los compañeros lejos no enseñan nada.
-- [ ] Al acabar la partida (o al salir), vuelve el aviso normal: solo en quien le falta, sin vistos.
+- [ ] **Marca nativa** (la Marca sale "no" en esa línea; hace falta **reiniciar el juego** la primera vez, hay un fichero nuevo `Media/Transparent.tga`): en la partida, fuera de combate, el aviso de la Marca (icono con marco naranja) sale **solo en quien no la tiene**; en quien la lleva (Marca o Regalo) **no se ve nada**: el juego agujerea el aviso. Ponle la Marca a alguien: en menos de un segundo su aviso desaparece. La barra no cambia de color y el tooltip no dice nada del buff (Healsilus no sabe a quién le falta).
+- [ ] Si sale el aviso en **todos** (también en quien la lleva) o en **nadie** (tampoco en quien no la tiene), dímelo: es lo que haría el juego si no respeta el agujero o lo deja puesto con el botón escondido. Sin errores en `/hs diag` (si sale "Containers:InitializeCover", pásamelo).
+- [ ] En combate no sale ni aviso ni icono; al salir vuelven. Los compañeros lejos no enseñan nada.
+- [ ] Al acabar la partida (o al salir), vuelve el aviso normal: solo en quien le falta, sin iconos encima.
 - [ ] `/hs diag` en la partida: "Última lectura de buffs por barra" cuenta las barras con "marca nativa".
+
+## 37. Clic para la versión de grupo del buff que falta
+- [ ] Pestaña Buffs: bajo "Fuera de combate, cualquier clic pone el buff…" salen "Clic para el buff que falta" y "Clic para su versión de grupo", cada uno con su botón. Elige "Shift + Izquierdo" para la versión de grupo: el menú enseña lo que tiene ahora cada clic. En la pestaña Clics, esa casilla dice "Poner la versión de grupo del buff que falta".
+- [ ] Con la opción "cualquier clic pone el buff" activada, fuera de combate y a alguien sin Marca: clic normal pone la **Marca**; Shift + clic pone el **Regalo de lo salvaje** (necesita su componente).
+- [ ] A un tanque que tiene la Marca pero no Espinas, Shift + clic le pone Espinas (no tiene versión de grupo).
+- [ ] Con la opción desactivada: el clic elegido para el buff pone la Marca y el de la versión de grupo, el Regalo; los demás clics hacen lo suyo.
+- [ ] Elegir otro clic para la versión de grupo lo quita del anterior (que vuelve a estar vacío). "Ninguno" lo quita.
+- [ ] En una partida PvP (marca nativa, apartado 36), fuera de combate: el clic elegido para el buff pone la Marca y el de grupo el Regalo, en cualquier barra a la vista. Los demás clics siguen curando (ahí "cualquier clic pone el buff" no se aplica: no se sabe a quién le falta). La barra sigue sin el color de "falta un buff".
 
 ## 38. El druida resucita con Revivir, no con Renacer
 (33 a 37 los usan los PR #5 a #8.) Con "Fuera de combate, cualquier clic sobre alguien muerto lo resucita" activado y jugando druida:

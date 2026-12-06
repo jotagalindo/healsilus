@@ -214,6 +214,25 @@ describe("Buff override", function()
     assertEquals(button.attributes.spell1, "Toque de sanación")
   end)
 
+  it("lets the 'group version' click cast the group buff while every other click casts the buff", function()
+    local ns, _, _, buffs = LoadOverride()
+    ns.Profiles.active.clicks.buffOverride = true
+    ns.Profiles.active.bindings["shift-1"] = { kind = "buffGroup" }
+    local button = FakeSecureButton("party1")
+    ns.UnitButton.buttons[button] = true
+    ns.ClickCast:Apply(ns.Profiles.active)
+    ns.MissingBuffs:Evaluate(button)
+    assertEquals(button.attributes.spell1, "Marca de lo Salvaje")
+    assertEquals(button.attributes["shift-spell1"], "Don de lo Salvaje")
+    assertEquals(button.attributes["ctrl-spell1"], "Marca de lo Salvaje")
+    assertEquals(button.healsilusOverrideGroup, "Don de lo Salvaje")
+    buffs.party1 = { ["Marca de lo Salvaje"] = true }
+    ns.MissingBuffs:Evaluate(button)
+    assertNil(button.healsilusOverride)
+    assertNil(button.healsilusOverrideGroup)
+    assertEquals(button.attributes["shift-type1"], "macro")
+  end)
+
   it("is on by default in new profiles", function()
     local ns = LoadOverride()
     assertTrue(ns.Database.DefaultProfile().clicks.buffOverride)

@@ -855,6 +855,49 @@ describe("UnitButton opacity at full health", function()
   end)
 end)
 
+describe("UnitButton native missing-buff mark", function()
+  local function Region()
+    local region = { shown = false }
+    function region:SetShown(shown)
+      self.shown = shown
+    end
+    function region:SetTexture(texture)
+      self.texture = texture
+      self.textureCalls = (self.textureCalls or 0) + 1
+    end
+    function region:SetTexCoord() end
+    function region:SetColorTexture() end
+    return region
+  end
+
+  local function Visual()
+    return {
+      missingMark = Region(), missingBorder = Region(), nativeFrame = Region(), nativeMark = Region(),
+      nativeBorder = Region(),
+    }
+  end
+
+  -- La marca nativa va en su propio marco: la máscara del contenedor de buffs solo la agujerea a ella.
+  it("shows the native mark apart from the normal one and sets its icon only when it changes", function()
+    local ns = LoadUnitButton()
+    local visual = Visual()
+    ns.UnitButton.ShowMissing(visual, true, 136041, true)
+    assertTrue(visual.nativeFrame.shown)
+    assertFalse(visual.missingMark.shown)
+    assertFalse(visual.missingBorder.shown)
+    assertEquals(visual.nativeMark.texture, 136041)
+    ns.UnitButton.ShowMissing(visual, true, 136041, true)
+    assertEquals(visual.nativeMark.textureCalls, 1)
+    ns.UnitButton.ShowMissing(visual, true, 136042)
+    assertFalse(visual.nativeFrame.shown)
+    assertTrue(visual.missingMark.shown)
+    assertEquals(visual.missingMark.texture, 136042)
+    ns.UnitButton.ShowMissing(visual, false, nil, true)
+    assertFalse(visual.nativeFrame.shown)
+    assertFalse(visual.missingMark.shown)
+  end)
+end)
+
 describe("UnitButton aggro border blink", function()
   it("blinks the aggro border only when the style asks and the unit has aggro", function()
     local ns = LoadUnitButton()

@@ -180,4 +180,23 @@ describe("ClickCast application", function()
     assertEquals(ns.ClickCast:SetBuffMacro(button, ""), false)
     assertEquals(button.attributes["shift-macrotext3"], "/cast [@mouseover] Espinas")
   end)
+
+  it("fills the 'group version' clicks with their own macro", function()
+    local ns = LoadClickCast()
+    local button = FakeSecureFrame()
+    ns.UnitButton.buttons[button] = true
+    local profile = ns.Database.DefaultProfile()
+    profile.bindings["3"] = { kind = "buff" }
+    profile.bindings["shift-3"] = { kind = "buffGroup" }
+    assertTrue(ns.Database.IsValidBinding(profile.bindings["shift-3"]))
+    ns.ClickCast:Apply(profile)
+    assertEquals(button.attributes["shift-type3"], "macro")
+    assertEquals(button.attributes["shift-macrotext3"], "")
+    ns.ClickCast:SetBuffMacro(button, "/cast [@mouseover] Marca de lo Salvaje", "/cast [@mouseover] Don de lo Salvaje")
+    assertEquals(button.attributes.macrotext3, "/cast [@mouseover] Marca de lo Salvaje")
+    assertEquals(button.attributes["shift-macrotext3"], "/cast [@mouseover] Don de lo Salvaje")
+    -- Sin macro de grupo, el clic de grupo pone lo mismo que el normal.
+    ns.ClickCast:SetBuffMacro(button, "")
+    assertEquals(button.attributes["shift-macrotext3"], "")
+  end)
 end)
