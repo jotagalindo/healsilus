@@ -3188,7 +3188,7 @@ Grep previo obligatorio: `grep -rn "HandleCommand\|SLASH_HEALSILUS\|SlashCmdList
 Leerlo entero (237 líneas, en dos partes). Se quedan la cabecera, `API_CHECKS`, `EVENT_CHECKS`, los proveedores y
 `Run`; `UnresolvedSpells`, `AurasLine`, `AuraReadsLine`, `NeverSecretBuffsLine` y `ThreatLine` pasan a
 `Arsilus_Healing/Core/HealingDiagnostics.lua` (tarea 11) y `PlatesLine`, `PlateJoinLine` y `PlateLevelLine` a
-`Arsilus_Tank/Core/TankDiagnostics.lua` (tarea 12): copiarlos antes de borrarlos aquí. Cabecera:
+`Arsilus_Tank/Core/TankDiagnostics.lua` (tarea 12), que los copian del padre del commit de esta tarea. Cabecera:
 
 ```lua
 -- /ars diag: qué APIs existen en este cliente, el estado de cada módulo y del traspaso, las líneas de cada
@@ -5258,7 +5258,7 @@ end)
 - [ ] **Step 11: Diagnóstico, arranque y textos de la curación**
 
 `Arsilus_Healing/Core/HealingDiagnostics.lua`: copiar de `Arsilus/Core/Diagnostics.lua` de antes de la tarea 9
-(`git show HEAD~6:Arsilus/Core/Diagnostics.lua`, o el commit de la tarea 8: `git log --oneline -- Arsilus/Core/Diagnostics.lua`)
+(`git show "$(git log -1 --format=%H --grep '^Núcleo: interruptor de módulos')^:Arsilus/Core/Diagnostics.lua"`: el padre del commit de la tarea 9)
 las funciones `UnresolvedSpells`, `AurasLine`, `AuraReadsLine`, `NeverSecretBuffsLine` y `ThreatLine` sin cambiar
 sus cuerpos, como funciones de `HealingDiagnostics`:
 
@@ -5996,8 +5996,8 @@ y la última línea, `ns.RegisterTab("plates", L.TAB_PLATES, TabPlates.Build, Ta
 de cabecera, "los textos que Healsilus pone" → "los textos que Arsilus pone".
 
 `Arsilus_Tank/Core/TankDiagnostics.lua` (`PlatesLine`, `PlateJoinLine` y `PlateLevelLine` copiadas, con sus
-comentarios, de `git show <commit de la tarea 8>:Arsilus/Core/Diagnostics.lua` —
-`git log --oneline -- Arsilus/Core/Diagnostics.lua` da el commit—, como funciones de `TankDiagnostics`, sin
+comentarios, de
+`git show "$(git log -1 --format=%H --grep '^Núcleo: interruptor de módulos')^:Arsilus/Core/Diagnostics.lua"` —el padre del commit de la tarea 9—, como funciones de `TankDiagnostics`, sin
 cambiar sus cuerpos):
 
 ```lua
