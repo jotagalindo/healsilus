@@ -74,6 +74,22 @@ describe("Diagnostics", function()
     assertTrue(string.find(printed[#printed], "No errors recorded.", 1, true) ~= nil)
   end)
 
+  it("checks for the active spec group the same API the profiles read, and nothing from other clients", function()
+    local ns, environment = LoadTools()
+    SetBuildInfo(environment)
+    environment.GetActiveTalentGroup = function()
+      return 1
+    end
+    environment.__state.printed = {}
+    ns.Diagnostics:Run()
+    assertTrue(Printed(environment, "C_SpecializationInfo.GetActiveSpecGroup: OK"))
+    assertFalse(Printed(environment, "GetActiveTalentGroup"))
+    environment.C_SpecializationInfo = nil
+    environment.__state.printed = {}
+    ns.Diagnostics:Run()
+    assertTrue(Printed(environment, "C_SpecializationInfo.GetActiveSpecGroup: MISSING"))
+  end)
+
   it("names where the settings came from and which modules brought theirs, sorted", function()
     local ns = LoadTools({
       migratedFrom = "HealsilusDB",

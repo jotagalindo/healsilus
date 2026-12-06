@@ -8,17 +8,20 @@ local _, ns = ...
 local Profiles = { active = nil, source = nil, characterKey = nil, classToken = nil, views = {} }
 ns.Profiles = Profiles
 
+-- La función del cliente que da el grupo de especialización activo: C_SpecializationInfo.GetActiveSpecGroup, la
+-- única que tiene Forever (GetActiveTalentGroup y GetActiveSpecGroup sueltas no existen). nil si este cliente no la
+-- tiene; /ars diag comprueba esta misma.
+function Profiles.SpecGroupFunction()
+  return C_SpecializationInfo and C_SpecializationInfo.GetActiveSpecGroup
+end
+
+-- Grupo de especialización activo. Sin la función del cliente, 1 (un solo grupo): /ars diag dice que falta.
 function Profiles.ActiveSpecGroup()
-  if C_SpecializationInfo and C_SpecializationInfo.GetActiveSpecGroup then
-    return C_SpecializationInfo.GetActiveSpecGroup() or 1
+  local getActiveSpecGroup = Profiles.SpecGroupFunction()
+  if not getActiveSpecGroup then
+    return 1
   end
-  if GetActiveSpecGroup then
-    return GetActiveSpecGroup() or 1
-  end
-  if GetActiveTalentGroup then
-    return GetActiveTalentGroup() or 1
-  end
-  return 1
+  return getActiveSpecGroup()
 end
 
 function Profiles.CreateClassDefault(classToken)

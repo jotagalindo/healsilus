@@ -190,15 +190,20 @@ describe("Profiles state", function()
     assertEquals(kinds, { "character:Otro-Bah", "class:PRIEST", "spec:Otro-Bah" })
   end)
 
-  it("reads the active spec group from whichever API exists", function()
+  it("reads the active spec group only from C_SpecializationInfo, the API Forever has, and uses 1 without it", function()
     local ns, environment = LoadProfiles()
-    assertEquals(ns.Profiles.ActiveSpecGroup(), 1)
+    environment.__state.specGroup = 2
+    assertEquals(ns.Profiles.ActiveSpecGroup(), 2)
+    assertTrue(ns.Profiles.SpecGroupFunction() == environment.C_SpecializationInfo.GetActiveSpecGroup)
+    -- Las globales de otros clientes no cuentan: Forever no las tiene.
     environment.C_SpecializationInfo = nil
     environment.GetActiveTalentGroup = function()
       return 2
     end
-    assertEquals(ns.Profiles.ActiveSpecGroup(), 2)
-    environment.GetActiveTalentGroup = nil
+    environment.GetActiveSpecGroup = function()
+      return 2
+    end
+    assertEquals(ns.Profiles.SpecGroupFunction(), nil)
     assertEquals(ns.Profiles.ActiveSpecGroup(), 1)
   end)
 end)

@@ -17,8 +17,8 @@ local API_CHECKS = {
   { "C_UnitAuras.GetAuraDataBySpellName", function() return C_UnitAuras and C_UnitAuras.GetAuraDataBySpellName end },
   { "C_Secrets.ShouldAurasBeSecret", function() return C_Secrets and C_Secrets.ShouldAurasBeSecret end },
   { "C_SpellBook.GetSpellBookItemInfo", function() return C_SpellBook and C_SpellBook.GetSpellBookItemInfo end },
-  { "C_SpecializationInfo.GetActiveSpecGroup", function() return C_SpecializationInfo and C_SpecializationInfo.GetActiveSpecGroup end },
-  { "GetActiveTalentGroup", function() return GetActiveTalentGroup end },
+  -- La misma que usa Profiles.ActiveSpecGroup.
+  { "C_SpecializationInfo.GetActiveSpecGroup", function() return ns.Profiles.SpecGroupFunction() end },
   { "MenuUtil.CreateContextMenu", function() return MenuUtil and MenuUtil.CreateContextMenu end },
   { "Settings.RegisterCanvasLayoutCategory", function() return Settings and Settings.RegisterCanvasLayoutCategory end },
   { "C_EventUtils.IsEventValid", function() return C_EventUtils and C_EventUtils.IsEventValid end },

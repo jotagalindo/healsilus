@@ -45,9 +45,9 @@ GameWorld.FOREVER_GLOBALS = {
 }
 
 -- Globales que el código mira por si existen y que en Forever no están: nil, como en el juego.
--- GetActiveTalentGroup: Forever solo tiene C_SpecializationInfo.GetActiveSpecGroup. GetMinimapShape: lo definen
--- los addons que cambian la forma del minimapa, no Blizzard. GetCoinTextureString: solo en C_CurrencyInfo.
-GameWorld.ABSENT_IN_FOREVER = { GetActiveTalentGroup = true, GetMinimapShape = true, GetCoinTextureString = true }
+-- GetMinimapShape: lo definen los addons que cambian la forma del minimapa, no Blizzard. GetCoinTextureString: solo
+-- en C_CurrencyInfo.
+GameWorld.ABSENT_IN_FOREVER = { GetMinimapShape = true, GetCoinTextureString = true }
 
 -- Eventos que existen, con el fichero de la documentación de Forever donde está cada uno. Uno que no esté aquí
 -- no existe para C_EventUtils.IsEventValid y sale en Game:Unreviewed.
