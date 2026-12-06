@@ -7669,8 +7669,9 @@ y apagar por separado.
 - La primera vez que entras con Arsilus se traen tus perfiles, estilos, plantillas, posiciones de los bloques,
   placas, el botón del minimapa y quién tenía Healsilus desactivado. Healsilus no se borra: si algo no te gusta,
   puedes volver a la versión anterior.
-- La carpeta `Healsilus` del zip solo sirve para ese traspaso. Cuando hayas entrado una vez con cada personaje,
-  puedes quitarla.
+- La carpeta `Healsilus` del zip solo sirve para ese traspaso, que es de toda la cuenta. Cuando hayas entrado una
+  vez con todos los módulos que uses activados en la lista de AddOns, puedes quitarla. Un módulo que se active por
+  primera vez sin ella empieza con su configuración de serie.
 - Los perfiles exportados con Healsilus se pueden seguir importando.
 
 ## Instalación
