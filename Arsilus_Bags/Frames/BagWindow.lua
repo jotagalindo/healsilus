@@ -384,8 +384,14 @@ function Window:Refresh(read)
       self:RepaintInPlace()
     end
     self:UpdateFooter(data)
+    -- Al salir de combate se recoloca solo si sigue abierta (se pudo cerrar en combate, también al apagar las
+    -- bolsas); cerrada, se marca y se rehace al abrirse.
     ns.Core.CombatQueue:Run("BagsLayout:" .. self.kind, function()
-      self:Refresh()
+      if self:IsOpen() then
+        self:Refresh()
+      else
+        self.dirty = true
+      end
     end)
     return
   end

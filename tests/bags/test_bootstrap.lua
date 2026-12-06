@@ -18,6 +18,18 @@ end
 -- ArsilusDB con las bolsas apagadas en el personaje de las pruebas.
 local BAGS_OFF = { characters = { ["Arsilus-Bah"] = { class = "DRUID", disabledModules = { bags = true } } } }
 
+-- Entrada en la que el arranque de las bolsas falla (sus ventanas no se pueden crear): no hay ventanas ni
+-- sustitución, pero sí datos, pestaña y comando.
+local function FailedStart()
+  local world = BagsWorld.New()
+  local ns = world:LoadModule()
+  ns.BagWindow.New = function()
+    error("broken window")
+  end
+  world:Login(nil)
+  return ns, world
+end
+
 -- Un banco con su primera bolsa y una pestaña que se puede comprar (sale el botón seguro de comprar).
 local function BankWorld(world)
   world:SetBag(5, 4)
@@ -253,6 +265,27 @@ describe("Bags start", function()
     assertTrue(world.environment.BankFrame:GetParent() == world.environment.UIParent)
   end)
 
+  it("with the option off, closing our bank window at the banker still ends the visit", function()
+    local ns, world = Load({ settings = { replaceBlizzard = false } }, BankWorld)
+    world:Fire("BANKFRAME_OPENED")
+    ns.Bags.windows.bags:Open()
+    ns.Bags.windows.bags.bankButton:Click()
+    world.environment.HealsilusBankFrame:Hide()
+    assertEquals(world.bankCloses, 1)
+  end)
+
+  it("with the option off, still lays out the closed windows just before combat", function()
+    local ns, world = Load({ settings = { replaceBlizzard = false } })
+    local window = ns.Bags.windows.bags
+    world:Put(0, 1, 2589, 3)
+    world:Fire("BAG_UPDATE_DELAYED")
+    world:RunTimers()
+    assertTrue(window.dirty)
+    world:Fire("PLAYER_REGEN_DISABLED")
+    assertFalse(window.dirty)
+    assertEquals(window.liveButtons["0:1"].healsilusItem.itemID, 2589)
+  end)
+
   it("records a failing update instead of breaking, and keeps updating afterwards", function()
     local ns, world = Load()
     ns.Inventory.Read = function()
@@ -309,12 +342,7 @@ describe("Bags switch", function()
   end)
 
   it("switches without touching Blizzard's bank when its own start failed", function()
-    local world = BagsWorld.New()
-    local ns = world:LoadModule()
-    ns.BagWindow.New = function()
-      error("broken window")
-    end
-    world:Login(nil)
+    local ns, world = FailedStart()
     assertFalse(ns.Bags.started)
     assertEquals(world.core.Diagnostics.errors[1].context, "Bags:Start")
     local onHide = world.environment.BankFrame:GetScript("OnHide")
@@ -322,6 +350,57 @@ describe("Bags switch", function()
     assertTrue(world.core.Modules.SetEnabled("bags", true))
     assertTrue(world.environment.BankFrame:GetScript("OnHide") == onHide)
     assertEquals(#world.core.Diagnostics.errors, 1)
+  end)
+
+  it("leaves Blizzard's bank alone when the option changes after its own start failed", function()
+    local ns, world = FailedStart()
+    local onHide = world.environment.BankFrame:GetScript("OnHide")
+    ns.db.settings.replaceBlizzard = false
+    ns.TabBags.onChanged("replaceBlizzard")
+    ns.db.settings.replaceBlizzard = true
+    ns.TabBags.onChanged("replaceBlizzard")
+    assertTrue(world.environment.BankFrame:GetScript("OnHide") == onHide)
+    assertTrue(world.environment.BankFrame:GetParent() == world.environment.UIParent)
+    assertFalse(ns.BlizzardBags.installed)
+    assertEquals(#world.core.Diagnostics.errors, 1)
+  end)
+
+  it("says why /ars bags does nothing when its own start failed", function()
+    local _, world = FailedStart()
+    world.environment.SlashCmdList.ARSILUS("bags")
+    assertEquals(#world.core.Diagnostics.errors, 1)
+    assertTrue(string.find(Printed(world), "Bags could not start this session", 1, true) ~= nil, Printed(world))
+  end)
+
+  it("never writes Blizzard's bank scripts when it starts without taking the bags over", function()
+    for _, case in ipairs({ { arsilus = BAGS_OFF }, { saved = { settings = { replaceBlizzard = false } } } }) do
+      local calls = 0
+      Load(case.saved, function(world)
+        local bankFrame = world.environment.BankFrame
+        local original = bankFrame.SetScript
+        bankFrame.SetScript = function(frame, ...)
+          calls = calls + 1
+          return original(frame, ...)
+        end
+      end, case.arsilus)
+      assertEquals(calls, 0)
+    end
+  end)
+
+  it("writes Blizzard's bank scripts only when the takeover really changes", function()
+    local calls = 0
+    local ns, world = Load()
+    local bankFrame = world.environment.BankFrame
+    local original = bankFrame.SetScript
+    bankFrame.SetScript = function(frame, ...)
+      calls = calls + 1
+      return original(frame, ...)
+    end
+    ns.BlizzardBags:Apply()
+    assertEquals(calls, 0)
+    world.core.Modules.SetEnabled("bags", false)
+    world.core.Modules.SetEnabled("bags", false)
+    assertEquals(calls, 1)
   end)
 
   it("starts once even if the core says it is ready again", function()
@@ -455,6 +534,64 @@ describe("Bags switch", function()
     assertFalse(ns.BlizzardBags.installed)
     assertFalse(world.environment.HealsilusBagsFrame:IsShown())
     assertTrue(world.environment.ContainerFrame1:GetParent() == world.environment.UIParent)
+  end)
+
+  it("shows our bank at the banker while switching off waits for combat, and gives the visit to Blizzard after", function()
+    local ns, world = Load(nil, BankWorld)
+    local environment = world.environment
+    world.state.inCombat = true
+    world.core.Modules.SetEnabled("bags", false)
+    world:Fire("BANKFRAME_OPENED")
+    environment.BankFrame:Show()
+    assertTrue(environment.HealsilusBankFrame:IsShown())
+    world.state.inCombat = false
+    world:Fire("PLAYER_REGEN_ENABLED")
+    assertFalse(environment.HealsilusBankFrame:IsShown())
+    assertTrue(environment.BankFrame:GetParent() == environment.UIParent)
+    assertTrue(environment.BankFrame:IsShown())
+    assertTrue(ns.bankOpen)
+    assertEquals(world.bankCloses, 0)
+  end)
+
+  it("closing our bank while switching off waits for combat still ends the visit", function()
+    local ns, world = Load(nil, BankWorld)
+    world:Fire("BANKFRAME_OPENED")
+    world.state.inCombat = true
+    world.core.Modules.SetEnabled("bags", false)
+    ns.Bags.windows.bank:Close()
+    assertEquals(world.bankCloses, 1)
+  end)
+
+  it("tells /ars diag what is taken over while a switch waits for combat", function()
+    local ns, world = Load()
+    world.state.inCombat = true
+    world.core.Modules.SetEnabled("bags", false)
+    assertEquals(string.match(ns.Bags:DiagnosticLines()[1], "replaces Blizzard's (%a+)"), "yes")
+    world.state.inCombat = false
+    world:Fire("PLAYER_REGEN_ENABLED")
+    assertEquals(string.match(ns.Bags:DiagnosticLines()[1], "replaces Blizzard's (%a+)"), "no")
+  end)
+
+  it("does not lay out at the end of combat a window that switching off closed", function()
+    local ns, world = Load()
+    local window = ns.Bags.windows.bags
+    window:Open()
+    world.state.inCombat = true
+    world.core.Modules.SetEnabled("bags", false)
+    world:Put(0, 2, 2589, 3)
+    world:Fire("BAG_UPDATE_DELAYED")
+    world:RunTimers()
+    world.state.inCombat = false
+    world:Fire("PLAYER_REGEN_ENABLED")
+    assertFalse(window:IsOpen())
+    assertTrue(window.dirty)
+  end)
+
+  it("switching on away from the banker leaves the bank window closed", function()
+    local ns, world = Load(nil, BankWorld, BAGS_OFF)
+    world.core.Modules.SetEnabled("bags", true)
+    assertFalse(world.environment.HealsilusBankFrame:IsShown())
+    assertFalse(ns.Bags.windows.bank:IsOpen())
   end)
 
   it("switches at the end of combat even if the option changes in the same combat", function()

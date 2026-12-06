@@ -95,15 +95,18 @@ function BlizzardBags:Reparent(frame, parent)
   end
 end
 
+-- El OnHide del banco de Blizzard solo se escribe al cambiar de estado: sin haber sustituido nada (arranque con
+-- la opción o el módulo apagados), no se toca ningún script de un marco de Blizzard.
 function BlizzardBags:SetInstalled(installed)
+  local wasInstalled = self.installed
   for _, frame in ipairs(BlizzardBags.ContainerFrames()) do
     self:Reparent(frame, installed and self.hiddenParent or nil)
   end
   if BankFrame then
     self:Reparent(BankFrame, installed and self.bankParent or nil)
-    if installed then
+    if installed and not wasInstalled then
       BankFrame:SetScript("OnHide", nil)
-    else
+    elseif wasInstalled and not installed then
       BankFrame:SetScript("OnHide", self.bankOnHide)
     end
   end

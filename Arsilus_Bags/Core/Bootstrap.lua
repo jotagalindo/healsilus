@@ -178,10 +178,15 @@ function Bags:ResetPositions()
   end
 end
 
--- /ars bags y el botón de la pestaña: con las bolsas apagadas en este personaje, solo un aviso.
+-- /ars bags y el botón de la pestaña: con las bolsas apagadas en este personaje, o si no pudieron arrancar en
+-- esta sesión (no hay ventanas; el error está en /ars diag), solo un aviso.
 function Bags:ToggleBags()
   if not ns.IsEnabled() then
     ns.Print(L.DISABLED_NOTE)
+    return
+  end
+  if not self.started then
+    ns.Print(L.NOT_STARTED)
     return
   end
   self.windows.bags:Toggle()
@@ -194,12 +199,13 @@ function Bags:ShowSavedBank(key)
   bank:Open()
 end
 
--- Con el banquero (al llegar o al encender las bolsas): nuestra ventana de banco abierta con lo de ahora si
--- sustituye a la de Blizzard. Si no (opción apagada o bolsas apagadas), abierta desde la de bolsas pasa a lo de
--- ahora y cerrada solo se marca: se rehace al abrirse.
+-- Con el banquero (al llegar o al encender las bolsas): nuestra ventana de banco abierta con lo de ahora si la de
+-- Blizzard está escondida (installed: lo que de verdad hay, también con un cambio del interruptor o de la opción
+-- esperando a salir de combate). Si no, abierta desde la de bolsas pasa a lo de ahora y cerrada solo se marca: se
+-- rehace al abrirse.
 function Bags:ShowLiveBank()
   local bank = self.windows.bank
-  if ns.BlizzardBags.IsReplacing() then
+  if ns.BlizzardBags.installed then
     bank:ShowCharacter(nil)
     bank:Open()
   elseif bank:IsOpen() then
@@ -223,15 +229,21 @@ function Bags:BankClosed()
   bank.dirty = true
 end
 
--- Cerrar nuestra ventana de banco junto al banquero termina la visita, como la de Blizzard. Salvo al apagar
--- las bolsas: la visita sigue en el banco de Blizzard, que ya ha vuelto (ApplyEnabled).
+-- Cerrar nuestra ventana de banco junto al banquero termina la visita, como la de Blizzard: siempre que la de
+-- Blizzard siga escondida (si no, la visita quedaría sin ventana) y, con ella a la vista (opción apagada), si las
+-- bolsas están encendidas. Al apagarlas, la visita sigue en el banco de Blizzard, que ya ha vuelto (ApplyEnabled).
 function Bags:BankWindowClosed()
-  if ns.bankOpen and ns.IsEnabled() then
+  if ns.bankOpen and (ns.BlizzardBags.installed or ns.IsEnabled()) then
     CloseBankVisit()
   end
 end
 
+-- Cambio de una opción de la pestaña. Sin arrancar (sin ventanas ni BlizzardBags:Initialize) no se toca nada: la
+-- opción queda guardada para la próxima sesión.
 function Bags:SettingChanged(key)
+  if not self.started then
+    return
+  end
   if key == "replaceBlizzard" then
     ns.BlizzardBags:Apply()
   end
@@ -240,11 +252,11 @@ end
 
 -- Interruptor de las bolsas (Modules.Register, abajo). Apagadas: vuelven las bolsas y el banco de Blizzard
 -- (si estaban abiertas siguen abiertas, y la visita al banco no se corta) y después se cierran nuestras
--- ventanas, con el botón seguro de comprar huecos del banco. Encendidas: la sustitución vuelve según su opción, nuestra
--- ventana de banco se abre si se está con el banquero y las ventanas cerradas se rehacen. Los tooltips y
--- /ars bags miran el interruptor cada vez y el inventario se sigue guardando. En combate espera a salir
--- (mover marcos de Blizzard y quitar botones seguros no se puede con el bloqueo); si se cambia dos veces, vale
--- la última.
+-- ventanas, con el botón seguro de comprar huecos del banco. Encendidas: la sustitución vuelve según su
+-- opción, nuestra ventana de banco se abre si se está con el banquero y las ventanas cerradas se rehacen.
+-- Los tooltips y /ars bags miran el interruptor cada vez y el inventario se sigue guardando. En combate
+-- espera a salir (mover marcos de Blizzard y quitar botones seguros no se puede con el bloqueo); si se
+-- cambia dos veces, vale la última.
 function Bags:ApplyEnabled()
   if not self.started then
     return
@@ -280,7 +292,8 @@ function Bags:DiagnosticLines()
     end
   end
   local buttons = self.windows.bags and self.windows.bags.liveCount or 0
-  local replacing = ns.BlizzardBags.IsReplacing() and L.YES or L.NO
+  -- Lo que de verdad está puesto: con un cambio esperando a salir de combate, aún lo de antes.
+  local replacing = ns.BlizzardBags.installed and L.YES or L.NO
   return { string.format(L.DIAG_LINE, replacing, characters, unclassified, buttons, read.total) }
 end
 

@@ -65,3 +65,5 @@ L.NO = "no"
 -- Nombre del módulo (pestaña Módulos, menú del minimapa y grupo de la ventana) y aviso de /ars bags apagadas.
 L.MODULE_NAME = "Bolsas"
 L.DISABLED_NOTE = "Las bolsas están desactivadas en este personaje: actívalas en la pestaña Módulos, en el menú del minimapa o con /ars on bags."
+-- Aviso de /ars bags si las bolsas no pudieron arrancar en esta sesión.
+L.NOT_STARTED = "Las bolsas no han podido arrancar en esta sesión: el error sale en /ars diag."
