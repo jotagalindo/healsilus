@@ -220,14 +220,17 @@ describe("Serializer profiles", function()
     assertEquals(seen, { "table", "nil" })
   end)
 
-  it("turns an error in a module's steps into a reason instead of raising it", function()
+  it("turns an error in a module's steps into a reason, records it and raises nothing", function()
     local brokenValidate = TankSpec()
     brokenValidate.profile.validate = function()
       error("validate exploded")
     end
     local core = StartProfiles(brokenValidate)
     AssertRefused(core, core.Serializer.Encode("AR1:", { versions = { tank = 2 }, sections = { tank = {} } }),
-      "invalid field: tank (")
+      "module tank could not read it: ")
+    local errors = core.Diagnostics.errors
+    assertEquals(errors[#errors].context, "Serializer:tank")
+    assertTrue(string.find(errors[#errors].message, "validate exploded", 1, true) ~= nil, errors[#errors].message)
     local brokenLegacy = TankSpec()
     brokenLegacy.legacy = {
       upgrade = function()
@@ -235,7 +238,47 @@ describe("Serializer profiles", function()
       end,
     }
     local other = StartProfiles(brokenLegacy)
+    AssertRefused(other, other.Serializer.Encode("HS2:", { plates = {} }), "a module could not read it: ")
     AssertRefused(other, other.Serializer.Encode("HS2:", { plates = {} }), "legacy exploded")
+    local otherErrors = other.Diagnostics.errors
+    assertEquals(otherErrors[#otherErrors].context, "Serializer:Healsilus")
+    assertTrue(string.find(otherErrors[#otherErrors].message, "legacy exploded", 1, true) ~= nil)
+  end)
+
+  it("names the section whose normalize does not give a section back, and records it", function()
+    local spec = TankSpec()
+    local core = StartProfiles(spec)
+    spec.profile.normalize = function()
+      return nil
+    end
+    AssertRefused(core, core.Serializer.Encode("AR1:", { versions = { tank = 2 }, sections = { tank = {} } }),
+      "module tank could not read it: ")
+    local errors = core.Diagnostics.errors
+    assertEquals(errors[#errors].context, "Serializer:tank")
+  end)
+
+  it("never runs the legacy steps of a section that is not ready", function()
+    local broken = TankSpec()
+    broken.migrations[1].profile = function()
+      error("broken step")
+    end
+    broken.legacy = {
+      upgrade = function()
+        error("legacy exploded")
+      end,
+    }
+    local core = StartProfiles(broken, {
+      sectionVersions = { tank = 1 }, classProfiles = { DRUID = { tank = { plates = { visible = true } } } },
+    })
+    local sections, failure = core.Serializer.Import(core.Serializer.Encode("HS2:", { plates = {} }))
+    assertEquals(sections, nil)
+    assertEquals(failure, "section not available: tank")
+  end)
+
+  it("exports only the sections that are tables", function()
+    local core = StartProfiles()
+    local text = core.Serializer.Export({ tank = 5 })
+    assertEquals(core.Serializer.Decode(text, "AR1:"), { versions = {}, sections = {} })
   end)
 
   it("explains that a profile from the first beta cannot be imported", function()

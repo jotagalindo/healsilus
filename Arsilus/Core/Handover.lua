@@ -143,9 +143,10 @@ function Handover.ImportSection(db, name, spec)
 end
 
 -- Versión de HealsilusDB que se supone en un texto HS2:, que no la lleva (Healsilus 0.0.2–0.0.5 exportaba desde
--- las versiones 6 a 8). Con la 7 solo se aplica el paso de la 7 a la 8 (las casillas de las placas que había en
--- frames pasan a plates), que no cambia nada en un perfil de la 8; el de la 6 a la 7 no, porque deshace elecciones
--- que siguen valiendo en la 8 (4 HoTs pasan a 3).
+-- las versiones 6 a 8). Con la 7 solo se aplica el paso de la 7 a la 8: pasa a plates las casillas de las placas
+-- que había en frames, que ninguna versión publicada guardó (solo las de desarrollo de la 0.0.5); en los textos de
+-- las versiones publicadas no cambia nada. El de la 6 a la 7 no se aplica, porque deshace elecciones que siguen
+-- valiendo en la 8 (4 HoTs pasan a 3).
 Handover.PROFILE_TEXT_VERSION = 7
 
 -- Hueco del perfil del texto en la copia de HealsilusDB que reciben los pasos antiguos.

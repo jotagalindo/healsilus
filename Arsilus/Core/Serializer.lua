@@ -238,7 +238,8 @@ end
 
 -- Un apartado importado de un módulo cargado y listo: su versión, su tipo, sus pasos hasta la versión actual,
 -- la validación estricta del módulo y su normalización. Devuelve el apartado, o nil y un motivo legible. Los
--- pasos, validate y normalize son del módulo y pueden lanzar un error: CheckSections lo convierte en el motivo.
+-- pasos, validate y normalize son del módulo y pueden lanzar un error: CheckSections lo anota con RecordError y lo
+-- convierte en el motivo.
 local function CheckSection(name, spec, section, version)
   local Database = ns.Database
   if not Database.IsPositiveInteger(version) then
@@ -275,12 +276,15 @@ function Serializer.CheckSections(sections, versions)
         return nil, "section not available: " .. tostring(name)
       end
       local ok, checked, failure = pcall(CheckSection, name, spec, section, versions[name])
-      if not ok then
-        return nil, "invalid field: " .. tostring(name) .. " (" .. tostring(checked) .. ")"
+      if ok and checked == nil and failure ~= nil then
+        return nil, failure
       end
-      if type(checked) ~= "table" then
-        -- Sin motivo solo si normalize no devolvió el apartado (un fallo del módulo): se nombra el apartado.
-        return nil, failure or ("invalid field: " .. tostring(name))
+      if not ok or type(checked) ~= "table" then
+        -- Un fallo del módulo, no del texto: un paso, validate o normalize lanzó un error, o normalize no devolvió
+        -- el apartado. Queda anotado en /ars diag.
+        local problem = ok and "normalize returned no section" or tostring(checked)
+        ns.RecordError("Serializer:" .. tostring(name), problem)
+        return nil, "module " .. tostring(name) .. " could not read it: " .. problem
       end
       result[name] = checked
     end
@@ -315,7 +319,9 @@ local function ImportHealsilus(text)
   end
   local ok, sections, field = pcall(ns.Handover.SplitProfile, flat, ReadySpecs())
   if not ok then
-    return nil, "invalid field: profile (" .. tostring(sections) .. ")"
+    -- Un paso antiguo de algún módulo lanzó un error: es un fallo del módulo, no del texto, y queda anotado.
+    ns.RecordError("Serializer:Healsilus", sections)
+    return nil, "a module could not read it: " .. tostring(sections)
   end
   if not sections then
     return nil, "invalid field: " .. field

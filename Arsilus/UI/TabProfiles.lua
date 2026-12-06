@@ -29,7 +29,9 @@ local function OpenCopyMenu(owner)
 end
 
 -- Texto pegado en el diálogo de importar: dice por qué no vale o, tras confirmar, pone sus apartados en el perfil
--- activo (los demás se quedan como estaban).
+-- activo (los demás se quedan como estaban). Los apartados se comprueban al pegar el texto y son esos los que se
+-- guardan; van al perfil activo al confirmar, que es el que nombra el diálogo (si entretanto cambias de
+-- especialización o de perfil, se importan en el nuevo).
 function TabProfiles.ImportText(text)
   local sections, failure = ns.Serializer.Import(text)
   if not sections then
