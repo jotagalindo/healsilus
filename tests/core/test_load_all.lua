@@ -5,22 +5,33 @@ local assertEquals, assertTrue, assertFalse = Harness.assertEquals, Harness.asse
 
 -- Los cinco addons del repositorio cargados y arrancados juntos como en el juego (tests/lib/game_world.lua).
 
--- Globales que pueden escribir: los suyos (sin contar los marcos con nombre).
+-- Globales que pueden escribir: los suyos (sin contar los marcos con nombre nuevos). HealsilusDB no: solo se lee.
 local OWN_GLOBALS = {
   "Arsilus", "ArsilusBagsDB", "ArsilusDB", "Arsilus_OnAddonCompartmentClick", "Arsilus_OnAddonCompartmentEnter",
-  "Arsilus_OnAddonCompartmentLeave", "HealsilusDB", "SLASH_ARSILUS1", "SLASH_ARSILUS2", "SLASH_ARSILUS3",
+  "Arsilus_OnAddonCompartmentLeave", "SLASH_ARSILUS1", "SLASH_ARSILUS2", "SLASH_ARSILUS3",
 }
 
 -- Único icono que aún no está en el repositorio: lo generará tools/icons/build.py desde modules.svg. Esta prueba
 -- falla en cuanto exista, para quitarlo de aquí.
 local ICONS_NOT_BUILT_YET = { "Arsilus/Media/Icons/modules.tga" }
 
--- Todos instalados, con una cuenta de Healsilus que traer. Comprueba que el arranque no anota ningún error.
-local function StartAll()
+-- Todos instalados, con una cuenta de Healsilus que traer (reverse: los addons independientes en el otro orden,
+-- GameWorld.LoadOrder). Comprueba que el arranque no anota ningún error ni lee nada sin revisar.
+local function StartAll(reverse)
   local game = GameWorld.New()
-  local addons = game:Start(GameWorld.FOLDERS, { HealsilusDB = { version = 8 } })
+  local addons = game:Start(GameWorld.FOLDERS, { HealsilusDB = { version = 8 } }, reverse)
   assertEquals(game:Errors(), {})
+  assertEquals(game:Unreviewed(), {})
   return game, addons
+end
+
+-- Nombres de una lista como conjunto (nombre → true), para comparar sin depender del orden.
+local function AsSet(list)
+  local set = {}
+  for _, name in ipairs(list) do
+    set[name] = true
+  end
+  return set
 end
 
 local function Has(ns, names)
@@ -65,6 +76,9 @@ describe("The five addons together", function()
     -- Alfabético salvo por las dependencias: Healsilus antes que el núcleo, y el núcleo antes que los módulos.
     assertEquals(GameWorld.LoadOrder(GameWorld.FOLDERS),
       { "Healsilus", "Arsilus", "Arsilus_Bags", "Arsilus_Healing", "Arsilus_Tank" })
+    -- El otro orden que el cliente puede elegir: las dependencias siguen delante.
+    assertEquals(GameWorld.LoadOrder(GameWorld.FOLDERS, true),
+      { "Healsilus", "Arsilus", "Arsilus_Tank", "Arsilus_Healing", "Arsilus_Bags" })
     local saved = {}
     for _, folder in ipairs(GameWorld.FOLDERS) do
       saved[folder] = GameWorld.SavedVariableNames(folder)
@@ -75,24 +89,79 @@ describe("The five addons together", function()
     })
   end)
 
-  it("load and log in like the game, with every module started and nothing recorded as an error", function()
+  it("read every TOC field the client loads by, and refuse the load fields the game world does not follow", function()
+    local fields = GameWorld.LoadFields("Test.toc", {
+      Dependencies = "Arsilus", RequiredDeps = "Uno, Dos", Dep1 = "Tres", OptionalDeps = "Healsilus",
+      SavedVariables = "TestDB, OtherDB", Title = "Test", ["Notes-esES"] = "Prueba",
+    })
+    assertEquals(fields, {
+      required = { "Tres", "Arsilus", "Uno", "Dos" }, optional = { "Healsilus" }, savedVariables = { "TestDB", "OtherDB" },
+    })
+    for _, name in ipairs({ "SavedVariablesPerCharacter", "LoadOnDemand", "LoadWith", "LoadManagers", "OptionalDep" }) do
+      local ok, failure = pcall(GameWorld.LoadFields, "Test.toc", { [name] = "1" })
+      assertFalse(ok, name)
+      assertTrue(string.find(failure, "Test.toc: the game world does not understand the field " .. name, 1, true) ~= nil, failure)
+    end
+  end)
+
+  it("load and log in like the game in either order of the modules, with every module started and nothing recorded as an error", function()
+    local results = {}
+    for _, reverse in ipairs({ false, true }) do
+      local game, addons = StartAll(reverse)
+      local environment = game.environment
+      Has(addons.core, { "Events", "CombatQueue", "Handover", "Database", "Modules", "Profiles", "Serializer", "Media",
+        "Curves", "Widgets", "Config", "TabModules", "TabProfiles", "MinimapButton", "Diagnostics", "Commands" })
+      Has(addons.healing, { "Database", "Spells", "Styles", "ClickCast", "Prediction", "Containers", "MissingBuffs",
+        "UnitButton", "Headers", "Preview", "MoveMode", "HealingDiagnostics" })
+      Has(addons.tank, { "Database", "NamePlateThreat", "TabPlates", "TankDiagnostics" })
+      Has(addons.bags, { "Database", "Inventory", "BagWindow", "BlizzardBags", "Bags" })
+      assertEquals(AsSet(addons.core.Modules.KeyList()), AsSet({ "healing", "tank", "bags" }))
+      assertEquals(AsSet(addons.core.Database.sectionOrder), AsSet({ "healing", "tank" }))
+      assertEquals(environment.ArsilusDB.legacyImported, { healing = true, tank = true })
+      -- Las cabeceras nacen ocultas (SecureGroupHeaderTemplate): la curación las muestra y antes crea todos sus
+      -- botones, para no tener que crearlos en combate.
+      local headers = addons.healing.Headers
+      assertTrue(headers.initialized)
+      assertTrue(environment.HealsilusHeader_party:IsShown())
+      local buttons = {}
+      for _, kind in ipairs({ "party", "tanks", "pets" }) do
+        buttons[kind] = headers:CountButtons(headers.byKind[kind])
+      end
+      assertEquals(buttons, { party = 40, tanks = 8, pets = 20 })
+      assertEquals(addons.tank.Profiles.active.plates, addons.tank.Database.DefaultPlates())
+      -- Las bolsas de Blizzard, en el marco oculto; la ventana propia, cerrada hasta abrir una bolsa.
+      local blizzardBags = addons.bags.BlizzardBags
+      assertTrue(addons.bags.Bags.started)
+      assertTrue(environment.ContainerFrameCombinedBags:GetParent() == blizzardBags.hiddenParent)
+      assertTrue(environment.ContainerFrame1:GetParent() == blizzardBags.hiddenParent)
+      assertFalse(environment.HealsilusBagsFrame:IsShown())
+      environment.ToggleBag(0)
+      assertTrue(environment.HealsilusBagsFrame:IsShown())
+      environment.ToggleBag(0)
+      assertFalse(environment.HealsilusBagsFrame:IsShown())
+      assertTrue(addons.core.MinimapButton.button:IsShown())
+      assertTrue(addons.core.Config.settingsCategory ~= nil)
+      assertEquals(game:Errors(), {})
+      results[#results + 1] = game:SavedVariables()
+    end
+    -- El orden de los módulos no cambia lo que queda guardado.
+    assertEquals(results[2], results[1])
+  end)
+
+  it("read from the permissive world only globals reviewed against Forever, all of them", function()
     local game, addons = StartAll()
-    Has(addons.core, { "Events", "CombatQueue", "Handover", "Database", "Modules", "Profiles", "Serializer", "Media",
-      "Curves", "Widgets", "Config", "TabModules", "TabProfiles", "MinimapButton", "Diagnostics", "Commands" })
-    Has(addons.healing, { "Database", "Spells", "Styles", "ClickCast", "Prediction", "Containers", "MissingBuffs",
-      "UnitButton", "Headers", "Preview", "MoveMode", "HealingDiagnostics" })
-    Has(addons.tank, { "Database", "NamePlateThreat", "TabPlates", "TankDiagnostics" })
-    Has(addons.bags, { "Database", "Inventory", "BagWindow", "BlizzardBags", "Bags" })
-    assertEquals(addons.core.Modules.KeyList(), { "healing", "tank", "bags" })
-    assertEquals(addons.core.Database.sectionOrder, { "healing", "tank" })
-    assertEquals(game.environment.ArsilusDB.legacyImported, { healing = true, tank = true })
-    assertTrue(addons.healing.Headers.initialized)
-    assertTrue(game.environment.HealsilusHeader_party:IsShown())
-    assertEquals(addons.tank.Profiles.active.plates, addons.tank.Database.DefaultPlates())
-    assertTrue(addons.bags.Bags.started)
-    assertTrue(addons.bags.BlizzardBags.installed)
-    assertTrue(addons.core.MinimapButton.button ~= nil)
-    assertTrue(addons.core.Config.settingsCategory ~= nil)
+    for _, key in ipairs(addons.core.Modules.KeyList()) do
+      game:Command("off " .. key)
+      game:Command("on " .. key)
+    end
+    game:Command("diag")
+    local reviewed = {}
+    for name in pairs(GameWorld.FOREVER_GLOBALS) do
+      reviewed[#reviewed + 1] = name
+    end
+    table.sort(reviewed)
+    assertEquals(game:ServedGlobals(), reviewed)
+    assertEquals(game:Unreviewed(), {})
   end)
 
   it("group the settings tabs by module: healing, tank, bags, then the general ones", function()
@@ -164,10 +233,11 @@ describe("The five addons together", function()
       return environment.HealsilusHeader_party:IsShown()
     end
     local function BagsShown()
-      return addons.bags.BlizzardBags.installed
+      return environment.ContainerFrameCombinedBags:GetParent() == addons.bags.BlizzardBags.hiddenParent
     end
-    environment.__state.inCombat = true
+    -- Como el cliente: PLAYER_REGEN_DISABLED llega justo antes del bloqueo de combate.
     environment.__fireEvent("PLAYER_REGEN_DISABLED")
+    environment.__state.inCombat = true
     assertTrue(threat.ticking)
     for _, key in ipairs({ "tank", "healing", "bags" }) do
       game:Command("off " .. key)
@@ -179,8 +249,8 @@ describe("The five addons together", function()
     environment.__fireEvent("PLAYER_REGEN_ENABLED")
     assertFalse(HealingShown())
     assertFalse(BagsShown())
-    environment.__state.inCombat = true
     environment.__fireEvent("PLAYER_REGEN_DISABLED")
+    environment.__state.inCombat = true
     assertFalse(threat.ticking)
     for _, key in ipairs({ "tank", "healing", "bags" }) do
       game:Command("on " .. key)

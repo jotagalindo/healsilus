@@ -103,6 +103,13 @@ local function NewFrame(state, frameType, name, parent)
   function frame:GetName()
     return self.name
   end
+  -- Texturas y textos del marco: marcos de mentira que aceptan cualquier método.
+  function frame:CreateTexture()
+    return NewFrame(state, "Texture", nil, self)
+  end
+  function frame:CreateFontString()
+    return NewFrame(state, "FontString", nil, self)
+  end
   state.frames[#state.frames + 1] = frame
   if name then
     state.environment[name] = frame
@@ -182,6 +189,21 @@ function Stubs.NewEnvironment(options)
   environment.SlashCmdList = {}
   environment.YES = "Yes"
   environment.NO = "No"
+  -- El minimapa (su ancho coloca el botón de Arsilus) y la página de Opciones → AddOns: lo que el arranque del
+  -- núcleo usa al entrar al mundo. settingsCategories recoge cada página registrada.
+  state.settingsCategories = {}
+  environment.Minimap = NewFrame(state, "Frame", "Minimap", environment.UIParent)
+  function environment.Minimap:GetWidth()
+    return 140
+  end
+  environment.Settings = {
+    RegisterCanvasLayoutCategory = function(panel, name)
+      return { panel = panel, name = name }
+    end,
+    RegisterAddOnCategory = function(category)
+      state.settingsCategories[#state.settingsCategories + 1] = category
+    end,
+  }
   environment.C_Timer = {
     After = function(delay, callback)
       state.timers[#state.timers + 1] = { delay = delay, callback = callback }

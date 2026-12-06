@@ -431,21 +431,14 @@ function World:RunTimers()
   self.environment.__runTimers()
 end
 
--- Entrada como en el juego: ADDON_LOADED con los datos de las bolsas (saved), el núcleo arranca ArsilusDB
--- (arsilus: su contenido, opcional), elige el perfil del personaje y avisa de que está listo (READY), que es
--- cuando las bolsas se ponen en marcha. Como el arranque del núcleo (Arsilus/Core/Bootstrap.lua): si no puede
--- elegir el perfil, lo anota y no avisa PROFILES_READY, pero READY llega igual.
+-- Entrada como en el juego, con el arranque de verdad del núcleo (SavedData.Login): ArsilusDB (arsilus: su
+-- contenido, opcional), ADDON_LOADED de las bolsas con sus datos (saved), PLAYER_LOGIN (el núcleo elige el perfil
+-- del personaje y avisa READY, que es cuando las bolsas se ponen en marcha) y el resto de la entrada al mundo.
 function World:Login(saved, arsilus)
-  self.environment.ArsilusBagsDB = saved or false
-  self:Fire("ADDON_LOADED", "Arsilus_Bags")
-  SavedData.Start(self.environment, { core = self.core }, { arsilus = arsilus })
-  local profilesReady, failure = pcall(self.core.Profiles.Initialize, self.core.Profiles)
-  if profilesReady then
-    self.core.Events:FireProtected("PROFILES_READY")
-  else
-    self.core.RecordError("Login:profiles", failure)
-  end
-  self.core.Events:FireProtected("READY")
+  SavedData.Login(self.environment, {
+    arsilus = arsilus,
+    modules = { { folder = "Arsilus_Bags", variables = { ArsilusBagsDB = saved or false } } },
+  })
 end
 
 function World:LastMenu()

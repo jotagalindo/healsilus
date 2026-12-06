@@ -159,46 +159,57 @@ local function AssertDiag(game, lines, absent)
   end
 end
 
--- Una sesión con los addons installed y los datos guardados saved; comprueba que no anota ningún error.
-local function Session(installed, saved)
+-- Una sesión con los addons installed y los datos guardados saved (reverse: los addons independientes en el otro
+-- orden, GameWorld.LoadOrder); comprueba que no anota ningún error ni lee nada sin revisar.
+local function Session(installed, saved, reverse)
   local game = GameWorld.New()
-  local addons = game:Start(installed, saved)
+  local addons = game:Start(installed, saved, reverse)
   assertEquals(game:Errors(), {})
+  assertEquals(game:Unreviewed(), {})
   return game, addons
 end
 
+-- Los dos órdenes en que el cliente puede cargar los addons independientes entre sí.
+local LOAD_ORDERS = { false, true }
+
 describe("Handover from Healsilus, end to end", function()
   it("brings every setting of a Healsilus 0.0.5 account into the core and every module on the first login", function()
-    local game, addons = Session(ALL, { HealsilusDB = HealsilusV8() })
-    local stored = game.environment.ArsilusDB
-    assertEquals(stored.migratedFrom, "HealsilusDB")
-    assertEquals(stored.legacyImported, { healing = true, tank = true })
-    assertEquals(stored.sectionVersions, { healing = 1, tank = 1 })
-    assertEquals(addons.core.Database.fixes, {})
-    local legacy = HealsilusV8()
-    EachProfilePair(legacy, stored, function(profile, target, name)
-      AssertCarried(Part(profile, HEALING_FIELDS), target.healing, name .. " healing")
-      AssertCarried(Part(profile, TANK_FIELDS), target.tank, name .. " tank")
-      assertEquals(target.healing.plates, nil, name)
-      assertEquals(target.tank.frames, nil, name)
-    end)
-    AssertCarried(Part(legacy, HEALING_GLOBAL_FIELDS), stored.global.healing, "global healing")
-    assertEquals(stored.global.core, { minimap = { angle = 202.5, hide = true }, debug = true })
-    assertEquals(stored.characters["Arsilus-Bah"].disabledModules, {})
-    assertTrue(stored.characters["Arsilus-Bah"].useSpecProfiles)
-    assertEquals(stored.characters["Otro-Bah"].disabledModules, { healing = true })
-    assertFalse(stored.characters["Otro-Bah"].useClassProfile)
-    assertEquals(game.environment.HealsilusDB, HealsilusV8())
-    -- Lo que ve el jugador: su perfil de especialización con su estilo, sus placas y el botón del minimapa oculto.
-    local spec = stored.characters["Arsilus-Bah"].specs[1]
-    assertEquals(addons.core.Profiles.source, "spec")
-    assertTrue(addons.healing.Profiles.active == spec.healing)
-    assertTrue(addons.tank.Profiles.active == spec.tank)
-    assertEquals(addons.healing.Styles.activeName, "Mi estilo")
-    assertEquals(addons.tank.Profiles.active.plates.threat.position, "ABOVE_LEVEL")
-    assertTrue(addons.core.MinimapButton:IsHidden())
-    assertTrue(addons.bags.Bags.started)
-    AssertDiag(game, { string.format(HANDOVER_DONE, "healing, tank"), NO_ERRORS })
+    local results = {}
+    for _, reverse in ipairs(LOAD_ORDERS) do
+      local game, addons = Session(ALL, { HealsilusDB = HealsilusV8() }, reverse)
+      local stored = game.environment.ArsilusDB
+      assertEquals(stored.migratedFrom, "HealsilusDB")
+      assertEquals(stored.legacyImported, { healing = true, tank = true })
+      assertEquals(stored.sectionVersions, { healing = 1, tank = 1 })
+      assertEquals(addons.core.Database.fixes, {})
+      local legacy = HealsilusV8()
+      EachProfilePair(legacy, stored, function(profile, target, name)
+        AssertCarried(Part(profile, HEALING_FIELDS), target.healing, name .. " healing")
+        AssertCarried(Part(profile, TANK_FIELDS), target.tank, name .. " tank")
+        assertEquals(target.healing.plates, nil, name)
+        assertEquals(target.tank.frames, nil, name)
+      end)
+      AssertCarried(Part(legacy, HEALING_GLOBAL_FIELDS), stored.global.healing, "global healing")
+      assertEquals(stored.global.core, { minimap = { angle = 202.5, hide = true }, debug = true })
+      assertEquals(stored.characters["Arsilus-Bah"].disabledModules, {})
+      assertTrue(stored.characters["Arsilus-Bah"].useSpecProfiles)
+      assertEquals(stored.characters["Otro-Bah"].disabledModules, { healing = true })
+      assertFalse(stored.characters["Otro-Bah"].useClassProfile)
+      assertEquals(game.environment.HealsilusDB, HealsilusV8())
+      -- Lo que ve el jugador: su perfil de especialización con su estilo, sus placas y el botón del minimapa oculto.
+      local spec = stored.characters["Arsilus-Bah"].specs[1]
+      assertEquals(addons.core.Profiles.source, "spec")
+      assertTrue(addons.healing.Profiles.active == spec.healing)
+      assertTrue(addons.tank.Profiles.active == spec.tank)
+      assertEquals(addons.healing.Styles.activeName, "Mi estilo")
+      assertEquals(addons.tank.Profiles.active.plates.threat.position, "ABOVE_LEVEL")
+      assertFalse(addons.core.MinimapButton.button:IsShown())
+      assertTrue(addons.bags.Bags.started)
+      AssertDiag(game, { string.format(HANDOVER_DONE, "healing, tank"), NO_ERRORS })
+      results[#results + 1] = game:SavedVariables().ArsilusDB
+    end
+    -- El orden de los módulos no cambia lo que queda guardado.
+    assertEquals(results[2], results[1])
   end)
 
   it("brings nothing again on the next login and changes nothing that was saved", function()
@@ -206,10 +217,12 @@ describe("Handover from Healsilus, end to end", function()
     addons.healing.Profiles.active.frames.showTanks = true
     addons.tank.Profiles.active.plates.threat.size = 20
     local saved = first:SavedVariables()
+    -- Otra copia de lo guardado: la de saved la usa la segunda sesión y puede cambiar.
+    local expected = first:SavedVariables()
     local second, again = Session(ALL, {
       ArsilusDB = saved.ArsilusDB, ArsilusBagsDB = saved.ArsilusBagsDB, HealsilusDB = HealsilusV8(),
     })
-    assertEquals(second.environment.ArsilusDB, saved.ArsilusDB)
+    assertEquals(second:SavedVariables(), { ArsilusDB = expected.ArsilusDB, ArsilusBagsDB = expected.ArsilusBagsDB, HealsilusDB = HealsilusV8() })
     assertEquals(again.core.Database.fixes, {})
     assertTrue(again.healing.Profiles.active.frames.showTanks)
     assertEquals(again.tank.Profiles.active.plates.threat.size, 20)
@@ -258,16 +271,21 @@ describe("Handover from Healsilus, end to end", function()
     assertEquals(again.core.Database.fixes, {})
   end)
 
-  it("starts from scratch without Healsilus: the druid's own defaults and no handover line", function()
-    local game, addons = Session(WITHOUT_HEALSILUS)
-    local stored = game.environment.ArsilusDB
-    assertEquals(stored.migratedFrom, nil)
-    assertEquals(stored.legacyImported, {})
-    assertEquals(stored.sectionVersions, { healing = 1, tank = 1 })
-    assertEquals(addons.healing.Profiles.active.bindings["1"], { kind = "spell", spellID = 5185 })
-    assertEquals(addons.tank.Profiles.active, { plates = addons.tank.Database.DefaultPlates() })
-    assertEquals(addons.healing.Styles.activeName, "Healsilus")
-    AssertDiag(game, { NO_ERRORS }, { "Settings brought over" })
+  it("starts from scratch without Healsilus data: the druid's own defaults and no handover line", function()
+    -- Sin la carpeta de Healsilus y con ella instalada pero sin HealsilusDB (nunca se usó en esta cuenta).
+    for _, installed in ipairs({ WITHOUT_HEALSILUS, ALL }) do
+      local game, addons = Session(installed)
+      local name = table.concat(installed, ", ")
+      local stored = game.environment.ArsilusDB
+      assertEquals(stored.migratedFrom, nil, name)
+      assertEquals(stored.legacyImported, {}, name)
+      assertEquals(stored.sectionVersions, { healing = 1, tank = 1 }, name)
+      assertEquals(addons.core.Database.fixes, {}, name)
+      assertEquals(addons.healing.Profiles.active.bindings["1"], { kind = "spell", spellID = 5185 }, name)
+      assertEquals(addons.tank.Profiles.active, { plates = addons.tank.Database.DefaultPlates() }, name)
+      assertEquals(addons.healing.Styles.activeName, "Healsilus", name)
+      AssertDiag(game, { NO_ERRORS }, { "Settings brought over" })
+    end
   end)
 end)
 
@@ -386,8 +404,11 @@ describe("Handover from older Healsilus accounts, end to end", function()
 end)
 
 -- Pega un texto de perfil HS2: con el perfil flat en el diálogo de importar de la pestaña Perfiles y lo acepta.
+-- Hasta aceptar, el perfil sigue como estaba.
 local function ImportHealsilusText(game, addons, flat)
+  local before = addons.core.DeepCopy(addons.core.Profiles.active)
   addons.core.TabProfiles.ImportText(addons.core.Serializer.Encode("HS2:", flat))
+  assertEquals(addons.core.Profiles.active, before)
   game:AcceptConfirmation()
 end
 

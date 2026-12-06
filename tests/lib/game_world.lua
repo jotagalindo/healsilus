@@ -1,10 +1,16 @@
 -- Partida completa para las pruebas de punta a punta: los addons del repositorio cargados como el cliente (en
 -- orden alfabético y cada uno después de sus dependencias; tras sus ficheros, sus datos guardados y su
--- ADDON_LOADED), la entrada al mundo (PLAYER_LOGIN) y la salida (lo que el cliente escribe en SavedVariables).
+-- ADDON_LOADED), la entrada al mundo (SavedData.EnterWorld, la misma de las pruebas de cada módulo) y la salida
+-- (lo que el cliente escribe en SavedVariables).
 -- Es el mundo de las bolsas (tests/lib/bags_world.lua) en un entorno permisivo: lo que nadie imita devuelve un
--- objeto falso, salvo lo que se pone aquí porque el código lo compara, lo cuenta o lo recorre.
+-- objeto falso, salvo lo que se pone aquí porque el código lo compara, lo cuenta o lo recorre. El entorno solo
+-- da objetos falsos de los globales de FOREVER_GLOBALS (comprobados en Forever): cualquier otro que se lea queda
+-- anotado (Game:Unreviewed) para que la prueba falle hasta revisarlo, y los de ABSENT_IN_FOREVER son nil, como en
+-- el juego. Lo mismo con los eventos: solo existen los de FOREVER_EVENTS.
 local Loader = require("loader")
 local BagsWorld = require("bags_world")
+local SavedData = require("saved_data")
+local FakeFrames = require("fake_frames")
 
 local GameWorld = {}
 
@@ -12,28 +18,144 @@ local GameWorld = {}
 -- guardados no existen.
 GameWorld.FOLDERS = { "Arsilus", "Arsilus_Bags", "Arsilus_Healing", "Arsilus_Tank", "Healsilus" }
 
+-- Rutas dentro de Interface/AddOns de la rama forever de wow-ui-source (GitHub Gethe/wow-ui-source).
+local API_DOCS = "Blizzard_APIDocumentationGenerated/"
+
+-- Globales que el entorno permisivo puede dar como objeto falso, con dónde están en Forever. Solo los que el
+-- código pasa, guarda o consulta para /ars diag sin que la prueba dependa de lo que devuelven. Un global que no
+-- está aquí y se lee sale en Game:Unreviewed: antes de añadirlo, comprobar que existe en la rama forever.
+GameWorld.FOREVER_GLOBALS = {
+  AbbreviateLargeNumbers = API_DOCS .. "LocalizationDocumentation.lua",
+  AuraContainerSortMethod = "Blizzard_AuraContainer/Blizzard_AuraContainerShared.lua",
+  C_CurveUtil = API_DOCS .. "CurveUtilDocumentation.lua",
+  C_NamePlate = API_DOCS .. "NamePlateDocumentation.lua",
+  C_Secrets = API_DOCS .. "SecretPredicateAPIDocumentation.lua",
+  C_UnitAuras = API_DOCS .. "UnitAuraDocumentation.lua",
+  -- Lo crea CompactPartyFrame_Generate la primera vez que hacen falta los marcos de grupo de Blizzard.
+  CompactPartyFrame = "Blizzard_UnitFrame/Shared/CompactPartyFrame.lua",
+  CompactRaidFrameContainer = "Blizzard_CompactRaidFrames/Blizzard_CompactRaidFrameContainer.xml",
+  CompactRaidFrameManager = "Blizzard_CompactRaidFrames/Mainline/Blizzard_CompactRaidFrameManager.xml",
+  CreateUnitHealPredictionCalculator = API_DOCS .. "UnitDocumentation.lua",
+  GetBuildInfo = API_DOCS .. "BuildDocumentation.lua",
+  PartyFrame = "Blizzard_UnitFrame/Shared/PartyFrame.xml",
+  RegisterStateDriver = "Blizzard_RestrictedAddOnEnvironment/SecureStateDriver.lua",
+  UnitGetDetailedHealPrediction = API_DOCS .. "UnitDocumentation.lua",
+  UnitHealthMissing = API_DOCS .. "UnitDocumentation.lua",
+  UnitHealthPercent = API_DOCS .. "UnitDocumentation.lua",
+}
+
+-- Globales que el código mira por si existen y que en Forever no están: nil, como en el juego.
+-- GetActiveTalentGroup: Forever solo tiene C_SpecializationInfo.GetActiveSpecGroup. GetMinimapShape: lo definen
+-- los addons que cambian la forma del minimapa, no Blizzard. GetCoinTextureString: solo en C_CurrencyInfo.
+GameWorld.ABSENT_IN_FOREVER = { GetActiveTalentGroup = true, GetMinimapShape = true, GetCoinTextureString = true }
+
+-- Eventos que existen, con el fichero de la documentación de Forever donde está cada uno. Uno que no esté aquí
+-- no existe para C_EventUtils.IsEventValid y sale en Game:Unreviewed.
+GameWorld.FOREVER_EVENTS = {
+  ACTIVE_TALENT_GROUP_CHANGED = "SpecializationInfoDocumentation.lua", ADDON_LOADED = "AddOnsDocumentation.lua",
+  ADDON_RESTRICTION_STATE_CHANGED = "RestrictedActionsDocumentation.lua",
+  BAG_CONTAINER_UPDATE = "ContainerDocumentation.lua", BAG_UPDATE_COOLDOWN = "ContainerDocumentation.lua",
+  BAG_UPDATE_DELAYED = "ContainerDocumentation.lua", BANKFRAME_CLOSED = "BankDocumentation.lua",
+  BANKFRAME_OPENED = "BankDocumentation.lua", BANK_TABS_CHANGED = "BankDocumentation.lua",
+  GET_ITEM_INFO_RECEIVED = "ItemDocumentation.lua", GROUP_ROSTER_UPDATE = "PartyInfoDocumentation.lua",
+  INCOMING_RESURRECT_CHANGED = "UnitDocumentation.lua", ITEM_LOCK_CHANGED = "ContainerDocumentation.lua",
+  NAME_PLATE_UNIT_ADDED = "NamePlateManagerDocumentation.lua",
+  NAME_PLATE_UNIT_REMOVED = "NamePlateManagerDocumentation.lua", PLAYERBANKSLOTS_CHANGED = "BankDocumentation.lua",
+  PLAYER_ENTERING_WORLD = "SystemDocumentation.lua", PLAYER_FOCUS_CHANGED = "UnitDocumentation.lua",
+  PLAYER_LOGIN = "SystemDocumentation.lua", PLAYER_MONEY = "CurrencyInfoDocumentation.lua",
+  PLAYER_REGEN_DISABLED = "UnitDocumentation.lua", PLAYER_REGEN_ENABLED = "UnitDocumentation.lua",
+  PLAYER_ROLES_ASSIGNED = "PartyInfoDocumentation.lua", PLAYER_SPECIALIZATION_CHANGED = "UnitDocumentation.lua",
+  PLAYER_TARGET_CHANGED = "UnitDocumentation.lua", QUEST_ACCEPTED = "QuestLogDocumentation.lua",
+  QUEST_REMOVED = "QuestLogDocumentation.lua", SPELLS_CHANGED = "SpellBookDocumentation.lua",
+  UNIT_ABSORB_AMOUNT_CHANGED = "UnitDocumentation.lua", UNIT_AURA = "UnitAuraDocumentation.lua",
+  UNIT_CONNECTION = "UnitDocumentation.lua", UNIT_DISPLAYPOWER = "UnitDocumentation.lua",
+  UNIT_FLAGS = "UnitDocumentation.lua", UNIT_HEALTH = "UnitDocumentation.lua",
+  UNIT_HEAL_PREDICTION = "UnitDocumentation.lua", UNIT_IN_RANGE_UPDATE = "UnitDocumentation.lua",
+  UNIT_MAXHEALTH = "UnitDocumentation.lua", UNIT_MAXPOWER = "UnitDocumentation.lua",
+  UNIT_NAME_UPDATE = "UnitDocumentation.lua", UNIT_POWER_UPDATE = "UnitDocumentation.lua",
+  UNIT_QUEST_LOG_CHANGED = "UnitDocumentation.lua", UNIT_TARGET = "UnitDocumentation.lua",
+  UNIT_THREAT_LIST_UPDATE = "UnitDocumentation.lua", UNIT_THREAT_SITUATION_UPDATE = "UnitDocumentation.lua",
+}
+
+-- Campos del TOC que cambian cómo carga el cliente. Dependencias obligatorias: Dependencies, RequiredDeps y cualquier
+-- campo que empiece por "Dep" (Dep1, DepAddon...); opcionales: OptionalDeps; datos guardados: SavedVariables.
+-- Los demás de carga (datos por personaje, carga bajo demanda o junto a otro addon) no los entiende GameWorld:
+-- si un TOC los declara, la prueba falla en vez de cargar en un orden o con unos datos distintos del juego.
+local OPTIONAL_DEPENDENCY_FIELD = "OptionalDeps"
+local SAVED_VARIABLE_FIELD = "SavedVariables"
+local UNSUPPORTED_FIELDS = { "SavedVariablesPerCharacter", "LoadOnDemand", "LoadWith", "LoadManagers" }
+
+local function IsRequiredDependencyField(name)
+  return name == "RequiredDeps" or string.find(name, "^Dep") ~= nil
+end
+
 local function TocPath(folder)
   return folder .. "/" .. folder .. ".toc"
 end
 
--- Valor de un campo del TOC con una lista separada por comas ("A, B") como tabla; sin el campo, vacía.
-local function FieldList(fields, name)
+-- Valores de los campos de fields que cumplen accepts(nombre), con listas separadas por comas ("A, B"), juntos y
+-- ordenados por nombre de campo; sin ninguno, vacía.
+local function FieldList(fields, accepts)
+  local names = {}
+  for name in pairs(fields) do
+    if accepts(name) then
+      names[#names + 1] = name
+    end
+  end
+  table.sort(names)
   local list = {}
-  for entry in string.gmatch(fields[name] or "", "[^,%s]+") do
-    list[#list + 1] = entry
+  for _, name in ipairs(names) do
+    for entry in string.gmatch(fields[name], "[^,%s]+") do
+      list[#list + 1] = entry
+    end
   end
   return list
 end
 
--- Dependencias (Dependencies, obligatorias) y dependencias opcionales (OptionalDeps) de un addon, según su TOC.
+local function IsField(expected)
+  return function(name)
+    return name == expected
+  end
+end
+
+-- Lo que el cliente usa para cargar un addon, de los campos de su TOC (fields, como los da Loader.TocFields; label
+-- dice de quién son en el error): { required, optional, savedVariables }. Falla con los campos de carga que
+-- GameWorld no entiende (UNSUPPORTED_FIELDS, o uno con "Dep" o "SavedVariables" en el nombre que no es de los de
+-- arriba, como "OptionalDep").
+function GameWorld.LoadFields(label, fields)
+  for name in pairs(fields) do
+    local understood = IsRequiredDependencyField(name) or name == OPTIONAL_DEPENDENCY_FIELD
+      or name == SAVED_VARIABLE_FIELD
+    local looksLikeLoadField = string.find(name, "Dep", 1, true) or string.find(name, "SavedVariables", 1, true)
+    for _, unsupported in ipairs(UNSUPPORTED_FIELDS) do
+      if name == unsupported then
+        looksLikeLoadField, understood = true, false
+      end
+    end
+    if looksLikeLoadField and not understood then
+      error(label .. ": the game world does not understand the field " .. name, 2)
+    end
+  end
+  return {
+    required = FieldList(fields, IsRequiredDependencyField),
+    optional = FieldList(fields, IsField(OPTIONAL_DEPENDENCY_FIELD)),
+    savedVariables = FieldList(fields, IsField(SAVED_VARIABLE_FIELD)),
+  }
+end
+
+local function TocLoadFields(folder)
+  return GameWorld.LoadFields(folder .. ".toc", Loader.TocFields(TocPath(folder)))
+end
+
+-- Dependencias obligatorias y opcionales de un addon, según su TOC.
 function GameWorld.Dependencies(folder)
-  local fields = Loader.TocFields(TocPath(folder))
-  return FieldList(fields, "Dependencies"), FieldList(fields, "OptionalDeps")
+  local fields = TocLoadFields(folder)
+  return fields.required, fields.optional
 end
 
 -- Variables guardadas que declara el TOC de un addon.
 function GameWorld.SavedVariableNames(folder)
-  return FieldList(Loader.TocFields(TocPath(folder)), "SavedVariables")
+  return TocLoadFields(folder).savedVariables
 end
 
 -- Valor de un campo del TOC de un addon (IconTexture, Version...), o nil si no lo tiene.
@@ -43,7 +165,9 @@ end
 
 -- Orden en que el cliente carga las carpetas instaladas: alfabético, y cada una después de sus dependencias y de
 -- sus dependencias opcionales que estén instaladas. Una dependencia obligatoria que falta es un error de la prueba.
-function GameWorld.LoadOrder(installed)
+-- El cliente solo asegura lo de las dependencias: entre addons que no dependen uno de otro, el orden puede ser
+-- otro. reverse: alfabético al revés, para comprobar que nada depende de ese orden.
+function GameWorld.LoadOrder(installed, reverse)
   local isInstalled = {}
   for _, folder in ipairs(installed) do
     isInstalled[folder] = true
@@ -53,6 +177,9 @@ function GameWorld.LoadOrder(installed)
     alphabetical[position] = folder
   end
   table.sort(alphabetical, function(left, right)
+    if reverse then
+      return string.lower(left) > string.lower(right)
+    end
     return string.lower(left) < string.lower(right)
   end)
   local order, placed = {}, {}
@@ -88,17 +215,48 @@ end
 local Game = {}
 Game.__index = Game
 
+-- Bolsas de Blizzard como en Forever con las bolsas combinadas (Blizzard_UIPanels_Game/Mainline/ContainerFrame.xml y
+-- ContainerFrame.lua): la mochila y cada bolsa se abren en ContainerFrameCombinedBags, escondida al entrar.
+local function AddCombinedBags(environment)
+  local combined = FakeFrames.New(environment.__state, "Frame", "ContainerFrameCombinedBags", environment.UIParent)
+  combined.shown = false
+  local function Open()
+    combined:Show()
+  end
+  local function Close()
+    combined:Hide()
+  end
+  local function Toggle()
+    combined:SetShown(not combined:IsShown())
+  end
+  environment.OpenBackpack, environment.OpenBag = Open, Open
+  environment.CloseBackpack, environment.CloseBag = Close, Close
+  environment.ToggleBag = Toggle
+  local closeAll = environment.CloseAllBags
+  environment.CloseAllBags = function()
+    closeAll()
+    Close()
+  end
+end
+
 -- Partida nueva, sin ningún addon cargado. Los datos guardados de todos los addons del repositorio empiezan sin
 -- existir (false y no nil: en el entorno permisivo un global ausente devuelve un objeto falso).
 function GameWorld.New()
   local world = BagsWorld.New({ permissive = true })
   local environment = world.environment
-  -- Todos los eventos existen; sin grupo ni objetivo (nadie existe); cuatro bolsas equipadas; el minimapa,
-  -- redondo; y las direcciones de crecimiento de los contenedores de auras, con sus valores de Forever
+  local game = setmetatable({
+    world = world, environment = environment, hooked = {}, installed = {}, served = {}, unknownEvents = {},
+  }, Game)
+  -- Sin grupo ni objetivo (solo existe el jugador); cuatro bolsas equipadas; las bolsas combinadas; el minimapa;
+  -- y las direcciones de crecimiento de los contenedores de auras, con sus valores de Forever
   -- (Blizzard_SharedXMLBase/AnchorUtil.lua).
   environment.C_EventUtils = {
-    IsEventValid = function()
-      return true
+    IsEventValid = function(event)
+      if GameWorld.FOREVER_EVENTS[event] then
+        return true
+      end
+      game.unknownEvents[event] = true
+      return false
     end,
   }
   environment.IsInRaid = function()
@@ -107,26 +265,36 @@ function GameWorld.New()
   environment.IsInGroup = function()
     return false
   end
-  environment.UnitExists = function()
-    return false
+  environment.UnitExists = function(unit)
+    return unit == "player"
   end
   environment.NUM_TOTAL_EQUIPPED_BAG_SLOTS = environment.NUM_BAG_SLOTS
+  AddCombinedBags(environment)
   environment.CreateFrame("Frame", "Minimap", environment.UIParent):SetSize(140, 140)
-  environment.GetMinimapShape = function()
-    return "ROUND"
-  end
   environment.AnchorUtil = { FlowDirection = { Left = -1, Right = 1, Up = 1, Down = -1 } }
   for _, folder in ipairs(GameWorld.FOLDERS) do
     for _, name in ipairs(GameWorld.SavedVariableNames(folder)) do
       environment[name] = false
     end
   end
-  local game = setmetatable({ world = world, environment = environment, hooked = {}, installed = {} }, Game)
-  -- Lo que se engancha con hooksecurefunc lo cambia el cliente, no el addon.
+  -- Lo que no imita nadie: un objeto falso si está en FOREVER_GLOBALS, nil si en Forever no existe, y si no,
+  -- anotado como sin revisar (con un objeto falso, para que la partida siga y la prueba diga todos los nombres).
+  local metatable = getmetatable(environment)
+  local serve = metatable.__index
+  metatable.__index = function(target, key)
+    if GameWorld.ABSENT_IN_FOREVER[key] then
+      return nil
+    end
+    game.served[key] = true
+    return serve(target, key)
+  end
+  -- Lo que se engancha con hooksecurefunc lo cambia el cliente, no el addon: se apunta cómo quedó, y solo eso
+  -- deja de contar como escrito por el addon.
   local hook = environment.hooksecurefunc
   environment.hooksecurefunc = function(name, ...)
-    game.hooked[name] = true
-    return hook(name, ...)
+    local result = hook(name, ...)
+    game.hooked[name] = rawget(environment, name)
+    return result
   end
   game.before = {}
   for key, value in pairs(environment) do
@@ -136,21 +304,23 @@ function GameWorld.New()
 end
 
 -- Carga las carpetas instaladas en el orden del cliente: los ficheros de cada una, sus datos guardados (saved:
--- nombre de la variable → tabla; las que no se dan, sin datos) y su ADDON_LOADED. Después, la entrada al mundo y
--- el primer fotograma. Devuelve { stub, core, healing, tank, bags } con las tablas de los addons cargados.
-function Game:Start(installed, saved)
+-- nombre de la variable → tabla; las que no se dan, sin datos) y su ADDON_LOADED. Después, la entrada al mundo
+-- (SavedData.EnterWorld). reverse: los addons independientes entre sí, en el otro orden (GameWorld.LoadOrder).
+-- Devuelve { stub, core, healing, tank, bags } con las tablas de los addons cargados.
+function Game:Start(installed, saved, reverse)
   saved = saved or {}
-  self.installed = GameWorld.LoadOrder(installed)
+  self.installed = GameWorld.LoadOrder(installed, reverse)
   local environment = self.environment
   for _, folder in ipairs(self.installed) do
     self.addons = Loader.LoadAddons(environment, Loader.TocFiles(TocPath(folder)))
     for _, name in ipairs(GameWorld.SavedVariableNames(folder)) do
       environment[name] = saved[name] or false
+      -- Lo pone el cliente: un addon que lo cambie después sí lo escribe él.
+      self.before[name] = environment[name]
     end
     environment.__fireEvent("ADDON_LOADED", folder)
   end
-  environment.__fireEvent("PLAYER_LOGIN")
-  environment.__runTimers()
+  SavedData.EnterWorld(environment)
   return self.addons
 end
 
@@ -194,9 +364,37 @@ function Game:Errors()
   return errors
 end
 
+-- Lo que la partida ha leído sin revisar, ordenado: "global Nombre" por cada global que el entorno permisivo dio
+-- como objeto falso sin estar en FOREVER_GLOBALS y "event NOMBRE" por cada evento por el que se preguntó y que no
+-- está en FOREVER_EVENTS.
+function Game:Unreviewed()
+  local unreviewed = {}
+  for name in pairs(self.served) do
+    if not GameWorld.FOREVER_GLOBALS[name] then
+      unreviewed[#unreviewed + 1] = "global " .. tostring(name)
+    end
+  end
+  for event in pairs(self.unknownEvents) do
+    unreviewed[#unreviewed + 1] = "event " .. event
+  end
+  table.sort(unreviewed)
+  return unreviewed
+end
+
+-- Globales que el entorno permisivo ha dado como objeto falso desde que empezó la partida, ordenados.
+function Game:ServedGlobals()
+  local served = {}
+  for name in pairs(self.served) do
+    served[#served + 1] = tostring(name)
+  end
+  table.sort(served)
+  return served
+end
+
 -- Globales que los addons han creado, cambiado o quitado desde que empezó la partida, ordenados. No cuentan los
--- marcos con nombre (el cliente pone el marco en el global de su nombre), lo enganchado con hooksecurefunc ni lo
--- que guarda el cargador de las pruebas (__addons, __ran).
+-- marcos con nombre nuevos (el cliente pone el marco en el global de su nombre; un marco que ocupa un global que ya
+-- existía sí cuenta), lo enganchado con hooksecurefunc mientras siga siendo lo que dejó el enganche, ni lo que
+-- guarda el cargador de las pruebas (__addons, __ran).
 function Game:WrittenGlobals()
   local frames = {}
   for _, frame in ipairs(self.environment.__state.frames) do
@@ -206,8 +404,9 @@ function Game:WrittenGlobals()
   local function Check(key)
     local value = rawget(self.environment, key)
     local isLoaderState = type(key) == "string" and string.sub(key, 1, 2) == "__"
-    local isNamedFrame = frames[value] and value.name == key
-    if value ~= self.before[key] and not isLoaderState and not isNamedFrame and not self.hooked[key] then
+    local isNewNamedFrame = frames[value] and value.name == key and self.before[key] == nil
+    local isHooked = self.hooked[key] ~= nil and value == self.hooked[key]
+    if value ~= self.before[key] and not isLoaderState and not isNewNamedFrame and not isHooked then
       written[#written + 1] = tostring(key)
     end
   end

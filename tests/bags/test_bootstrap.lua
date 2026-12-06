@@ -138,6 +138,9 @@ describe("Bags start", function()
   it("only marks a closed window, and lays it out just before combat so it opens ready", function()
     local ns, world = Load()
     local window = ns.Bags.windows.bags
+    -- Como en el juego, el BAG_UPDATE_DELAYED de la entrada llega tras el arranque de las bolsas y deja la ventana
+    -- cerrada por rehacer: se rehace para partir de una ventana al día.
+    ns.Bags:RefreshClosed()
     assertFalse(window.dirty)
     world:Put(0, 1, 2589, 3)
     world:Fire("BAG_UPDATE_DELAYED")
@@ -716,6 +719,9 @@ describe("Bags quest marks", function()
     local ns, world = Load(nil, QuestStarter)
     local window = ns.Bags.windows.bags
     local quest = window.liveButtons["0:1"].IconQuestTexture
+    -- Como en el juego, el BAG_UPDATE_DELAYED de la entrada llega tras el arranque de las bolsas y deja la ventana
+    -- cerrada por rehacer: se rehace para partir de una ventana al día.
+    ns.Bags:RefreshClosed()
     assertFalse(window.dirty)
     world.quests["0:1"].isActive = true
     world:Fire("QUEST_ACCEPTED", 1001)

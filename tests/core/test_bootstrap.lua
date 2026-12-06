@@ -108,8 +108,8 @@ describe("Bootstrap", function()
 end)
 
 describe("Login with the healing module", function()
-  -- Con los perfiles de verdad y la curación cargada. El entorno estricto no tiene cabeceras seguras ni la página de
-  -- Opciones: esos fallos también se anotan, detrás del del módulo roto.
+  -- Con los perfiles de verdad, la curación cargada y la entrada de verdad (SavedData.Login). El entorno estricto no
+  -- tiene cabeceras seguras (RegisterStateDriver): ese fallo también se anota, detrás del del módulo roto.
   it("goes on to PROFILES_READY and READY when another module fails on the new profile", function()
     local environment = Stubs.NewEnvironment()
     local files = Loader.TocFiles("Arsilus_Healing/Arsilus_Healing.toc")
@@ -130,8 +130,7 @@ describe("Login with the healing module", function()
     core.Events:Register("PROFILE_CHANGED", function()
       told = told + 1
     end)
-    SavedData.Start(environment, addons)
-    environment.__fireEvent("PLAYER_LOGIN")
+    SavedData.Login(environment)
     assertEquals(seen, { "PROFILES_READY", "READY" })
     assertEquals(told, 1)
     assertEquals(addons.healing.Styles.activeName, "Healsilus")

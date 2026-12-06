@@ -27,17 +27,7 @@ local function LoadBootstrap()
   ns.MoveMode = { Toggle = Spy("MoveMode:Toggle"), Start = Spy("MoveMode:Start") }
   ns.Preview = { Show = Spy("Preview:Show"), Hide = Spy("Preview:Hide") }
   core.Events:Register("SPELLBOOK_UPDATED", Spy("SPELLBOOK_UPDATED"))
-  return ns, core, environment, calls, addons
-end
-
--- El arranque como en el juego: ArsilusDB al cargarse (ADDON_LOADED) y, al entrar, el aviso antes del perfil, el
--- perfil y el aviso de perfil listo (PLAYER_LOGIN del núcleo).
-local function Login(environment, addons, saved)
-  local core = addons.core
-  SavedData.Start(environment, addons, saved)
-  core.Events:FireProtected("LOGIN_STARTED")
-  core.Profiles:Initialize()
-  core.Events:FireProtected("PROFILES_READY")
+  return ns, core, environment, calls
 end
 
 describe("Healing bootstrap", function()
@@ -51,25 +41,27 @@ describe("Healing bootstrap", function()
   end)
 
   it("reads the spellbook before the profile and builds its frames once the profile is ready", function()
-    local _, _, environment, calls, addons = LoadBootstrap()
-    Login(environment, addons)
+    local _, _, environment, calls = LoadBootstrap()
+    SavedData.Login(environment)
     assertEquals(calls, { "Spells:Scan", "UnitButton:Initialize", "Headers:Initialize" })
   end)
 
   it("builds no frames when its section could not be prepared, so Blizzard frames stay", function()
-    local _, core, environment, calls, addons = LoadBootstrap()
-    Login(environment, addons, { healsilus = { version = 0, classProfiles = { DRUID = {} } } })
+    local _, core, environment, calls = LoadBootstrap()
+    SavedData.Login(environment, { healsilus = { version = 0, classProfiles = { DRUID = {} } } })
     assertFalse(core.Database.IsReady("healing"))
     assertEquals(core.Diagnostics.errors[1].context, "Database:healing")
     assertEquals(calls, { "Spells:Scan" })
   end)
 
   it("rescans the spellbook after login only and announces it only when it changed", function()
-    local ns, _, environment, calls, addons = LoadBootstrap()
+    local ns, _, environment, calls = LoadBootstrap()
     environment.__fireEvent("SPELLS_CHANGED")
     assertEquals(calls, {})
-    SavedData.Start(environment, addons)
-    addons.core.Profiles:Initialize()
+    SavedData.Login(environment)
+    for position = #calls, 1, -1 do
+      calls[position] = nil
+    end
     environment.__fireEvent("SPELLS_CHANGED")
     assertEquals(calls, { "Spells:Scan", "SPELLBOOK_UPDATED" })
     ns.Spells.Scan = function()
@@ -81,8 +73,8 @@ describe("Healing bootstrap", function()
   end)
 
   it("switches healing through its frames, also with /ars toggle", function()
-    local _, core, environment, calls, addons = LoadBootstrap()
-    Login(environment, addons)
+    local _, core, environment, calls = LoadBootstrap()
+    SavedData.Login(environment)
     for position = #calls, 1, -1 do
       calls[position] = nil
     end
@@ -94,9 +86,11 @@ describe("Healing bootstrap", function()
   end)
 
   it("keeps /ars lock, move and preview", function()
-    local ns, core, environment, calls, addons = LoadBootstrap()
-    SavedData.Start(environment, addons)
-    core.Profiles:Initialize()
+    local ns, core, environment, calls = LoadBootstrap()
+    SavedData.Login(environment)
+    for position = #calls, 1, -1 do
+      calls[position] = nil
+    end
     local sections = {}
     core.Events:Register("SETTINGS_CHANGED", function(section)
       sections[#sections + 1] = section
@@ -120,8 +114,8 @@ describe("Healing bootstrap", function()
   end)
 
   it("only warns on /ars lock and preview when its section could not be prepared", function()
-    local _, core, environment, calls, addons = LoadBootstrap()
-    Login(environment, addons, { healsilus = { version = 0, classProfiles = { DRUID = {} } } })
+    local _, core, environment, calls = LoadBootstrap()
+    SavedData.Login(environment, { healsilus = { version = 0, classProfiles = { DRUID = {} } } })
     local errors = #core.Diagnostics.errors
     for position = #calls, 1, -1 do
       calls[position] = nil
@@ -138,9 +132,11 @@ describe("Healing bootstrap", function()
   end)
 
   it("adds its commands to the help, the move button to the header and the active style to the profile line", function()
-    local ns, core, environment, calls, addons = LoadBootstrap()
-    SavedData.Start(environment, addons)
-    core.Profiles:Initialize()
+    local ns, core, environment, calls = LoadBootstrap()
+    SavedData.Login(environment)
+    for position = #calls, 1, -1 do
+      calls[position] = nil
+    end
     environment.SlashCmdList.ARSILUS("bogus")
     local printed = environment.__state.printed
     assertTrue(string.find(printed[#printed], "/ars move", 1, true) ~= nil, printed[#printed])

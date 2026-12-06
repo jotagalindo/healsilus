@@ -20,16 +20,6 @@ local function LoadBootstrap()
   return addons, environment, applied
 end
 
--- El arranque como en el juego: ArsilusDB al cargarse (ADDON_LOADED) y, al entrar, el aviso antes del perfil, el
--- perfil y el aviso de perfil listo (PLAYER_LOGIN del núcleo).
-local function Login(environment, addons, saved)
-  local core = addons.core
-  SavedData.Start(environment, addons, saved)
-  core.Events:FireProtected("LOGIN_STARTED")
-  core.Profiles:Initialize()
-  core.Events:FireProtected("PROFILES_READY")
-end
-
 describe("Tank bootstrap", function()
   it("registers the tank section, its switch and its settings group", function()
     local addons = LoadBootstrap()
@@ -43,7 +33,7 @@ describe("Tank bootstrap", function()
 
   it("sees its own section of the active profile once logged in", function()
     local addons, environment = LoadBootstrap()
-    Login(environment, addons)
+    SavedData.Login(environment)
     local tank = addons.tank
     assertTrue(tank.SectionReady())
     assertTrue(tank.Profiles.active == addons.core.Profiles.active.tank)
@@ -58,7 +48,7 @@ describe("Tank bootstrap", function()
       error("broken section")
     end
     local stored = { plates = { health = { show = false } } }
-    Login(environment, addons, { arsilus = { classProfiles = { DRUID = { tank = stored } }, characters = {} } })
+    SavedData.Login(environment, { arsilus = { classProfiles = { DRUID = { tank = stored } }, characters = {} } })
     assertFalse(addons.tank.SectionReady())
     assertEquals(core.Diagnostics.errors[1].context, "Database:tank")
     assertFalse(addons.tank.Profiles.active)
@@ -68,7 +58,7 @@ describe("Tank bootstrap", function()
 
   it("switches tank at once, also in combat, through its nameplates", function()
     local addons, environment, applied = LoadBootstrap()
-    Login(environment, addons)
+    SavedData.Login(environment)
     environment.__state.inCombat = true
     addons.core.Modules.SetEnabled("tank", false)
     assertEquals(applied, { false })

@@ -1,10 +1,55 @@
 -- Marcos falsos para las pruebas del módulo de bolsas y las de punta a punta: recuerdan puntos, tamaño, texto, textura,
 -- visibilidad, padre, ID, scripts y eventos. Show y Hide lanzan OnShow y OnHide como en el juego, y
--- SetText de una caja de texto lanza OnTextChanged. Cualquier otro método (nombre en PascalCase)
--- existe y no hace nada; un campo que nadie ha puesto vale nil.
+-- SetText de una caja de texto lanza OnTextChanged; las cabeceras de grupo seguras nacen ocultas y crean sus botones
+-- como las de Blizzard. Cualquier otro método (nombre en PascalCase) existe y no hace nada; un campo que nadie ha
+-- puesto vale nil.
 local FakeFrames = {}
 
 local Methods = {}
+
+-- Cabeceras de grupo seguras, como en Blizzard_RestrictedAddOnEnvironment de Forever: nacen ocultas
+-- (SecureGroupHeaders.xml, hidden="true") y, al mostrarse o al cambiar un atributo estando a la vista, crean los
+-- botones que les faltan (configureChildren de SecureGroupHeaders.lua).
+local GROUP_HEADER_TEMPLATES = { SecureGroupHeaderTemplate = true, SecureGroupPetHeaderTemplate = true }
+
+local function IsVisible(frame)
+  while frame do
+    if not frame.shown then
+      return false
+    end
+    frame = frame.parent
+  end
+  return true
+end
+
+-- Las cuentas de configureChildren con una lista de unidades vacía (en los mundos de las pruebas no hay grupo): los
+-- botones que se crean solo dependen de startingIndex (negativo para crearlos de antemano), unitsPerColumn y
+-- maxColumns. Los botones nuevos se guardan en childN sin volver a actualizar la cabecera, como el cliente; su
+-- initialConfigFunction (código restringido) no se ejecuta.
+local function UpdateGroupHeader(header)
+  local unitCount = 0
+  local startingIndex = header:GetAttribute("startingIndex") or 1
+  local displayed = unitCount - (startingIndex - 1)
+  local unitsPerColumn = header:GetAttribute("unitsPerColumn")
+  local columns = 1
+  if unitsPerColumn and displayed > unitsPerColumn then
+    columns = math.min(math.ceil(displayed / unitsPerColumn), header:GetAttribute("maxColumns") or 1)
+  else
+    unitsPerColumn = displayed
+  end
+  local loopFinish = math.min((startingIndex - 1) + unitsPerColumn * columns, unitCount)
+  local needed = math.max(1, loopFinish - (startingIndex - 1))
+  for position = 1, needed do
+    local key = "child" .. position
+    if not header:GetAttribute(key) then
+      local name = header.name and (header.name .. "UnitButton" .. position)
+      local button = FakeFrames.New(header.state, header:GetAttribute("templateType") or "Button", name, header,
+        header:GetAttribute("template"))
+      header[position] = button
+      header.attributes[key] = button
+    end
+  end
+end
 
 function Methods:SetPoint(point, relativeTo, relativePoint, x, y)
   self.points[#self.points + 1] = { point = point, relativeTo = relativeTo, relativePoint = relativePoint, x = x, y = y }
@@ -58,6 +103,9 @@ function Methods:Show()
   if not self.shown then
     self.shown = true
     self:RunScript("OnShow")
+    if GROUP_HEADER_TEMPLATES[self.template] and IsVisible(self) then
+      UpdateGroupHeader(self)
+    end
   end
 end
 
@@ -156,6 +204,9 @@ end
 function Methods:SetAttribute(name, value)
   self.attributes = self.attributes or {}
   self.attributes[name] = value
+  if GROUP_HEADER_TEMPLATES[self.template] and name ~= "_ignore" and not self.attributes._ignore and IsVisible(self) then
+    UpdateGroupHeader(self)
+  end
 end
 
 function Methods:GetAttribute(name)
@@ -250,7 +301,7 @@ local Meta = {
 function FakeFrames.New(state, kind, name, parent, template)
   local object = {
     state = state, kind = kind, name = name, parent = parent, template = template,
-    shown = true, alpha = 1, id = 0, width = 0, height = 0, frameLevel = 1,
+    shown = not GROUP_HEADER_TEMPLATES[template], alpha = 1, id = 0, width = 0, height = 0, frameLevel = 1,
     points = {}, scripts = {}, events = {},
   }
   setmetatable(object, Meta)
