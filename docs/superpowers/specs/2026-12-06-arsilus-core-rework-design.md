@@ -206,12 +206,35 @@ Bolsas nunca se publicó en una release (solo está en la copia del juego del us
 3. PR con CI verde; tras fusionarlo, renombrar el repo.
 4. Instalar en el juego como se describe arriba.
 
+## Objetos de misión en las bolsas
+
+Pedido por el usuario el 2026-12-06, durante el rework. Las casillas de `Arsilus_Bags` marcan los
+objetos de misión igual que las bolsas de Blizzard:
+
+- Un objeto que empieza una misión que aún no tienes lleva la exclamación de Blizzard
+  (`TEXTURE_ITEM_QUEST_BANG`).
+- Cualquier otro objeto de misión lleva el reborde amarillo de Blizzard (`TEXTURE_ITEM_QUEST_BORDER`).
+- El resto, nada. El borde de 1 px del color de la calidad sigue igual.
+
+En las bolsas y el banco en vivo se lee `C_Container.GetContainerItemQuestInfo(bolsa, hueco)`, como
+la interfaz normal: con `questID` y sin `isActive` es exclamación; con `questID` o `isQuestItem` es
+reborde. Si el cliente da un valor secreto, cuenta como desconocido y no se marca. La marca va en la
+`IconQuestTexture` de la plantilla del botón, la misma que usa Blizzard.
+
+De lo guardado (otros personajes, tu banco lejos del banquero) solo se tiene el enlace: se pone el
+reborde a los objetos de clase "Misión" (12) y nunca la exclamación, porque saber si una misión ya
+la tienes necesita el hueco.
+
+Aceptar, entregar o abandonar una misión (`QUEST_ACCEPTED`, `QUEST_REMOVED`,
+`UNIT_QUEST_LOG_CHANGED` del jugador) repinta las casillas de las ventanas abiertas sin moverlas,
+también en combate. Las ventanas cerradas se marcan para repintarse al abrirse.
+
 ## Lo que no cambia
 
 No se añade ninguna función nueva de curación, tanque o bolsas: el rework reorganiza el código y el
 juego tiene que comportarse igual que antes. Las únicas diferencias visibles son las pedidas: el
 nombre (Arsilus, `/ars`), las pestañas agrupadas por módulo, la pestaña Módulos y el interruptor de
 cada módulo, que sustituye al de "Desactivar Healsilus" (cabecera de la ventana y clic derecho del
-minimapa). Los nombres internos de los marcos de curación y de bolsas (`HealsilusPartyHeader`,
+minimapa), y las marcas de misión en las bolsas (apartado anterior). Los nombres internos de los marcos de curación y de bolsas (`HealsilusPartyHeader`,
 `HealsilusBagsFrame`…) y el nombre del estilo de serie "Healsilus" no cambian: el estilo es un dato
 guardado y los marcos no se ven por su nombre.

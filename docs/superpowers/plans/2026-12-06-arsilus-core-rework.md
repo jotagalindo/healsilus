@@ -6478,6 +6478,283 @@ git commit -m "Bolsas: Arsilus_Bags con ArsilusBagsDB, arranque tras conocer al 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 ```
 
+### Task 13b: Objetos de misión en las bolsas (exclamación y reborde amarillo)
+
+Pedido por el usuario el 2026-12-06 (spec, apartado "Objetos de misión en las bolsas"): las casillas marcan los
+objetos de misión como las bolsas de Blizzard. Va después de la tarea 13, cuando las pruebas de bolsas vuelven a
+estar en verde.
+
+**Files:**
+- Modify: `Arsilus_Bags/Core/Categories.lua` (constante de la clase "Misión"), `Arsilus_Bags/Core/Inventory.lua`
+  (`QuestMark`, `ReadSlot`, `FromSaved`), `Arsilus_Bags/Frames/ItemButton.lua` (textura y `PaintQuest`),
+  `Arsilus_Bags/Core/Bootstrap.lua` (eventos de misión), `docs/testing/in-game-checklist.md` (apartado 40)
+- Modify (pruebas): `tests/lib/fake_frames.lua`, `tests/lib/bags_world.lua`, `tests/bags/test_inventory.lua`,
+  `tests/bags/test_item_button.lua`, `tests/bags/test_bootstrap.lua`
+
+- [ ] **Step 1: El mundo de pruebas sabe de misiones**
+
+Leer enteros `tests/lib/fake_frames.lua` y `tests/lib/bags_world.lua`. En `FakeFrames.New`, en el bloque de las
+plantillas `ItemButton`, junto a `object.IconBorder`:
+
+```lua
+    object.IconQuestTexture = FakeFrames.New(state, "Texture", nil, object)
+```
+
+En `bags_world.lua`, `world.quests = {}` junto a `cooldowns = {}` en `BagsWorld.New`, las dos texturas de Blizzard
+junto a `environment.C_Container` y su lector dentro de `environment.C_Container`:
+
+```lua
+  -- Rutas de FrameXML (ContainerFrame.lua) de las marcas de misión de las bolsas.
+  environment.TEXTURE_ITEM_QUEST_BANG = "Interface\\ContainerFrame\\UI-Icon-QuestBang"
+  environment.TEXTURE_ITEM_QUEST_BORDER = "Interface\\ContainerFrame\\UI-Icon-QuestBorder"
+```
+
+```lua
+    -- world.quests["bolsa:hueco"] = { isQuestItem, questID, isActive, secret }; sin entrada, no es de misión.
+    -- secret: el cliente da questID como valor secreto.
+    GetContainerItemQuestInfo = function(bag, slot)
+      local quest = world.quests[bag .. ":" .. slot]
+      if not quest then
+        return { isQuestItem = false, questID = nil, isActive = false }
+      end
+      return {
+        isQuestItem = quest.isQuestItem == true,
+        questID = quest.secret and Stubs.MakeSecret() or quest.questID,
+        isActive = quest.isActive == true,
+      }
+    end,
+```
+
+- [ ] **Step 2: Pruebas que fallan**
+
+En `tests/bags/test_inventory.lua` (con su `Load` de siempre):
+
+```lua
+  it("marks a slot like Blizzard's bags: exclamation, yellow border or nothing", function()
+    local ns, world = Load()
+    world:Put(0, 1, 2725, 1)
+    world:Put(0, 2, 2725, 1)
+    world:Put(0, 3, 2725, 1)
+    world:Put(0, 4, 2589, 5)
+    world.quests["0:1"] = { questID = 1001, isActive = false }
+    world.quests["0:2"] = { questID = 1002, isActive = true }
+    world.quests["0:3"] = { isQuestItem = true }
+    assertEquals(ns.Inventory.ReadSlot(0, 1).questMark, "bang")
+    assertEquals(ns.Inventory.ReadSlot(0, 2).questMark, "border")
+    assertEquals(ns.Inventory.ReadSlot(0, 3).questMark, "border")
+    assertNil(ns.Inventory.ReadSlot(0, 4).questMark)
+  end)
+
+  it("marks nothing when the client gives the quest as a secret", function()
+    local ns, world = Load()
+    world:Put(0, 1, 2725, 1)
+    world.quests["0:1"] = { questID = 1001, isActive = false, secret = true }
+    assertNil(ns.Inventory.ReadSlot(0, 1).questMark)
+  end)
+
+  it("puts the yellow border on saved quest items and never the exclamation", function()
+    local ns = Load()
+    local items = ns.Inventory.FromSaved({
+      { link = BagsWorld.Link(2725), count = 1 }, { link = BagsWorld.Link(2589), count = 3 },
+    })
+    assertEquals(items[1].questMark, "border")
+    assertNil(items[2].questMark)
+  end)
+```
+
+(Si `test_inventory.lua` no tiene `BagsWorld` ni `assertNil` a mano, añadirlos a sus `require` y locales como en
+`test_item_button.lua`.)
+
+En `tests/bags/test_item_button.lua`:
+
+```lua
+  it("shows Blizzard's quest marks on a live button and clears them when the slot changes", function()
+    local ns, world = Load()
+    local button = NewLive(ns, world, 0, 1)
+    local quest = button.IconQuestTexture
+    world:Put(0, 1, 2725, 1)
+    world.quests["0:1"] = { questID = 1001, isActive = false }
+    ns.ItemButton.UpdateLive(button, ns.Inventory.ReadSlot(0, 1))
+    assertEquals(quest.texture, "Interface\\ContainerFrame\\UI-Icon-QuestBang")
+    assertTrue(quest:IsShown())
+
+    world.quests["0:1"] = { questID = 1001, isActive = true }
+    ns.ItemButton.UpdateLive(button, ns.Inventory.ReadSlot(0, 1))
+    assertEquals(quest.texture, "Interface\\ContainerFrame\\UI-Icon-QuestBorder")
+    assertTrue(quest:IsShown())
+
+    world:Put(0, 1, 2589, 5)
+    world.quests["0:1"] = nil
+    ns.ItemButton.UpdateLive(button, ns.Inventory.ReadSlot(0, 1))
+    assertFalse(quest:IsShown())
+
+    ns.ItemButton.UpdateLive(button, nil)
+    assertFalse(quest:IsShown())
+  end)
+
+  it("shows the yellow border on a saved quest item", function()
+    local ns, world = Load()
+    local button = ns.ItemButton.CreateSaved(world.environment.UIParent, 36, function() end)
+    local items = ns.Inventory.FromSaved({ { link = BagsWorld.Link(2725), count = 1 } })
+    ns.ItemButton.UpdateSaved(button, items[1])
+    assertEquals(button.healsilusQuest.texture, "Interface\\ContainerFrame\\UI-Icon-QuestBorder")
+    assertTrue(button.healsilusQuest:IsShown())
+    ns.ItemButton.UpdateSaved(button, ns.Inventory.FromSaved({ { link = BagsWorld.Link(2589), count = 1 } })[1])
+    assertFalse(button.healsilusQuest:IsShown())
+  end)
+```
+
+En `tests/bags/test_bootstrap.lua`, con su forma de arrancar el módulo, abrir las bolsas y disparar eventos (leerla
+entera antes y usar sus ayudantes; los nombres de abajo son los del flujo que describe la prueba):
+
+```lua
+  it("repaints the open bags in place when the quest log changes", function()
+    -- Arrancar con un objeto que empieza una misión en 0:1 (world.quests["0:1"] = { questID = 1001, isActive =
+    -- false }), abrir las bolsas y localizar su botón (el de la ventana "bags" con healsilusBag 0 e ID 1).
+    -- Aceptar la misión: world.quests["0:1"].isActive = true y disparar QUEST_ACCEPTED; correr los temporizadores
+    -- (C_Timer.After 0). Su IconQuestTexture pasa al reborde y el botón no se ha movido (mismos puntos).
+    -- Abandonarla: world.quests["0:1"].isActive = false y disparar QUEST_REMOVED: vuelve la exclamación.
+    -- UNIT_QUEST_LOG_CHANGED con "party1" no programa nada (Bags.updateScheduled sigue false); con "player" sí.
+    -- Con las bolsas cerradas, QUEST_ACCEPTED solo marca la ventana (window.dirty == true).
+  end)
+```
+
+Esta última se escribe con los ayudantes reales de `test_bootstrap.lua` siguiendo exactamente esos pasos y
+comprobaciones (cada línea de comentario es una aserción o una acción).
+
+Run: `luajit tests/run.lua tests/bags`
+Expected: fallan las seis nuevas (`questMark` nil, `IconQuestTexture` sin textura, `healsilusQuest` nil, los
+eventos de misión sin efecto); el resto sigue en verde.
+
+- [ ] **Step 3: La clase "Misión", una sola vez**
+
+En `Arsilus_Bags/Core/Categories.lua`, antes de `Categories.CLASS_CATEGORY`:
+
+```lua
+-- Clase de objeto "Misión" (Enum.ItemClass.Questitem).
+Categories.QUEST_CLASS = 12
+```
+
+y en `CLASS_CATEGORY`, `[12] = "quest"` → `[Categories.QUEST_CLASS] = "quest"`.
+
+- [ ] **Step 4: Leer la marca de cada hueco**
+
+En `Arsilus_Bags/Core/Inventory.lua`, después de `Readable`:
+
+```lua
+-- Marca de misión de un hueco, como las bolsas de Blizzard: "bang" si el objeto empieza una misión que aún no
+-- tienes, "border" si es de misión, nil si no lo es. Un secreto no se puede comparar: sin marca.
+function Inventory.QuestMark(bag, slot)
+  local info = C_Container.GetContainerItemQuestInfo and C_Container.GetContainerItemQuestInfo(bag, slot)
+  if not info then
+    return nil
+  end
+  local IsSecret = ns.Core.IsSecret
+  if IsSecret(info.questID) or IsSecret(info.isActive) or IsSecret(info.isQuestItem) then
+    return nil
+  end
+  if info.questID and not info.isActive then
+    return "bang"
+  end
+  if info.questID or info.isQuestItem then
+    return "border"
+  end
+  return nil
+end
+```
+
+En `ReadSlot`, en la tabla que devuelve, `questMark = Inventory.QuestMark(bag, slot),`. En `FromSaved`, en cada
+objeto, `questMark = classID == ns.Categories.QUEST_CLASS and "border" or nil,` (lo guardado solo tiene el enlace:
+saber si la misión ya la tienes necesita el hueco, así que nunca hay exclamación). Actualizar el comentario de
+cabecera de `ReadSlot`/`FromSaved` si nombra los campos.
+
+- [ ] **Step 5: Pintar la marca**
+
+En `Arsilus_Bags/Frames/ItemButton.lua`, tras las constantes:
+
+```lua
+-- Marcas de misión de Blizzard (ContainerFrame): exclamación y reborde amarillo.
+ItemButton.QUEST_TEXTURES = { bang = TEXTURE_ITEM_QUEST_BANG, border = TEXTURE_ITEM_QUEST_BORDER }
+
+-- Textura de la marca para los botones propios (los guardados), encima del icono como la de Blizzard.
+local function CreateQuestTexture(button)
+  local texture = button:CreateTexture(nil, "OVERLAY", nil, 1)
+  texture:SetAllPoints(button)
+  texture:Hide()
+  return texture
+end
+
+-- mark: "bang", "border" o nil (sin marca).
+function ItemButton.PaintQuest(button, mark)
+  local texture = button.healsilusQuest
+  local path = mark and ItemButton.QUEST_TEXTURES[mark]
+  if path then
+    texture:SetTexture(path)
+    texture:Show()
+  else
+    texture:Hide()
+  end
+end
+```
+
+En `CreateLive`, tras ocultar `BattlepayItemTexture`: la textura de misión de la plantilla, la misma que usa
+Blizzard (en clientes con la plantilla vieja va con el nombre del botón, como en Bagnon):
+
+```lua
+  button.healsilusQuest = button.IconQuestTexture or _G[button:GetName() .. "IconQuestTexture"]
+    or CreateQuestTexture(button)
+```
+
+En `CreateSaved`, tras `button.Count`: `button.healsilusQuest = CreateQuestTexture(button)`. En `UpdateLive`, al
+final: `ItemButton.PaintQuest(button, item and item.questMark)`. En `UpdateSaved`, al final:
+`ItemButton.PaintQuest(button, item.questMark)`. En la cabecera del fichero, tras "sin el marco ni el borde de
+calidad de Blizzard": "; las marcas de misión sí, las de Blizzard".
+
+- [ ] **Step 6: Repintar al cambiar el diario de misiones**
+
+En `Arsilus_Bags/Core/Bootstrap.lua`:
+
+1. `NewPending` devuelve también `quests = false`.
+2. `Bags.EVENT_WORK` gana `QUEST_ACCEPTED = "quests", QUEST_REMOVED = "quests", UNIT_QUEST_LOG_CHANGED = "quests"`,
+   y su comentario: "quests (repintar en su sitio las ventanas abiertas: cambió el diario de misiones)".
+3. En `Bags:OnEvent`, antes de la rama de `Bags.EVENT_WORK`: las misiones de los demás no cambian tus marcas.
+
+```lua
+  elseif event == "UNIT_QUEST_LOG_CHANGED" and ... ~= "player" then
+    return
+```
+
+4. En `Bags:UpdateLight`, dentro de `if window:IsOpen() then`, al principio:
+
+```lua
+      if pending.quests then
+        window:RepaintInPlace()
+      end
+```
+
+(`RepaintInPlace` vuelve a leer cada hueco a la vista y lo repinta sin moverlo: vale en combate. Las ventanas
+cerradas ya se marcan con `window.dirty = true` en la rama de abajo.)
+
+Run: `luajit tests/run.lua tests/bags` y luego `luajit tests/run.lua`
+Expected: todo en verde.
+
+- [ ] **Step 7: Checklist**
+
+En `docs/testing/in-game-checklist.md`, al final del apartado 40 (bolsas):
+
+```markdown
+- [ ] Objetos de misión, como en las bolsas de Blizzard: el que empieza una misión que aún no tienes lleva la exclamación; al aceptar la misión pasa al reborde amarillo sin que se mueva nada (también en combate), y si la abandonas vuelve la exclamación. Los demás objetos de misión llevan el reborde amarillo. En las bolsas guardadas de otro personaje, los objetos de misión llevan el reborde y nunca la exclamación.
+```
+
+- [ ] **Step 8: Commit**
+
+```bash
+git add Arsilus_Bags tests/lib/fake_frames.lua tests/lib/bags_world.lua tests/bags docs/testing/in-game-checklist.md
+git commit -m "Bolsas: exclamación y reborde amarillo de Blizzard en los objetos de misión
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+```
+
 ### Task 14: Pruebas de punta a punta: traspaso completo y los cinco addons juntos
 
 **Files:**
