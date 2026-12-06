@@ -321,8 +321,7 @@ function MoveMode:Start()
     return false
   end
   -- Sin su apartado (no se pudo preparar en esta sesión) no hay ajustes del modo mover ni bloques que mover.
-  if not ns.Core.Database.IsReady("healing") then
-    ns.Print(L.MOVE_NOT_READY)
+  if not ns.RequireSection() then
     return false
   end
   if not ns.Headers.IsEnabled() then

@@ -33,6 +33,8 @@ ns.Events:RegisterGameEvent("SPELLS_CHANGED", function()
   ns.Events:Fire("SPELLBOOK_UPDATED")
 end)
 
+-- Sin su apartado (ns.RequireSection) lock y preview solo avisan; move lo comprueba MoveMode:Start, que comparte
+-- con el botón de la cabecera, y toggle pasa por Modules.
 ns.Commands.Register("move", function()
   ns.MoveMode:Toggle()
 end, L.HELP_HEALING)
@@ -42,6 +44,9 @@ ns.Commands.Register("toggle", function()
 end)
 
 ns.Commands.Register("lock", function()
+  if not ns.RequireSection() then
+    return
+  end
   local frames = ns.Profiles.active.frames
   frames.locked = not frames.locked
   ns.Events:Fire("SETTINGS_CHANGED", "frames")
@@ -49,6 +54,9 @@ ns.Commands.Register("lock", function()
 end)
 
 ns.Commands.Register("preview", function(argument)
+  if not ns.RequireSection() then
+    return
+  end
   local count = tonumber(argument)
   if count and count >= 1 then
     ns.Preview:Show(math.min(MAX_PREVIEW, math.floor(count)))

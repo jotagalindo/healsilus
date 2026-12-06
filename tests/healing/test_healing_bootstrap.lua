@@ -119,6 +119,24 @@ describe("Healing bootstrap", function()
     assertEquals(core.Diagnostics.errors, {})
   end)
 
+  it("only warns on /ars lock and preview when its section could not be prepared", function()
+    local _, core, environment, calls, addons = LoadBootstrap()
+    Login(environment, addons, { healsilus = { version = 0, classProfiles = { DRUID = {} } } })
+    local errors = #core.Diagnostics.errors
+    for position = #calls, 1, -1 do
+      calls[position] = nil
+    end
+    local printed = environment.__state.printed
+    for _, command in ipairs({ "lock", "preview 5", "preview 0", "preview" }) do
+      local before = #printed
+      environment.SlashCmdList.ARSILUS(command)
+      assertEquals(#printed, before + 1, command)
+      assertEquals(printed[#printed], "|cff33ff99Arsilus:|r Healing is not running this session: its settings could not be prepared (see /ars diag).", command)
+    end
+    assertEquals(calls, {})
+    assertEquals(#core.Diagnostics.errors, errors)
+  end)
+
   it("adds its commands to the help, the move button to the header and the active style to the profile line", function()
     local ns, core, environment, calls, addons = LoadBootstrap()
     SavedData.Start(environment, addons)
