@@ -238,7 +238,6 @@ L.MOVE_FILL = "Ejemplo: %d"
 L.MOVE_DONE = "Terminar"
 L.MOVE_COMBAT = "No se pueden mover los marcos en combate."
 L.MOVE_DISABLED = "La curación está desactivada en este personaje: actívala antes en la pestaña Módulos."
-L.HEALING_NOT_READY = "La curación no funciona en esta sesión: sus ajustes no se pudieron preparar (mira /ars diag)."
 -- Secciones de las pestañas, opacidad con vida llena y modo mover con imán.
 L.APPEARANCE_PAGE_BAR = "Barra"
 L.APPEARANCE_PAGE_TEXT = "Textos"

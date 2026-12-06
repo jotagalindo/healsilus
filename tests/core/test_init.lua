@@ -10,6 +10,30 @@ local function LoadInit()
   return ns, environment
 end
 
+-- Un módulo genérico (Arsilus_Probe, apartado "probe") sobre un núcleo con piezas falsas. ready: si su apartado
+-- está listo; registered: los módulos registrados con su nombre. Devuelve el módulo, el entorno, las pestañas que
+-- registra (por clave) y los textos de las etiquetas que crean sus pestañas.
+local function ShareProbe(ready, registered)
+  local environment = Stubs.NewEnvironment()
+  local core = Loader.LoadAddons(environment, { "Arsilus/Core/Init.lua", "Arsilus/Locales/enUS.lua" }).core
+  core.Profiles = { View = function()
+    return {}
+  end }
+  core.Database = { IsReady = function(name)
+    return name == "probe" and ready
+  end }
+  core.Modules = { registered = registered or {} }
+  local tabs, labels = {}, {}
+  core.Config = { RegisterTab = function(_, key, label, build, refresh, icon, group)
+    tabs[key] = { label = label, build = build, refresh = refresh, icon = icon, group = group }
+  end }
+  core.Widgets = { Label = function(_, text)
+    labels[#labels + 1] = text
+    return { SetPoint = function() end }
+  end }
+  return core.Share({}, "Arsilus_Probe", "probe"), environment, tabs, labels
+end
+
 describe("Init", function()
   it("detects fake secret values", function()
     local ns = LoadInit()
@@ -122,26 +146,56 @@ describe("Init", function()
   end)
 
   it("gives a module a tab helper that uses its icon folder and its group", function()
-    local environment = Stubs.NewEnvironment()
-    local core = Loader.LoadAddons(environment, { "Arsilus/Core/Init.lua" }).core
-    local registered
-    local viewedSection
-    core.Profiles = {
-      View = function(_, section)
-        viewedSection = section
-        return {}
-      end,
-    }
-    core.Config = {
-      RegisterTab = function(_, ...)
-        registered = { ... }
-      end,
-    }
-    local module = core.Share({}, "Arsilus_Healing", "healing")
-    local build, refresh = function() end, function() end
-    module.RegisterTab("clicks", "Clicks", build, refresh)
-    assertEquals(viewedSection, "healing")
-    assertEquals(registered, { "clicks", "Clicks", build, refresh, "Interface\\AddOns\\Arsilus_Healing\\Media\\Icons\\clicks", "healing" })
+    local module, _, tabs = ShareProbe(true)
+    local calls = {}
+    module.RegisterTab("clicks", "Clicks", function(panel)
+      calls[#calls + 1] = "build:" .. panel
+    end, function(panel)
+      calls[#calls + 1] = "refresh:" .. panel
+    end)
+    local tab = tabs.clicks
+    assertEquals({ tab.label, tab.icon, tab.group }, { "Clicks", "Interface\\AddOns\\Arsilus_Probe\\Media\\Icons\\clicks", "probe" })
+    tab.build("panel")
+    tab.refresh("panel")
+    assertEquals(calls, { "build:panel", "refresh:panel" })
+    module.RegisterTab("about", "About", function() end)
+    assertEquals(tabs.about.refresh, nil)
+  end)
+
+  it("lets a module's actions go on silently when its section is ready", function()
+    local module, environment = ShareProbe(true)
+    assertTrue(module.SectionReady())
+    assertTrue(module.RequireSection())
+    assertEquals(environment.__state.printed, {})
+  end)
+
+  it("says once why a module's action does nothing when its section could not be prepared", function()
+    local module, environment = ShareProbe(false)
+    assertFalse(module.SectionReady())
+    assertFalse(module.RequireSection())
+    assertEquals(environment.__state.printed,
+      { "|cff33ff99Arsilus:|r probe is not running this session: its settings could not be prepared (see /ars diag)." })
+  end)
+
+  it("names the module by its label once it is registered", function()
+    local module, environment = ShareProbe(false, { probe = { label = "Probing" } })
+    module.RequireSection()
+    assertEquals(environment.__state.printed,
+      { "|cff33ff99Arsilus:|r Probing is not running this session: its settings could not be prepared (see /ars diag)." })
+  end)
+
+  it("builds and refreshes a module's tabs only with its section, and otherwise shows why", function()
+    local module, _, tabs, labels = ShareProbe(false, { probe = { label = "Probing" } })
+    local calls = {}
+    module.RegisterTab("clicks", "Clicks", function()
+      calls[#calls + 1] = "build"
+    end, function()
+      calls[#calls + 1] = "refresh"
+    end)
+    tabs.clicks.build("panel")
+    tabs.clicks.refresh("panel")
+    assertEquals(calls, {})
+    assertEquals(labels, { "Probing is not running this session: its settings could not be prepared (see /ars diag)." })
   end)
 
   it("refuses to share a table that is already shared", function()

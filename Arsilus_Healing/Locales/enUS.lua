@@ -233,7 +233,6 @@ L.MOVE_FILL = "Sample: %d"
 L.MOVE_DONE = "Done"
 L.MOVE_COMBAT = "Frames cannot be moved in combat."
 L.MOVE_DISABLED = "Healing is off for this character: turn it on first in the Modules tab."
-L.HEALING_NOT_READY = "Healing is not running this session: its settings could not be prepared (see /ars diag)."
 -- Secciones de las pestañas, opacidad con vida llena y modo mover con imán.
 L.APPEARANCE_PAGE_BAR = "Bar"
 L.APPEARANCE_PAGE_TEXT = "Texts"

@@ -154,9 +154,21 @@ ns.SHARED_NAMES = {
   "Widgets", "Config", "Commands", "MinimapButton", "Serializer",
 }
 
+-- Por qué no funciona un módulo cuyo apartado no se pudo preparar, con su nombre (o la clave del apartado si aún
+-- no se registró). Se arma al usarlo: Modules se carga después de este fichero.
+local function SectionNotReadyText(section)
+  local module = ns.Modules and ns.Modules.registered[section]
+  return string.format(ns.L.SECTION_NOT_READY, module and module.label or tostring(section))
+end
+
 -- Prepara la tabla de un módulo: nombre, versión, carpeta de sus texturas, el núcleo (Core), los servicios
 -- compartidos, traducciones propias que caen en las del núcleo, la vista de su apartado de los perfiles
 -- (section) y RegisterTab, que pone sus pestañas en su grupo con su icono (Media/Icons/<clave>).
+-- También la única comprobación de que su apartado está listo en esta sesión (si no se pudo preparar, el error
+-- está en /ars diag y su Profiles.active es false), que se decide al entrar al mundo y no cambia después:
+-- SectionReady la responde, RequireSection la exige a comandos y botones (si no, dice por qué y devuelve false)
+-- y las pestañas sin su apartado solo dicen por qué y no se refrescan (sus controles leen y escriben el apartado).
+-- La ventana se construye después de entrar al mundo, cuando ya se sabe.
 function ns.Share(moduleNs, moduleName, section)
   assert(moduleNs.Core == nil, moduleName .. " is already shared")
   moduleNs.name = moduleName
@@ -168,8 +180,31 @@ function ns.Share(moduleNs, moduleName, section)
     moduleNs[name] = ns[name]
   end
   moduleNs.Profiles = ns.Profiles:View(section)
+  function moduleNs.SectionReady()
+    return ns.Database.IsReady(section)
+  end
+  function moduleNs.RequireSection()
+    if moduleNs.SectionReady() then
+      return true
+    end
+    ns.Print(SectionNotReadyText(section))
+    return false
+  end
   function moduleNs.RegisterTab(key, label, build, refresh)
-    ns.Config:RegisterTab(key, label, build, refresh, moduleNs.MEDIA_PATH .. "Icons\\" .. key, section)
+    local function GuardedBuild(panel)
+      if not moduleNs.SectionReady() then
+        local note = ns.Widgets.Label(panel, SectionNotReadyText(section))
+        note:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, 0)
+        return
+      end
+      build(panel)
+    end
+    local GuardedRefresh = refresh and function(panel)
+      if moduleNs.SectionReady() then
+        refresh(panel)
+      end
+    end
+    ns.Config:RegisterTab(key, label, GuardedBuild, GuardedRefresh, moduleNs.MEDIA_PATH .. "Icons\\" .. key, section)
   end
   return moduleNs
 end
