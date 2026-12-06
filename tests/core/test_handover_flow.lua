@@ -208,8 +208,8 @@ describe("Handover from Healsilus, end to end", function()
       -- En Forever la API del grupo de especialización existe, y /ars diag no mira las de otros clientes.
       AssertDiag(game, {
         string.format(HANDOVER_DONE, "healing, tank"), "|cff33ff99Arsilus:|r C_SpecializationInfo.GetActiveSpecGroup: OK",
-        NO_ERRORS,
-      }, { "GetActiveTalentGroup" })
+        "|cff33ff99Arsilus:|r SetAlphaFromBoolean: OK", NO_ERRORS,
+      }, { "GetActiveTalentGroup", "MISSING" })
       results[#results + 1] = game:SavedVariables().ArsilusDB
     end
     -- El orden de los módulos no cambia lo que queda guardado.

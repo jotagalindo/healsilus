@@ -19,6 +19,20 @@ function Stubs.IsSecret(value)
   return type(value) == "table" and getmetatable(value) == SecretMeta
 end
 
+-- Transparencia que deja SetAlphaFromBoolean, que en Forever tienen los marcos y las regiones (texturas, textos):
+-- SimpleFrameAPIDocumentation.lua y SimpleRegionAPIDocumentation.lua, (value, alphaIfTrue, alphaIfFalse). Con un
+-- booleano legible, alphaIfTrue o alphaIfFalse (1 y 0 si no se dan: la documentación pone 255 y 0, el máximo y el
+-- mínimo). Con uno secreto, la transparencia también pasa a ser secreta (SecretArgumentsAddAspect Alpha).
+function Stubs.AlphaFromBoolean(value, alphaIfTrue, alphaIfFalse)
+  if Stubs.IsSecret(value) then
+    return Stubs.MakeSecret()
+  end
+  if value then
+    return alphaIfTrue == nil and 1 or alphaIfTrue
+  end
+  return alphaIfFalse == nil and 0 or alphaIfFalse
+end
+
 -- Objeto permisivo: cualquier método existe y devuelve otro objeto permisivo.
 local MockMeta = {}
 MockMeta.__index = function(mock, key)
@@ -99,6 +113,9 @@ local function NewFrame(state, frameType, name, parent)
   end
   function frame:GetAlpha()
     return self.alpha
+  end
+  function frame:SetAlphaFromBoolean(value, alphaIfTrue, alphaIfFalse)
+    self.alpha = Stubs.AlphaFromBoolean(value, alphaIfTrue, alphaIfFalse)
   end
   function frame:GetName()
     return self.name

@@ -3,6 +3,8 @@
 -- SetText de una caja de texto lanza OnTextChanged; las cabeceras de grupo seguras nacen ocultas y crean sus botones
 -- como las de Blizzard. Cualquier otro método (nombre en PascalCase) existe y no hace nada; un campo que nadie ha
 -- puesto vale nil.
+local Stubs = require("wow_stubs")
+
 local FakeFrames = {}
 
 local Methods = {}
@@ -134,6 +136,10 @@ end
 
 function Methods:GetAlpha()
   return self.alpha
+end
+
+function Methods:SetAlphaFromBoolean(value, alphaIfTrue, alphaIfFalse)
+  self.alpha = Stubs.AlphaFromBoolean(value, alphaIfTrue, alphaIfFalse)
 end
 
 function Methods:SetID(id)

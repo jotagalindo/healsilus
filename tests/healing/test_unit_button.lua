@@ -206,16 +206,16 @@ describe("UnitButton range", function()
 
   it("probes SetAlphaFromBoolean on a scratch frame", function()
     local ns, environment = LoadUnitButton()
-    assertFalse(ns.UnitButton:ProbeAlphaFromBoolean())
+    -- Los marcos de prueba la tienen, como los de Forever.
+    assertTrue(ns.UnitButton:ProbeAlphaFromBoolean())
+    -- Un cliente sin ella: el método no hace nada y la transparencia no cambia.
     local baseCreateFrame = environment.CreateFrame
     environment.CreateFrame = function(...)
       local frame = baseCreateFrame(...)
-      function frame:SetAlphaFromBoolean(value, whenTrue, whenFalse)
-        self.alpha = value and whenTrue or whenFalse
-      end
+      frame.SetAlphaFromBoolean = function() end
       return frame
     end
-    assertTrue(ns.UnitButton:ProbeAlphaFromBoolean())
+    assertFalse(ns.UnitButton:ProbeAlphaFromBoolean())
   end)
 end)
 

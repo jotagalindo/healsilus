@@ -1,5 +1,6 @@
 local Harness = require("harness")
 local GameWorld = require("game_world")
+local Stubs = require("wow_stubs")
 local describe, it = Harness.describe, Harness.it
 local assertEquals, assertTrue, assertFalse = Harness.assertEquals, Harness.assertTrue, Harness.assertFalse
 
@@ -140,6 +141,8 @@ describe("The five addons together", function()
       environment.ToggleBag(0)
       assertFalse(environment.HealsilusBagsFrame:IsShown())
       assertTrue(addons.core.MinimapButton.button:IsShown())
+      -- Los marcos tienen SetAlphaFromBoolean, como en Forever: la curación atenúa con ella la distancia secreta.
+      assertTrue(addons.healing.UnitButton.alphaFromBooleanWorks)
       assertTrue(addons.core.Config.settingsCategory ~= nil)
       assertEquals(game:Errors(), {})
       results[#results + 1] = game:SavedVariables()
@@ -193,6 +196,29 @@ describe("The five addons together", function()
     end
     table.sort(missing)
     assertEquals(missing, ICONS_NOT_BUILT_YET)
+  end)
+
+  it("fade a party bar out of range with SetAlphaFromBoolean when the range flag is secret", function()
+    local game, addons = StartAll()
+    local environment = game.environment
+    local secret = Stubs.MakeSecret()
+    environment.UnitIsUnit = function(unit, other)
+      return unit == other
+    end
+    environment.UnitInRange = function()
+      return secret, true
+    end
+    local button = environment.HealsilusHeader_partyUnitButton1
+    button.unit = "party1"
+    addons.healing.UnitButton:UpdateRange(button)
+    -- Como en el juego: con un booleano secreto, la transparencia del marco también pasa a ser secreta.
+    assertTrue(Stubs.IsSecret(button:GetAlpha()))
+    environment.UnitInRange = function()
+      return false, true
+    end
+    addons.healing.UnitButton:UpdateRange(button)
+    assertEquals(button:GetAlpha(), addons.healing.Styles.active.bar.outOfRangeAlpha)
+    assertEquals(game:Errors(), {})
   end)
 
   it("write no globals but their own, besides the frames they name", function()
