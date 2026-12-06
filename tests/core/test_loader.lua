@@ -69,6 +69,15 @@ describe("Loader.LoadAddons", function()
     assertEquals(rawget(environment, "__addons").Arsilus, nil)
   end)
 
+  it("reads the ## fields of a TOC apart from its files", function()
+    local fields = Loader.TocFields("Arsilus_Bags/Arsilus_Bags.toc")
+    assertEquals(fields.Dependencies, "Arsilus")
+    assertEquals(fields.SavedVariables, "ArsilusBagsDB")
+    assertEquals(fields["Notes-esES"], "Todas las bolsas en una ventana por apartados, el banco, tus otros personajes y cuántos tienes en los tooltips.")
+    assertEquals(fields.OptionalDeps, nil)
+    assertEquals(Loader.TocFiles("Arsilus_Bags/Arsilus_Bags.toc")[1], "Arsilus_Bags/Core/Init.lua")
+  end)
+
   it("keeps every module prelude in the order of its TOC", function()
     for folder, prelude in pairs(Loader.PRELUDES) do
       local files = Loader.TocFiles(folder .. "/" .. folder .. ".toc")

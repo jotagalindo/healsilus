@@ -27,20 +27,43 @@ function Loader.Load(environment, files, ns, addonName)
   return ns
 end
 
--- Lista de ficheros del TOC con barras normales, en orden de carga y con la carpeta del TOC delante.
-function Loader.TocFiles(tocPath)
-  local folder = string.match(tocPath, "^(.*/)") or ""
+-- Líneas del TOC sin espacios a los lados, sin las vacías.
+local function TocLines(tocPath)
   local handle = assert(io.open(tocPath, "rb"))
   local content = handle:read("*a")
   handle:close()
-  local files = {}
+  local lines = {}
   for line in string.gmatch(content, "[^\r\n]+") do
     local trimmed = string.match(line, "^%s*(.-)%s*$")
-    if trimmed ~= "" and string.sub(trimmed, 1, 1) ~= "#" then
-      files[#files + 1] = folder .. (string.gsub(trimmed, "\\", "/"))
+    if trimmed ~= "" then
+      lines[#lines + 1] = trimmed
+    end
+  end
+  return lines
+end
+
+-- Lista de ficheros del TOC con barras normales, en orden de carga y con la carpeta del TOC delante.
+function Loader.TocFiles(tocPath)
+  local folder = string.match(tocPath, "^(.*/)") or ""
+  local files = {}
+  for _, line in ipairs(TocLines(tocPath)) do
+    if string.sub(line, 1, 1) ~= "#" then
+      files[#files + 1] = folder .. (string.gsub(line, "\\", "/"))
     end
   end
   return files
+end
+
+-- Campos "## Nombre: valor" del TOC (Dependencies, OptionalDeps, SavedVariables...): nombre → valor.
+function Loader.TocFields(tocPath)
+  local fields = {}
+  for _, line in ipairs(TocLines(tocPath)) do
+    local name, value = string.match(line, "^##%s*([%w%-]+)%s*:%s*(.-)$")
+    if name then
+      fields[name] = value
+    end
+  end
+  return fields
 end
 
 -- Lo que el núcleo carga antes de lo pedido: si se cargan módulos, todo su TOC salvo el arranque (como en el

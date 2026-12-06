@@ -1,4 +1,4 @@
--- Marcos falsos para las pruebas del módulo de bolsas: recuerdan puntos, tamaño, texto, textura,
+-- Marcos falsos para las pruebas del módulo de bolsas y las de punta a punta: recuerdan puntos, tamaño, texto, textura,
 -- visibilidad, padre, ID, scripts y eventos. Show y Hide lanzan OnShow y OnHide como en el juego, y
 -- SetText de una caja de texto lanza OnTextChanged. Cualquier otro método (nombre en PascalCase)
 -- existe y no hace nada; un campo que nadie ha puesto vale nil.
@@ -193,6 +193,18 @@ end
 
 function Methods:GetStringWidth()
   return 50
+end
+
+-- Barra de estado: como en el cliente, siempre tiene una textura de relleno que se puede teñir.
+function Methods:GetStatusBarTexture()
+  if not self.statusBarTexture then
+    self.statusBarTexture = FakeFrames.New(self.state, "Texture", nil, self)
+  end
+  return self.statusBarTexture
+end
+
+function Methods:SetStatusBarTexture(texture)
+  self:GetStatusBarTexture():SetTexture(texture)
 end
 
 -- Recuerda su capa y subcapa (drawLayer), como GetDrawLayer del cliente.

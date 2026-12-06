@@ -82,10 +82,11 @@ end
 local World = {}
 World.__index = World
 
--- options: locale ("enUS" de serie).
+-- options: locale ("enUS" de serie) y permissive (lo que este mundo no tiene devuelve un objeto falso, para
+-- cargar también el resto de los addons: tests/lib/game_world.lua).
 function BagsWorld.New(options)
   options = options or {}
-  local environment = Stubs.NewEnvironment({ locale = options.locale })
+  local environment = Stubs.NewEnvironment({ locale = options.locale, permissive = options.permissive })
   local state = environment.__state
   local world = setmetatable({
     environment = environment, state = state, bags = {}, money = 12345, menus = {}, confirmations = {},

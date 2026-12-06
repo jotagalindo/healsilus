@@ -34,6 +34,7 @@ local TEST_FILES = {
   "tests/healing/test_tab_lists.lua",
   "tests/core/test_diagnostics_commands.lua",
   "tests/core/test_bootstrap.lua",
+  "tests/core/test_handover_flow.lua",
   "tests/core/test_load_all.lua",
   "tests/core/test_minimap_button.lua",
   "tests/healing/test_dispels.lua",
