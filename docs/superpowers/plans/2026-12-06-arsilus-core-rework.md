@@ -5596,6 +5596,13 @@ describe("Tank section", function()
     ns.Database.UpgradeLegacy(newer)
     assertEquals(newer.classProfiles.DRUID.plates, nil)
   end)
+
+  it("adds no plates to an old Healsilus profile without plate checkboxes", function()
+    local ns = LoadDatabase()
+    local old = { version = 7, classProfiles = { DRUID = { frames = { showTanks = false } } } }
+    ns.Database.UpgradeLegacy(old)
+    assertEquals(old.classProfiles.DRUID.plates, nil)
+  end)
 end)
 ```
 
@@ -5910,9 +5917,12 @@ function Database.ValidateProfile(profile)
   return true
 end
 
--- Copia de HealsilusDB puesta al día en lo que toca al tanque (Handover.ImportSection): hasta la versión 7 las
--- tres casillas de las placas estaban en frames (Handover.PLATE_FLAGS); pasan a plates con lo que el usuario
--- tenía marcado. Lo demás lo pone NormalizeProfile. Una versión más nueva no se toca (la curación la anota).
+-- Copia de HealsilusDB (Handover.ImportSection) o perfil de un texto HS2: (Handover.SplitProfile) puesto al día en
+-- lo que toca al tanque. En las compilaciones de desarrollo de la 0.0.5 (versión 7) las tres casillas de las placas
+-- estaban en frames (Handover.PLATE_FLAGS); pasan a plates con lo que el usuario tenía marcado. Un perfil sin
+-- ninguna de esas casillas no gana plates: así un texto de la 0.0.2 a la 0.0.4, que no trae nada del tanque, no
+-- trae apartado del tanque y no pisa el tuyo al importarlo. Lo demás lo pone NormalizeProfile. Una versión más
+-- nueva no se toca (la curación la anota).
 function Database.UpgradeLegacy(copy)
   if type(copy.version) ~= "number" or copy.version >= Handover.LEGACY_VERSION then
     return
@@ -5922,6 +5932,7 @@ function Database.UpgradeLegacy(copy)
       return
     end
     local plates = type(profile.plates) == "table" and profile.plates or {}
+    local found = false
     for textKey, flag in pairs(Handover.PLATE_FLAGS) do
       local shown = profile.frames[flag]
       if type(shown) == "boolean" then
@@ -5929,9 +5940,12 @@ function Database.UpgradeLegacy(copy)
           plates[textKey] = {}
         end
         plates[textKey].show = shown
+        found = true
       end
     end
-    profile.plates = plates
+    if found then
+      profile.plates = plates
+    end
   end)
 end
 
@@ -6899,6 +6913,56 @@ end)
 ```
 
 (En el último caso, `Modules.Register` se llama a mano porque la sesión no carga los `Bootstrap` de los módulos.)
+
+Y, en otro `describe` del mismo fichero, los textos `HS2:` tal como los exportaban las versiones publicadas (la
+0.0.2 y la 0.0.3, datos de la versión 6; la 0.0.4, versión 7; la 0.0.5, versión 8). Un texto sin nada del tanque no
+toca tu apartado del tanque:
+
+```lua
+local function ImportHealsilusText(addons, flat)
+  local text = addons.core.Serializer.Encode("HS2:", flat)
+  local sections, reason = addons.core.Serializer.Import(text)
+  assertEquals(reason, nil)
+  addons.core.Profiles:ImportSections(sections)
+  return sections
+end
+
+describe("Healsilus profile texts", function()
+  it("imports a 0.0.2 text: keeps four HoTs and leaves your tank settings alone", function()
+    local addons = Session(BOTH)
+    addons.tank.Profiles.active.plates.threat.show = false
+    local sections = ImportHealsilusText(addons, { frames = { showTanks = false }, auras = { hotsMax = 4 } })
+    assertEquals(sections.tank, nil)
+    assertEquals(addons.healing.Profiles.active.auras.hotsMax, 4)
+    assertEquals(addons.healing.Profiles.active.frames.showTanks, false)
+    assertEquals(addons.tank.Profiles.active.plates.threat.show, false)
+  end)
+
+  it("imports a 0.0.5 text with its plates", function()
+    local addons = Session(BOTH)
+    local sections = ImportHealsilusText(addons, {
+      frames = { showTanks = false },
+      plates = { threat = { show = true, position = "ABOVE_LEVEL", size = 14 } },
+    })
+    assertTrue(sections.tank ~= nil)
+    assertEquals(addons.tank.Profiles.active.plates.threat.position, "ABOVE_LEVEL")
+    assertEquals(addons.tank.Profiles.active.plates.threat.size, 14)
+    assertEquals(addons.healing.Profiles.active.frames.showTanks, false)
+  end)
+
+  it("turns the plate checkboxes of a 0.0.5 development text into tank settings", function()
+    local addons = Session(BOTH)
+    ImportHealsilusText(addons, { frames = { healthOnPlates = false, threatOnPlates = true } })
+    assertEquals(addons.healing.Profiles.active.frames.healthOnPlates, nil)
+    assertEquals(addons.tank.Profiles.active.plates.health.show, false)
+    assertEquals(addons.tank.Profiles.active.plates.threat.show, true)
+  end)
+end)
+```
+
+(Comprobar contra `Handover.PLATE_FLAGS` qué casilla corresponde a qué texto de las placas y ajustar las claves
+`health`/`threat` de la última prueba si se llaman de otra forma; la idea es que cada casilla marcada o desmarcada
+acabe en la misma placa del apartado del tanque.)
 
 - [ ] **Step 2: `tests/core/test_load_all.lua` entero**
 
