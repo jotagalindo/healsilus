@@ -245,6 +245,7 @@ Haz cada paso en un druida con Healsilus enlazado (`tools/link-addon.ps1`) y Hea
 - [ ] Fuera de combate, clic normal, derecho o con Mayús sobre la barra de alguien muerto: lanza **Revivir**, nunca Renacer (Renacer no se gasta y su reutilización no se pone en marcha).
 - [ ] Tu clic de Renacer (Ctrl + Derecho de serie) en combate sí lo lanza.
 - [ ] Si Revivir no sale (el addon no lo encuentra), los clics sobre un muerto hacen lo de siempre y nada lanza Renacer; dímelo para buscar su ID en `/hs diag`.
+
 ## 40. Bolsas (Healsilus_Bags)
 - [ ] La primera vez, tras cerrar y abrir el juego: "Healsilus Bags" sale en la lista de AddOns y se activa sin errores.
 - [ ] La B, el botón de la mochila y "abrir todas las bolsas" abren y cierran la ventana de bolsas; las de Blizzard no se ven. Esc y la X la cierran, y la B la vuelve a abrir a la primera.
