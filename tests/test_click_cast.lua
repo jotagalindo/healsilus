@@ -234,6 +234,16 @@ describe("ClickCast application", function()
     -- Con una macro escrita, el siguiente Apply devuelve el botón a la lista.
     ns.ClickCast:Apply(profile)
     assertEquals(button.attributes["shift-macrotext3"], "")
+    -- Y la macro se vuelve a escribir (no se da por buena la de antes del Apply).
+    ns.ClickCast:SetBuffMacro(button, "/cast [@mouseover] Espinas")
+    assertEquals(button.attributes["shift-macrotext3"], "/cast [@mouseover] Espinas")
+    -- Lo mismo al terminar un override de clics.
+    ns.Profiles = { active = profile }
+    ns.ClickCast:SetDispelOverride(button, "Curar envenenamiento")
+    ns.ClickCast:SetDispelOverride(button, nil)
+    assertEquals(button.attributes["shift-macrotext3"], "")
+    ns.ClickCast:SetBuffMacro(button, "/cast [@mouseover] Espinas")
+    assertEquals(button.attributes["shift-macrotext3"], "/cast [@mouseover] Espinas")
     -- Un clic nuevo se escribe en el botón y en la cabecera.
     profile.bindings["4"] = { kind = "target" }
     ns.ClickCast:Apply(profile)

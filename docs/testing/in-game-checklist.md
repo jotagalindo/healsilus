@@ -285,7 +285,7 @@ Haz cada paso en un druida con Healsilus enlazado (`tools/link-addon.ps1`) y Hea
 - [ ] Pestaña Bolsas en `/hs`: objetos por fila y tamaño cambian la ventana al momento; desmarcar "Usar estas bolsas en vez de las de Blizzard" devuelve las de Blizzard (la nuestra solo con `/hs bags`); desmarcar los tooltips los quita.
 - [ ] `/hs diag` muestra la línea "Bolsas: …" sin errores de "Bags:".
 
-## 40. Repaso de rendimiento (todo debe funcionar igual que antes)
+## 41. Repaso de rendimiento (todo debe funcionar igual que antes)
 - [ ] En grupo o banda, en combate: la vida, el color por vida, el texto de vida, la curación entrante, el aggro y la opacidad de "vida llena" se actualizan como siempre en todas las barras.
 - [ ] Alguien muere y resucita, o se desconecta: sale "Muerto"/"Desconectado", la barra se pone gris y vuelve a su color al revivir; con "resucitar con un clic", el clic resucita.
 - [ ] La barra de maná sigue subiendo y bajando con cada tic; al beber o ponerse un buff de intelecto, el máximo se ajusta. Un druida que pasa a oso o felino cambia a ira o energía.

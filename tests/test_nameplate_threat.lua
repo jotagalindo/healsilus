@@ -812,6 +812,14 @@ describe("NamePlateThreat backgrounds and level box", function()
     environment.__fireEvent("NAME_PLATE_UNIT_REMOVED", "nameplate1")
     assertFalse(backgrounds.health.shown)
     assertFalse(backgrounds.target.shown)
+    -- Una placa que vuelve tras quitarse recupera su fondo (no se queda con el estado de antes).
+    world.threat.nameplate1 = 70
+    environment.__fireEvent("NAME_PLATE_UNIT_ADDED", "nameplate1")
+    assertTrue(backgrounds.threat.shown)
+    environment.__fireEvent("NAME_PLATE_UNIT_REMOVED", "nameplate1")
+    assertFalse(backgrounds.threat.shown)
+    environment.__fireEvent("NAME_PLATE_UNIT_ADDED", "nameplate1")
+    assertTrue(backgrounds.threat.shown)
     assertEquals(#ns.Diagnostics.errors, 0)
   end)
 
@@ -896,34 +904,6 @@ describe("NamePlateThreat plates", function()
     assertEquals(second.percentText.text, "85%")
   end)
 
-  it("keeps every mob right when a plate is reused before its old unit is removed", function()
-    local ns, environment, world = LoadThreat()
-    world.threat.nameplate1, world.threat.nameplate2 = 40, 100
-    local plate = Plate()
-    local indicator = AddPlate(environment, world, "nameplate1", plate)
-    for position = 3, 5 do
-      world.threat["nameplate" .. position] = 100
-      AddPlate(environment, world, "nameplate" .. position)
-    end
-    -- El cliente da la placa a nameplate2 antes de quitársela a nameplate1.
-    local reused = AddPlate(environment, world, "nameplate2", plate)
-    assertTrue(reused == indicator)
-    assertEquals(ns.NamePlateThreat:Count(), 4)
-    assertEquals(ns.NamePlateThreat.indicators.nameplate1, nil)
-    environment.__fireEvent("NAME_PLATE_UNIT_REMOVED", "nameplate1")
-    assertEquals(indicator.unit, "nameplate2")
-    assertTrue(indicator.percentText.shown)
-    assertEquals(indicator.percentText.text, "100%")
-    world.threat.nameplate2 = 75
-    ns.NamePlateThreat:UpdateAll()
-    assertEquals(indicator.percentText.text, "75%")
-    assertEquals(ns.NamePlateThreat:Count(), 4)
-    for position = 3, 5 do
-      assertEquals(world.plates["nameplate" .. position].healsilusThreat.percentText.text, "100%")
-    end
-    assertEquals(#ns.Diagnostics.errors, 0)
-  end)
-
   it("skips plates the client keeps to itself", function()
     local ns, environment = LoadThreat()
     environment.__fireEvent("NAME_PLATE_UNIT_ADDED", "nameplate3")
@@ -977,6 +957,14 @@ describe("NamePlateThreat plates", function()
       end
     end
   end
+
+  it("starts its clock from its own combat-start event, without the event bus", function()
+    local ns = LoadThreat()
+    local ticker = ns.NamePlateThreat.ticker
+    assertEquals(ticker.scripts.OnUpdate, nil)
+    ticker.scripts.OnEvent(ticker, "PLAYER_REGEN_DISABLED")
+    assertTrue(ticker.scripts.OnUpdate ~= nil)
+  end)
 
   it("shows 100% on three mobs hitting you whose plates were up before the pull", function()
     local ns, environment, world = LoadThreat()
@@ -1073,17 +1061,26 @@ describe("NamePlateThreat plates", function()
     local plate = Plate()
     world.threat.nameplate1, world.threat.nameplate2 = 40, 75
     local indicator = AddPlate(environment, world, "nameplate1", plate)
+    -- Otras tres placas a la vista: no se tocan.
+    for position = 3, 5 do
+      world.threat["nameplate" .. position] = 100
+      AddPlate(environment, world, "nameplate" .. position)
+    end
     -- El cliente da la placa a otro mob antes de avisar de que la quita del primero.
     AddPlate(environment, world, "nameplate2", plate)
+    assertEquals(ns.NamePlateThreat.indicators.nameplate1, nil)
     environment.__fireEvent("NAME_PLATE_UNIT_REMOVED", "nameplate1")
     assertEquals(indicator.unit, "nameplate2")
-    assertEquals(ns.NamePlateThreat:Count(), 1)
+    assertEquals(ns.NamePlateThreat:Count(), 4)
     world.threat.nameplate2 = 90
     ns.NamePlateThreat:UpdateAll()
     assertTrue(indicator.percentText.shown)
     assertEquals(indicator.percentText.text, "90%")
+    for position = 3, 5 do
+      assertEquals(world.plates["nameplate" .. position].healsilusThreat.percentText.text, "100%")
+    end
     -- Dos mobs distintos en la misma placa cuentan como dos en /hs diag.
-    assertEquals(ns.NamePlateThreat:ReadSummary(), { readable = 2, secret = 0, none = 0, unread = 0 })
+    assertEquals(ns.NamePlateThreat:ReadSummary(), { readable = 5, secret = 0, none = 0, unread = 0 })
     assertEquals(#ns.Diagnostics.errors, 0)
   end)
 
@@ -1313,6 +1310,19 @@ describe("NamePlateThreat tank lookup", function()
     world.roles = { party1 = "TANK" }
     environment.__fireEvent("GROUP_ROSTER_UPDATE")
     environment.__fireEvent("UNIT_TARGET", "nameplate1")
+    assertFalse(first.shown)
+  end)
+
+  it("looks for the tank again on every pass over the plates", function()
+    local ns, environment, world = LoadThreat()
+    world.roles = {}
+    world.targets.nameplate1 = "party1"
+    local first = AddPlate(environment, world, "nameplate1").targetText
+    -- Sin nadie con rol de tanque se dice siempre a quién pega.
+    assertTrue(first.shown)
+    -- Aparece un tanque sin que llegue ningún aviso: el repaso de todas las placas lo ve.
+    world.roles = { party1 = "TANK" }
+    ns.NamePlateThreat:UpdateAll()
     assertFalse(first.shown)
   end)
 end)
