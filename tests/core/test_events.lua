@@ -6,7 +6,7 @@ local assertEquals, assertTrue, assertFalse = Harness.assertEquals, Harness.asse
 
 local function LoadEvents()
   local environment = Stubs.NewEnvironment()
-  local ns = Loader.Load(environment, { "Arsilus/Core/Init.lua", "Arsilus/Locales/enUS.lua", "Arsilus/Core/Events.lua" })
+  local ns = Loader.LoadAddons(environment, { "Arsilus/Core/Events.lua" }).core
   return ns, environment
 end
 
