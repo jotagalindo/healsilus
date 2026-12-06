@@ -39,9 +39,10 @@ local function LoadTools()
 end
 
 describe("Diagnostics", function()
+  -- El cliente de prueba no conoce el Revivir del druida (437138 ni 50769): sale el primero.
   it("lists spell IDs used by the profile that the client cannot resolve", function()
     local ns = LoadTools()
-    assertEquals(ns.Diagnostics.UnresolvedSpells(ns.Profiles.active), { "467" })
+    assertEquals(ns.Diagnostics.UnresolvedSpells(ns.Profiles.active), { "437138", "467" })
   end)
 
   it("also checks the resurrection spell of your class", function()

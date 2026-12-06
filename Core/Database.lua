@@ -171,7 +171,7 @@ function Database.DefaultProfile()
     -- buffOverride (activado de serie): fuera de combate, cualquier clic sobre una barra a la que le falta
     -- un buff vigilado se lo pone. En combate los clics hacen lo de siempre.
     -- resurrectOverride (activado de serie): fuera de combate, cualquier clic sobre una barra de alguien
-    -- muerto lanza tu hechizo de resurrección.
+    -- muerto lanza tu hechizo de resurrección de fuera de combate (druida: Revivir, nunca Renacer).
     clicks = {
       targetOnClick = false, avoidBlueCursor = false, dispelOverride = true, buffOverride = true, resurrectOverride = true,
     },
