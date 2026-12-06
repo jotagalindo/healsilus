@@ -2,7 +2,8 @@ local Harness = require("harness")
 local Stubs = require("wow_stubs")
 local BagsWorld = require("bags_world")
 local describe, it = Harness.describe, Harness.it
-local assertEquals, assertTrue, assertNil = Harness.assertEquals, Harness.assertTrue, Harness.assertNil
+local assertEquals, assertTrue, assertFalse = Harness.assertEquals, Harness.assertTrue, Harness.assertFalse
+local assertNil = Harness.assertNil
 
 local function Load()
   local world = BagsWorld.New()
@@ -17,6 +18,13 @@ local function NewLive(ns, world, bag, slot)
   local holder = world.environment.CreateFrame("Frame", nil, world.environment.UIParent)
   holder:SetID(bag)
   return ns.ItemButton.CreateLive(holder, slot, 36), holder
+end
+
+-- La textura va pegada al botón entero (SetAllPoints) y a nada más.
+local function assertCoversButton(texture, button)
+  assertEquals(#texture.points, 1)
+  assertEquals(texture.points[1].point, "ALL")
+  assertTrue(texture.points[1].relativeTo == button)
 end
 
 describe("Bags item buttons", function()
@@ -129,5 +137,52 @@ describe("Bags item buttons", function()
     ns.ItemButton.UpdateSaved(button, items[2])
     assertEquals(button.Count.text, "")
     assertEquals(button.healsilusBorder.borderColor, { 1, 0.5, 0 })
+  end)
+
+  it("shows Blizzard's quest marks on a live button and clears them when the slot changes", function()
+    local ns, world = Load()
+    local button = NewLive(ns, world, 0, 1)
+    local quest = button.IconQuestTexture
+    assertTrue(button.healsilusQuest == quest)
+    assertCoversButton(quest, button)
+    assertFalse(quest:IsShown())
+    world:Put(0, 1, 2725, 1)
+    world.quests["0:1"] = { questID = 1001, isActive = false }
+    ns.ItemButton.UpdateLive(button, ns.Inventory.ReadSlot(0, 1))
+    assertEquals(quest.texture, "Interface\\ContainerFrame\\UI-Icon-QuestBang")
+    assertTrue(quest:IsShown())
+
+    world.quests["0:1"] = { questID = 1001, isActive = true }
+    ns.ItemButton.UpdateLive(button, ns.Inventory.ReadSlot(0, 1))
+    assertEquals(quest.texture, "Interface\\ContainerFrame\\UI-Icon-QuestBorder")
+    assertTrue(quest:IsShown())
+
+    world:Put(0, 1, 2589, 5)
+    world.quests["0:1"] = nil
+    ns.ItemButton.UpdateLive(button, ns.Inventory.ReadSlot(0, 1))
+    assertFalse(quest:IsShown())
+
+    world:Put(0, 1, 2725, 1)
+    world.quests["0:1"] = { isQuestItem = true }
+    ns.ItemButton.UpdateLive(button, ns.Inventory.ReadSlot(0, 1))
+    assertTrue(quest:IsShown())
+    ns.ItemButton.UpdateLive(button, nil)
+    assertFalse(quest:IsShown())
+  end)
+
+  it("shows the yellow border on a saved quest item", function()
+    local ns, world = Load()
+    local button = ns.ItemButton.CreateSaved(world.environment.UIParent, 36, function() end)
+    local quest = button.healsilusQuest
+    assertCoversButton(quest, button)
+    -- La misma capa que IconQuestTexture en la plantilla de Blizzard (ContainerFrame.xml).
+    assertEquals(quest.drawLayer, { "OVERLAY", 2 })
+    assertFalse(quest:IsShown())
+    local items = ns.Inventory.FromSaved({ { link = BagsWorld.Link(2725), count = 1 } })
+    ns.ItemButton.UpdateSaved(button, items[1])
+    assertEquals(quest.texture, "Interface\\ContainerFrame\\UI-Icon-QuestBorder")
+    assertTrue(quest:IsShown())
+    ns.ItemButton.UpdateSaved(button, ns.Inventory.FromSaved({ { link = BagsWorld.Link(2589), count = 1 } })[1])
+    assertFalse(quest:IsShown())
   end)
 end)

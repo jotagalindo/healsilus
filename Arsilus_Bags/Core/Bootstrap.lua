@@ -3,8 +3,8 @@
 -- interruptor): ventanas, sustitución de las bolsas de Blizzard y tooltips. Guarda lo que lleva el
 -- personaje cada vez que cambia (como mucho una vez por fotograma) y su banco mientras habla con el
 -- banquero, también con las bolsas apagadas. Cada evento hace solo su parte (Bags.EVENT_WORK): un candado
--- repinta su hueco, un enfriamiento los enfriamientos y el oro el pie; solo los cambios de objetos leen,
--- guardan y recolocan.
+-- repinta su hueco, un enfriamiento los enfriamientos, el oro el pie y un cambio del diario de misiones
+-- las marcas de misión; solo los cambios de objetos leen, guardan y recolocan.
 -- Las ventanas cerradas se rehacen al abrirse o al entrar en combate (PLAYER_REGEN_DISABLED llega
 -- antes del bloqueo). Ese mismo evento quita el botón seguro de comprar huecos del banco
 -- (BankSlots), que vuelve con PLAYER_REGEN_ENABLED. Tiene su propio marco de eventos y cada manejador
@@ -12,23 +12,32 @@
 local _, ns = ...
 local L = ns.L
 
--- Lo que queda por hacer en el siguiente fotograma: todo (full), el oro, los enfriamientos, los huecos
--- ("bolsa:hueco") con el candado cambiado y las bolsas equipadas (una bolsa cogida o soltada).
+-- Lo que queda por hacer en el siguiente fotograma: todo (full), el oro, los enfriamientos, las marcas de
+-- misión (quests), los huecos ("bolsa:hueco") con el candado cambiado y las bolsas equipadas (una bolsa
+-- cogida o soltada).
 local function NewPending()
-  return { full = false, money = false, cooldowns = false, bagSlots = false, slots = {} }
+  return { full = false, money = false, cooldowns = false, quests = false, bagSlots = false, slots = {} }
 end
 
 local Bags = { windows = {}, started = false, updateScheduled = false, pending = NewPending() }
 ns.Bags = Bags
 ns.bankOpen = false
 
--- Trabajo de cada evento: full (leer, guardar y recolocar), slot (repintar ese hueco), cooldowns o money.
--- BANK_TABS_CHANGED: se compró un hueco de bolsa del banco.
+-- Trabajo de cada evento: full (leer, guardar y recolocar), slot (repintar ese hueco), cooldowns, money o
+-- quests (repintar en su sitio las ventanas abiertas: cambió el diario de misiones).
+-- BANK_TABS_CHANGED: se compró un hueco de bolsa del banco. Las bolsas de Blizzard repintan sus marcas de
+-- misión con QUEST_ACCEPTED y UNIT_QUEST_LOG_CHANGED del jugador; QUEST_REMOVED cubre además abandonar una.
 Bags.EVENT_WORK = {
   BAG_UPDATE_DELAYED = "full", BAG_CONTAINER_UPDATE = "full", PLAYERBANKSLOTS_CHANGED = "full",
   GET_ITEM_INFO_RECEIVED = "full", BANK_TABS_CHANGED = "full", ITEM_LOCK_CHANGED = "slot",
   BAG_UPDATE_COOLDOWN = "cooldowns", PLAYER_MONEY = "money",
+  QUEST_ACCEPTED = "quests", QUEST_REMOVED = "quests", UNIT_QUEST_LOG_CHANGED = "quests",
 }
+
+-- unit: la unidad de un aviso. Un secreto no se puede comparar: no cuenta como el jugador.
+local function IsPlayerUnit(unit)
+  return not ns.Core.IsSecret(unit) and unit == "player"
+end
 
 local function CloseBankVisit()
   if C_Bank and C_Bank.CloseBankFrame then
@@ -107,8 +116,9 @@ function Bags:Update()
   self:RefreshAll(reads)
 end
 
--- Lo que no mueve objetos: oro, enfriamientos y candados. Las ventanas cerradas solo se marcan. El oro
--- también repinta los huecos de bolsa (el precio de un hueco del banco que se pueda comprar).
+-- Lo que no mueve objetos: oro, enfriamientos, marcas de misión y candados. Las ventanas cerradas solo se
+-- marcan. El oro también repinta los huecos de bolsa (el precio de un hueco del banco que se pueda comprar).
+-- Las marcas de misión repintan cada hueco a la vista, los del candado incluidos.
 function Bags:UpdateLight(pending)
   if pending.money then
     ns.CharacterStore.SaveInfo(ns.db.characters, ns.Core.CharacterKey(), Bags.CharacterInfo())
@@ -116,7 +126,9 @@ function Bags:UpdateLight(pending)
   local hasSlots = next(pending.slots) ~= nil
   for _, window in pairs(self.windows) do
     if window:IsOpen() then
-      if hasSlots then
+      if pending.quests then
+        window:RepaintInPlace()
+      elseif hasSlots then
         window:RepaintSlots(pending.slots)
       end
       if pending.cooldowns then
@@ -348,6 +360,9 @@ function Bags:OnEvent(event, ...)
     self:CombatStarting()
   elseif event == "PLAYER_REGEN_ENABLED" then
     self:CombatEnded()
+  elseif event == "UNIT_QUEST_LOG_CHANGED" and not IsPlayerUnit(...) then
+    -- Las misiones de los demás no cambian tus marcas.
+    return
   elseif Bags.EVENT_WORK[event] then
     self:ScheduleUpdate(Bags.EVENT_WORK[event], ...)
   end

@@ -194,8 +194,11 @@ function Methods:GetStringWidth()
   return 50
 end
 
-function Methods:CreateTexture()
-  return FakeFrames.New(self.state, "Texture", nil, self)
+-- Recuerda su capa y subcapa (drawLayer), como GetDrawLayer del cliente.
+function Methods:CreateTexture(_, layer, _, sublevel)
+  local texture = FakeFrames.New(self.state, "Texture", nil, self)
+  texture.drawLayer = { layer, sublevel }
+  return texture
 end
 
 function Methods:CreateFontString()
@@ -244,6 +247,7 @@ function FakeFrames.New(state, kind, name, parent, template)
     object.Count = FakeFrames.New(state, "FontString", nil, object)
     object.Cooldown = FakeFrames.New(state, "Cooldown", nil, object)
     object.IconBorder = FakeFrames.New(state, "Texture", nil, object)
+    object.IconQuestTexture = FakeFrames.New(state, "Texture", nil, object)
     object.EmptyBagIcon = FakeFrames.New(state, "Texture", nil, object)
     object.NewItemTexture = FakeFrames.New(state, "Texture", nil, object)
     object.BattlepayItemTexture = FakeFrames.New(state, "Texture", nil, object)

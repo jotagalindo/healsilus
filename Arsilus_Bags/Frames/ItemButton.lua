@@ -4,9 +4,9 @@
 -- marco por bolsa con el número de la bolsa como ID y lleva el hueco como su propio ID, como Bagnon (la
 -- plantilla saca la bolsa del ID del padre; nunca se escribe button.bagID). Se les quitan OnEvent y
 -- OnShow: los repinta el módulo. Estilo de Arsilus: fondo del tema, borde de 1 px del color de la
--- calidad y sin el marco ni el borde de calidad de Blizzard.
+-- calidad y sin el marco ni el borde de calidad de Blizzard; las marcas de misión sí, las de Blizzard.
 -- De solo lectura: botones propios para lo guardado (otros personajes, tu banco lejos del banquero):
--- icono, borde, número y tooltip del enlace. No se usan ni se arrastran.
+-- icono, borde, número, marca de misión y tooltip del enlace. No se usan ni se arrastran.
 -- Nuestros campos en los botones llevan el prefijo healsilus.
 local _, ns = ...
 
@@ -21,8 +21,34 @@ local COMMON_QUALITY = 1
 -- Recorte del icono para quitarle el borde que ya trae la textura.
 local ICON_CROP = 0.08
 
+-- Marcas de misión de Blizzard (Blizzard_FrameXMLBase/Constants.lua): exclamación y reborde amarillo.
+ItemButton.QUEST_TEXTURES = { bang = TEXTURE_ITEM_QUEST_BANG, border = TEXTURE_ITEM_QUEST_BORDER }
+-- Por encima del icono, como IconQuestTexture en ContainerFrameItemButtonTemplate.
+local QUEST_LAYER, QUEST_SUBLEVEL = "OVERLAY", 2
+
 local function Theme()
   return ns.Core.Widgets.THEME
+end
+
+-- La textura de la marca de misión cubre el botón entero: la de la plantilla mide 37 x 38 (el botón de
+-- Blizzard) y la nuestra cambia de tamaño con la opción. Escondida hasta que haya una marca.
+local function FitQuestTexture(button, texture)
+  texture:ClearAllPoints()
+  texture:SetAllPoints(button)
+  texture:Hide()
+  button.healsilusQuest = texture
+end
+
+-- mark: "bang", "border" o nil (sin marca), el questMark de Inventory. Solo pinta: vale en combate.
+function ItemButton.PaintQuest(button, mark)
+  local texture = button.healsilusQuest
+  local path = mark and ItemButton.QUEST_TEXTURES[mark]
+  if path then
+    texture:SetTexture(path)
+    texture:Show()
+  else
+    texture:Hide()
+  end
 end
 
 -- Color del borde: el de la calidad si es poco común o mejor; el gris del tema si es común, pobre o
@@ -87,6 +113,8 @@ function ItemButton.CreateLive(holder, slot, size)
   if button.BattlepayItemTexture then
     button.BattlepayItemTexture:Hide()
   end
+  -- La textura de misión de la plantilla, la misma que pinta Blizzard.
+  FitQuestTexture(button, button.IconQuestTexture)
   FitIcon(button)
   AddStyle(button)
   return button
@@ -124,6 +152,7 @@ function ItemButton.UpdateLive(button, item)
   SetItemButtonDesaturated(button, item ~= nil and item.locked == true)
   ItemButton.UpdateCooldown(button)
   ItemButton.PaintBorder(button, item and item.quality)
+  ItemButton.PaintQuest(button, item and item.questMark)
 end
 
 -- Los objetos que no coinciden con el buscador se apagan; no se mueven.
@@ -163,6 +192,7 @@ function ItemButton.CreateSaved(parent, size, onMove)
   FitIcon(button)
   button.Count = button:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
   button.Count:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -2, 2)
+  FitQuestTexture(button, button:CreateTexture(nil, QUEST_LAYER, nil, QUEST_SUBLEVEL))
   AddStyle(button)
   button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
   button:SetScript("OnEnter", ShowSavedTooltip)
@@ -187,4 +217,5 @@ function ItemButton.UpdateSaved(button, item)
   button.icon:SetTexture(item.icon)
   button.Count:SetText(item.count > 1 and tostring(item.count) or "")
   ItemButton.PaintBorder(button, item.quality)
+  ItemButton.PaintQuest(button, item.questMark)
 end

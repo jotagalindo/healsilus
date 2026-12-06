@@ -129,4 +129,37 @@ describe("Bags inventory", function()
     assertEquals(items[2].count, 20)
     assertEquals(items[2].classID, 7)
   end)
+
+  it("marks a slot like Blizzard's bags: exclamation, yellow border or nothing", function()
+    local ns, world = Load()
+    world:Put(0, 1, 2725, 1)
+    world:Put(0, 2, 2725, 1)
+    world:Put(0, 3, 2725, 1)
+    world:Put(0, 4, 2589, 5)
+    world.quests["0:1"] = { questID = 1001, isActive = false }
+    world.quests["0:2"] = { questID = 1002, isActive = true }
+    world.quests["0:3"] = { isQuestItem = true }
+    assertEquals(ns.Inventory.ReadSlot(0, 1).questMark, "bang")
+    assertEquals(ns.Inventory.ReadSlot(0, 2).questMark, "border")
+    assertEquals(ns.Inventory.ReadSlot(0, 3).questMark, "border")
+    assertNil(ns.Inventory.ReadSlot(0, 4).questMark)
+  end)
+
+  it("marks nothing when the client gives any part of the quest as a secret", function()
+    local ns, world = Load()
+    world:Put(0, 1, 2725, 1)
+    for _, field in ipairs({ "questID", "isActive", "isQuestItem" }) do
+      world.quests["0:1"] = { questID = field ~= "isQuestItem" and 1001 or nil, isQuestItem = true, secret = field }
+      assertNil(ns.Inventory.ReadSlot(0, 1).questMark, field)
+    end
+  end)
+
+  it("puts the yellow border on saved quest items and never the exclamation", function()
+    local ns = Load()
+    local items = ns.Inventory.FromSaved({
+      { link = BagsWorld.Link(2725), count = 1 }, { link = BagsWorld.Link(2589), count = 3 },
+    })
+    assertEquals(items[1].questMark, "border")
+    assertNil(items[2].questMark)
+  end)
 end)

@@ -1,4 +1,5 @@
 local Harness = require("harness")
+local Stubs = require("wow_stubs")
 local BagsWorld = require("bags_world")
 local describe, it = Harness.describe, Harness.it
 local assertEquals, assertTrue, assertFalse = Harness.assertEquals, Harness.assertTrue, Harness.assertFalse
@@ -613,6 +614,127 @@ describe("Bags switch", function()
     world:Fire("BAG_UPDATE_DELAYED")
     world:RunTimers()
     assertEquals(ns.db.characters["Arsilus-Bah"].bags, { { link = LINEN, count = 3 } })
+  end)
+end)
+
+describe("Bags quest marks", function()
+  local BANG = "Interface\\ContainerFrame\\UI-Icon-QuestBang"
+  local BORDER = "Interface\\ContainerFrame\\UI-Icon-QuestBorder"
+
+  -- En 0:1, un objeto que empieza una misión que aún no tienes.
+  local function QuestStarter(world)
+    world:Put(0, 1, 2725, 1)
+    world.quests["0:1"] = { questID = 1001, isActive = false }
+  end
+
+  -- Cuenta las lecturas de las bolsas enteras (las que hacen guardar y recolocar).
+  local function CountReads(ns)
+    local reads = 0
+    local read = ns.Inventory.Read
+    ns.Inventory.Read = function(...)
+      reads = reads + 1
+      return read(...)
+    end
+    return function()
+      return reads
+    end
+  end
+
+  it("repaints the open bags in place when the quest log changes, also in combat", function()
+    local ns, world = Load(nil, QuestStarter)
+    local window = ns.Bags.windows.bags
+    window:Open()
+    local button = window.liveButtons["0:1"]
+    local quest = button.IconQuestTexture
+    assertEquals(quest.texture, BANG)
+    assertTrue(quest:IsShown())
+    local points = button.points
+    local version = ns.CharacterStore.version
+    local reads = CountReads(ns)
+
+    world.quests["0:1"].isActive = true
+    world:Fire("QUEST_ACCEPTED", 1001)
+    world:RunTimers()
+    assertEquals(quest.texture, BORDER)
+    assertTrue(quest:IsShown())
+
+    world.state.inCombat = true
+    world.quests["0:1"].isActive = false
+    world:Fire("QUEST_REMOVED", 1001, false)
+    world:RunTimers()
+    assertEquals(quest.texture, BANG)
+
+    world.quests["0:1"].isActive = true
+    world:Fire("UNIT_QUEST_LOG_CHANGED", "player")
+    world:RunTimers()
+    assertEquals(quest.texture, BORDER)
+    assertTrue(button.points == points)
+    assertEquals(reads(), 0)
+    assertEquals(ns.CharacterStore.version, version)
+    assertEquals(world.core.Diagnostics.errors, {})
+  end)
+
+  it("repaints each slot once when a lock and the quest log change in the same frame", function()
+    local ns, world = Load(nil, QuestStarter)
+    local window = ns.Bags.windows.bags
+    window:Open()
+    local button = window.liveButtons["0:1"]
+    local paints = 0
+    local updateLive = ns.ItemButton.UpdateLive
+    ns.ItemButton.UpdateLive = function(painted, ...)
+      if painted == button then
+        paints = paints + 1
+      end
+      return updateLive(painted, ...)
+    end
+    world.quests["0:1"].isActive = true
+    world:Fire("ITEM_LOCK_CHANGED", 0, 1)
+    world:Fire("QUEST_ACCEPTED", 1001)
+    world:RunTimers()
+    assertEquals(paints, 1)
+    assertEquals(button.IconQuestTexture.texture, BORDER)
+  end)
+
+  it("repaints only for the player's own quest log, and never compares a secret unit", function()
+    local ns, world = Load()
+    world:Fire("UNIT_QUEST_LOG_CHANGED", "party1")
+    assertFalse(ns.Bags.updateScheduled)
+    world:Fire("UNIT_QUEST_LOG_CHANGED", Stubs.MakeSecret())
+    assertFalse(ns.Bags.updateScheduled)
+    assertEquals(world.core.Diagnostics.errors, {})
+    world:Fire("UNIT_QUEST_LOG_CHANGED", "player")
+    assertTrue(ns.Bags.updateScheduled)
+    assertTrue(ns.Bags.pending.quests)
+  end)
+
+  it("only marks a closed window when the quest log changes, and it opens with the new mark", function()
+    local ns, world = Load(nil, QuestStarter)
+    local window = ns.Bags.windows.bags
+    local quest = window.liveButtons["0:1"].IconQuestTexture
+    assertFalse(window.dirty)
+    world.quests["0:1"].isActive = true
+    world:Fire("QUEST_ACCEPTED", 1001)
+    world:RunTimers()
+    assertTrue(window.dirty)
+    assertEquals(quest.texture, BANG)
+    window:Open()
+    assertEquals(quest.texture, BORDER)
+  end)
+
+  it("repaints no quest mark while off, and shows the right one once switched on", function()
+    local ns, world = Load(nil, QuestStarter)
+    local window = ns.Bags.windows.bags
+    window:Open()
+    local quest = window.liveButtons["0:1"].IconQuestTexture
+    world.core.Modules.SetEnabled("bags", false)
+    assertFalse(window:IsOpen())
+    world.quests["0:1"].isActive = true
+    world:Fire("QUEST_ACCEPTED", 1001)
+    world:RunTimers()
+    assertEquals(quest.texture, BANG)
+    assertTrue(window.dirty)
+    world.core.Modules.SetEnabled("bags", true)
+    assertEquals(quest.texture, BORDER)
   end)
 end)
 

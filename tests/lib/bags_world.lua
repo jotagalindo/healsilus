@@ -89,7 +89,7 @@ function BagsWorld.New(options)
   local state = environment.__state
   local world = setmetatable({
     environment = environment, state = state, bags = {}, money = 12345, menus = {}, confirmations = {},
-    tooltipLines = {}, bankCloses = 0, altDown = false, cooldowns = {},
+    tooltipLines = {}, bankCloses = 0, altDown = false, cooldowns = {}, quests = {},
     -- equipped[hueco de inventario] = { itemID, locked }; cursorItem: lo que lleva el cursor;
     -- bagActions: PutItemInBag y PickupBagFromSlot por orden ({ "put", hueco }).
     equipped = {}, cursorItem = nil, bagActions = {},
@@ -185,6 +185,9 @@ function BagsWorld.New(options)
     return world.bankTabs.bags[slot]
   end
   world.BankTabBag = BankTabBag
+  -- Marcas de misión de las bolsas, como en Forever (Blizzard_FrameXMLBase/Constants.lua).
+  environment.TEXTURE_ITEM_QUEST_BANG = "Interface\\ContainerFrame\\UI-Icon-QuestBang"
+  environment.TEXTURE_ITEM_QUEST_BORDER = "Interface\\ContainerFrame\\UI-Icon-QuestBorder"
   environment.C_Container = {
     ContainerIDToInventoryID = function(bag)
       return BagsWorld.FIRST_BAG_INVENTORY_SLOT + bag - 1
@@ -227,6 +230,17 @@ function BagsWorld.New(options)
         return cooldown[1], cooldown[2], cooldown[3]
       end
       return 0, 0, 1
+    end,
+    -- Como en Forever, siempre una tabla { isQuestItem, questID, isActive }.
+    -- world.quests["bolsa:hueco"] = { isQuestItem, questID, isActive, secret }; sin entrada, no es de misión.
+    -- secret: el campo que el cliente da como valor secreto ("questID", "isActive" o "isQuestItem").
+    GetContainerItemQuestInfo = function(bag, slot)
+      local quest = world.quests[bag .. ":" .. slot] or {}
+      local info = { isQuestItem = quest.isQuestItem == true, questID = quest.questID, isActive = quest.isActive == true }
+      if quest.secret then
+        info[quest.secret] = Stubs.MakeSecret()
+      end
+      return info
     end,
   }
   environment.C_Item = {

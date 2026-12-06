@@ -12,10 +12,13 @@ for _, category in ipairs(Categories.ORDER) do
   Categories.VALID[category] = true
 end
 
+-- Clase de objeto "Misión" (Enum.ItemClass.Questitem).
+Categories.QUEST_CLASS = 12
+
 -- Clases de objeto: 0 consumible, 2 arma, 4 armadura, 5 componente, 7 comerciable, 9 receta, 12 misión.
 Categories.CLASS_CATEGORY = {
   [0] = "consumables", [2] = "equipment", [4] = "equipment", [5] = "materials", [7] = "materials",
-  [9] = "materials", [12] = "quest",
+  [9] = "materials", [Categories.QUEST_CLASS] = "quest",
 }
 
 Categories.AUTOMATIC = "automatic"

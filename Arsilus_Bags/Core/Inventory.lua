@@ -48,7 +48,26 @@ local function Readable(value)
   return value
 end
 
--- nil si el hueco está vacío.
+-- Marca de misión de un hueco, como las bolsas de Blizzard (ContainerFrameItemButtonMixin:UpdateQuestItem):
+-- "bang" si el objeto empieza una misión que aún no tienes, "border" si es de misión, nil si no lo es. En
+-- Forever C_Container.GetContainerItemQuestInfo siempre da { isQuestItem, questID, isActive }. Un secreto no
+-- se puede comparar: sin marca.
+function Inventory.QuestMark(bag, slot)
+  local info = C_Container.GetContainerItemQuestInfo(bag, slot)
+  local IsSecret = ns.Core.IsSecret
+  if IsSecret(info.questID) or IsSecret(info.isActive) or IsSecret(info.isQuestItem) then
+    return nil
+  end
+  if info.questID and not info.isActive then
+    return "bang"
+  end
+  if info.questID or info.isQuestItem then
+    return "border"
+  end
+  return nil
+end
+
+-- nil si el hueco está vacío. questMark: la de QuestMark.
 function Inventory.ReadSlot(bag, slot)
   local info = C_Container.GetContainerItemInfo(bag, slot)
   if not info then
@@ -63,7 +82,7 @@ function Inventory.ReadSlot(bag, slot)
     bag = bag, slot = slot, itemID = itemID, link = Readable(info.hyperlink),
     count = Readable(info.stackCount) or 1, quality = Readable(info.quality), icon = Readable(info.iconFileID),
     classID = Readable(classID), locked = Readable(info.isLocked) == true,
-    readable = Readable(info.isReadable) == true,
+    readable = Readable(info.isReadable) == true, questMark = Inventory.QuestMark(bag, slot),
   }
 end
 
@@ -144,7 +163,8 @@ function Inventory.Sections(items, overrides)
 end
 
 -- Objetos guardados ({ link, count }) de otro personaje o de tu banco lejos del banquero. No tienen
--- bolsa: slot es su puesto en la lista.
+-- bolsa: slot es su puesto en la lista. Del enlace no se sabe si la misión ya la tienes (eso necesita el
+-- hueco): los objetos de clase "Misión" llevan el reborde (questMark "border") y nunca la exclamación.
 function Inventory.FromSaved(entries)
   local items = {}
   for position, entry in ipairs(entries) do
@@ -155,7 +175,7 @@ function Inventory.FromSaved(entries)
     end
     items[#items + 1] = {
       slot = position, itemID = itemID, link = entry.link, count = entry.count, quality = quality, icon = icon,
-      classID = classID, locked = false,
+      classID = classID, locked = false, questMark = classID == ns.Categories.QUEST_CLASS and "border" or nil,
     }
   end
   return items
