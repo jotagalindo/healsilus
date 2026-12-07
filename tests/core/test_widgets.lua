@@ -2,7 +2,7 @@ local Harness = require("harness")
 local Stubs = require("wow_stubs")
 local Loader = require("loader")
 local describe, it = Harness.describe, Harness.it
-local assertEquals = Harness.assertEquals
+local assertEquals, assertTrue = Harness.assertEquals, Harness.assertTrue
 
 local FILES = { "Arsilus/Core/Handover.lua", "Arsilus/Core/Database.lua", "Arsilus/UI/Widgets.lua" }
 
@@ -114,5 +114,49 @@ describe("Widgets position options", function()
       assertEquals(option, ns.Widgets.POSITION_OPTIONS[position])
     end
     assertEquals(#ns.Widgets.POINT_OPTIONS, 9)
+  end)
+end)
+
+-- Selector de posición sobre marcos falsos que recuerdan su padre y sus puntos.
+local function BuildPicker(options, extraCells)
+  local FakeFrames = require("fake_frames")
+  local ns, environment = LoadWidgets()
+  environment.CreateFrame = function(kind, name, parent, template)
+    return FakeFrames.New(environment.__state, kind, name, parent, template)
+  end
+  local picker = ns.Widgets.PointPicker(FakeFrames.New(environment.__state, "Frame"), "Point", options,
+    function() return options[1].value end, function() end, extraCells)
+  local cells = {}
+  for _, cell in ipairs(picker.cells) do
+    cells[cell.value] = cell
+  end
+  return ns, picker, cells
+end
+
+describe("Widgets point picker", function()
+  it("puts the outside sides around the board and the cells the caller adds where it says", function()
+    local options = {
+      { value = "TOPRIGHT", label = "Top right" }, { value = "ABOVE", label = "Above" },
+      { value = "EXTRA", label = "Extra" },
+    }
+    local _, picker, cells = BuildPicker(options, { EXTRA = { 7, 7, "BOTTOMLEFT", "TOPRIGHT", 4, 4 } })
+    local board = cells.TOPRIGHT.parent
+    local function Anchor(cell)
+      local point = cell.points[1]
+      assertTrue(point.relativeTo == board)
+      return { point.point, point.relativePoint, point.x, point.y }
+    end
+    assertTrue(board ~= picker)
+    assertTrue(cells.ABOVE.parent == picker)
+    assertEquals(Anchor(cells.ABOVE), { "BOTTOM", "TOP", 0, 4 })
+    assertTrue(cells.EXTRA.parent == picker)
+    assertEquals({ cells.EXTRA.width, cells.EXTRA.height }, { 7, 7 })
+    assertEquals(Anchor(cells.EXTRA), { "BOTTOMLEFT", "TOPRIGHT", 4, 4 })
+  end)
+
+  it("has no cells of its own beyond the nine points and the four sides", function()
+    local _, _, cells = BuildPicker({ { value = "TOP", label = "Top" }, { value = "ABOVE_LEVEL", label = "Level" } })
+    -- Sin celda dada por quien lo usa, un valor desconocido cae en el tablero como cualquier punto.
+    assertTrue(cells.ABOVE_LEVEL.parent == cells.TOP.parent)
   end)
 end)

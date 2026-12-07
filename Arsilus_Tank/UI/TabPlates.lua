@@ -24,6 +24,9 @@ for _, option in ipairs(Widgets.POSITION_OPTIONS) do
   TabPlates.POSITION_OPTIONS[#TabPlates.POSITION_OPTIONS + 1] = option
 end
 TabPlates.POSITION_OPTIONS[#TabPlates.POSITION_OPTIONS + 1] = { value = "ABOVE_LEVEL", label = L.PLATES_POSITION_ABOVE_LEVEL }
+-- Su celda en el selector: encima de la esquina de la derecha del tablero, donde queda el recuadro del nivel.
+local gap = Widgets.PICKER_OUTSIDE_GAP
+TabPlates.PICKER_CELLS = { ABOVE_LEVEL = { 7, 7, "BOTTOMLEFT", "TOPRIGHT", gap, gap } }
 
 -- Deslizadores de cada texto: campo de plates.<texto> y su rango en Database.RANGES.
 TabPlates.SLIDERS = {
@@ -90,7 +93,7 @@ local function BuildTextSection(panel, column, entry)
   section:Add(Widgets.Checkbox(section.frame, L.PLATES_BACKGROUND, TabPlates.Getter(entry.key, "background"),
     TabPlates.Setter(entry.key, "background")), CHECKBOX_HEIGHT)
   section:Add(Widgets.PointPicker(section.frame, L.APPEARANCE_POINT, TabPlates.POSITION_OPTIONS,
-    TabPlates.Getter(entry.key, "position"), TabPlates.PositionSetter(entry.key)), PICKER_HEIGHT)
+    TabPlates.Getter(entry.key, "position"), TabPlates.PositionSetter(entry.key), TabPlates.PICKER_CELLS), PICKER_HEIGHT)
   for _, spec in ipairs(TabPlates.SLIDERS) do
     local range = ns.Database.RANGES[spec.key]
     section:Add(Widgets.Slider(section.frame, spec.label, range[1], range[2], 1, TabPlates.Getter(entry.key, spec.key),

@@ -164,6 +164,26 @@ describe("TabPlates controls", function()
     assertEquals(options[#options], { value = "ABOVE_LEVEL", label = "Just above the level" })
   end)
 
+  it("gives the position pickers the cell above the level box, the only one the core picker lacks", function()
+    local ns, environment = LoadTabPlates()
+    environment.CreateFrame = function()
+      return Stubs.NewMock()
+    end
+    local given = {}
+    ns.Widgets.PointPicker = function(_, _, options, _, _, extraCells)
+      given[#given + 1] = { options = options, extraCells = extraCells }
+      return Stubs.NewMock()
+    end
+    ns.TabPlates.Build(Stubs.NewMock())
+    assertEquals(#given, #ns.Database.PLATE_TEXTS)
+    for _, picker in ipairs(given) do
+      assertTrue(picker.options == ns.TabPlates.POSITION_OPTIONS)
+      assertTrue(picker.extraCells == ns.TabPlates.PICKER_CELLS)
+    end
+    local gap = ns.Widgets.PICKER_OUTSIDE_GAP
+    assertEquals(ns.TabPlates.PICKER_CELLS, { ABOVE_LEVEL = { 7, 7, "BOTTOMLEFT", "TOPRIGHT", gap, gap } })
+  end)
+
   it("puts its tab in the tank group with its own icon", function()
     local ns = LoadTabPlates()
     local tab = ns.Config.tabs.plates

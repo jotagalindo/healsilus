@@ -529,20 +529,22 @@ function Widgets.Segmented(parent, options, width, getValue, setValue)
 end
 
 -- Selector de posición: una barra en miniatura con nueve puntos (esquinas, lados y centro) y, si las
--- opciones lo incluyen, cuatro más por fuera (encima, debajo, a la izquierda y a la derecha) y una
--- encima de la de la derecha (encima del recuadro del nivel de las placas). Pulsar uno
--- lo elige; a la derecha se lee su nombre. options: { { value = "TOPLEFT", label = ... }, ... }.
+-- opciones lo incluyen, cuatro más por fuera (encima, debajo, a la izquierda y a la derecha). Pulsar uno
+-- lo elige; a la derecha se lee su nombre. options: { { value = "TOPLEFT", label = ... }, ... }. extraCells
+-- (opcional): celdas de fuera que añade quien lo usa, con la forma de OUTSIDE_CELLS (las placas de Tanque ponen
+-- una encima de la esquina de la derecha, encima del recuadro del nivel).
 local PICKER_COLUMNS = { LEFT = 0, CENTER = 1, RIGHT = 2 }
 local PICKER_ROWS = { TOP = 0, CENTER = 1, BOTTOM = 2 }
 local PICKER_WIDTH, PICKER_HEIGHT, PICKER_CELL = 96, 42, 10
--- Celdas de fuera: { ancho, alto, punto de la celda, punto del tablero, x, y }.
+-- Celdas de fuera: { ancho, alto, punto de la celda, punto del tablero, x, y }. PICKER_OUTSIDE_GAP: su separación
+-- del tablero, también para las que añade quien lo usa.
 local OUTSIDE_GAP = 4
+Widgets.PICKER_OUTSIDE_GAP = OUTSIDE_GAP
 local OUTSIDE_CELLS = {
   ABOVE = { 40, 7, "BOTTOM", "TOP", 0, OUTSIDE_GAP },
   BELOW = { 40, 7, "TOP", "BOTTOM", 0, -OUTSIDE_GAP },
   OUTSIDE_LEFT = { 7, 26, "RIGHT", "LEFT", -OUTSIDE_GAP, 0 },
   OUTSIDE_RIGHT = { 7, 26, "LEFT", "RIGHT", OUTSIDE_GAP, 0 },
-  ABOVE_LEVEL = { 7, 7, "BOTTOMLEFT", "TOPRIGHT", OUTSIDE_GAP, OUTSIDE_GAP },
 }
 local OUTSIDE_MARGIN = 14
 
@@ -563,10 +565,13 @@ local function PaintPickerCell(cell)
   cell:SetBackdropBorderColor(ColorValues(cell.selected and THEME.accent or THEME.border))
 end
 
-function Widgets.PointPicker(parent, text, options, getValue, setValue)
+function Widgets.PointPicker(parent, text, options, getValue, setValue, extraCells)
+  local function OutsideCell(value)
+    return extraCells and extraCells[value] or OUTSIDE_CELLS[value]
+  end
   local hasOutside = false
   for _, option in ipairs(options) do
-    hasOutside = hasOutside or OUTSIDE_CELLS[option.value] ~= nil
+    hasOutside = hasOutside or OutsideCell(option.value) ~= nil
   end
   local margin = hasOutside and OUTSIDE_MARGIN or 0
   local container = CreateFrame("Frame", nil, parent)
@@ -585,7 +590,7 @@ function Widgets.PointPicker(parent, text, options, getValue, setValue)
   local stepX = (PICKER_WIDTH - PICKER_CELL - 8) / 2
   local stepY = (PICKER_HEIGHT - PICKER_CELL - 8) / 2
   for _, option in ipairs(options) do
-    local outside = OUTSIDE_CELLS[option.value]
+    local outside = OutsideCell(option.value)
     local cell = CreateFrame("Button", nil, outside and container or board, "BackdropTemplate")
     cell:SetBackdrop(FLAT_BACKDROP)
     if outside then
