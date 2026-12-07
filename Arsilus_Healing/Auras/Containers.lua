@@ -289,17 +289,6 @@ function Containers:IsSupported()
   return self.supported
 end
 
-function Containers:Detach(button)
-  local built = button.healsilusAuras
-  if not built then
-    return
-  end
-  for _, container in pairs(built) do
-    Retire(container)
-  end
-  button.healsilusAuras = nil
-end
-
 -- Qué contenedores necesita la barra según el perfil (qué se vigila) y el estilo activo (tamaño,
 -- esquinas, colores y forma del aviso de dispel).
 function Containers:Specs(button)
