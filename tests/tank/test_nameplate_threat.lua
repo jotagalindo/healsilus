@@ -216,7 +216,7 @@ end
 local function AddPlate(environment, world, unit, plate)
   world.plates[unit] = plate or Plate()
   environment.__fireEvent("NAME_PLATE_UNIT_ADDED", unit)
-  return world.plates[unit].arsilusThreat
+  return world.plates[unit].healsilusThreat
 end
 
 describe("NamePlateThreat percent", function()
@@ -1076,7 +1076,7 @@ describe("NamePlateThreat plates", function()
     assertTrue(indicator.percentText.shown)
     assertEquals(indicator.percentText.text, "90%")
     for position = 3, 5 do
-      assertEquals(world.plates["nameplate" .. position].arsilusThreat.percentText.text, "100%")
+      assertEquals(world.plates["nameplate" .. position].healsilusThreat.percentText.text, "100%")
     end
     -- Dos mobs distintos en la misma placa cuentan como dos en /ars diag.
     assertEquals(ns.NamePlateThreat:ReadSummary(), { readable = 5, secret = 0, none = 0, unread = 0 })
@@ -1100,10 +1100,10 @@ describe("NamePlateThreat plates", function()
     end
     environment.__fireEvent("PLAYER_REGEN_DISABLED")
     assertEquals(ns.NamePlateThreat:Count(), 1)
-    assertTrue(ns.NamePlateThreat.indicators.nameplate4 == seen.arsilusThreat)
+    assertTrue(ns.NamePlateThreat.indicators.nameplate4 == seen.healsilusThreat)
     ns.NamePlateThreat:UpdateAll()
-    assertEquals(seen.arsilusThreat.percentText.text, "55%")
-    assertFalse(stale.arsilusThreat.healthText.shown)
+    assertEquals(seen.healsilusThreat.percentText.text, "55%")
+    assertFalse(stale.healsilusThreat.healthText.shown)
     -- Y al entrar al mundo, igual.
     ns.NamePlateThreat.indicators = {}
     environment.__fireEvent("PLAYER_ENTERING_WORLD")
@@ -1138,7 +1138,7 @@ describe("NamePlateThreat plates", function()
     world.threat.nameplate2 = 100
     local tick = ns.NamePlateThreat.ticker.scripts.OnUpdate
     tick(ns.NamePlateThreat.ticker, 0.3)
-    local indicator = joiner.arsilusThreat
+    local indicator = joiner.healsilusThreat
     assertTrue(indicator ~= nil)
     assertTrue(indicator.percentText.shown)
     assertEquals(indicator.percentText.text, "100%")
@@ -1359,7 +1359,7 @@ describe("NamePlateThreat plates", function()
     environment.__fireEvent("UNIT_HEALTH", "nameplate1")
     environment.__fireEvent("UNIT_THREAT_LIST_UPDATE", "nameplate1")
     environment.__fireEvent("PLAYER_ENTERING_WORLD")
-    assertEquals(plate.arsilusThreat, nil)
+    assertEquals(plate.healsilusThreat, nil)
     assertEquals(ns.NamePlateThreat:Count(), 0)
     assertEquals(ns.NamePlateThreat:ReadSummary(), { readable = 0, secret = 0, none = 0, unread = 0 })
     assertEquals(ns.NamePlateThreat.ticker.scripts.OnUpdate, nil)
@@ -1378,7 +1378,7 @@ describe("NamePlateThreat plates", function()
     ns.NamePlateThreat:ApplyEnabled(true)
     local tick = ns.NamePlateThreat.ticker.scripts.OnUpdate
     assertTrue(tick ~= nil)
-    local indicator = plate.arsilusThreat
+    local indicator = plate.healsilusThreat
     assertTrue(indicator ~= nil and ns.NamePlateThreat.indicators.nameplate1 == indicator)
     assertEquals(indicator.percentText.points.RIGHT, { plate.UnitFrame.healthBar, "RIGHT", -4, 0 })
     assertEquals(indicator.percentText.text, "40%")
@@ -1399,11 +1399,11 @@ describe("NamePlateThreat plates", function()
     environment.__state.inCombat = false
     local switch, plate = WithSwitch(ns, environment, world, false)
     environment.__fireEvent("NAME_PLATE_UNIT_ADDED", "nameplate1")
-    assertEquals(plate.arsilusThreat, nil)
+    assertEquals(plate.healsilusThreat, nil)
     switch.enabled = true
     ns.NamePlateThreat:ApplyEnabled(true)
-    assertTrue(plate.arsilusThreat.healthText.shown)
-    assertEquals(plate.arsilusThreat.healthText.text, "56%")
+    assertTrue(plate.healsilusThreat.healthText.shown)
+    assertEquals(plate.healsilusThreat.healthText.text, "56%")
     assertEquals(ns.NamePlateThreat.ticker.scripts.OnUpdate, nil)
   end)
 
@@ -1414,7 +1414,7 @@ describe("NamePlateThreat plates", function()
     environment.__fireEvent("NAME_PLATE_UNIT_ADDED", "nameplate1")
     environment.__fireEvent("PLAYER_REGEN_DISABLED")
     assertTrue(ns.NamePlateThreat.ticker.scripts.OnUpdate ~= nil)
-    local indicator = plate.arsilusThreat
+    local indicator = plate.healsilusThreat
     assertTrue(indicator.percentText.shown)
     switch.enabled = false
     ns.NamePlateThreat:ApplyEnabled(false)
@@ -1436,7 +1436,7 @@ describe("NamePlateThreat plates", function()
     local switch, plate = WithSwitch(ns, environment, world, true)
     world.threat.nameplate1 = 40
     environment.__fireEvent("NAME_PLATE_UNIT_ADDED", "nameplate1")
-    local indicator = plate.arsilusThreat
+    local indicator = plate.healsilusThreat
     switch.enabled = false
     ns.NamePlateThreat:ApplyEnabled(false)
     -- Cuenta lo que se hace con la placa a partir de aquí.
@@ -1491,7 +1491,7 @@ describe("NamePlateThreat plates", function()
     ns.Events:Fire("SETTINGS_CHANGED", "plates")
     ns.NamePlateThreat:Refresh()
     ns.NamePlateThreat:Tick(1)
-    assertEquals(plate.arsilusThreat, nil)
+    assertEquals(plate.healsilusThreat, nil)
     assertEquals(ns.NamePlateThreat.ticker.scripts.OnUpdate, nil)
     assertEquals(#ns.Diagnostics.errors, 0)
   end)

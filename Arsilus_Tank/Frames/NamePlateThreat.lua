@@ -407,11 +407,11 @@ function NamePlateThreat:Build(plate)
     local background = frame:CreateTexture(nil, "BACKGROUND")
     background:SetColorTexture(color[1], color[2], color[3], color[4])
     background:Hide()
-    background.arsilusShown = false
+    background.healsilusShown = false
     indicator.backgrounds[key] = background
   end
   indicator.healthText:SetTextColor(1, 1, 1, 1)
-  plate.arsilusThreat = indicator
+  plate.healsilusThreat = indicator
   return indicator
 end
 
@@ -483,7 +483,7 @@ function NamePlateThreat:OnPlateAdded(unit)
   if not plate then
     return
   end
-  local indicator = plate.arsilusThreat
+  local indicator = plate.healsilusThreat
   if not indicator then
     local ok, result = ns.Protect("NamePlateThreat:Build", self.Build, self, plate)
     if not ok then
@@ -533,7 +533,7 @@ function NamePlateThreat:OnPlateRemoved(unit)
   indicator.healthText:Hide()
   for _, background in pairs(indicator.backgrounds) do
     background:Hide()
-    background.arsilusShown = false
+    background.healsilusShown = false
   end
   indicator.unit = nil
 end
@@ -916,11 +916,11 @@ function NamePlateThreat:Update(indicator)
   self:SyncBackgrounds(indicator)
 end
 
--- Muestra u oculta un fondo solo si cambia (arsilusShown: cómo se dejó la última vez). Se repasa en
+-- Muestra u oculta un fondo solo si cambia (healsilusShown: cómo se dejó la última vez). Se repasa en
 -- cada cambio de vida de cada placa y casi siempre sigue igual.
 local function SetBackgroundShown(background, shown)
-  if background.arsilusShown ~= shown then
-    background.arsilusShown = shown
+  if background.healsilusShown ~= shown then
+    background.healsilusShown = shown
     background:SetShown(shown)
   end
 end
