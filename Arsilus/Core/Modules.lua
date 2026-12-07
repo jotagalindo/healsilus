@@ -18,7 +18,9 @@ local function ByOrder(left, right)
 end
 
 -- options: label (nombre que se ve), order (puesto en las listas y en la ventana), deferredInCombat (el módulo
--- aplica el cambio al salir de combate: se avisa) y setEnabled(enabled), que aplica el estado al momento.
+-- aplica el cambio al salir de combate: se avisa) y setEnabled(enabled), que aplica al momento el estado que recibe
+-- (el que SetEnabled acaba de guardar: lo que el módulo lea después con IsEnabled es lo mismo); lo que espera a
+-- salir de combate aplica el de la última llamada.
 -- Registra también el grupo del módulo en la ventana, con la misma clave, nombre y orden. Todo se comprueba y el
 -- grupo se registra antes de guardar nada: si algo falla, el módulo no queda registrado a medias.
 function Modules.Register(key, options)

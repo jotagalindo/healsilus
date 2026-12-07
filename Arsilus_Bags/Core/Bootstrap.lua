@@ -268,14 +268,15 @@ end
 -- opción, nuestra ventana de banco se abre si se está con el banquero y las ventanas cerradas se rehacen.
 -- Los tooltips y /ars bags miran el interruptor cada vez y el inventario se sigue guardando. En combate
 -- espera a salir (mover marcos de Blizzard y quitar botones seguros no se puede con el bloqueo); si se
--- cambia dos veces, vale la última.
-function Bags:ApplyEnabled()
+-- cambia dos veces, vale la última (la cola guarda solo la última acción de su clave). enabled: el estado que se
+-- aplica, el que Modules acaba de guardar.
+function Bags:ApplyEnabled(enabled)
   if not self.started then
     return
   end
   ns.CombatQueue:Run("BagsEnabled", function()
-    ns.BlizzardBags:ApplyNow()
-    if not ns.IsEnabled() then
+    ns.BlizzardBags:ApplyNow(enabled)
+    if not enabled then
       for _, window in pairs(Bags.windows) do
         window:Close()
       end
@@ -387,8 +388,8 @@ end)
 
 ns.Modules.Register("bags", {
   label = L.MODULE_NAME, order = 30, deferredInCombat = true,
-  setEnabled = function()
-    Bags:ApplyEnabled()
+  setEnabled = function(enabled)
+    Bags:ApplyEnabled(enabled)
   end,
 })
 

@@ -462,6 +462,19 @@ describe("Bags switch", function()
     assertTrue(environment.BankFrame:GetParent() == environment.UIParent)
   end)
 
+  it("applies the state its switch is given, like the other modules", function()
+    local ns, world = Load()
+    local environment = world.environment
+    ns.Bags.windows.bags:Open()
+    -- La función del interruptor, sin que Modules guarde nada: lo que aplica es lo que recibe.
+    world.core.Modules.registered.bags.setEnabled(false)
+    assertFalse(environment.HealsilusBagsFrame:IsShown())
+    assertFalse(ns.BlizzardBags.installed)
+    assertTrue(environment.ContainerFrame1:GetParent() == environment.UIParent)
+    world.core.Modules.registered.bags.setEnabled(true)
+    assertTrue(ns.BlizzardBags.installed)
+  end)
+
   it("switching off closes its windows and gives the bags back to Blizzard, and on takes them again", function()
     local ns, world = Load()
     local environment = world.environment

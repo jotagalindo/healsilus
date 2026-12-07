@@ -17,9 +17,9 @@ BlizzardBags.HOOKED_FUNCTIONS = {
 BlizzardBags.DEFAULT_CONTAINER_FRAMES = 13
 BlizzardBags.BANK_SCALE = 0.001
 
--- Se sustituyen las de Blizzard con la opción activada y las bolsas encendidas en este personaje.
-function BlizzardBags.IsReplacing()
-  return ns.db ~= nil and ns.db.settings.replaceBlizzard == true and ns.IsEnabled()
+-- Se sustituyen las de Blizzard con la opción activada y las bolsas encendidas (enabled) en este personaje.
+function BlizzardBags.IsReplacing(enabled)
+  return ns.db ~= nil and ns.db.settings.replaceBlizzard == true and enabled == true
 end
 
 -- La ventana de bolsas combinadas (si el cliente la tiene) y las de cada bolsa.
@@ -69,16 +69,16 @@ function BlizzardBags:Initialize(bagsWindow)
   self:Apply()
 end
 
--- Pone o quita la sustitución según la opción y el interruptor, ya: solo fuera de combate (el interruptor la
--- llama desde su propia espera de combate, Bags:ApplyEnabled).
-function BlizzardBags:ApplyNow()
-  self:SetInstalled(BlizzardBags.IsReplacing())
+-- Pone o quita la sustitución según la opción y el estado del interruptor que se da (enabled), ya: solo fuera de
+-- combate (el interruptor la llama desde su propia espera de combate, Bags:ApplyEnabled).
+function BlizzardBags:ApplyNow(enabled)
+  self:SetInstalled(BlizzardBags.IsReplacing(enabled))
 end
 
--- Lo mismo al cambiar la opción; en combate, al salir.
+-- Lo mismo al cambiar la opción, con el interruptor guardado; en combate, al salir (con el de ese momento).
 function BlizzardBags:Apply()
   ns.CombatQueue:Run("BagsBlizzard", function()
-    BlizzardBags:ApplyNow()
+    BlizzardBags:ApplyNow(ns.IsEnabled())
   end)
 end
 
