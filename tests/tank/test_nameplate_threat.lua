@@ -1512,6 +1512,17 @@ describe("NamePlateThreat plates", function()
     assertEquals(walks, 0)
     assertEquals(ns.NamePlateThreat.elapsed, 0)
   end)
+
+  it("records a failing walk of the plates once and counts no plate changed, every time it fails", function()
+    local ns = LoadThreat()
+    ns.NamePlateThreat.Resync = function()
+      error("walk refused", 0)
+    end
+    for _ = 1, 3 do
+      assertEquals(ns.NamePlateThreat:ProtectedResync(), 0)
+    end
+    assertEquals(ns.Diagnostics.errors, { { context = "NamePlateThreat:Resync", message = "walk refused" } })
+  end)
 end)
 
 describe("NamePlateThreat tank lookup", function()
