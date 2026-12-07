@@ -611,6 +611,17 @@ describe("Bags switch", function()
     assertFalse(ns.Bags.windows.bank:IsOpen())
   end)
 
+  it("names what waits for combat like the other modules: bags:<what>", function()
+    local ns, world = Load()
+    ns.Bags.windows.bags:Open()
+    world.state.inCombat = true
+    world.core.Modules.SetEnabled("bags", false)
+    ns.Bags:SettingChanged("replaceBlizzard")
+    world:Put(0, 1, 2589)
+    ns.Bags.windows.bags:Refresh()
+    assertEquals(world.core.CombatQueue.order, { "bags:enabled", "bags:blizzard", "bags:layout:bags" })
+  end)
+
   it("switches at the end of combat even if the option changes in the same combat", function()
     local ns, world = Load()
     ns.Bags.windows.bags:Open()

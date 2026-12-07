@@ -77,7 +77,7 @@ end
 
 -- Lo mismo al cambiar la opción, con el interruptor guardado; en combate, al salir (con el de ese momento).
 function BlizzardBags:Apply()
-  ns.CombatQueue:Run("BagsBlizzard", function()
+  ns.CombatQueue:Run("bags:blizzard", function()
     BlizzardBags:ApplyNow(ns.IsEnabled())
   end)
 end

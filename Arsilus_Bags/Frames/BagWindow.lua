@@ -386,7 +386,7 @@ function Window:Refresh(read)
     self:UpdateFooter(data)
     -- Al salir de combate se recoloca solo si sigue abierta (se pudo cerrar en combate, también al apagar las
     -- bolsas); cerrada, se marca y se rehace al abrirse.
-    ns.CombatQueue:Run("BagsLayout:" .. self.kind, function()
+    ns.CombatQueue:Run("bags:layout:" .. self.kind, function()
       if self:IsOpen() then
         self:Refresh()
       else

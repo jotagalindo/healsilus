@@ -274,7 +274,7 @@ function Bags:ApplyEnabled(enabled)
   if not self.started then
     return
   end
-  ns.CombatQueue:Run("BagsEnabled", function()
+  ns.CombatQueue:Run("bags:enabled", function()
     ns.BlizzardBags:ApplyNow(enabled)
     if not enabled then
       for _, window in pairs(Bags.windows) do
