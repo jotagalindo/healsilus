@@ -329,7 +329,8 @@ describe("A character with every module switched off", function()
     return game, addons
   end
 
-  it("logs in without healing blocks, with Blizzard's bags and without the tank, and gets them back with /ars on", function()
+  it("logs in without healing blocks, with Blizzard's bags and without the tank, and gets all three back with /ars on",
+    function()
     local game, addons = LoginSwitchedOff()
     local environment = game.environment
     local headers = addons.healing.Headers
@@ -349,11 +350,49 @@ describe("A character with every module switched off", function()
     assertEquals(game:Errors(), {})
     game:Command("on healing")
     game:Command("on bags")
+    game:Command("on tank")
     assertTrue(environment.HealsilusHeader_party:IsShown())
     assertTrue(environment.ContainerFrame1:GetParent() == blizzardBags.hiddenParent)
     assertTrue(environment.ContainerFrameCombinedBags:GetParent() == blizzardBags.hiddenParent)
     environment.ToggleBag(0)
     assertTrue(environment.HealsilusBagsFrame:IsShown())
+    -- El tanque vuelve a repasar las placas en combate.
+    environment.__fireEvent("PLAYER_REGEN_DISABLED")
+    environment.__state.inCombat = true
+    assertTrue(addons.tank.NamePlateThreat.ticking)
+    environment.__state.inCombat = false
+    environment.__fireEvent("PLAYER_REGEN_ENABLED")
+    assertEquals(game:Errors(), {})
+    assertEquals(game:Unreviewed(), {})
+  end)
+end)
+
+describe("The settings window without ArsilusDB", function()
+  it("shows the Modules and Bags tabs with no profile, the minimap switch working for the session and no error", function()
+    local game, addons = StartAll()
+    local core, L = addons.core, addons.core.L
+    -- Como si ArsilusDB no se hubiera podido cargar: sin datos ni perfil activo.
+    core.Database.db = nil
+    core.Profiles.active = nil
+    game:Command("")
+    core.Config:SelectTab("modules")
+    local sections = core.TabModules.column.sections
+    local healingSwitch, minimapSwitch = sections[1].controls[1], sections[2].controls[1]
+    assertTrue(minimapSwitch:GetChecked())
+    assertTrue(healingSwitch:GetChecked())
+    -- Sin datos el botón del minimapa se puede esconder, solo en esta sesión.
+    minimapSwitch:SetChecked(false)
+    minimapSwitch:Click()
+    assertFalse(core.MinimapButton.button:IsShown())
+    assertTrue(core.MinimapButton:IsHidden())
+    -- Un módulo no se puede apagar: no hay dónde guardarlo, y se dice.
+    healingSwitch:SetChecked(false)
+    healingSwitch:Click()
+    assertEquals(LastPrinted(game), L.MODULE_NO_SAVED_DATA)
+    assertTrue(core.Modules.IsEnabled("healing"))
+    assertTrue(healingSwitch:GetChecked())
+    core.Config:SelectTab("bags")
+    assertTrue(addons.bags.TabBags.controls.replace:GetChecked())
     assertEquals(game:Errors(), {})
     assertEquals(game:Unreviewed(), {})
   end)

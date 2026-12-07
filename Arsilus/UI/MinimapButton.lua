@@ -12,9 +12,18 @@ local EDGE_OFFSET = 10
 local SQUARE_FACTOR = math.sqrt(2)
 local ON_COLOR, OFF_COLOR = { 0.2, 1, 0.2 }, { 1, 0.3, 0.3 }
 
--- Posición y si está oculto: de toda la cuenta (ArsilusDB.global.core.minimap).
+-- Posición y si está oculto: de toda la cuenta (ArsilusDB.global.core.minimap). Sin ArsilusDB (no se pudo cargar:
+-- /ars diag lo dice) valen los de serie y lo que se cambie dura solo esta sesión.
+local unsavedSettings = nil
 local function Settings()
-  return ns.Database.db.global.core.minimap
+  local db = ns.Database.db
+  if db then
+    return db.global.core.minimap
+  end
+  if not unsavedSettings then
+    unsavedSettings = { angle = ns.Database.DEFAULT_MINIMAP_ANGLE, hide = false }
+  end
+  return unsavedSettings
 end
 
 -- Posición del centro del botón respecto al centro del minimapa para un ángulo en grados.

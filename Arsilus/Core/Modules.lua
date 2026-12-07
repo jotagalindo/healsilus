@@ -106,11 +106,17 @@ end
 -- pestaña Módulos y el botón del minimapa se ponen al día aunque otro receptor falle). Si el módulo falla al
 -- aplicarla, se anota, la elección se queda guardada (se aplicará al volver a entrar), el chat lo dice cada vez
 -- (RecordError solo avisa la primera vez de cada contexto) y /ars diag lo señala (notApplied) hasta que otro
--- cambio salga bien. Devuelve true si el módulo la aplicó sin errores.
+-- cambio salga bien. Devuelve true si el módulo la aplicó sin errores. Sin ArsilusDB (no se pudo cargar) no hay
+-- dónde guardarla: se dice, no cambia nada y la ventana vuelve a enseñar el estado de verdad.
 function Modules.SetEnabled(key, enabled)
   local module = Modules.registered[key]
   if not module then
     PrintUsage(key)
+    return false
+  end
+  if not ns.Database.db then
+    ns.Print(L.MODULE_NO_SAVED_DATA)
+    ns.Config:Refresh()
     return false
   end
   local disabled = DisabledModules()
