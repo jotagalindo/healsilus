@@ -47,7 +47,7 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
 - El bus `ns.Events` (`Arsilus/Core/Events.lua`) no protege a los receptores con `Fire`: si uno falla, los
   siguientes del mismo evento no se ejecutan. Los avisos que escuchan varios módulos (`LOGIN_STARTED`,
   `PROFILES_READY`, `READY`, `PROFILE_CHANGED`, `MODULE_TOGGLED`) van con `FireProtected`, que anota el fallo y
-  sigue. Lo crítico se escucha en un marco propio o protegido con `pcall`.
+  sigue. Lo crítico se escucha en un marco propio o protegido con `ns.Protect`.
 - Los receptores del bus van en el orden del TOC: un receptor no puede fiarse de un estado que cambia
   otro módulo en el mismo aviso. "¿En combate?" se lee siempre de `ns.CombatQueue:InCombat()`, que
   cambia antes de avisar `COMBAT_STARTED`/`COMBAT_ENDED`.
@@ -121,7 +121,7 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
 - Rework a Arsilus (núcleo + Healing, Tank, Bags + Healsilus de transición), versión 0.1.0, en la rama
   `claude/arsiulus-core-rework-4daa8a` (worktree `.claude/worktrees/arsiulus-core-rework-4daa8a`), con la
   pasada de rendimiento que estaba sin commit y las marcas de misión de las bolsas. Plan:
-  `docs/superpowers/plans/2026-12-06-arsilus-core-rework.md`. 810 pruebas OK.
+  `docs/superpowers/plans/2026-12-06-arsilus-core-rework.md`. 831 pruebas OK.
 - Pendiente del plan: abrir la PR contra `main` con el CI en verde (tarea 18) y fusionarla cuando el usuario lo
   pida; renombrar el repo a `jotagalindo/arsilus` (tarea 19); instalar la 0.1.0 en el juego (tarea 20: aún no
   está instalada).
@@ -498,7 +498,8 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
 - Una sola protección en el núcleo: `ns.Protect(contexto, acción, ...)` (devuelve true y lo de la acción, o false y
   el mensaje, que anota en `/ars diag`) y `ns.ProtectOnce` (cada fallo distinto una vez: repaso de las placas). Todos
   los `pcall` + `RecordError` del núcleo, Curación, Tanque y Bolsas pasan por ahí con su contexto de siempre; solo
-  quedan cuatro `pcall` en `NamePlateThreat` que preguntan al cliente y toman el fallo como respuesta, sin anotarlo.
+  quedan tres `pcall` en `NamePlateThreat` (`IsSmallBox`, `MarkSeen`, `HasNoSpot`) que preguntan al cliente y toman
+  el fallo como respuesta, sin anotarlo (check.lua rechaza cualquier otro fuera de `Arsilus/Core/Init.lua`).
   `Diagnostics.AddLines(clave, provider)`: un provider que falla sale como `Diagnostics:<clave>`.
 - Bolsas pasa por `Arsilus.Share(ns, addonName, "bags", { section = false })`: sin vista de los perfiles ni
   `SectionReady`/`RequireSection`; sus textos caen en los del núcleo (check.lua lo comprueba); sus errores siguen con
@@ -506,3 +507,9 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   `Modules.IsEnabled("tank")` sueltos) y `ns.RegisterTab` acepta un icono propio (Bolsas usa `Media/Bags`).
 - Con la curación apagada, `/ars preview` y los botones de vista previa de la pestaña Marcos avisan
   (`L.PREVIEW_DISABLED`) y no enseñan nada; `/ars lock` sigue funcionando. Checklist apartado 42.
+- Segunda tanda de arreglos: comprobaciones de API de curación en `HealingDiagnostics` (`Diagnostics.CheckLines`),
+  `Database.CheckFields`/`TEXT_RANGES` y `Widgets.SectionControls` compartidos en el núcleo, correcciones de las
+  bolsas en "Datos guardados corregidos", `setEnabled` de Bolsas aplica el estado que recibe, la ventana refresca sin
+  perfil las pestañas que no lo necesitan (`needsProfile = false`), check.lua revisa los contextos "Bags:" y los
+  `pcall`, fuera las comprobaciones de tablas que el TOC siempre carga y `Containers:Detach`, y pruebas de sesión con
+  el núcleo solo y con los tres módulos apagados al entrar. 831 pruebas OK.
