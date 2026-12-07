@@ -26,7 +26,13 @@ local CORE_COMMANDS = {
     ns.Diagnostics:Run()
   end,
   debug = function()
-    local core = ns.Database.db.global.core
+    -- Sin ArsilusDB (no se pudo cargar) no hay dónde guardar el interruptor: se dice.
+    local db = ns.Database.db
+    if not db then
+      ns.Print(L.DEBUG_NO_SAVED_DATA)
+      return
+    end
+    local core = db.global.core
     core.debug = not core.debug
     ns.Print(core.debug and L.DEBUG_ON or L.DEBUG_OFF)
   end,

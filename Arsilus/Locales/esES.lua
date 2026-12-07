@@ -61,6 +61,7 @@ L.DIAG_FIXES = "Datos guardados corregidos: %s"
 L.DIAG_NO_ERRORS = "Sin errores registrados."
 L.DEBUG_ON = "Mensajes de depuración activados."
 L.DEBUG_OFF = "Mensajes de depuración desactivados."
+L.DEBUG_NO_SAVED_DATA = "Arsilus no pudo cargar sus datos guardados en esta sesión (consulta /ars diag): hasta entonces no se pueden activar ni desactivar los mensajes de depuración."
 L.HELP = "Comandos: /ars (configuración), /ars diag, /ars debug, /ars minimap, /ars on|off <módulo> (también valen /arsilus y /hs)"
 
 -- Botón del minimapa

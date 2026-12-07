@@ -55,6 +55,7 @@ L.DIAG_FIXES = "Saved data corrected: %s"
 L.DIAG_NO_ERRORS = "No errors recorded."
 L.DEBUG_ON = "Debug messages on."
 L.DEBUG_OFF = "Debug messages off."
+L.DEBUG_NO_SAVED_DATA = "Arsilus could not load its saved data this session (see /ars diag): debug messages cannot be switched until it does."
 L.HELP = "Commands: /ars (settings), /ars diag, /ars debug, /ars minimap, /ars on|off <module> (/arsilus and /hs work too)"
 
 -- Botón del minimapa
