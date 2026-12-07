@@ -8,7 +8,7 @@ local assertEquals, assertTrue, assertFalse = Harness.assertEquals, Harness.asse
 -- Los perfiles del núcleo con la curación cargada: su apartado trae los valores de serie del druida.
 local FILES = {
   "Arsilus_Healing/Core/Database.lua", "Arsilus_Healing/Core/StyleData.lua", "Arsilus_Healing/Data/Spells.lua",
-  "Arsilus_Healing/Data/Druid.lua",
+  "Arsilus_Healing/Data/Druid.lua", "Arsilus_Healing/Core/BarLayouts.lua",
 }
 
 -- Devuelve el núcleo, el entorno, ArsilusDB y la curación (para crear apartados con NormalizeProfile).

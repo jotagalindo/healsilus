@@ -11,6 +11,7 @@ local function LoadSerializer()
   local environment = Stubs.NewEnvironment()
   local addons = Loader.LoadAddons(environment, {
     "Arsilus_Healing/Core/Database.lua", "Arsilus_Healing/Core/StyleData.lua", "Arsilus_Healing/Data/Druid.lua",
+    "Arsilus_Healing/Core/BarLayouts.lua",
   })
   SavedData.StartHealing(environment, addons)
   return addons.healing, addons.core

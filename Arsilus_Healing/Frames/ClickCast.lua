@@ -220,7 +220,7 @@ function ClickCast:SetDispelOverride(button, castString, groupCastString)
     ClickCast.ApplyToButton(button, self.current, self.currentSignature)
     button.healsilusOverride = nil
     button.healsilusOverrideGroup = nil
-    if ns.MissingBuffs and button.healsilus then
+    if button.healsilus then
       ns.MissingBuffs:Render(button)
     end
   end
@@ -240,7 +240,7 @@ end
 
 function ClickCast:Refresh()
   ns.CombatQueue:Run("clickcast", function()
-    if ns.Profiles and ns.Profiles.active then
+    if ns.Profiles.active then
       ClickCast:Apply(ns.Profiles.active)
     end
   end)

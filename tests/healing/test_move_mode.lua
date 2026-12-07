@@ -6,7 +6,8 @@ local describe, it = Harness.describe, Harness.it
 local assertEquals, assertTrue, assertFalse = Harness.assertEquals, Harness.assertTrue, Harness.assertFalse
 
 local FILES = {
-  "Arsilus_Healing/Core/Database.lua", "Arsilus_Healing/Core/StyleData.lua", "Arsilus_Healing/Frames/Snapping.lua",
+  "Arsilus_Healing/Core/Database.lua", "Arsilus_Healing/Core/StyleData.lua", "Arsilus_Healing/Data/Druid.lua",
+  "Arsilus_Healing/Core/BarLayouts.lua", "Arsilus_Healing/Frames/Snapping.lua",
   "Arsilus_Healing/Frames/Headers.lua", "Arsilus_Healing/Frames/Preview.lua", "Arsilus_Healing/UI/MoveMode.lua",
   "Arsilus_Healing/Core/Bootstrap.lua",
 }

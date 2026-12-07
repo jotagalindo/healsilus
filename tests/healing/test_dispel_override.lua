@@ -68,10 +68,14 @@ local function LoadOverride()
   ns.Profiles.active.clicks.buffOverride = false
   ns.Profiles.active.clicks.dispelOverride = false
   ns.Profiles.active.clicks.resurrectOverride = false
-  ns.UnitButton = { buttons = {}, ShowMissing = function(visual, shown, icon)
+  ns.UnitButton = { buttons = {}, UpdateColor = function() end, ShowMissing = function(visual, shown, icon)
     visual.missingMark:SetShown(shown)
     visual.missingMark.icon = icon
   end }
+  -- Contenedores de auras (Auras/Containers.lua, no cargado aquí): el cliente no los admite.
+  ns.Containers = { IsSupported = function()
+    return false
+  end, ShowCover = function() end }
   ns.Headers = { list = {} }
   -- Solo vigila Marca de lo Salvaje (con Don de lo Salvaje como versión de grupo) para todos.
   ns.Profiles.active.buffs.watched = { { spellID = 1126, groupSpellID = 21849, targets = "ALL" } }

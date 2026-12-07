@@ -47,6 +47,11 @@ local function LoadContainers(options)
   ns.Profiles = { active = profile }
   ns.Styles = { active = ns.StyleData.DefaultStyle() }
   ns.UnitButton = { buttons = {}, BAR_INSET = 2 }
+  -- Buffs que faltan (Auras/MissingBuffs.lua, no cargado aquí): sin marca nativa no hay tapa; las pruebas de
+  -- la tapa ponen la suya.
+  ns.MissingBuffs = { CoverInfo = function()
+    return nil
+  end }
   return ns, environment, containers
 end
 

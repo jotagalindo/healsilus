@@ -156,9 +156,6 @@ function DispelOverride:MarkDirty(button)
 end
 
 function DispelOverride:RefreshAll()
-  if not ns.UnitButton then
-    return
-  end
   for button in pairs(ns.UnitButton.buttons) do
     self:Evaluate(button)
   end
@@ -166,9 +163,6 @@ end
 
 -- PLAYER_REGEN_DISABLED llega justo antes del bloqueo de combate: aún se pueden devolver los clics.
 function DispelOverride:RestoreAll()
-  if not ns.UnitButton then
-    return
-  end
   for button in pairs(ns.UnitButton.buttons) do
     if button.healsilusOverride then
       ns.ClickCast:SetDispelOverride(button, nil)

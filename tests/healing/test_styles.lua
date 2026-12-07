@@ -8,6 +8,7 @@ local assertEquals, assertTrue, assertNil = Harness.assertEquals, Harness.assert
 local FILES = {
   "Arsilus_Healing/Core/Database.lua", "Arsilus_Healing/Core/StyleData.lua", "Arsilus_Healing/Data/Spells.lua",
   "Arsilus_Healing/Data/Druid.lua", "Arsilus_Healing/Core/Styles.lua",
+  "Arsilus_Healing/Core/BarLayouts.lua",
 }
 
 local function LoadStyles()

@@ -46,6 +46,8 @@ local function LoadUnitButton()
       self.marked[#self.marked + 1] = button
     end,
   }
+  -- Contenedores de auras (Auras/Containers.lua, no cargado aquí): no hacen nada.
+  ns.Containers = { UpdateVisibility = function() end }
   return ns, environment, world
 end
 

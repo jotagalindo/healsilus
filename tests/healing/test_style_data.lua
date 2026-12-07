@@ -7,7 +7,9 @@ local assertEquals, assertTrue, assertFalse = Harness.assertEquals, Harness.asse
 
 local function LoadStyleData()
   local environment = Stubs.NewEnvironment()
-  local addons = Loader.LoadAddons(environment, { "Arsilus_Healing/Core/Database.lua", "Arsilus_Healing/Core/StyleData.lua" })
+  local addons = Loader.LoadAddons(environment, {
+    "Arsilus_Healing/Core/Database.lua", "Arsilus_Healing/Core/StyleData.lua", "Arsilus_Healing/Data/Druid.lua", "Arsilus_Healing/Core/BarLayouts.lua",
+  })
   return addons.healing, environment, addons
 end
 
@@ -71,7 +73,8 @@ describe("StyleData defaults and presets", function()
   it("recreates a deleted Healsilus style with the healer layout", function()
     local environment = Stubs.NewEnvironment()
     local addons = Loader.LoadAddons(environment, {
-      "Arsilus_Healing/Core/Database.lua", "Arsilus_Healing/Core/StyleData.lua", "Arsilus_Healing/Core/Styles.lua",
+      "Arsilus_Healing/Core/Database.lua", "Arsilus_Healing/Core/StyleData.lua", "Arsilus_Healing/Data/Druid.lua",
+      "Arsilus_Healing/Core/Styles.lua", "Arsilus_Healing/Core/BarLayouts.lua",
     })
     local ns = addons.healing
     SavedData.StartHealing(environment, addons)

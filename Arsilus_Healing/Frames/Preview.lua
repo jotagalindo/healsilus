@@ -256,7 +256,7 @@ function Preview:Show(count)
     self.byKind[block.kind] = shown
   end
   self.count = count
-  if ns.MoveMode and ns.MoveMode.active then
+  if ns.MoveMode.active then
     ns.MoveMode:LayoutMovers()
   end
 end

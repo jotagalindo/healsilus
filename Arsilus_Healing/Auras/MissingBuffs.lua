@@ -157,7 +157,7 @@ function MissingBuffs:NativeMode()
   if not C_Secrets or not C_Secrets.ShouldAurasBeSecret or C_Secrets.ShouldAurasBeSecret() ~= true then
     return false
   end
-  return ns.Containers ~= nil and ns.Containers:IsSupported() == true
+  return ns.Containers:IsSupported() == true
 end
 
 -- Rol, tanque y "¿es verdad?" a prueba de secretos: compartidos con el aggro de las placas (Core/Init.lua).
@@ -165,9 +165,7 @@ local IsSet, Role, IsTank = ns.IsSet, ns.ReadableRole, ns.IsTank
 
 -- Tras cambiar lo que le falta a una barra, el override de clics decide si cualquier clic pone el buff.
 local function UpdateOverride(button)
-  if ns.DispelOverride then
-    ns.DispelOverride:Evaluate(button)
-  end
+  ns.DispelOverride:Evaluate(button)
 end
 
 -- Macro del clic "Poner el buff que falta": el primer buff que le falta, sobre la barra pulsada.
@@ -220,17 +218,13 @@ function MissingBuffs:Render(button)
     shown, icon = true, self.cover.icon
   end
   ns.UnitButton.ShowMissing(button.healsilus, shown, icon, native)
-  if ns.Containers and ns.Containers.ShowCover then
-    ns.Containers:ShowCover(button, native)
+  ns.Containers:ShowCover(button, native)
+  if native then
+    ns.ClickCast:SetBuffMacro(button, MissingBuffs.NativeMacros(self.cover))
+  else
+    ns.ClickCast:SetBuffMacro(button, MissingBuffs.BuffMacro(missing), MissingBuffs.GroupBuffMacro(missing))
   end
-  if ns.ClickCast and ns.ClickCast.SetBuffMacro then
-    if native then
-      ns.ClickCast:SetBuffMacro(button, MissingBuffs.NativeMacros(self.cover))
-    else
-      ns.ClickCast:SetBuffMacro(button, MissingBuffs.BuffMacro(missing), MissingBuffs.GroupBuffMacro(missing))
-    end
-  end
-  if ns.UnitButton and ns.UnitButton.UpdateColor and button.unit then
+  if button.unit then
     ns.UnitButton:UpdateColor(button)
   end
 end
@@ -416,9 +410,6 @@ end
 
 function MissingBuffs:RefreshAll()
   self:Resolve()
-  if not ns.UnitButton then
-    return
-  end
   for button in pairs(ns.UnitButton.buttons) do
     self:Evaluate(button)
   end
@@ -430,15 +421,10 @@ end
 
 -- PLAYER_REGEN_DISABLED llega antes del bloqueo: se quitan las marcas; al salir, RefreshAll las repone.
 function MissingBuffs:HideAllMarks()
-  if not ns.UnitButton then
-    return
-  end
   for button in pairs(ns.UnitButton.buttons) do
     if button.healsilus then
       ns.UnitButton.ShowMissing(button.healsilus, false)
-      if ns.Containers and ns.Containers.ShowCover then
-        ns.Containers:ShowCover(button, false)
-      end
+      ns.Containers:ShowCover(button, false)
     end
   end
 end

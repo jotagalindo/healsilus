@@ -725,9 +725,7 @@ function UnitButton:UpdateStatus(button)
   local previous = button.healsilusState
   self:ReadStatus(button)
   if previous ~= button.healsilusState then
-    if ns.Containers then
-      ns.Containers:UpdateVisibility(button)
-    end
+    ns.Containers:UpdateVisibility(button)
     ns.DispelOverride:MarkDirty(button)
   end
 end
@@ -814,7 +812,7 @@ function UnitButton.RangeSpell()
   for _, mouseButton in ipairs(ns.MOUSE_BUTTONS) do
     local binding = bindings[mouseButton]
     if binding and binding.kind == "spell" then
-      local name = ns.Spells and ns.Spells:GetName(binding.spellID)
+      local name = ns.Spells:GetName(binding.spellID)
       if name then
         return name
       end

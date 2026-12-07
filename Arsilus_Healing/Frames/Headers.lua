@@ -79,7 +79,7 @@ end
 -- Rectángulo del bloque en pantalla (cabecera o botón suelto), o nil si no se ve o no tiene tamaño.
 -- Con la vista previa abierta, el bloque son sus miembros de ejemplo.
 function Headers:BlockRect(kind)
-  if self.previewActive and ns.Preview then
+  if self.previewActive then
     return ns.Preview:BlockRect(kind)
   end
   local frame = self.byKind[kind] or self.singles[kind]
@@ -149,7 +149,7 @@ function Headers:SnapDrag(drag, deltaX, deltaY)
   end
   local moving = Shifted(drag.rect, deltaX, deltaY)
   local options = { threshold = frames.snapDistance, gap = SNAP_GAP }
-  if ns.MoveMode and ns.MoveMode.active then
+  if ns.MoveMode.active then
     options.screen = { width = UIParent:GetWidth(), height = UIParent:GetHeight() }
     if ns.MoveMode:SnapsToGrid() then
       local originX, originY = ns.MoveMode:GridOrigin()
@@ -172,9 +172,7 @@ function Headers:UpdateDrag()
     PlaceAnchor(self.anchors[other], start.left + deltaX, start.bottom + deltaY)
   end
   drag.deltaX, drag.deltaY = deltaX, deltaY
-  if ns.MoveMode then
-    ns.MoveMode:ShowGuides(guides)
-  end
+  ns.MoveMode:ShowGuides(guides)
 end
 
 function Headers:EndDrag(kind)
@@ -203,9 +201,7 @@ function Headers:EndDrag(kind)
     PlaceAnchor(otherAnchor, start.left + (drag.deltaX or 0), start.bottom + (drag.deltaY or 0))
     SavePosition(other, otherAnchor)
   end
-  if ns.MoveMode then
-    ns.MoveMode:ShowGuides(nil)
-  end
+  ns.MoveMode:ShowGuides(nil)
 end
 
 local function CreateAnchor(kind)
@@ -348,7 +344,7 @@ end
 -- En el modo mover se arrastra el bloque entero (UI/MoveMode.lua): los cuadrados azules solo salen al
 -- desbloquear sin él (/ars lock).
 function Headers:SetLocked(locked)
-  local handles = not locked and not (ns.MoveMode and ns.MoveMode.active)
+  local handles = not locked and not ns.MoveMode.active
   for _, anchor in pairs(self.anchors) do
     anchor.handle:SetShown(handles)
     anchor.label:SetShown(handles)
@@ -398,15 +394,11 @@ end
 -- ningún bloque y vuelven los marcos de Blizzard. En combate, ApplyProfile espera en la cola y se aplica al salir.
 function Headers:ApplyEnabled(enabled)
   if not enabled then
-    if ns.MoveMode then
-      ns.MoveMode:Stop()
-    end
-    if ns.Preview then
-      ns.Preview:Hide()
-    end
+    ns.MoveMode:Stop()
+    ns.Preview:Hide()
   end
   self:ApplyProfile(ns.Profiles.active)
-  if enabled and ns.UnitButton then
+  if enabled then
     ns.UnitButton:UpdateAllButtons()
   end
 end

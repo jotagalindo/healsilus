@@ -7,7 +7,7 @@ local assertEquals, assertTrue, assertFalse = Harness.assertEquals, Harness.asse
 
 local FILES = {
   "Arsilus_Healing/Core/Database.lua", "Arsilus_Healing/Core/StyleData.lua", "Arsilus_Healing/Data/Druid.lua",
-  "Arsilus_Healing/Core/Bootstrap.lua",
+  "Arsilus_Healing/Core/BarLayouts.lua", "Arsilus_Healing/Core/Bootstrap.lua",
 }
 
 -- La curación con sus piezas de marcos cambiadas por espías: calls recoge lo que se les pide.

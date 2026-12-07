@@ -441,7 +441,7 @@ end
 -- Repinta la vista de ejemplo; las barras anchas se encogen para caber en el recuadro.
 function TabAppearance.PaintSample()
   local sample = TabAppearance.sample
-  if not sample or not ns.Preview or not ns.UnitButton then
+  if not sample then
     return
   end
   local style = Style()

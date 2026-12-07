@@ -112,6 +112,9 @@ describe("TabAppearance pages", function()
     environment.CreateFrame = function()
       return Stubs.NewMock()
     end
+    -- La vista de ejemplo (Frames/UnitButton.lua y Frames/Preview.lua, no cargados aquí) no pinta nada.
+    ns.UnitButton = { BuildVisuals = function() end }
+    ns.Preview = { SAMPLE_MEMBERS = { "tank" }, Paint = function() end }
     local pickers = {}
     local PointPicker = ns.Widgets.PointPicker
     ns.Widgets.PointPicker = function(parent, label, options, ...)

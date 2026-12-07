@@ -493,9 +493,7 @@ function Database.NormalizeGlobal(global, fixes)
   if type(global.barLayouts) ~= "table" then
     global.barLayouts = {}
   end
-  if ns.BarLayouts then
-    ns.BarLayouts.Normalize(global.barLayouts, fixes)
-  end
+  ns.BarLayouts.Normalize(global.barLayouts, fixes)
   for name, style in pairs(global.styles) do
     if type(style) == "table" and ns.StyleData.IsValidName(name) then
       ns.StyleData.NormalizeStyle(style, fixes)
@@ -526,7 +524,7 @@ function Database.Register()
     profile = {
       defaults = Database.DefaultProfile,
       classDefault = function(classToken)
-        local factory = ns.ClassDefaults and ns.ClassDefaults[classToken]
+        local factory = ns.ClassDefaults[classToken]
         return factory and factory() or nil
       end,
       normalize = Database.NormalizeProfile,

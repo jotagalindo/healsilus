@@ -22,6 +22,8 @@ local FILES_WITH_BARS = {
   "Arsilus_Healing/Frames/UnitButton.lua",
 }
 
+local function NoOp() end
+
 -- options.withBars: carga UnitButton de verdad en vez de un ShowMissing falso.
 local function LoadMissingBuffs(options)
   options = options or {}
@@ -71,13 +73,20 @@ local function LoadMissingBuffs(options)
   end
   local ns = Loader.LoadAddons(environment, options.withBars and FILES_WITH_BARS or FILES).healing
   ns.Profiles = { active = ns.Database.NormalizeProfile(ns.ClassDefaults.DRUID(), {}) }
+  -- Ficheros del módulo que aquí no se cargan (en el juego siempre están): contenedores que el cliente no
+  -- admite, clics y override de clics que no hacen nada. La prueba que los mira pone los suyos.
+  ns.Containers = { IsSupported = function()
+    return false
+  end, ShowCover = NoOp, UpdateVisibility = NoOp }
+  ns.ClickCast = { SetBuffMacro = NoOp }
+  ns.DispelOverride = { Evaluate = NoOp, MarkDirty = NoOp }
   if options.withBars then
     ns.Styles = { active = ns.StyleData.DefaultStyle() }
     environment.UnitClass = function()
       return "Warrior", "WARRIOR"
     end
   else
-    ns.UnitButton = { buttons = {}, ShowMissing = function(visual, shown, icon)
+    ns.UnitButton = { buttons = {}, UpdateColor = NoOp, ShowMissing = function(visual, shown, icon)
       visual.missingMark:SetShown(shown)
       visual.missingMark.icon = icon
     end }

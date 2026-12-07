@@ -339,7 +339,7 @@ function Containers:Specs(button)
       }
     end
   end
-  local cover = ns.MissingBuffs and ns.MissingBuffs:CoverInfo()
+  local cover = ns.MissingBuffs:CoverInfo()
   if cover then
     local size = look.buffs.iconSize
     specs.buffCover = {
@@ -454,9 +454,6 @@ end
 
 function Containers:RebuildAll()
   ns.CombatQueue:Run("auras", function()
-    if not ns.UnitButton then
-      return
-    end
     for button in pairs(ns.UnitButton.buttons) do
       Containers:Attach(button)
     end
