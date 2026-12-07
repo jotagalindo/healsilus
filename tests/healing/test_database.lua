@@ -79,6 +79,13 @@ describe("Database.NormalizeProfile", function()
     assertEquals(field, "buffs.barColor")
   end)
 
+  it("names the whole bar color when an imported one has an unknown or a wrong channel", function()
+    local ns = LoadDatabase()
+    for _, color in ipairs({ { r = 1, g = 1, b = 1, a = 1 }, { r = "x", g = 1, b = 1 } }) do
+      assertEquals({ ns.Database.ValidateProfile({ buffs = { barColor = color } }) }, { false, "buffs.barColor" })
+    end
+  end)
+
   it("defaults click options to plain casting", function()
     local ns = LoadDatabase()
     assertEquals(ns.Database.DefaultProfile().clicks, {

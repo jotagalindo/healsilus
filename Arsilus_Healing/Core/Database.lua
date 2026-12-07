@@ -215,6 +215,14 @@ Database.RULES = {
   ranges = Database.RANGES,
 }
 
+-- Reglas de la validación estricta (ValidateProfile): las de arriba, y el color de la barra entero, que lo revisa
+-- IsValidColor y da su ruta ("buffs.barColor") en vez de la de un canal.
+local VALIDATION_OPAQUE = { barColor = true }
+for key in pairs(Database.OPAQUE_KEYS) do
+  VALIDATION_OPAQUE[key] = true
+end
+Database.VALIDATION_RULES = { opaque = VALIDATION_OPAQUE, enumFor = Database.RULES.enumFor, ranges = Database.RANGES }
+
 -- Completa 'target' con 'defaults' sin tocar lo que el usuario ya tiene bien; cada campo corregido se añade a
 -- 'fixes' con su ruta (p. ej. "frames.showTanks").
 function Database.FillDefaults(target, defaults, path, fixes)
@@ -270,7 +278,7 @@ end
 -- (Database.CheckFields del núcleo, que deja para aquí el contenido de las colecciones del usuario y el rango de
 -- los colores). Devuelve true, o false y la ruta del primer campo que falla.
 function Database.ValidateProfile(profile)
-  local valid, failedPath = CoreDatabase.CheckFields(profile, Database.DefaultProfile(), Database.RULES, "")
+  local valid, failedPath = CoreDatabase.CheckFields(profile, Database.DefaultProfile(), Database.VALIDATION_RULES, "")
   if not valid then
     return false, failedPath
   end
