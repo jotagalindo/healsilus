@@ -53,18 +53,9 @@ local function Plates()
   return ns.Profiles.active.plates
 end
 
-function TabPlates.Getter(textKey, field)
-  return function()
-    return Plates()[textKey][field]
-  end
-end
-
-function TabPlates.Setter(textKey, field)
-  return function(value)
-    Plates()[textKey][field] = value
-    ns.Config:Changed("plates")
-  end
-end
+-- Controles que editan el apartado del tanque (los del núcleo): Getter("plates", { "threat", "size" }) lee
+-- plates.threat.size del perfil activo y Setter lo cambia y avisa "plates".
+TabPlates.Getter, TabPlates.Setter = Widgets.SectionControls(ns)
 
 -- Una posición nueva empieza sin desplazamiento: "Centro" queda justo en el centro de la barra y las de
 -- los lados, a la distancia de serie del borde.
@@ -88,16 +79,18 @@ end
 
 local function BuildTextSection(panel, column, entry)
   local section = column:Next(Widgets.Section(panel, entry.title, SECTION_WIDTH))
-  section:Add(Widgets.Checkbox(section.frame, entry.showLabel, TabPlates.Getter(entry.key, "show"),
-    TabPlates.Setter(entry.key, "show")), CHECKBOX_HEIGHT)
-  section:Add(Widgets.Checkbox(section.frame, L.PLATES_BACKGROUND, TabPlates.Getter(entry.key, "background"),
-    TabPlates.Setter(entry.key, "background")), CHECKBOX_HEIGHT)
+  section:Add(Widgets.Checkbox(section.frame, entry.showLabel, TabPlates.Getter("plates", { entry.key, "show" }),
+    TabPlates.Setter("plates", { entry.key, "show" })), CHECKBOX_HEIGHT)
+  section:Add(Widgets.Checkbox(section.frame, L.PLATES_BACKGROUND, TabPlates.Getter("plates", { entry.key, "background" }),
+    TabPlates.Setter("plates", { entry.key, "background" })), CHECKBOX_HEIGHT)
   section:Add(Widgets.PointPicker(section.frame, L.APPEARANCE_POINT, TabPlates.POSITION_OPTIONS,
-    TabPlates.Getter(entry.key, "position"), TabPlates.PositionSetter(entry.key), TabPlates.PICKER_CELLS), PICKER_HEIGHT)
+    TabPlates.Getter("plates", { entry.key, "position" }), TabPlates.PositionSetter(entry.key), TabPlates.PICKER_CELLS),
+    PICKER_HEIGHT)
   for _, spec in ipairs(TabPlates.SLIDERS) do
     local range = ns.Database.RANGES[spec.key]
-    section:Add(Widgets.Slider(section.frame, spec.label, range[1], range[2], 1, TabPlates.Getter(entry.key, spec.key),
-      TabPlates.Setter(entry.key, spec.key)), SLIDER_HEIGHT)
+    section:Add(Widgets.Slider(section.frame, spec.label, range[1], range[2], 1,
+      TabPlates.Getter("plates", { entry.key, spec.key }), TabPlates.Setter("plates", { entry.key, spec.key })),
+      SLIDER_HEIGHT)
   end
 end
 

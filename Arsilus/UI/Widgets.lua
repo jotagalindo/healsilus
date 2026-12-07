@@ -426,6 +426,42 @@ function Widgets.Dropdown(parent, text, width, getOptions, getValue, setValue)
   return container
 end
 
+-- Lectura y escritura de un campo del apartado de un módulo en el perfil activo, para los controles de sus
+-- pestañas. moduleNs: la tabla del módulo; su Profiles.active (la vista con solo su apartado) y su Config se leen al
+-- usarlas, así siguen al perfil del momento. Devuelve Getter(part, key) y Setter(part, key, afterChange): part es la
+-- parte del apartado ("frames", "plates"…), la que se avisa al cambiar (Config:Changed); key, el campo, o una lista
+-- de claves para bajar más dentro de part ({ "threat", "size" } es plates.threat.size). afterChange(valor),
+-- opcional, va antes del aviso.
+function Widgets.SectionControls(moduleNs)
+  local function Container(part, key)
+    local current = moduleNs.Profiles.active[part]
+    if type(key) ~= "table" then
+      return current, key
+    end
+    for position = 1, #key - 1 do
+      current = current[key[position]]
+    end
+    return current, key[#key]
+  end
+  local function Getter(part, key)
+    return function()
+      local container, field = Container(part, key)
+      return container[field]
+    end
+  end
+  local function Setter(part, key, afterChange)
+    return function(value)
+      local container, field = Container(part, key)
+      container[field] = value
+      if afterChange then
+        afterChange(value)
+      end
+      moduleNs.Config:Changed(part)
+    end
+  end
+  return Getter, Setter
+end
+
 -- Columna de controles: cada Add coloca el control debajo del anterior.
 function Widgets.Stack(parent, x, y)
   local stack = { parent = parent, x = x, y = y, controls = {} }

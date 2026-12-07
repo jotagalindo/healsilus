@@ -160,3 +160,31 @@ describe("Widgets point picker", function()
     assertTrue(cells.ABOVE_LEVEL.parent == cells.TOP.parent)
   end)
 end)
+
+describe("Widgets section controls", function()
+  it("read and write a field of the module's active section and announce its part after afterChange", function()
+    local ns = LoadWidgets()
+    local calls = {}
+    local moduleNs = {
+      Profiles = { active = { frames = { showPets = false }, plates = { threat = { size = 10 } } } },
+      Config = {
+        Changed = function(_, part)
+          calls[#calls + 1] = "changed " .. part
+        end,
+      },
+    }
+    local Getter, Setter = ns.Widgets.SectionControls(moduleNs)
+    assertEquals(Getter("frames", "showPets")(), false)
+    Setter("frames", "showPets", function(value)
+      calls[#calls + 1] = "after " .. tostring(value)
+    end)(true)
+    assertTrue(moduleNs.Profiles.active.frames.showPets)
+    Setter("plates", { "threat", "size" })(14)
+    assertEquals(Getter("plates", { "threat", "size" })(), 14)
+    assertEquals(moduleNs.Profiles.active.plates, { threat = { size = 14 } })
+    assertEquals(calls, { "after true", "changed frames", "changed plates" })
+    -- Leen el perfil activo de ese momento (otro perfil, otra tabla).
+    moduleNs.Profiles = { active = { frames = { showPets = "other" } } }
+    assertEquals(Getter("frames", "showPets")(), "other")
+  end)
+end)

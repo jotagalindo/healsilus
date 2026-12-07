@@ -13,21 +13,9 @@ ns.Media = ns.Extend(Core.Media, {})
 ns.Serializer = ns.Extend(Core.Serializer, {})
 local Widgets = ns.Widgets
 
-function Widgets.SectionGetter(section, key)
-  return function()
-    return ns.Profiles.active[section][key]
-  end
-end
-
-function Widgets.SectionSetter(section, key, afterChange)
-  return function(value)
-    ns.Profiles.active[section][key] = value
-    if afterChange then
-      afterChange(value)
-    end
-    ns.Config:Changed(section)
-  end
-end
+-- Controles que editan su apartado: SectionGetter("frames", "showPets") lee frames.showPets del perfil activo
+-- (los del núcleo, sobre la vista de la curación).
+Widgets.SectionGetter, Widgets.SectionSetter = Core.Widgets.SectionControls(ns)
 
 -- Controles que editan el estilo activo: StyleGetter("text", "name", "size") lee style.text.name.size.
 local function StyleTable(path, depth)
