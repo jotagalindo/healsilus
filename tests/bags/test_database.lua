@@ -85,3 +85,55 @@ describe("Bags database", function()
     assertTrue(ns.db == world.environment.ArsilusBagsDB)
   end)
 end)
+
+describe("Bags database fixes", function()
+  it("names every saved value it had to change or drop, and nothing it only filled in", function()
+    local ns = Load()
+    local fixes = {}
+    ns.Database.Normalize({
+      version = 1,
+      settings = { replaceBlizzard = "yes", columns = 50, itemSize = 40, tooltipCounts = false, zoom = 2 },
+      overrides = { [6948] = "consumables", [118] = "nonsense" },
+      characters = {
+        ["Arsilus-Bah"] = {
+          class = 5, money = "rich", bags = { { link = "first", count = 3 }, "junk", { link = "second", count = 1.5 } },
+          bank = "vault",
+        },
+        ["Otro-Bah"] = "broken",
+        ["Nuevo-Bah"] = { bags = {} },
+      },
+      positions = { bags = { point = 5 }, bank = { point = "TOP", relativePoint = "TOP", x = 1, y = 2 } },
+      ghost = true,
+    }, fixes)
+    table.sort(fixes)
+    assertEquals(fixes, {
+      "bags.characters.Arsilus-Bah.bags.2", "bags.characters.Arsilus-Bah.bags.3", "bags.characters.Arsilus-Bah.bank",
+      "bags.characters.Arsilus-Bah.class", "bags.characters.Arsilus-Bah.money", "bags.characters.Otro-Bah",
+      "bags.ghost", "bags.overrides.118", "bags.positions.bags", "bags.settings.columns",
+      "bags.settings.replaceBlizzard", "bags.settings.zoom",
+    })
+    local clean = {}
+    ns.Database.Normalize(nil, clean)
+    ns.Database.Normalize(false, clean)
+    ns.Database.Normalize(ns.Database.Normalize({ settings = { columns = 12 } }), clean)
+    assertEquals(clean, {})
+  end)
+
+  it("names a saved variable or a part that is not a table", function()
+    local ns = Load()
+    local fixes = {}
+    ns.Database.Normalize("broken", fixes)
+    ns.Database.Normalize({ settings = 3, overrides = "x", characters = 4, positions = true }, fixes)
+    assertEquals(fixes, { "bags", "bags.settings", "bags.overrides", "bags.characters", "bags.positions" })
+  end)
+
+  it("adds its fixes on load to the saved data corrected in /ars diag", function()
+    local ns, world = Load()
+    world.environment.ArsilusBagsDB = { settings = { columns = "ten" } }
+    ns.Database:Initialize()
+    assertEquals(ns.Core.Database.fixes, { "bags.settings.columns" })
+    -- Lo ya corregido se guarda bien: la próxima carga no anota nada.
+    ns.Database:Initialize()
+    assertEquals(ns.Core.Database.fixes, { "bags.settings.columns" })
+  end)
+end)
