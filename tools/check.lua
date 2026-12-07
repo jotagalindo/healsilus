@@ -1,6 +1,7 @@
 -- Comprobaciones estáticas de los addons del repositorio: luajit tools/check.lua (desde la raíz).
 -- Para Healsilus (addon de transición), Arsilus (núcleo) y sus módulos Arsilus_Healing, Arsilus_Tank y
--- Arsilus_Bags: 1) TOC y ficheros, 2) sintaxis, 3) globales, 4) patrones prohibidos y abreviaturas,
+-- Arsilus_Bags: 1) TOC y ficheros, 2) sintaxis, 3) globales, 4) patrones prohibidos, pcall solo en el núcleo y en
+-- las funciones permitidas, contextos "Bags:" de las bolsas y abreviaturas,
 -- 5) traducciones (paridad, claves usadas; los módulos caen en las del núcleo), 6) listas de pruebas de
 -- tests/run.lua (tests/<parte>/test_*.lua), 7) la misma versión en todas las TOC y en el código del núcleo,
 -- 8) fronteras: un módulo solo usa el núcleo, nunca otro módulo (ni su código ni sus pruebas).
@@ -153,6 +154,71 @@ local function CheckForbidden(addonFiles)
   end
 end
 
+-- 4c) Llamadas protegidas. La única forma de proteger una llamada es ns.Protect / ns.ProtectOnce (anotan el fallo
+-- en /ars diag): pcall solo en Arsilus/Core/Init.lua, que las define, y en las funciones de PCALL_ALLOWED, donde un
+-- fallo del cliente es una respuesta ("no es un recuadro pequeño", "cuenta como enemiga", "se da por colocado") y no
+-- un error que anotar. Se lista por función (la de nivel superior que contiene la llamada) para no depender de
+-- números de línea; una entrada sin pcall también es un problema (la lista no se queda vieja).
+local PCALL_FILE = "Arsilus/Core/Init.lua"
+local PCALL_ALLOWED = {
+  ["Arsilus_Tank/Frames/NamePlateThreat.lua"] = { IsSmallBox = true, MarkSeen = true, HasNoSpot = true },
+}
+
+-- Nombre de la función de nivel superior que empieza en esta línea ("local function X", "function T.X",
+-- "function T:X"), o nil.
+local function TopLevelFunctionName(line)
+  return string.match(line, "^local%s+function%s+([%w_]+)")
+    or string.match(line, "^function%s+[%w_%.:]-[%.:]([%w_]+)%s*%(")
+    or string.match(line, "^function%s+([%w_]+)%s*%(")
+end
+
+local function CheckProtectedCalls(addonFiles)
+  for _, path in ipairs(addonFiles) do
+    if path ~= PCALL_FILE then
+      local allowed = PCALL_ALLOWED[path] or {}
+      local used = {}
+      local current
+      local lineNumber = 0
+      for line in string.gmatch(ReadFile(path) .. "\n", "([^\n]*)\n") do
+        lineNumber = lineNumber + 1
+        current = TopLevelFunctionName(line) or current
+        local code = string.gsub(line, "%-%-.*$", "")
+        if string.find(code, "%f[%w_]pcall%s*%(") then
+          if current and allowed[current] then
+            used[current] = true
+          else
+            Problem(string.format("%s:%d: uses pcall outside the allowed functions (use ns.Protect or ns.ProtectOnce)",
+              path, lineNumber))
+          end
+        end
+      end
+      for name in pairs(allowed) do
+        if not used[name] then
+          Problem(path .. ": allowed pcall function " .. name .. " has no pcall (update PCALL_ALLOWED in tools/check.lua)")
+        end
+      end
+    end
+  end
+end
+
+-- 4d) Contextos de las bolsas: lo que anotan en /ars diag empieza por "Bags:" (así se sabe de qué módulo es cada
+-- error). Se comprueba el primer argumento de Protect, ProtectOnce y RecordError cuando es un texto literal.
+local BAGS_ROOT = "Arsilus_Bags/"
+local function CheckBagsContexts(addonFiles)
+  for _, path in ipairs(addonFiles) do
+    if string.sub(path, 1, #BAGS_ROOT) == BAGS_ROOT then
+      local content = ReadFile(path)
+      for _, call in ipairs({ "Protect", "ProtectOnce", "RecordError" }) do
+        for _, context in string.gmatch(content, "%f[%w_]" .. call .. "%s*%(%s*([\"'])(.-)%1") do
+          if string.sub(context, 1, 5) ~= "Bags:" then
+            Problem(path .. ": " .. call .. " context '" .. context .. "' must start with 'Bags:'")
+          end
+        end
+      end
+    end
+  end
+end
+
 -- 5) Traducciones: las mismas claves en los dos idiomas y ninguna clave usada sin definir.
 local function LoadLocale(addon, path, locale)
   local chunk = loadfile(path)
@@ -292,6 +358,8 @@ for _, addon in ipairs(ADDONS) do
   addonFileCount = addonFileCount + #addonFiles
   CheckGlobals(addon, addonFiles)
   CheckForbidden(addonFiles)
+  CheckProtectedCalls(addonFiles)
+  CheckBagsContexts(addonFiles)
   CheckLocales(addon, addonFiles)
 end
 CheckVersions()

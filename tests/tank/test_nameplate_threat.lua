@@ -882,6 +882,21 @@ describe("NamePlateThreat backgrounds and level box", function()
     assertEquals(indicator.percentText.points.BOTTOM, { levelBox, "TOP", -3, 10 })
     assertEquals(#ns.Diagnostics.errors, 0)
   end)
+
+  it("records once a level search the client refuses and finds no level box", function()
+    local ns, environment = LoadThreat()
+    environment.UnitLevel = function()
+      return 50
+    end
+    local plate = Plate()
+    plate.UnitFrame.GetRegions = function()
+      error("forbidden frame", 0)
+    end
+    for _ = 1, 3 do
+      assertEquals(ns.NamePlateThreat.LevelRegionOf(plate, "nameplate1", plate.UnitFrame.healthBar), nil)
+    end
+    assertEquals(ns.Diagnostics.errors, { { context = "NamePlateThreat:LevelText", message = "forbidden frame" } })
+  end)
 end)
 
 describe("NamePlateThreat plates", function()

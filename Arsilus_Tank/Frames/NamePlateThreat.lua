@@ -353,7 +353,8 @@ local function FindLevelText(frame, levelText, depth)
 end
 
 -- ¿Es frame un recuadro pequeño (menos de la mitad de ancho que la barra)? Así no se toma por recuadro
--- del nivel la barra o la placa entera.
+-- del nivel la barra o la placa entera. pcall deliberado: si el cliente no da los anchos, solo quiere decir que no
+-- es un recuadro pequeño (se usa el texto del nivel), no un fallo del addon que anotar.
 local function IsSmallBox(frame, bar)
   local ok, width, barWidth = pcall(function()
     return frame:GetWidth(), bar:GetWidth()
@@ -363,7 +364,9 @@ end
 
 -- Recuadro del nivel de la placa de Blizzard. No tiene un nombre conocido en Forever, así que se busca el
 -- texto de la placa que dice el nivel de la unidad y se usa su marco (o el propio texto si su marco es
--- grande). nil si no se encuentra (nivel secreto, "??" o la placa cambia).
+-- grande). nil si no se encuentra (nivel secreto, "??" o la placa cambia). Si el cliente rechaza la búsqueda, el
+-- texto va donde suele estar el recuadro y el fallo se anota una vez (ProtectOnce: se busca en cada colocación de
+-- una placa sin recuadro, también cada 0,3 s en combate): sin anotarlo, un % fuera de su sitio no tiene explicación.
 function NamePlateThreat.LevelRegionOf(plate, unit, bar)
   local level = UnitLevel and UnitLevel(unit)
   if ns.IsSecret(level) or type(level) ~= "number" or level <= 0 then
@@ -373,7 +376,8 @@ function NamePlateThreat.LevelRegionOf(plate, unit, bar)
   if not unitFrame then
     return nil
   end
-  local ok, text = pcall(FindLevelText, unitFrame, tostring(level), NamePlateThreat.LEVEL_SEARCH_DEPTH)
+  local ok, text = ns.ProtectOnce("NamePlateThreat:LevelText", FindLevelText, unitFrame, tostring(level),
+    NamePlateThreat.LEVEL_SEARCH_DEPTH)
   if not ok or not text then
     return nil
   end
