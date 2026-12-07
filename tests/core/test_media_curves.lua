@@ -13,27 +13,6 @@ local function LoadMedia()
   return ns, environment
 end
 
-local function InstallCurveApi(environment)
-  local created = {}
-  local function Factory()
-    local curve = { points = {} }
-    function curve:SetType(kind)
-      self.kind = kind
-    end
-    function curve:AddPoint(position, value)
-      self.points[#self.points + 1] = { position, value }
-    end
-    created[#created + 1] = curve
-    return curve
-  end
-  environment.C_CurveUtil = { CreateCurve = Factory, CreateColorCurve = Factory }
-  environment.Enum.LuaCurveType = { Linear = 0, Step = 1 }
-  environment.UnitHealthPercent = function()
-    return 1
-  end
-  return created
-end
-
 describe("Media", function()
   it("maps texture keys to paths and falls back to the Blizzard bar", function()
     local ns = LoadMedia()
@@ -99,13 +78,13 @@ describe("Curves", function()
   it("reports support only when every curve API exists", function()
     local ns, environment = LoadMedia()
     assertFalse(ns.Curves.IsSupported())
-    InstallCurveApi(environment)
+    Stubs.InstallCurveApi(environment)
     assertTrue(ns.Curves.IsSupported())
   end)
 
   it("maps health fraction to 0-100 for the percent text", function()
     local ns, environment = LoadMedia()
-    InstallCurveApi(environment)
+    Stubs.InstallCurveApi(environment)
     assertEquals(ns.Curves:Percent().points, { { 0, 0 }, { 1, 100 } })
   end)
 end)

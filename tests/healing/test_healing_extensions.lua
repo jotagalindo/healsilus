@@ -23,27 +23,6 @@ local function LoadMedia()
   return LoadHealing(environment), environment
 end
 
-local function InstallCurveApi(environment)
-  local created = {}
-  local function Factory()
-    local curve = { points = {} }
-    function curve:SetType(kind)
-      self.kind = kind
-    end
-    function curve:AddPoint(position, value)
-      self.points[#self.points + 1] = { position, value }
-    end
-    created[#created + 1] = curve
-    return curve
-  end
-  environment.C_CurveUtil = { CreateCurve = Factory, CreateColorCurve = Factory }
-  environment.Enum.LuaCurveType = { Linear = 0, Step = 1 }
-  environment.UnitHealthPercent = function()
-    return 1
-  end
-  return created
-end
-
 describe("Healing extensions", function()
   it("adds to the core pieces without changing them", function()
     local ns, core = LoadHealing()
@@ -139,7 +118,7 @@ end)
 describe("Curves", function()
   it("builds the health color curve from the style's colors and thresholds and reuses it", function()
     local ns, environment = LoadMedia()
-    local created = InstallCurveApi(environment)
+    local created = Stubs.InstallCurveApi(environment)
     local bar = ns.StyleData.DefaultStyle().bar
     local curve = ns.Curves:HealthColor(bar)
     assertTrue(ns.Curves:HealthColor(ns.DeepCopy(bar)) == curve)

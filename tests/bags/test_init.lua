@@ -1,5 +1,6 @@
 local Harness = require("harness")
 local BagsWorld = require("bags_world")
+local Loader = require("loader")
 local describe, it = Harness.describe, Harness.it
 local assertEquals, assertTrue = Harness.assertEquals, Harness.assertTrue
 
@@ -10,9 +11,6 @@ local function ReadFile(path)
   return content
 end
 
-local function TocVersion(path)
-  return string.match(ReadFile(path), "## Version:%s*([^%s]+)")
-end
 
 describe("Bags module setup", function()
   it("shares Arsilus's core like the other modules, without a profile section", function()
@@ -43,7 +41,7 @@ describe("Bags module setup", function()
     local world = BagsWorld.New()
     local ns = world:LoadModule({ "Arsilus_Bags/Core/Init.lua" })
     assertEquals(ns.version, world.core.version)
-    assertEquals(TocVersion("Arsilus_Bags/Arsilus_Bags.toc"), TocVersion("Arsilus/Arsilus.toc"))
+    assertEquals(Loader.TocFields("Arsilus_Bags/Arsilus_Bags.toc").Version, Loader.TocFields("Arsilus/Arsilus.toc").Version)
   end)
 
   it("depends on Arsilus and saves ArsilusBagsDB", function()

@@ -33,6 +33,29 @@ function Stubs.AlphaFromBoolean(value, alphaIfTrue, alphaIfFalse)
   return alphaIfFalse == nil and 0 or alphaIfFalse
 end
 
+-- API de curvas de Forever (C_CurveUtil, Enum.LuaCurveType y UnitHealthPercent) en un entorno: cada curva creada
+-- recuerda su tipo y sus puntos. Devuelve la lista de curvas creadas.
+function Stubs.InstallCurveApi(environment)
+  local created = {}
+  local function Factory()
+    local curve = { points = {} }
+    function curve:SetType(kind)
+      self.kind = kind
+    end
+    function curve:AddPoint(position, value)
+      self.points[#self.points + 1] = { position, value }
+    end
+    created[#created + 1] = curve
+    return curve
+  end
+  environment.C_CurveUtil = { CreateCurve = Factory, CreateColorCurve = Factory }
+  environment.Enum.LuaCurveType = { Linear = 0, Step = 1 }
+  environment.UnitHealthPercent = function()
+    return 1
+  end
+  return created
+end
+
 -- Objeto permisivo: cualquier método existe y devuelve otro objeto permisivo.
 local MockMeta = {}
 MockMeta.__index = function(mock, key)

@@ -1,4 +1,5 @@
 local Harness = require("harness")
+local Loader = require("loader")
 local describe, it = Harness.describe, Harness.it
 local assertEquals, assertTrue = Harness.assertEquals, Harness.assertTrue
 
@@ -32,13 +33,6 @@ local function Run(command)
   return status, (string.gsub(output, "exit:%d+%s*$", ""))
 end
 
-local function TocVersion()
-  local handle = assert(io.open("Arsilus/Arsilus.toc", "rb"))
-  local version = string.match(handle:read("*a"), "## Version:%s*([^%s]+)")
-  handle:close()
-  return version
-end
-
 local function TemporaryDirectory()
   local status, path = Run("mktemp -d")
   assertEquals(status, 0, path)
@@ -66,7 +60,7 @@ describe("tools/package.sh", function()
   if zipAvailable then
     it("builds Arsilus-<version>.zip with only the five addon folders: TOC, code and Media", function()
       local temporary = TemporaryDirectory()
-      local version = TocVersion()
+      local version = Loader.TocFields("Arsilus/Arsilus.toc").Version
       local built, output = Run("DIST_DIRECTORY=" .. temporary .. " sh tools/package.sh v" .. version)
       assertEquals(built, 0, output)
       local archive = temporary .. "/Arsilus-" .. version .. ".zip"
