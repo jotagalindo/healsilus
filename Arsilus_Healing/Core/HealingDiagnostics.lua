@@ -7,7 +7,8 @@ local HealingDiagnostics = {}
 ns.HealingDiagnostics = HealingDiagnostics
 
 -- APIs y eventos del cliente que solo usa la curación (predicción de curación, vida que falta, libro de hechizos,
--- cabeceras seguras, auras y alcance): sus líneas de "existe" o "falta" salen las primeras de las suyas.
+-- cabeceras seguras, auras y alcance): sus líneas de "existe" o "falta" salen las primeras de las suyas, en su propio
+-- proveedor de /ars diag (ClientLines), así que salen aunque falle otra línea de la curación.
 HealingDiagnostics.API_CHECKS = {
   { "CreateUnitHealPredictionCalculator", function() return CreateUnitHealPredictionCalculator end },
   { "UnitGetDetailedHealPrediction", function() return UnitGetDetailedHealPrediction end },
@@ -118,11 +119,16 @@ function HealingDiagnostics.ThreatLine()
   return string.format(L.DIAG_THREAT, readable and L.DIAG_YES or L.DIAG_NO)
 end
 
+-- Las líneas de APIs y eventos del cliente que usa la curación.
+function HealingDiagnostics.ClientLines()
+  return ns.Diagnostics.CheckLines(HealingDiagnostics.API_CHECKS, HealingDiagnostics.EVENT_CHECKS)
+end
+
 -- Sin perfil de curación (su apartado no se pudo preparar en esta sesión: lo dice la línea del módulo) no hay
 -- hechizos que comprobar; el resto de líneas sale igual.
 function HealingDiagnostics.Lines()
   local Status = ns.Diagnostics.Status
-  local lines = ns.Diagnostics.CheckLines(HealingDiagnostics.API_CHECKS, HealingDiagnostics.EVENT_CHECKS)
+  local lines = {}
   lines[#lines + 1] = string.format(L.DIAG_AURA_CONTAINER, Status(ns.Containers:IsSupported()))
   lines[#lines + 1] = string.format(L.DIAG_ALPHA_BOOLEAN, Status(ns.UnitButton.alphaFromBooleanWorks))
   lines[#lines + 1] = HealingDiagnostics.AurasLine()
@@ -147,4 +153,5 @@ function HealingDiagnostics.Lines()
   return lines
 end
 
+ns.Diagnostics.AddLines("healing", HealingDiagnostics.ClientLines)
 ns.Diagnostics.AddLines("healing", HealingDiagnostics.Lines)

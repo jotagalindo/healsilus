@@ -44,11 +44,6 @@ local function StubPieces(ns, containersSupported, alphaFromBooleanWorks)
   ns.Styles = { activeName = "Healsilus", context = "solo" }
 end
 
--- Cuántas líneas de APIs y eventos del cliente van delante de las demás.
-local function CheckCount(ns)
-  return #ns.Diagnostics.CheckLines(ns.HealingDiagnostics.API_CHECKS, ns.HealingDiagnostics.EVENT_CHECKS)
-end
-
 describe("Healing diagnostics", function()
   -- El cliente de prueba no conoce el Revivir del druida (437138 ni 50769): sale el primero.
   it("lists spell IDs used by the profile that the client cannot resolve", function()
@@ -120,14 +115,11 @@ describe("Healing diagnostics", function()
     assertEquals(ns.HealingDiagnostics.ThreatLine(), "Threat readable now: no")
   end)
 
-  it("checks the client APIs and events the healing uses first, the core does not", function()
+  it("checks the client APIs and events the healing uses, the core does not", function()
     local ns = LoadTools()
-    StubPieces(ns, true, true)
-    local lines = ns.HealingDiagnostics.Lines()
-    local checks = ns.Diagnostics.CheckLines(ns.HealingDiagnostics.API_CHECKS, ns.HealingDiagnostics.EVENT_CHECKS)
-    for position, line in ipairs(checks) do
-      assertEquals(lines[position], line)
-    end
+    local checks = ns.HealingDiagnostics.ClientLines()
+    assertEquals(checks,
+      ns.Diagnostics.CheckLines(ns.HealingDiagnostics.API_CHECKS, ns.HealingDiagnostics.EVENT_CHECKS))
     local text = table.concat(checks, "|")
     for _, expected in ipairs({ "CreateUnitHealPredictionCalculator: ", "UnitGetDetailedHealPrediction: ",
       "UnitHealthMissing: ", "AbbreviateLargeNumbers: ", "C_UnitAuras.GetAuraDataBySpellName: ",
@@ -137,21 +129,37 @@ describe("Healing diagnostics", function()
     end
   end)
 
-  it("gives its lines to /ars diag", function()
+  it("gives /ars diag its client checks first and then its other lines", function()
     local ns = LoadTools()
     StubPieces(ns, true, false)
-    local offset = CheckCount(ns)
     local lines = ns.HealingDiagnostics.Lines()
-    assertEquals(lines[offset + 1], "Native aura containers: OK")
-    assertEquals(lines[offset + 2], "SetAlphaFromBoolean: MISSING")
-    assertEquals(lines[offset + 6], "Unknown spell IDs: 437138, 467")
+    assertEquals(lines[1], "Native aura containers: OK")
+    assertEquals(lines[2], "SetAlphaFromBoolean: MISSING")
+    assertEquals(lines[6], "Unknown spell IDs: 437138, 467")
     assertEquals(lines[#lines], "Style: Healsilus · situation: solo")
-    assertEquals(#lines, offset + 7)
+    assertEquals(#lines, 7)
     ns.HealingDiagnostics.UnresolvedSpells = function()
       return {}
     end
-    assertEquals(ns.HealingDiagnostics.Lines()[offset + 6], "Every spell ID in the profile exists.")
-    assertEquals(ns.Diagnostics.providers, { { key = "healing", lines = ns.HealingDiagnostics.Lines } })
+    assertEquals(ns.HealingDiagnostics.Lines()[6], "Every spell ID in the profile exists.")
+    assertEquals(ns.Diagnostics.providers, {
+      { key = "healing", lines = ns.HealingDiagnostics.ClientLines },
+      { key = "healing", lines = ns.HealingDiagnostics.Lines },
+    })
+  end)
+
+  it("still prints the client API and event lines when another healing line fails", function()
+    local ns, environment = LoadTools()
+    StubPieces(ns, true, true)
+    ns.Containers.IsSupported = function()
+      error("containers broke")
+    end
+    ns.Diagnostics:RunProviders()
+    local printed = table.concat(environment.__state.printed, "|")
+    for _, line in ipairs(ns.HealingDiagnostics.ClientLines()) do
+      assertTrue(string.find(printed, line, 1, true) ~= nil, line)
+    end
+    assertEquals(ns.Diagnostics.errors[1].context, "Diagnostics:healing")
   end)
 
   it("adds the never-secret buffs, the buttons of each header, and no spell line without its section", function()
@@ -167,12 +175,7 @@ describe("Healing diagnostics", function()
       end,
     }
     ns.Profiles = { active = false }
-    local lines = ns.HealingDiagnostics.Lines()
-    local afterChecks = {}
-    for position = CheckCount(ns) + 1, #lines do
-      afterChecks[#afterChecks + 1] = lines[position]
-    end
-    assertEquals(afterChecks, {
+    assertEquals(ns.HealingDiagnostics.Lines(), {
       "Native aura containers: MISSING",
       "SetAlphaFromBoolean: OK",
       "Auras readable now: yes · watched buffs: 0 · bars missing a buff: 0",
