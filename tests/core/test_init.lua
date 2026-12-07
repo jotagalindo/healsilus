@@ -10,10 +10,10 @@ local function LoadInit()
   return ns, environment
 end
 
--- Un módulo genérico (Arsilus_Probe, apartado "probe") sobre un núcleo con piezas falsas. ready: si su apartado
--- está listo; registered: los módulos registrados con su nombre. Devuelve el módulo, el entorno, las pestañas que
--- registra (por clave) y los textos de las etiquetas que crean sus pestañas.
-local function ShareProbe(ready, registered)
+-- Un módulo genérico (Arsilus_Probe, clave y apartado "probe") sobre un núcleo con piezas falsas. ready: si su
+-- apartado está listo; registered: los módulos registrados con su nombre; options: las de Share. Devuelve el
+-- módulo, el entorno, las pestañas que registra (por clave) y los textos de las etiquetas que crean sus pestañas.
+local function ShareProbe(ready, registered, options)
   local environment = Stubs.NewEnvironment()
   local core = Loader.LoadAddons(environment, { "Arsilus/Core/Init.lua", "Arsilus/Locales/enUS.lua" }).core
   core.Profiles = { View = function()
@@ -31,7 +31,7 @@ local function ShareProbe(ready, registered)
     labels[#labels + 1] = text
     return { SetPoint = function() end }
   end }
-  return core.Share({}, "Arsilus_Probe", "probe"), environment, tabs, labels
+  return core.Share({}, "Arsilus_Probe", "probe", options), environment, tabs, labels
 end
 
 describe("Init", function()
@@ -70,6 +70,40 @@ describe("Init", function()
     ns.RecordError("auras", "again")
     assertEquals(#ns.Diagnostics.errors, 2)
     assertEquals(#environment.__state.printed, 1)
+  end)
+
+  it("protects an action: its results when it works, and when it fails false, the message and a recorded error", function()
+    local ns = LoadInit()
+    local seen = {}
+    local function Action(first, second)
+      seen[#seen + 1] = { first, second }
+      return first + second, "sum"
+    end
+    assertEquals({ ns.Protect("Probe:add", Action, 2, 3) }, { true, 5, "sum" })
+    assertEquals(seen, { { 2, 3 } })
+    assertEquals(ns.Diagnostics.errors, {})
+    local ok, message = ns.Protect("Probe:broken", function()
+      error("broken", 0)
+    end)
+    assertEquals({ ok, message }, { false, "broken" })
+    assertEquals(ns.Diagnostics.errors, { { context = "Probe:broken", message = "broken" } })
+  end)
+
+  it("records each distinct failure of an action that repeats only once", function()
+    local ns = LoadInit()
+    local function Broken(message)
+      error(message, 0)
+    end
+    for _ = 1, 3 do
+      assertEquals({ ns.ProtectOnce("Probe:walk", Broken, "first") }, { false, "first" })
+    end
+    ns.ProtectOnce("Probe:walk", Broken, "second")
+    ns.ProtectOnce("Probe:other", Broken, "first")
+    assertEquals({ ns.ProtectOnce("Probe:walk", function() return 7 end) }, { true, 7 })
+    assertEquals(ns.Diagnostics.errors, {
+      { context = "Probe:walk", message = "first" }, { context = "Probe:walk", message = "second" },
+      { context = "Probe:other", message = "first" },
+    })
   end)
 
   it("exposes the namespace as the Arsilus global", function()
@@ -135,8 +169,8 @@ describe("Init", function()
     assertEquals(module.version, core.version)
     assertEquals(module.MEDIA_PATH, "Interface\\AddOns\\Arsilus_Tank\\Media\\")
     assertTrue(module.Core == core)
-    for _, name in ipairs({ "Events", "Print", "RecordError", "IsSecret", "Extend" }) do
-      assertTrue(module[name] == core[name], name)
+    for _, name in ipairs({ "Events", "Print", "RecordError", "IsSecret", "Extend", "Protect", "ProtectOnce" }) do
+      assertTrue(core[name] ~= nil and module[name] == core[name], name)
     end
     core.L.SHARED_EXAMPLE = "core text"
     assertEquals(module.L.SHARED_EXAMPLE, "core text")
@@ -196,6 +230,48 @@ describe("Init", function()
     tabs.clicks.refresh("panel")
     assertEquals(calls, {})
     assertEquals(labels, { "Probing is not running this session: its settings could not be prepared (see /ars diag)." })
+  end)
+
+  it("tells a module whether it is on for this character, through the shared switch", function()
+    for _, options in ipairs({ {}, { section = false } }) do
+      local module = ShareProbe(true, nil, options)
+      local asked = {}
+      local enabled = true
+      module.Modules = { IsEnabled = function(key)
+        asked[#asked + 1] = key
+        return enabled
+      end }
+      assertTrue(module.IsEnabled())
+      enabled = false
+      assertFalse(module.IsEnabled())
+      assertEquals(asked, { "probe", "probe" })
+    end
+  end)
+
+  it("shares the core with a module without a profile section: no view and its tabs built as they are", function()
+    local module, environment, tabs, labels = ShareProbe(false, nil, { section = false })
+    assertEquals(module.name, "Arsilus_Probe")
+    assertEquals(module.MEDIA_PATH, "Interface\\AddOns\\Arsilus_Probe\\Media\\")
+    assertTrue(module.Protect == module.Core.Protect)
+    assertEquals(module.Profiles, nil)
+    assertEquals(module.SectionReady, nil)
+    assertEquals(module.RequireSection, nil)
+    local calls = {}
+    local function Build(panel)
+      calls[#calls + 1] = "build:" .. panel
+    end
+    local function Refresh(panel)
+      calls[#calls + 1] = "refresh:" .. panel
+    end
+    module.RegisterTab("probe", "Probe", Build, Refresh, module.MEDIA_PATH .. "Probe")
+    local tab = tabs.probe
+    assertEquals({ tab.label, tab.icon, tab.group }, { "Probe", "Interface\\AddOns\\Arsilus_Probe\\Media\\Probe", "probe" })
+    assertTrue(tab.build == Build and tab.refresh == Refresh)
+    tab.build("panel")
+    tab.refresh("panel")
+    assertEquals(calls, { "build:panel", "refresh:panel" })
+    assertEquals(labels, {})
+    assertEquals(environment.__state.printed, {})
   end)
 
   it("refuses to share a table that is already shared", function()

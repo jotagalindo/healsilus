@@ -90,7 +90,7 @@ describe("Tank diagnostics", function()
     local lines = ns.TankDiagnostics.Lines()
     assertEquals(#lines, 3)
     assertEquals(lines[1], ns.TankDiagnostics.PlatesLine())
-    assertTrue(ns.Diagnostics.providers[1] == ns.TankDiagnostics.Lines)
+    assertEquals(ns.Diagnostics.providers, { { key = "tank", lines = ns.TankDiagnostics.Lines } })
   end)
 
   it("says the texts are off, without failing, when its section could not be prepared", function()

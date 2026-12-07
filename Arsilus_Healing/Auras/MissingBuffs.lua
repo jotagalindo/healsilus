@@ -97,9 +97,8 @@ function MissingBuffs.SpellNeverSecret(name)
   if not check then
     return false
   end
-  local ok, secret = pcall(check, name)
+  local ok, secret = ns.Protect("MissingBuffs.ShouldSpellAuraBeSecret", check, name)
   if not ok then
-    ns.RecordError("MissingBuffs.ShouldSpellAuraBeSecret", secret)
     return false
   end
   return not ns.IsSecret(secret) and secret == false

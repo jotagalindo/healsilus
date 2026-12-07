@@ -25,7 +25,7 @@ local SLOT_BACKDROP = { bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 }
 local ICON_CROP = 0.08
 
 local function Theme()
-  return ns.Core.Widgets.THEME
+  return ns.Widgets.THEME
 end
 
 -- Bolsas que se pueden cambiar: las equipadas; la mochila no.

@@ -69,10 +69,7 @@ local function HandleCommand(message)
     PrintHelp()
     return
   end
-  local ok, failure = pcall(handler, argument or "")
-  if not ok then
-    ns.RecordError("Command:" .. command, failure)
-  end
+  ns.Protect("Command:" .. command, handler, argument or "")
 end
 ns.HandleCommand = HandleCommand
 

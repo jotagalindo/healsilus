@@ -42,7 +42,7 @@ end
 
 -- Un secreto no se puede comparar ni guardar: cuenta como desconocido.
 local function Readable(value)
-  if ns.Core.IsSecret(value) then
+  if ns.IsSecret(value) then
     return nil
   end
   return value
@@ -54,7 +54,7 @@ end
 -- se puede comparar: sin marca.
 function Inventory.QuestMark(bag, slot)
   local info = C_Container.GetContainerItemQuestInfo(bag, slot)
-  local IsSecret = ns.Core.IsSecret
+  local IsSecret = ns.IsSecret
   if IsSecret(info.questID) or IsSecret(info.isActive) or IsSecret(info.isQuestItem) then
     return nil
   end

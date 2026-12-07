@@ -239,13 +239,8 @@ end
 -- PrepareSection protegido: un módulo roto se anota en /ars diag, queda en failed (sin partes nuevas en esta
 -- sesión, ver BuildsProfiles) y no impide preparar los demás. Devuelve si salió bien.
 function Database:InitializeSection(name)
-  local ok, failure = pcall(self.PrepareSection, self, name)
-  if ok then
-    self.failed[name] = nil
-  else
-    self.failed[name] = true
-    ns.RecordError("Database:" .. tostring(name), failure)
-  end
+  local ok = ns.Protect("Database:" .. tostring(name), self.PrepareSection, self, name)
+  self.failed[name] = (not ok) or nil
   return ok
 end
 

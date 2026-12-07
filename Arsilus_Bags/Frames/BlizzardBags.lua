@@ -59,7 +59,7 @@ function BlizzardBags:Initialize(bagsWindow)
   for _, name in ipairs(BlizzardBags.HOOKED_FUNCTIONS) do
     if type(_G[name]) == "function" then
       hooksecurefunc(name, function()
-        ns.Protect("BlizzardBags:" .. name, BlizzardBags.Sync, BlizzardBags)
+        ns.Protect("Bags:BlizzardBags:" .. name, BlizzardBags.Sync, BlizzardBags)
       end)
     end
   end
@@ -77,7 +77,7 @@ end
 
 -- Lo mismo al cambiar la opción; en combate, al salir.
 function BlizzardBags:Apply()
-  ns.Core.CombatQueue:Run("BagsBlizzard", function()
+  ns.CombatQueue:Run("BagsBlizzard", function()
     BlizzardBags:ApplyNow()
   end)
 end

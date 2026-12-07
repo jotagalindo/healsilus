@@ -106,7 +106,7 @@ describe("Diagnostics", function()
   it("prints the handover line and the lines of each module", function()
     local ns, environment = LoadTools({ migratedFrom = "HealsilusDB", legacyImported = { tank = true } })
     SetBuildInfo(environment)
-    ns.Diagnostics.AddLines(function()
+    ns.Diagnostics.AddLines("bags", function()
       return { "Bags: line one" }
     end)
     ns.Diagnostics:Run()
@@ -222,20 +222,24 @@ describe("Diagnostics", function()
     assertEquals(ns.Diagnostics.Status(false), "MISSING")
   end)
 
-  it("prints the lines of module diagnostics and records a module that fails", function()
+  it("prints the lines of module diagnostics and records a module that fails under its key", function()
     local ns, environment = LoadTools()
     environment.__state.printed = {}
-    ns.Diagnostics.AddLines(function()
+    ns.Diagnostics.AddLines("bags", function()
       return { "Bags: line one", "Bags: line two" }
     end)
-    ns.Diagnostics.AddLines(function()
-      error("broken")
+    ns.Diagnostics.AddLines("tank", function()
+      error("broken", 0)
+    end)
+    ns.Diagnostics.AddLines("healing", function()
+      return { "Healing: line" }
     end)
     ns.Diagnostics:RunProviders()
     local printed = environment.__state.printed
     assertTrue(string.find(printed[1], "Bags: line one", 1, true) ~= nil)
     assertTrue(string.find(printed[2], "Bags: line two", 1, true) ~= nil)
-    assertEquals(ns.Diagnostics.errors[1].context, "Diagnostics:module")
+    assertTrue(string.find(printed[#printed], "Healing: line", 1, true) ~= nil)
+    assertEquals(ns.Diagnostics.errors, { { context = "Diagnostics:tank", message = "broken" } })
   end)
 end)
 

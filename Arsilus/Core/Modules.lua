@@ -117,7 +117,7 @@ function Modules.SetEnabled(key, enabled)
   end
   enabled = enabled == true
   disabled[key] = (not enabled) or nil
-  local ok, failure = pcall(module.setEnabled, enabled)
+  local ok = ns.Protect("Module:" .. key, module.setEnabled, enabled)
   if ok then
     Modules.notApplied[key] = nil
     ns.Print(string.format(enabled and L.MODULE_ENABLED or L.MODULE_DISABLED, module.label, key))
@@ -126,7 +126,6 @@ function Modules.SetEnabled(key, enabled)
     end
   else
     Modules.notApplied[key] = true
-    ns.RecordError("Module:" .. key, failure)
     ns.Print(string.format(L.MODULE_NOT_APPLIED, module.label))
   end
   ns.Events:FireProtected("MODULE_TOGGLED", key, enabled)

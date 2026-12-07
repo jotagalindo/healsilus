@@ -20,8 +20,9 @@ ns.L = setmetatable({}, {
   end,
 })
 
--- Errores y correcciones registrados para /ars diag. Nunca se tragan en silencio.
-ns.Diagnostics = { errors = {}, reported = {} }
+-- Errores y correcciones registrados para /ars diag. Nunca se tragan en silencio. distinct: fallos ya anotados por
+-- ProtectOnce (contexto y mensaje).
+ns.Diagnostics = { errors = {}, reported = {}, distinct = {} }
 
 -- Solo sirve para elegir ruta de dibujo; jamás para leer el contenido de un secreto.
 function ns.IsSecret(value)
@@ -105,6 +106,39 @@ function ns.RecordError(context, message)
   end
 end
 
+-- Resultado de pcall(action, ...): si salió bien, true y lo que devolvió la acción; si falló, el error se anota con
+-- record(context, mensaje) y devuelve false y el mensaje.
+local function Settle(record, context, ok, ...)
+  if ok then
+    return true, ...
+  end
+  local message = ...
+  record(context, message)
+  return false, message
+end
+
+-- La única forma de proteger una llamada en Arsilus y sus módulos: ejecuta action(...) y, si falla, anota el error
+-- en /ars diag con context (RecordError) en vez de cortar lo que venga detrás. Devuelve true y lo que devuelva
+-- action, o false y el mensaje del error.
+function ns.Protect(context, action, ...)
+  return Settle(ns.RecordError, context, pcall(action, ...))
+end
+
+-- Anota un fallo solo la primera vez que llega con ese contexto y ese mensaje.
+local function RecordDistinctError(context, message)
+  local key = tostring(context) .. "\n" .. tostring(message)
+  if not ns.Diagnostics.distinct[key] then
+    ns.Diagnostics.distinct[key] = true
+    ns.RecordError(context, message)
+  end
+end
+
+-- Como Protect, para lo que se repite sin parar (el repaso de las placas cada 0,3 s): cada fallo distinto se anota
+-- una sola vez y no llena /ars diag con el mismo error.
+function ns.ProtectOnce(context, action, ...)
+  return Settle(RecordDistinctError, context, pcall(action, ...))
+end
+
 function ns.CharacterKey()
   local name = UnitName("player")
   local realm = (GetNormalizedRealmName and GetNormalizedRealmName()) or GetRealmName()
@@ -147,11 +181,11 @@ function ns.Extend(base, additions)
 end
 
 -- Servicios del núcleo que los módulos usan con el mismo nombre (ns.Events, ns.Print…): así el código que
--- viene de Healsilus no cambia. Profiles no está: cada módulo recibe una vista con solo su apartado.
+-- viene de Healsilus no cambia. Profiles no está: cada módulo con apartado recibe una vista con solo el suyo.
 ns.SHARED_NAMES = {
   "IsSecret", "IsSet", "ReadableRole", "IsTank", "CanReadAuras", "DeepCopy", "Print", "Debug", "RecordError",
-  "CharacterKey", "IsEventValid", "Extend", "Diagnostics", "Events", "CombatQueue", "Modules", "Media", "Curves",
-  "Widgets", "Config", "Commands", "MinimapButton", "Serializer",
+  "Protect", "ProtectOnce", "CharacterKey", "IsEventValid", "Extend", "Diagnostics", "Events", "CombatQueue",
+  "Modules", "Media", "Curves", "Widgets", "Config", "Commands", "MinimapButton", "Serializer",
 }
 
 -- Por qué no funciona un módulo cuyo apartado no se pudo preparar, con su nombre (o la clave del apartado si aún
@@ -162,14 +196,20 @@ local function SectionNotReadyText(section)
 end
 
 -- Prepara la tabla de un módulo: nombre, versión, carpeta de sus texturas, el núcleo (Core), los servicios
--- compartidos, traducciones propias que caen en las del núcleo, la vista de su apartado de los perfiles
--- (section) y RegisterTab, que pone sus pestañas en su grupo con su icono (Media/Icons/<clave>).
--- También la única comprobación de que su apartado está listo en esta sesión (si no se pudo preparar, el error
--- está en /ars diag y su Profiles.active es false), que se decide al entrar al mundo y no cambia después:
--- SectionReady la responde, RequireSection la exige a comandos y botones (si no, dice por qué y devuelve false)
--- y las pestañas sin su apartado solo dicen por qué y no se refrescan (sus controles leen y escriben el apartado).
--- La ventana se construye después de entrar al mundo, cuando ya se sabe.
-function ns.Share(moduleNs, moduleName, section)
+-- compartidos, traducciones propias que caen en las del núcleo, IsEnabled (¿encendido en este personaje? Lo pregunta
+-- a la tabla Modules compartida) y RegisterTab, que pone sus pestañas en su grupo con su icono (el que se dé o, si
+-- no, Media/Icons/<clave de la pestaña>). key: la clave del módulo en Modules.Register, la de su grupo en la ventana
+-- y la de su apartado de los perfiles.
+-- options.section = false: módulo sin apartado en los perfiles (Bolsas guarda todo en su variable de la cuenta). No
+-- recibe vista de los perfiles ni SectionReady/RequireSection: nada suyo puede quedar sin preparar en el núcleo, y así
+-- una llamada por error falla a la vista en vez de dar por listo un apartado que no existe. Sus pestañas se
+-- construyen y se refrescan tal cual.
+-- Con apartado (lo de serie): la vista de los perfiles con solo el suyo (Profiles) y la única comprobación de que está
+-- listo en esta sesión (si no se pudo preparar, el error está en /ars diag y su Profiles.active es false), que se
+-- decide al entrar al mundo y no cambia después: SectionReady la responde, RequireSection la exige a comandos y
+-- botones (si no, dice por qué y devuelve false) y las pestañas sin su apartado solo dicen por qué y no se refrescan
+-- (sus controles leen y escriben el apartado). La ventana se construye después de entrar al mundo, cuando ya se sabe.
+function ns.Share(moduleNs, moduleName, key, options)
   assert(moduleNs.Core == nil, moduleName .. " is already shared")
   moduleNs.name = moduleName
   moduleNs.version = ns.version
@@ -179,6 +219,17 @@ function ns.Share(moduleNs, moduleName, section)
   for _, name in ipairs(ns.SHARED_NAMES) do
     moduleNs[name] = ns[name]
   end
+  function moduleNs.IsEnabled()
+    return moduleNs.Modules.IsEnabled(key)
+  end
+  local function AddTab(tabKey, label, build, refresh, icon)
+    ns.Config:RegisterTab(tabKey, label, build, refresh, icon or (moduleNs.MEDIA_PATH .. "Icons\\" .. tabKey), key)
+  end
+  if options and options.section == false then
+    moduleNs.RegisterTab = AddTab
+    return moduleNs
+  end
+  local section = key
   moduleNs.Profiles = ns.Profiles:View(section)
   function moduleNs.SectionReady()
     return ns.Database.IsReady(section)
@@ -190,7 +241,7 @@ function ns.Share(moduleNs, moduleName, section)
     ns.Print(SectionNotReadyText(section))
     return false
   end
-  function moduleNs.RegisterTab(key, label, build, refresh)
+  function moduleNs.RegisterTab(tabKey, label, build, refresh, icon)
     local function GuardedBuild(panel)
       if not moduleNs.SectionReady() then
         local note = ns.Widgets.Label(panel, SectionNotReadyText(section))
@@ -204,7 +255,7 @@ function ns.Share(moduleNs, moduleName, section)
         refresh(panel)
       end
     end
-    ns.Config:RegisterTab(key, label, GuardedBuild, GuardedRefresh, moduleNs.MEDIA_PATH .. "Icons\\" .. key, section)
+    AddTab(tabKey, label, GuardedBuild, GuardedRefresh, icon)
   end
   return moduleNs
 end

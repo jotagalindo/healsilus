@@ -12,7 +12,7 @@ ns.TankDiagnostics = TankDiagnostics
 -- apartado (no se pudo preparar en esta sesión) no sale ningún texto, así que dice que no; el porqué lo dice la
 -- línea del módulo.
 function TankDiagnostics.PlatesLine()
-  local plates = ns.Modules.IsEnabled("tank") and ns.Profiles.active and ns.Profiles.active.plates
+  local plates = ns.IsEnabled() and ns.Profiles.active and ns.Profiles.active.plates
   local enabled = plates and (plates.health.show or plates.threat.show or plates.target.show)
   local summary = ns.NamePlateThreat:ReadSummary()
   local total = summary.readable + summary.secret + summary.none + summary.unread
@@ -49,4 +49,4 @@ function TankDiagnostics.Lines()
   return lines
 end
 
-ns.Diagnostics.AddLines(TankDiagnostics.Lines)
+ns.Diagnostics.AddLines("tank", TankDiagnostics.Lines)

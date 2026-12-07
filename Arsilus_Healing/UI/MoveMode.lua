@@ -324,7 +324,7 @@ function MoveMode:Start()
   if not ns.RequireSection() then
     return false
   end
-  if not ns.Headers.IsEnabled() then
+  if not ns.IsEnabled() then
     ns.Print(L.MOVE_DISABLED)
     return false
   end

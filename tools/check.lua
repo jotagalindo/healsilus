@@ -40,8 +40,8 @@ end
 
 -- root: carpeta del addon. folders: subcarpetas con su Lua ("" = la carpeta entera). globals: las que puede
 -- escribir (Arsilus_OnAddonCompartment* las busca el cliente por nombre: líneas AddonCompartmentFunc del TOC).
--- localeFallback: addon cuyos textos usa cuando le falta una clave (Arsilus.Share; las bolsas no usan Share y
--- tienen solo los suyos). module: módulo del núcleo; tests: su carpeta de pruebas.
+-- localeFallback: addon cuyos textos usa cuando le falta una clave (Arsilus.Share: los tres módulos caen en los
+-- del núcleo). module: módulo del núcleo; tests: su carpeta de pruebas.
 local ADDONS = {
   { name = "Healsilus", toc = "Healsilus/Healsilus.toc", root = "Healsilus/", folders = { "" }, globals = {} },
   {
@@ -66,7 +66,7 @@ local ADDONS = {
   {
     name = "Arsilus_Bags", toc = "Arsilus_Bags/Arsilus_Bags.toc", root = "Arsilus_Bags/",
     folders = { "Core/", "Frames/", "UI/", "Locales/" }, globals = { ArsilusBagsDB = true },
-    module = true, tests = "tests/bags/",
+    localeFallback = "Arsilus", module = true, tests = "tests/bags/",
   },
 }
 
@@ -251,7 +251,7 @@ local function CheckBoundaries(filesByAddon)
     defined[name] = DefinedNames(files, "ns")
   end
   -- Lo que Arsilus.Share pone en la tabla de cada módulo (moduleNs.Nombre) además de los servicios de
-  -- SHARED_NAMES, que el núcleo ya define con ns.Nombre: no son de otro módulo aunque Bags los defina por su cuenta.
+  -- SHARED_NAMES, que el núcleo ya define con ns.Nombre: no son de otro módulo aunque cada módulo los use.
   local shareNames = DefinedNames({ "Arsilus/Core/Init.lua" }, "moduleNs")
   if next(shareNames) == nil then
     Problem("Arsilus/Core/Init.lua: no moduleNs.Name found in Arsilus.Share (tools/check.lua reads them from there)")

@@ -15,7 +15,7 @@ end)
 ns.Events:Register("PROFILES_READY", function()
   -- Si su apartado no se pudo preparar (el error ya está en /ars diag), la curación no arranca en esta sesión y
   -- quedan los marcos de Blizzard.
-  if not ns.Core.Database.IsReady("healing") then
+  if not ns.SectionReady() then
     return
   end
   ns.UnitButton:Initialize()
@@ -34,7 +34,8 @@ ns.Events:RegisterGameEvent("SPELLS_CHANGED", function()
 end)
 
 -- Sin su apartado (ns.RequireSection) lock y preview solo avisan; move lo comprueba MoveMode:Start, que comparte
--- con el botón de la cabecera, y toggle pasa por Modules.
+-- con el botón de la cabecera, y toggle pasa por Modules. Con la curación apagada en este personaje, move y preview
+-- avisan (MoveMode:Start y Preview:Show, que comparten los botones de la ventana) y lock sigue: solo cambia un ajuste.
 ns.Commands.Register("move", function()
   ns.MoveMode:Toggle()
 end, L.HELP_HEALING)

@@ -17,13 +17,13 @@ local _, ns = ...
 -- layoutVersion sube con cada cambio de posición o tamaño: una placa reciclada con otra versión se recoloca.
 -- combatReads: lo mejor que se supo de tu % en cada placa de enemigo del combate en curso o del último,
 -- por número de placa (serial, uno nuevo cada vez que una placa pasa a otra unidad); sobrevive a que se
--- quite la placa, como al morir el mob. updateFailures: fallos al repasar una placa (o todas) ya anotados.
+-- quite la placa, como al morir el mob.
 -- Para /ars diag, del combate en curso o del último: joined, las placas de enemigo que aparecieron con el
 -- combate ya empezado (por serial); recovered, cuántas placas tuvo que recoger o soltar el repaso porque no
 -- llegó su aviso; unplaced, las placas en las que tu % se escribió pero no tenía sitio en pantalla.
 local NamePlateThreat = {
-  indicators = {}, elapsed = 0, layoutVersion = 1, combatReads = {}, serial = 0, updateFailures = {},
-  joined = {}, recovered = 0, unplaced = {},
+  indicators = {}, elapsed = 0, layoutVersion = 1, combatReads = {}, serial = 0, joined = {}, recovered = 0,
+  unplaced = {},
 }
 ns.NamePlateThreat = NamePlateThreat
 
@@ -81,7 +81,7 @@ NamePlateThreat.STEPS = {
 -- placas (Tick).
 local function Settings()
   local profile = ns.Profiles.active
-  if not profile or not ns.Modules.IsEnabled("tank") then
+  if not profile or not ns.IsEnabled() then
     return nil
   end
   return profile.plates
@@ -151,10 +151,9 @@ function NamePlateThreat:SecretPercentColor(isTanking, status)
   if self.tankingColorFailed or not (C_CurveUtil and C_CurveUtil.EvaluateColorFromBoolean and CreateColor) then
     return NamePlateThreat.UNKNOWN_COLOR
   end
-  local ok, result = pcall(NamePlateThreat.EvaluateTankingColor, self, isTanking)
+  local ok, result = ns.Protect("NamePlateThreat:Color", NamePlateThreat.EvaluateTankingColor, self, isTanking)
   if not ok then
     self.tankingColorFailed = true
-    ns.RecordError("NamePlateThreat:Color", result)
     return NamePlateThreat.UNKNOWN_COLOR
   end
   return result
@@ -433,9 +432,7 @@ function NamePlateThreat:Layout(indicator)
     texts[key] = indicator[field]
   end
   local extras = { level = indicator.levelRegion, backgrounds = indicator.backgrounds }
-  local ok, failure = pcall(NamePlateThreat.LayoutTexts, texts, indicator.bar, settings, extras)
-  if not ok then
-    ns.RecordError("NamePlateThreat:Layout", failure)
+  if not ns.Protect("NamePlateThreat:Layout", NamePlateThreat.LayoutTexts, texts, indicator.bar, settings, extras) then
     return false
   end
   indicator.layoutVersion = self.layoutVersion
@@ -488,9 +485,8 @@ function NamePlateThreat:OnPlateAdded(unit)
   end
   local indicator = plate.arsilusThreat
   if not indicator then
-    local ok, result = pcall(self.Build, self, plate)
+    local ok, result = ns.Protect("NamePlateThreat:Build", self.Build, self, plate)
     if not ok then
-      ns.RecordError("NamePlateThreat:Build", result)
       return
     end
     indicator = result
@@ -744,20 +740,16 @@ end
 
 function NamePlateThreat:WriteSecretPercent(text, percent)
   if not self.percentFailed then
-    local ok, failure = pcall(FormatPercent, text, percent)
-    if ok then
+    if ns.Protect("NamePlateThreat:Percent", FormatPercent, text, percent) then
       return true
     end
     self.percentFailed = true
-    ns.RecordError("NamePlateThreat:Percent", failure)
   end
   if text.SetFormattedText and not self.formattedFailed then
-    local ok, failure = pcall(text.SetFormattedText, text, "%.0f%%", percent)
-    if ok then
+    if ns.Protect("NamePlateThreat:PercentFormatted", text.SetFormattedText, text, "%.0f%%", percent) then
       return true
     end
     self.formattedFailed = true
-    ns.RecordError("NamePlateThreat:PercentFormatted", failure)
   end
   return false
 end
@@ -869,14 +861,12 @@ function NamePlateThreat:UpdateHealth(indicator)
   end
   local unit = indicator.unit
   if ns.Curves.IsSupported() and not self.healthFailed then
-    local ok, failure = pcall(WriteHealthPercent, text, unit)
-    if ok then
+    if ns.Protect("NamePlateThreat:Health", WriteHealthPercent, text, unit) then
       text:Show()
       return
     end
     -- No se vuelve a intentar: desde ahora, solo con la vida legible.
     self.healthFailed = true
-    ns.RecordError("NamePlateThreat:Health", failure)
   end
   local health, maximum = UnitHealth(unit), UnitHealthMax(unit)
   if ns.IsSecret(health) or ns.IsSecret(maximum) or not health or not maximum or maximum <= 0 then
@@ -937,18 +927,9 @@ end
 
 -- Update protegido: un fallo en una placa no deja sin repasar las demás. Antes un error cortaba el bucle
 -- de UpdateAll en la misma placa cada 0,3 s, y las que venían detrás no se repasaban nunca; el cliente no
--- enseña los errores de Lua de serie y /ars diag no los veía. Cada fallo distinto se anota una vez.
+-- enseña los errores de Lua de serie y /ars diag no los veía. Cada fallo distinto se anota una vez (ProtectOnce).
 function NamePlateThreat:SafeUpdate(indicator)
-  local ok, failure = pcall(self.Update, self, indicator)
-  if ok then
-    return true
-  end
-  local message = tostring(failure)
-  if not self.updateFailures[message] then
-    self.updateFailures[message] = true
-    ns.RecordError("NamePlateThreat:Update", message)
-  end
-  return false
+  return (ns.ProtectOnce("NamePlateThreat:Update", self.Update, self, indicator))
 end
 
 -- Cada fondo se ve si su texto se ve y tiene el fondo activado.
@@ -1034,14 +1015,9 @@ end
 -- Resync que, si falla, lo anota (una vez cada fallo distinto: en combate se repite cada 0,3 s) y no corta
 -- los demás receptores del mismo evento. Devuelve cuántas placas quitó o añadió.
 function NamePlateThreat:ProtectedResync()
-  local ok, result = pcall(self.Resync, self)
+  local ok, result = ns.ProtectOnce("NamePlateThreat:Resync", self.Resync, self)
   if ok then
     return result
-  end
-  local message = tostring(result)
-  if not self.updateFailures[message] then
-    self.updateFailures[message] = true
-    ns.RecordError("NamePlateThreat:Resync", message)
   end
   return 0
 end
@@ -1137,10 +1113,7 @@ ns.Events:RegisterGameEvent("PLAYER_ROLES_ASSIGNED", ForgetGroupHasTank)
 -- antes otros módulos sin protección y, si uno falla, los siguientes no se enteran. Un fallo aquí se anota.
 ticker:RegisterEvent("PLAYER_REGEN_DISABLED")
 ticker:SetScript("OnEvent", function()
-  local ok, failure = pcall(NamePlateThreat.OnCombatStarted, NamePlateThreat)
-  if not ok then
-    ns.RecordError("NamePlateThreat:CombatStart", failure)
-  end
+  ns.Protect("NamePlateThreat:CombatStart", NamePlateThreat.OnCombatStarted, NamePlateThreat)
 end)
 
 -- Con el tanque apagado los avisos de cada placa no hacen nada: sus textos ya están escondidos (ApplyEnabled).

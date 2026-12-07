@@ -8,7 +8,8 @@ local L = ns.L
 local TabBags = { controls = {} }
 ns.TabBags = TabBags
 
-TabBags.ICON = "Interface\\AddOns\\Arsilus_Bags\\Media\\Bags"
+-- El mismo icono que el del addon en su TOC (Media/Bags, no Media/Icons/bags).
+TabBags.ICON = ns.MEDIA_PATH .. "Bags"
 TabBags.SECTION_WIDTH = 360
 
 local function Getter(key)
@@ -27,7 +28,7 @@ local function Setter(key)
 end
 
 function TabBags.Build(panel)
-  local Widgets = ns.Core.Widgets
+  local Widgets = ns.Widgets
   local limits = ns.Database.LIMITS
   local controls = TabBags.controls
   local column = Widgets.Column(panel, 16, -16)
@@ -68,5 +69,5 @@ function TabBags.Register(onChanged, openBags, resetPositions)
   TabBags.onChanged = onChanged
   TabBags.openBags = openBags
   TabBags.resetPositions = resetPositions
-  ns.Core.Config:RegisterTab("bags", L.TAB_LABEL, TabBags.Build, TabBags.Refresh, TabBags.ICON, "bags")
+  ns.RegisterTab("bags", L.TAB_LABEL, TabBags.Build, TabBags.Refresh, TabBags.ICON)
 end

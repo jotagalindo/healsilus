@@ -57,4 +57,22 @@ describe("Preview", function()
     assertEquals(ns.Preview.count, 0)
     assertEquals(environment.__state.printed[1], "|cff33ff99Arsilus:|r Preview is not available in combat.")
   end)
+
+  -- /ars preview, los botones de la pestaña Marcos y el modo mover abren la vista previa con Preview:Show.
+  it("refuses to open while healing is off for this character, and says how to turn it on", function()
+    local ns, environment = LoadPreview()
+    local asked = {}
+    ns.Modules = { IsEnabled = function(key)
+      asked[#asked + 1] = key
+      return false
+    end }
+    ns.Headers = { anchors = {}, previewActive = false }
+    ns.Preview:Show(5)
+    assertEquals(asked, { "healing" })
+    assertEquals(ns.Preview.count, 0)
+    assertEquals(ns.Preview.frames, {})
+    assertEquals(ns.Headers.previewActive, false)
+    assertEquals(environment.__state.printed,
+      { "|cff33ff99Arsilus:|r Healing is off for this character: turn it on first in the Modules tab to see the preview." })
+  end)
 end)

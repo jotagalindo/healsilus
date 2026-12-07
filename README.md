@@ -98,7 +98,7 @@ Los valores secretos solo se pasan a widgets nativos y nada seguro se toca en co
 | `/ars lock` | Curación: bloquea o desbloquea los marcos para moverlos |
 | `/ars move` | Curación: modo mover (bloques de ejemplo, imán y rejilla) |
 | `/ars toggle` | Curación: la apaga o la enciende en este personaje |
-| `/ars preview 5` (10, 20, 40) | Curación: vista previa con miembros falsos; `/ars preview` la cierra |
+| `/ars preview 5` (10, 20, 40) | Curación: vista previa con miembros falsos (con la curación encendida); `/ars preview` la cierra |
 | `/ars bags` | Bolsas: abre o cierra las bolsas |
 
 Los de Curación y Bolsas solo existen con su módulo cargado en la lista de AddOns; sin él, `/ars` responde con la
@@ -151,13 +151,15 @@ tienen la versión del núcleo. En Windows sin Docker, `tools/package.ps1` hace 
 ### Cómo se reparte el código
 
 - Cada módulo declara `## Dependencies: Arsilus` y usa el núcleo por la global `Arsilus`.
-- Curación y Tanque reciben sus servicios con `Arsilus.Share`: su tabla tiene `ns.Events`, `ns.Widgets`,
-  `ns.Config`… (`Arsilus.SHARED_NAMES`) y en `ns.Profiles.active` ven solo su apartado del perfil. Bolsas no tiene
-  apartado en los perfiles: usa el núcleo por `ns.Core` y guarda sus datos de la cuenta en `ArsilusBagsDB`.
+- Los tres módulos reciben sus servicios con `Arsilus.Share`: su tabla tiene `ns.Events`, `ns.Widgets`,
+  `ns.Config`, `ns.Protect`… (`Arsilus.SHARED_NAMES`), `ns.IsEnabled()` (encendido en este personaje) y textos que
+  caen en los del núcleo. Curación y Tanque ven en `ns.Profiles.active` solo su apartado del perfil. Bolsas no
+  tiene apartado en los perfiles (`Share` con `{ section = false }`): guarda sus datos de la cuenta en
+  `ArsilusBagsDB`.
 - Un módulo nunca usa otro módulo; `tools/check.lua` lo comprueba en su código y en sus pruebas.
 - Lo que un módulo añade al núcleo lo registra: su apartado de los perfiles (`Database.RegisterSection`), su
-  interruptor (`Modules.Register`), sus pestañas (`ns.RegisterTab` con `Share`, `Config:RegisterTab` en Bolsas),
-  sus comandos (`Commands.Register`) y sus líneas de `/ars diag` (`Diagnostics.AddLines`).
+  interruptor (`Modules.Register`), sus pestañas (`ns.RegisterTab`), sus comandos (`Commands.Register`) y sus
+  líneas de `/ars diag` (`Diagnostics.AddLines` con la clave del módulo).
 
 ### Integración continua
 

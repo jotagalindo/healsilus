@@ -275,15 +275,19 @@ function Serializer.CheckSections(sections, versions)
         -- la versión actual que la sesión siguiente volvería a migrar.
         return nil, "section not available: " .. tostring(name)
       end
-      local ok, checked, failure = pcall(CheckSection, name, spec, section, versions[name])
+      local context = "Serializer:" .. tostring(name)
+      local ok, checked, failure = ns.Protect(context, CheckSection, name, spec, section, versions[name])
       if ok and checked == nil and failure ~= nil then
         return nil, failure
       end
-      if not ok or type(checked) ~= "table" then
-        -- Un fallo del módulo, no del texto: un paso, validate o normalize lanzó un error, o normalize no devolvió
-        -- el apartado. Queda anotado en /ars diag.
-        local problem = ok and "normalize returned no section" or tostring(checked)
-        ns.RecordError("Serializer:" .. tostring(name), problem)
+      -- Un fallo del módulo, no del texto: un paso, validate o normalize lanzó un error (Protect ya lo anotó en
+      -- /ars diag), o normalize no devolvió el apartado (se anota aquí).
+      if not ok then
+        return nil, "module " .. tostring(name) .. " could not read it: " .. tostring(checked)
+      end
+      if type(checked) ~= "table" then
+        local problem = "normalize returned no section"
+        ns.RecordError(context, problem)
         return nil, "module " .. tostring(name) .. " could not read it: " .. problem
       end
       result[name] = checked
@@ -317,10 +321,9 @@ local function ImportHealsilus(text)
   if type(flat) ~= "table" then
     return nil, "invalid field: profile"
   end
-  local ok, sections, field = pcall(ns.Handover.SplitProfile, flat, ReadySpecs())
+  -- Si un paso antiguo de algún módulo lanza un error, es un fallo del módulo, no del texto, y queda anotado.
+  local ok, sections, field = ns.Protect("Serializer:Healsilus", ns.Handover.SplitProfile, flat, ReadySpecs())
   if not ok then
-    -- Un paso antiguo de algún módulo lanzó un error: es un fallo del módulo, no del texto, y queda anotado.
-    ns.RecordError("Serializer:Healsilus", sections)
     return nil, "a module could not read it: " .. tostring(sections)
   end
   if not sections then

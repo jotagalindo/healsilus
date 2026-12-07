@@ -26,6 +26,7 @@ L.ANCHOR_TARGET = "Arsilus: objetivo"
 L.ANCHOR_FOCUS = "Arsilus: foco"
 -- Vista previa
 L.PREVIEW_COMBAT = "La vista previa no está disponible en combate."
+L.PREVIEW_DISABLED = "La curación está desactivada en este personaje: actívala antes en la pestaña Módulos para ver la vista previa."
 -- Listas de hechizos
 L.ADD_SPELL = "Añadir hechizo"
 L.LIST_FULL = "La lista está llena (12)."

@@ -234,10 +234,8 @@ end
 function Config.HeaderText()
   local parts = { string.format(L.PROFILES_ACTIVE, Config.DescribeSource()) }
   for _, provider in ipairs(Config.headerNotes) do
-    local ok, note = pcall(provider)
-    if not ok then
-      ns.RecordError("Config:note", note)
-    elseif note then
+    local ok, note = ns.Protect("Config:note", provider)
+    if ok and note then
       parts[#parts + 1] = note
     end
   end
@@ -273,11 +271,7 @@ function Config:BuildTab(key)
   tab.panel = CreateFrame("Frame", nil, self.content)
   tab.panel:SetAllPoints(self.content)
   tab.panel:Hide()
-  local ok, failure = pcall(tab.build, tab.panel)
-  if not ok then
-    ns.RecordError("Config:tab:" .. key, failure)
-  end
-  tab.ready = ok
+  tab.ready = ns.Protect("Config:tab:" .. key, tab.build, tab.panel)
 end
 
 function Config:Build()

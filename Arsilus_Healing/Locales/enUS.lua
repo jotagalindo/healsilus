@@ -21,6 +21,7 @@ L.ANCHOR_TARGET = "Arsilus: target"
 L.ANCHOR_FOCUS = "Arsilus: focus"
 -- Vista previa
 L.PREVIEW_COMBAT = "Preview is not available in combat."
+L.PREVIEW_DISABLED = "Healing is off for this character: turn it on first in the Modules tab to see the preview."
 -- Listas de hechizos
 L.ADD_SPELL = "Add spell"
 L.LIST_FULL = "The list is full (12)."

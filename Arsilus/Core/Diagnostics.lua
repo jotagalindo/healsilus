@@ -86,20 +86,19 @@ function Diagnostics.HandoverLine()
   return string.format(L.DIAG_HANDOVER, db.migratedFrom, done)
 end
 
--- Líneas de los módulos (Curación, Tanque, Bolsas): cada función devuelve una lista de textos. Si una falla, se
--- anota y el resto de /ars diag sigue.
+-- Líneas de los módulos (Curación, Tanque, Bolsas): { key = clave del módulo, lines = función que devuelve una
+-- lista de textos }. Si una falla, se anota con la clave de su módulo ("Diagnostics:tank") y el resto de /ars diag
+-- sigue.
 Diagnostics.providers = {}
 
-function Diagnostics.AddLines(provider)
-  Diagnostics.providers[#Diagnostics.providers + 1] = provider
+function Diagnostics.AddLines(key, lines)
+  Diagnostics.providers[#Diagnostics.providers + 1] = { key = key, lines = lines }
 end
 
 function Diagnostics:RunProviders()
   for _, provider in ipairs(self.providers) do
-    local ok, lines = pcall(provider)
-    if not ok then
-      ns.RecordError("Diagnostics:module", lines)
-    elseif type(lines) == "table" then
+    local ok, lines = ns.Protect("Diagnostics:" .. tostring(provider.key), provider.lines)
+    if ok and type(lines) == "table" then
       for _, line in ipairs(lines) do
         ns.Print(line)
       end

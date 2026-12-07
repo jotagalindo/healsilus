@@ -48,9 +48,12 @@ división: `tests/core`, `tests/healing`, `tests/tank`, `tests/bags`; `tests/lib
 - Cada TOC de módulo declara `## Dependencies: Arsilus`. El TOC del núcleo declara
   `## OptionalDeps: Healsilus` para que el addon de transición cargue antes.
 - El núcleo expone el global `Arsilus` (su tabla de addon). Cada módulo tiene su propia tabla de
-  addon y guarda el núcleo en `ns.Core = Arsilus`, como ya hace Bags. Además copia en su tabla los
-  servicios del núcleo con el mismo nombre (`ns.Events`, `ns.CombatQueue`, `ns.Print`…, lista
-  `Arsilus.SHARED_NAMES`), para que el código que viene de Healsilus no cambie. Lo que un módulo
+  addon y llama a `Arsilus.Share(ns, nombre, clave[, opciones])`, que guarda el núcleo en
+  `ns.Core = Arsilus` y copia en su tabla los servicios del núcleo con el mismo nombre (`ns.Events`,
+  `ns.CombatQueue`, `ns.Print`, `ns.Protect`…, lista `Arsilus.SHARED_NAMES`), para que el código que
+  viene de Healsilus no cambie. También le da `ns.IsEnabled()` y `ns.RegisterTab`. Bolsas, sin
+  apartado en los perfiles, pasa `{ section = false }`: no recibe vista de los perfiles ni
+  `SectionReady`/`RequireSection`. Lo que un módulo
   añade a una pieza del núcleo (por ejemplo, los controles de estilo a `Widgets`) se une con
   `Arsilus.Extend(pieza, añadidos)`, sin escribir en la tabla del núcleo.
 - Cada módulo ve en `ns.Profiles.active` solo su apartado del perfil activo
@@ -64,7 +67,8 @@ división: `tests/core`, `tests/healing`, `tests/tank`, `tests/bags`; `tests/lib
     `Config:AddHeaderNote` ponen en la cabecera lo de un módulo (Curación: "Mover marcos" y el
     estilo activo).
   - `Modules.Register(key, { label, order, setEnabled })`: el interruptor del módulo.
-  - `Commands.Register(name, handler, help)` y `Diagnostics.AddLines(provider)`, que ya existen.
+  - `Commands.Register(name, handler, help)` y `Diagnostics.AddLines(clave del módulo, provider)`: si
+    el provider falla, el error sale en `/ars diag` como `Diagnostics:<clave>`.
   - Eventos de arranque: `LOGIN_STARTED` (antes de elegir el perfil; Curación lee el libro de
     hechizos) y `PROFILES_READY` (después; Curación crea sus marcos).
   - `Database.RegisterSection(name, spec)`, nuevo. `spec` lleva:

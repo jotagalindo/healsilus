@@ -36,7 +36,7 @@ Bags.EVENT_WORK = {
 
 -- unit: la unidad de un aviso. Un secreto no se puede comparar: no cuenta como el jugador.
 local function IsPlayerUnit(unit)
-  return not ns.Core.IsSecret(unit) and unit == "player"
+  return not ns.IsSecret(unit) and unit == "player"
 end
 
 local function CloseBankVisit()
@@ -55,7 +55,7 @@ end
 -- Devuelven lo leído (Inventory.Read) para pintarlo sin volver a leer.
 function Bags:SaveBags()
   local read = ns.Inventory.Read(ns.Inventory.BagIDs())
-  ns.CharacterStore.Save(ns.db.characters, ns.Core.CharacterKey(), Bags.CharacterInfo(), "bags", read.items)
+  ns.CharacterStore.Save(ns.db.characters, ns.CharacterKey(), Bags.CharacterInfo(), "bags", read.items)
   return read
 end
 
@@ -65,7 +65,7 @@ function Bags:SaveBank()
     return nil
   end
   local read = ns.Inventory.Read(ns.Inventory.BankIDs())
-  ns.CharacterStore.Save(ns.db.characters, ns.Core.CharacterKey(), Bags.CharacterInfo(), "bank", read.items)
+  ns.CharacterStore.Save(ns.db.characters, ns.CharacterKey(), Bags.CharacterInfo(), "bank", read.items)
   return read
 end
 
@@ -121,7 +121,7 @@ end
 -- Las marcas de misión repintan cada hueco a la vista, los del candado incluidos.
 function Bags:UpdateLight(pending)
   if pending.money then
-    ns.CharacterStore.SaveInfo(ns.db.characters, ns.Core.CharacterKey(), Bags.CharacterInfo())
+    ns.CharacterStore.SaveInfo(ns.db.characters, ns.CharacterKey(), Bags.CharacterInfo())
   end
   local hasSlots = next(pending.slots) ~= nil
   for _, window in pairs(self.windows) do
@@ -179,7 +179,7 @@ function Bags:ScheduleUpdate(work, bag, slot)
   self.updateScheduled = true
   C_Timer.After(0, function()
     Bags.updateScheduled = false
-    ns.Protect("Update", Bags.RunPending, Bags)
+    ns.Protect("Bags:Update", Bags.RunPending, Bags)
   end)
 end
 
@@ -273,7 +273,7 @@ function Bags:ApplyEnabled()
   if not self.started then
     return
   end
-  ns.Core.CombatQueue:Run("BagsEnabled", function()
+  ns.CombatQueue:Run("BagsEnabled", function()
     ns.BlizzardBags:ApplyNow()
     if not ns.IsEnabled() then
       for _, window in pairs(Bags.windows) do
@@ -377,15 +377,15 @@ for event in pairs(Bags.EVENT_WORK) do
   events[#events + 1] = event
 end
 for _, event in ipairs(events) do
-  if ns.Core.IsEventValid(event) then
+  if ns.IsEventValid(event) then
     eventFrame:RegisterEvent(event)
   end
 end
 eventFrame:SetScript("OnEvent", function(_, event, ...)
-  ns.Protect("Event:" .. event, Bags.OnEvent, Bags, event, ...)
+  ns.Protect("Bags:Event:" .. event, Bags.OnEvent, Bags, event, ...)
 end)
 
-ns.Core.Modules.Register("bags", {
+ns.Modules.Register("bags", {
   label = L.MODULE_NAME, order = 30, deferredInCombat = true,
   setEnabled = function()
     Bags:ApplyEnabled()
@@ -402,16 +402,16 @@ end, function()
   Bags:ResetPositions()
 end)
 
-ns.Core.Commands.Register("bags", function()
+ns.Commands.Register("bags", function()
   Bags:ToggleBags()
 end, L.COMMAND_HELP)
 
-ns.Core.Diagnostics.AddLines(function()
+ns.Diagnostics.AddLines("bags", function()
   return Bags:DiagnosticLines()
 end)
 
 -- Las bolsas se ponen en marcha cuando el núcleo ya sabe quién es el personaje (READY, tras elegir su perfil):
 -- antes no se puede leer su interruptor y se sustituirían las bolsas de Blizzard aunque estén apagadas.
-ns.Core.Events:Register("READY", function()
-  ns.Protect("Start", Bags.Start, Bags)
+ns.Events:Register("READY", function()
+  ns.Protect("Bags:Start", Bags.Start, Bags)
 end)

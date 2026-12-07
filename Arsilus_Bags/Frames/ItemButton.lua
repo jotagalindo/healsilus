@@ -28,7 +28,7 @@ ItemButton.QUEST_TEXTURES = { bang = TEXTURE_ITEM_QUEST_BANG, border = TEXTURE_I
 local QUEST_LAYER, QUEST_SUBLEVEL = "OVERLAY", 2
 
 local function Theme()
-  return ns.Core.Widgets.THEME
+  return ns.Widgets.THEME
 end
 
 -- La textura de la marca de misión cubre el botón entero: la de la plantilla mide 37 x 38 (el botón de
@@ -144,7 +144,7 @@ function ItemButton.UpdateCooldown(button)
     return
   end
   local start, duration, enable = C_Container.GetContainerItemCooldown(button.healsilusBag, button:GetID())
-  local IsSecret = ns.Core.IsSecret
+  local IsSecret = ns.IsSecret
   if IsSecret(start) or IsSecret(duration) or IsSecret(enable) then
     cooldown:SetCooldown(start, duration)
     return

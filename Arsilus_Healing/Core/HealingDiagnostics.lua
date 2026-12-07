@@ -136,4 +136,4 @@ function HealingDiagnostics.Lines()
   return lines
 end
 
-ns.Diagnostics.AddLines(HealingDiagnostics.Lines)
+ns.Diagnostics.AddLines("healing", HealingDiagnostics.Lines)

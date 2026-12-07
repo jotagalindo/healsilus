@@ -113,6 +113,20 @@ describe("Healing bootstrap", function()
     assertEquals(core.Diagnostics.errors, {})
   end)
 
+  -- /ars lock solo cambia un ajuste del perfil: sirve también con la curación apagada (la vista previa no: la
+  -- rechaza Preview:Show).
+  it("keeps /ars lock working while healing is off for this character", function()
+    local ns, core, environment = LoadBootstrap()
+    SavedData.Login(environment)
+    core.Modules.SetEnabled("healing", false)
+    environment.SlashCmdList.ARSILUS("lock")
+    assertFalse(ns.Profiles.active.frames.locked)
+    assertEquals(environment.__state.printed[#environment.__state.printed], "|cff33ff99Arsilus:|r Frames unlocked: drag the blue squares.")
+    environment.SlashCmdList.ARSILUS("lock")
+    assertTrue(ns.Profiles.active.frames.locked)
+    assertEquals(core.Diagnostics.errors, {})
+  end)
+
   it("only warns on /ars lock and preview when its section could not be prepared", function()
     local _, core, environment, calls = LoadBootstrap()
     SavedData.Login(environment, { healsilus = { version = 0, classProfiles = { DRUID = {} } } })

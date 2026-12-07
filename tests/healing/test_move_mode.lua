@@ -203,7 +203,7 @@ describe("Turning healing off and on", function()
 
     ns.MoveMode:Start()
     ns.Modules.SetEnabled("healing", false)
-    assertFalse(ns.Headers.IsEnabled())
+    assertFalse(ns.IsEnabled())
     local character = environment.ArsilusDB.characters["Arsilus-Bah"]
     assertTrue(character.disabledModules.healing)
     assertFalse(ns.MoveMode.active)
@@ -214,7 +214,7 @@ describe("Turning healing off and on", function()
     assertTrue(ns.Headers.lockedState)
 
     ns.Modules.SetEnabled("healing", true)
-    assertTrue(ns.Headers.IsEnabled())
+    assertTrue(ns.IsEnabled())
     assertEquals(character.disabledModules.healing, nil)
     assertTrue(ns.Headers.byKind.party.shown)
     assertTrue(party.parent ~= original)

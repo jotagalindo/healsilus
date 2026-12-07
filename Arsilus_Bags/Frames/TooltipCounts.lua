@@ -14,7 +14,7 @@ function TooltipCounts.Lines(characters, itemID)
   local lines = {}
   local total = 0
   for _, entry in ipairs(counts) do
-    local red, green, blue = ns.Core.Media.ClassColor(entry.class)
+    local red, green, blue = ns.Media.ClassColor(entry.class)
     lines[#lines + 1] = {
       left = ns.CharacterStore.DisplayName(entry.key) .. ":",
       right = string.format(L.TOOLTIP_LINE, entry.total, entry.bags, entry.bank),
@@ -37,11 +37,11 @@ function TooltipCounts.OnTooltipItem(tooltip, data)
   if not ns.db or not ns.db.settings.tooltipCounts or not ns.IsEnabled() or not IsCountedTooltip(tooltip) then
     return
   end
-  if data == nil or ns.Core.IsSecret(data) then
+  if data == nil or ns.IsSecret(data) then
     return
   end
   local itemID = data.id
-  if ns.Core.IsSecret(itemID) or type(itemID) ~= "number" then
+  if ns.IsSecret(itemID) or type(itemID) ~= "number" then
     return
   end
   for _, line in ipairs(TooltipCounts.Lines(ns.db.characters, itemID)) do
@@ -52,11 +52,11 @@ end
 -- Devuelve false (y lo anota) si el cliente no tiene TooltipDataProcessor.
 function TooltipCounts:Initialize()
   if not TooltipDataProcessor or not TooltipDataProcessor.AddTooltipPostCall or not Enum or not Enum.TooltipDataType then
-    ns.RecordError("TooltipCounts", "TooltipDataProcessor missing")
+    ns.RecordError("Bags:TooltipCounts", "TooltipDataProcessor missing")
     return false
   end
   TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tooltip, data)
-    ns.Protect("TooltipCounts", TooltipCounts.OnTooltipItem, tooltip, data)
+    ns.Protect("Bags:TooltipCounts", TooltipCounts.OnTooltipItem, tooltip, data)
   end)
   return true
 end

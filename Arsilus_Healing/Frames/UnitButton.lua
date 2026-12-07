@@ -550,7 +550,7 @@ function UnitButton:SecretResurrectColor(incoming)
   if self.resurrectColorFailed or not (C_CurveUtil and C_CurveUtil.EvaluateColorFromBoolean and CreateColor) then
     return nil
   end
-  local ok, result = pcall(function()
+  local ok, result = ns.Protect("UnitButton:ResurrectColor", function()
     local green = UnitButton.RESURRECT_COLOR
     self.resurrectColors = self.resurrectColors or {
       yes = CreateColor(green.r, green.g, green.b, 1),
@@ -562,7 +562,6 @@ function UnitButton:SecretResurrectColor(incoming)
   end)
   if not ok then
     self.resurrectColorFailed = true
-    ns.RecordError("UnitButton:ResurrectColor", result)
     return nil
   end
   return result
@@ -617,20 +616,17 @@ function UnitButton:UpdateFade(button)
     PaintReadableFade(visual, 1)
     return
   end
-  local ok, failure = pcall(PaintFullHealthFade, visual, button.unit, Style())
-  if not ok then
+  if not ns.Protect("UnitButton:FullHealthFade", PaintFullHealthFade, visual, button.unit, Style()) then
     self.fadeFailed = true
-    ns.RecordError("UnitButton:FullHealthFade", failure)
     UnitButton.PaintFade(visual, 1)
     visual.fadeKnown = 1
   end
 end
 
 -- Si el cliente no deja escribir un número de vida (secreto que AbbreviateLargeNumbers rechaza), esa
--- barra pasa a porcentaje hasta el próximo cambio de estilo y el error queda en /ars diag.
-function UnitButton:FallBackToPercent(button, context, message)
+-- barra pasa a porcentaje hasta el próximo cambio de estilo (el error ya está en /ars diag: lo anota Protect).
+function UnitButton:FallBackToPercent(button)
   button.healsilusTextMode = "PERCENT"
-  ns.RecordError(context, message)
   self:UpdateHealthText(button)
 end
 
@@ -676,9 +672,9 @@ function UnitButton:UpdateHealthText(button)
       text:SetText("")
       return
     end
-    local ok, abbreviated = pcall(AbbreviateLargeNumbers, missing)
+    local ok, abbreviated = ns.Protect("UnitButton:DeficitText", AbbreviateLargeNumbers, missing)
     if not ok then
-      self:FallBackToPercent(button, "UnitButton:DeficitText", abbreviated)
+      self:FallBackToPercent(button)
       return
     end
     text:SetText("-" .. abbreviated)
@@ -688,9 +684,9 @@ function UnitButton:UpdateHealthText(button)
     return
   end
   -- Abreviar y unir textos secretos va protegido: si el cliente lo rechaza, la barra pasa a porcentaje.
-  local ok, result = pcall(UnitButton.HealthNumberText, mode, unit, percentText)
+  local ok, result = ns.Protect("UnitButton:HealthNumberText", UnitButton.HealthNumberText, mode, unit, percentText)
   if not ok then
-    self:FallBackToPercent(button, "UnitButton:HealthNumberText", result)
+    self:FallBackToPercent(button)
     return
   end
   text:SetText(result)
@@ -703,13 +699,12 @@ function UnitButton:FadeDeficitWhenFull(button)
   if self.deficitFadeFailed or not ns.Curves.IsSupported() then
     return
   end
-  local ok, failure = pcall(function()
+  local ok = ns.Protect("UnitButton:DeficitFade", function()
     local color = UnitHealthPercent(button.unit, false, ns.Curves:DeficitVisibility())
     button.healsilus.healthText:SetTextColor(color:GetRGBA())
   end)
   if not ok then
     self.deficitFadeFailed = true
-    ns.RecordError("UnitButton:DeficitFade", failure)
   end
 end
 
@@ -986,7 +981,7 @@ end
 -- Comprueba en un marco de prueba que SetAlphaFromBoolean existe y aplica los dos valores.
 function UnitButton:ProbeAlphaFromBoolean()
   local probe = CreateFrame("Frame", nil, UIParent)
-  local ok, works = pcall(function()
+  local ok, works = ns.Protect("UnitButton:ProbeAlphaFromBoolean", function()
     probe:SetAlphaFromBoolean(false, 1, 0.25)
     if math.abs(probe:GetAlpha() - 0.25) > 0.01 then
       return false
@@ -995,9 +990,6 @@ function UnitButton:ProbeAlphaFromBoolean()
     return math.abs(probe:GetAlpha() - 1) <= 0.01
   end)
   probe:Hide()
-  if not ok then
-    ns.RecordError("UnitButton:ProbeAlphaFromBoolean", works)
-  end
   self.alphaFromBooleanWorks = ok and works == true
   return self.alphaFromBooleanWorks
 end

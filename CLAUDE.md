@@ -67,11 +67,14 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   punta (`tests/core/test_handover_flow.lua`, `test_load_all.lua`) cargan los cinco addons con
   `tests/lib/game_world.lua`, que solo tiene globales y eventos que existen en Forever: uno nuevo se comprueba en la
   rama `forever` antes de añadirlo.
-- Cada addon tiene sus `Locales/enUS.lua` y `Locales/esES.lua` con las mismas claves. Los módulos de curación y
-  tanque caen en los textos del núcleo si les falta una clave, y no pueden repetir una del núcleo (lo comprueba
-  check.lua). Bolsas solo tiene los suyos.
-- Un módulo solo usa el núcleo (`ns.Core`, los servicios de `Arsilus.SHARED_NAMES`), nunca otro módulo; check.lua
-  lo comprueba en el código y en las pruebas.
+- Cada addon tiene sus `Locales/enUS.lua` y `Locales/esES.lua` con las mismas claves. Los tres módulos (curación,
+  tanque y bolsas) caen en los textos del núcleo si les falta una clave, y no pueden repetir una del núcleo (lo
+  comprueba check.lua).
+- Un módulo solo usa el núcleo (`ns.Core`, los servicios de `Arsilus.SHARED_NAMES` que le da `Arsilus.Share`),
+  nunca otro módulo; check.lua lo comprueba en el código y en las pruebas. Los tres módulos pasan por `Share`
+  (Bolsas con `{ section = false }`: sin apartado en los perfiles). "¿Está encendido mi módulo?" es siempre
+  `ns.IsEnabled()`, y toda llamada protegida va con `ns.Protect(contexto, acción, ...)` (o `ns.ProtectOnce` para lo
+  que se repite sin parar), que anota el fallo en `/ars diag`: nunca un `pcall` con `RecordError` a mano.
 - Prohibido abreviar nombres (`buf`, `len`, `cnt`, `tmp`, `val`, `idx`): lo comprueba check.lua.
 - Comentarios del código en español; mensajes de commit en inglés (`fix: …`, `feat: …`).
 - Diseño en `docs/superpowers/specs/`, pruebas en el juego en `docs/testing/in-game-checklist.md`
@@ -118,7 +121,7 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
 - Rework a Arsilus (núcleo + Healing, Tank, Bags + Healsilus de transición), versión 0.1.0, en la rama
   `claude/arsiulus-core-rework-4daa8a` (worktree `.claude/worktrees/arsiulus-core-rework-4daa8a`), con la
   pasada de rendimiento que estaba sin commit y las marcas de misión de las bolsas. Plan:
-  `docs/superpowers/plans/2026-12-06-arsilus-core-rework.md`. 803 pruebas OK.
+  `docs/superpowers/plans/2026-12-06-arsilus-core-rework.md`. 810 pruebas OK.
 - Pendiente del plan: abrir la PR contra `main` con el CI en verde (tarea 18) y fusionarla cuando el usuario lo
   pida; renombrar el repo a `jotagalindo/arsilus` (tarea 19); instalar la 0.1.0 en el juego (tarea 20: aún no
   está instalada).
@@ -489,3 +492,17 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   `AddOns\Healsilus_Bags`. Hay que cerrar y abrir el juego.
 - Pendiente: PR (tarea 18), renombrar el repo (tarea 19), instalar (tarea 20) y el apartado 42 de la checklist en el
   juego.
+
+### 2026-12-07 — Repaso final del rework (misma rama)
+
+- Una sola protección en el núcleo: `ns.Protect(contexto, acción, ...)` (devuelve true y lo de la acción, o false y
+  el mensaje, que anota en `/ars diag`) y `ns.ProtectOnce` (cada fallo distinto una vez: repaso de las placas). Todos
+  los `pcall` + `RecordError` del núcleo, Curación, Tanque y Bolsas pasan por ahí con su contexto de siempre; solo
+  quedan cuatro `pcall` en `NamePlateThreat` que preguntan al cliente y toman el fallo como respuesta, sin anotarlo.
+  `Diagnostics.AddLines(clave, provider)`: un provider que falla sale como `Diagnostics:<clave>`.
+- Bolsas pasa por `Arsilus.Share(ns, addonName, "bags", { section = false })`: sin vista de los perfiles ni
+  `SectionReady`/`RequireSection`; sus textos caen en los del núcleo (check.lua lo comprueba); sus errores siguen con
+  "Bags:" en el contexto. `Share` da a los tres módulos `ns.IsEnabled()` (sustituye a `Headers.IsEnabled` y a los
+  `Modules.IsEnabled("tank")` sueltos) y `ns.RegisterTab` acepta un icono propio (Bolsas usa `Media/Bags`).
+- Con la curación apagada, `/ars preview` y los botones de vista previa de la pestaña Marcos avisan
+  (`L.PREVIEW_DISABLED`) y no enseñan nada; `/ars lock` sigue funcionando. Checklist apartado 42.

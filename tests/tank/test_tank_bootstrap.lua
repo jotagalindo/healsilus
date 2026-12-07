@@ -89,7 +89,7 @@ describe("Tank TOC", function()
       end
     end
     assertEquals(tabs, { "plates" })
-    assertTrue(core.Diagnostics.providers[1] == tank.TankDiagnostics.Lines)
+    assertEquals(core.Diagnostics.providers, { { key = "tank", lines = tank.TankDiagnostics.Lines } })
     assertEquals(core.Modules.KeyList(), { "tank" })
     assertEquals(core.Diagnostics.errors, {})
   end)

@@ -69,7 +69,7 @@ local function MakeIconInitializer(size, withDispelBorder)
     if auraButton.healsilusReady then
       return
     end
-    local ok, failure = pcall(function()
+    ns.Protect("Containers:InitializeIcon", function()
       auraButton:SetSize(size, size)
       DisableMouse(auraButton)
       local icon = auraButton:CreateTexture(nil, "ARTWORK")
@@ -104,9 +104,6 @@ local function MakeIconInitializer(size, withDispelBorder)
       end
       auraButton.healsilusReady = true
     end)
-    if not ok then
-      ns.RecordError("Containers:InitializeIcon", failure)
-    end
   end
 end
 
@@ -130,7 +127,7 @@ local function MakeHighlightInitializer(unitButton)
     if auraButton.healsilusReady then
       return
     end
-    local ok, failure = pcall(function()
+    ns.Protect("Containers:InitializeHighlight", function()
       auraButton:SetSize(1, 1)
       DisableMouse(auraButton)
       local thickness = ns.UnitButton.BAR_INSET
@@ -151,9 +148,6 @@ local function MakeHighlightInitializer(unitButton)
       end
       auraButton.healsilusReady = true
     end)
-    if not ok then
-      ns.RecordError("Containers:InitializeHighlight", failure)
-    end
   end
 end
 
@@ -166,7 +160,7 @@ local function MakeBarTintInitializer(unitButton)
     if auraButton.healsilusReady then
       return
     end
-    local ok, failure = pcall(function()
+    ns.Protect("Containers:InitializeBarTint", function()
       auraButton:SetSize(1, 1)
       DisableMouse(auraButton)
       local tint = auraButton:CreateTexture(nil, "ARTWORK")
@@ -176,9 +170,6 @@ local function MakeBarTintInitializer(unitButton)
       AddDispelTexture(auraButton, tint)
       auraButton.healsilusReady = true
     end)
-    if not ok then
-      ns.RecordError("Containers:InitializeBarTint", failure)
-    end
   end
 end
 
@@ -195,7 +186,7 @@ local function MakeCoverInitializer(unitButton, size)
     if auraButton.healsilusReady then
       return
     end
-    local ok, failure = pcall(function()
+    ns.Protect("Containers:InitializeCover", function()
       auraButton:SetSize(size, size)
       DisableMouse(auraButton)
       local hole = auraButton:CreateMaskTexture()
@@ -206,9 +197,6 @@ local function MakeCoverInitializer(unitButton, size)
       visual.nativeBorder:AddMaskTexture(hole)
       auraButton.healsilusReady = true
     end)
-    if not ok then
-      ns.RecordError("Containers:InitializeCover", failure)
-    end
   end
 end
 
@@ -289,9 +277,8 @@ function Containers:IsSupported()
   if InCombatLockdown() then
     return false
   end
-  local ok, probe = pcall(CreateFrame, "AuraContainer", nil, UIParent, "CustomAuraContainerTemplate")
+  local ok, probe = ns.Protect("AuraContainer", CreateFrame, "AuraContainer", nil, UIParent, "CustomAuraContainerTemplate")
   if not ok then
-    ns.RecordError("AuraContainer", probe)
     self.supported = false
     return false
   end
@@ -381,7 +368,7 @@ function Containers:Attach(button)
   local previous = button.healsilusAuras or {}
   button.healsilusAuras = nil
   local built = {}
-  local ok, failure = pcall(function()
+  local ok = ns.Protect("Containers:Attach", function()
     for name, spec in pairs(self:Specs(button)) do
       local signature = Containers.Signature(spec)
       local container = previous[name]
@@ -402,7 +389,6 @@ function Containers:Attach(button)
     for _, container in pairs(built) do
       Retire(container)
     end
-    ns.RecordError("Containers:Attach", failure)
     return
   end
   button.healsilusAuras = built
@@ -457,11 +443,9 @@ function Containers:SetUnit(button, unit)
   end
   if unit then
     for key, container in pairs(built) do
-      local ok, failure = pcall(container.SetUnit, container, unit)
-      if not ok then
+      if not ns.Protect("Containers:SetUnit", container.SetUnit, container, unit) then
         container:Hide()
         built[key] = nil
-        ns.RecordError("Containers:SetUnit", failure)
       end
     end
   end

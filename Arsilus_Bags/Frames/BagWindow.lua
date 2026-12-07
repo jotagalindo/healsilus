@@ -73,7 +73,7 @@ end
 
 -- Nombre del personaje con el color de su clase.
 function BagWindow.ColoredName(key, class)
-  local red, green, blue = ns.Core.Media.ClassColor(class)
+  local red, green, blue = ns.Media.ClassColor(class)
   local function Byte(value)
     return math.floor(value * 255 + 0.5)
   end
@@ -109,7 +109,7 @@ function BagWindow.New(kind, options)
 end
 
 function Window:Build()
-  local Widgets = ns.Core.Widgets
+  local Widgets = ns.Widgets
   local THEME = Widgets.THEME
   local padding = BagWindow.PADDING
   local name = BagWindow.FRAME_NAMES[self.kind]
@@ -138,13 +138,13 @@ function Window:Build()
   frame:Hide()
   frame:SetScript("OnShow", function()
     if self.dirty then
-      ns.Protect("Window:Show", self.Refresh, self)
+      ns.Protect("Bags:Window:Show", self.Refresh, self)
     else
-      ns.Protect("Window:Show", self.ArrangeBagSlots, self)
+      ns.Protect("Bags:Window:Show", self.ArrangeBagSlots, self)
     end
   end)
   frame:SetScript("OnHide", function()
-    ns.Protect("Window:Hide", self.OnClosed, self)
+    ns.Protect("Bags:Window:Hide", self.OnClosed, self)
   end)
   table.insert(UISpecialFrames, name)
   self.frame = frame
@@ -198,7 +198,7 @@ function Window:Build()
 end
 
 function Window:BuildSearch()
-  local Widgets = ns.Core.Widgets
+  local Widgets = ns.Widgets
   local padding = BagWindow.PADDING
   local box = CreateFrame("EditBox", nil, self.frame, "BackdropTemplate")
   box:SetHeight(22)
@@ -313,7 +313,7 @@ end
 
 -- key: clave de un personaje guardado; la del actual (o nil) vuelve a lo que lleva ahora.
 function Window:ShowCharacter(key)
-  if key == ns.Core.CharacterKey() then
+  if key == ns.CharacterKey() then
     key = nil
   end
   self.characterKey = key
@@ -344,7 +344,7 @@ function Window:Money()
   if self:IsLive() then
     return GetMoney()
   end
-  local character = ns.db.characters[self.characterKey or ns.Core.CharacterKey()]
+  local character = ns.db.characters[self.characterKey or ns.CharacterKey()]
   return character and character.money or 0
 end
 
@@ -361,7 +361,7 @@ function Window:ReadData(read)
       firstFree = read.firstFree, money = GetMoney(),
     }
   end
-  local key = self.characterKey or ns.Core.CharacterKey()
+  local key = self.characterKey or ns.CharacterKey()
   local character = ns.db.characters[key]
   local saved = character and character[self.kind]
   local money = self:Money()
@@ -386,7 +386,7 @@ function Window:Refresh(read)
     self:UpdateFooter(data)
     -- Al salir de combate se recoloca solo si sigue abierta (se pudo cerrar en combate, también al apagar las
     -- bolsas); cerrada, se marca y se rehace al abrirse.
-    ns.Core.CombatQueue:Run("BagsLayout:" .. self.kind, function()
+    ns.CombatQueue:Run("BagsLayout:" .. self.kind, function()
       if self:IsOpen() then
         self:Refresh()
       else
@@ -545,7 +545,7 @@ function Window:Place(button, x, y, size)
 end
 
 function Window:PlaceTitles(titles)
-  local Widgets = ns.Core.Widgets
+  local Widgets = ns.Widgets
   for position, title in ipairs(titles) do
     local labels = self.sectionTitles[position]
     if not labels then
@@ -682,7 +682,7 @@ function Window:OpenMoveMenu(button)
   end
   local itemID = item.itemID
   local overrides = ns.db.overrides
-  ns.Core.Widgets.OpenMenu(button, function(root)
+  ns.Widgets.OpenMenu(button, function(root)
     root:CreateTitle(L.MOVE_MENU_TITLE)
     for _, category in ipairs(ns.Categories.ORDER) do
       root:CreateRadio(ns.Categories.Label(category), function()
@@ -706,9 +706,9 @@ end
 -- los demás; borrar pide confirmación.
 function Window:OpenCharacterMenu(owner)
   local characters = ns.db.characters
-  local current = ns.Core.CharacterKey()
+  local current = ns.CharacterKey()
   local keys = ns.CharacterStore.Keys(characters, current)
-  ns.Core.Widgets.OpenMenu(owner, function(root)
+  ns.Widgets.OpenMenu(owner, function(root)
     for _, key in ipairs(keys) do
       root:CreateRadio(BagWindow.ColoredName(key, characters[key].class), function()
         return (self.characterKey or current) == key
@@ -730,7 +730,7 @@ function Window:OpenCharacterMenu(owner)
     for _, key in ipairs(others) do
       delete:CreateButton(BagWindow.ColoredName(key, characters[key].class), function()
         local message = string.format(L.DELETE_CONFIRM, ns.CharacterStore.DisplayName(key))
-        ns.Core.Widgets.Confirm(message, function()
+        ns.Widgets.Confirm(message, function()
           ns.CharacterStore.Delete(characters, key, current)
           if self.characterKey == key then
             self.characterKey = nil

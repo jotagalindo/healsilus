@@ -214,9 +214,15 @@ function Preview:Paint(frame, member, style)
   frame:SetAlpha(member.outOfRange and style.bar.outOfRangeAlpha or 1)
 end
 
+-- La abren /ars preview, los botones de la pestaña Marcos y el modo mover. Con la curación apagada en este personaje
+-- no se abre: apagada no enseña ningún marco.
 function Preview:Show(count)
   if InCombatLockdown() then
     ns.Print(L.PREVIEW_COMBAT)
+    return
+  end
+  if not ns.IsEnabled() then
+    ns.Print(L.PREVIEW_DISABLED)
     return
   end
   self:HideFrames()

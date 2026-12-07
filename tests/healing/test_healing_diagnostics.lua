@@ -116,7 +116,7 @@ describe("Healing diagnostics", function()
     ns.Styles = { activeName = "Healsilus", context = "solo" }
     lines = ns.HealingDiagnostics.Lines()
     assertEquals(lines[#lines], "Style: Healsilus · situation: solo")
-    assertTrue(ns.Diagnostics.providers[1] == ns.HealingDiagnostics.Lines)
+    assertEquals(ns.Diagnostics.providers, { { key = "healing", lines = ns.HealingDiagnostics.Lines } })
   end)
 
   it("adds the buff lines with buffs, the buttons of each header, and no spell line without its section", function()

@@ -38,10 +38,7 @@ function Events:FireProtected(name, ...)
     return
   end
   for _, callback in ipairs(list) do
-    local ok, failure = pcall(callback, ...)
-    if not ok then
-      ns.RecordError("Event:" .. name, failure)
-    end
+    ns.Protect("Event:" .. name, callback, ...)
   end
 end
 

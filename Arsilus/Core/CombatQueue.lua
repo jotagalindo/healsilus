@@ -34,10 +34,7 @@ function CombatQueue:Flush()
   local order, pending = self.order, self.pending
   self.order, self.pending = {}, {}
   for _, key in ipairs(order) do
-    local ok, failure = pcall(pending[key])
-    if not ok then
-      ns.RecordError("CombatQueue:" .. key, failure)
-    end
+    ns.Protect("CombatQueue:" .. key, pending[key])
   end
   ns.Events:Fire("COMBAT_QUEUE_CHANGED", #self.order)
 end

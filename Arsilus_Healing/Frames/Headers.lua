@@ -393,14 +393,9 @@ function Headers:Initialize()
   end)
 end
 
--- Curación apagada en este personaje (pestaña Módulos, menú del minimapa, /ars off healing o /ars toggle): no se
--- ve ningún bloque y vuelven los marcos de Blizzard. La elección la guarda Modules.
-function Headers.IsEnabled()
-  return ns.Modules.IsEnabled("healing")
-end
-
--- Interruptor de la curación (Modules.Register en Core/Bootstrap.lua): aplica la elección ya guardada. En combate,
--- ApplyProfile espera en la cola y se aplica al salir.
+-- Interruptor de la curación (Modules.Register en Core/Bootstrap.lua): aplica la elección ya guardada. Apagada en
+-- este personaje (pestaña Módulos, menú del minimapa, /ars off healing o /ars toggle; ns.IsEnabled lo dice) no se ve
+-- ningún bloque y vuelven los marcos de Blizzard. En combate, ApplyProfile espera en la cola y se aplica al salir.
 function Headers:ApplyEnabled(enabled)
   if not enabled then
     if ns.MoveMode then
@@ -427,7 +422,7 @@ function Headers:ApplyProfile(profile, withClicks)
   ns.CombatQueue:Run("headers:apply", function()
     local frames = profile.frames
     local layout = ns.Styles.active.layout
-    local enabled = Headers.IsEnabled()
+    local enabled = ns.IsEnabled()
     -- Con la vista previa abierta, sus miembros de ejemplo ocupan el sitio de los bloques reales.
     local showBlocks = enabled and not Headers.previewActive
     for _, header in ipairs(Headers.list) do
