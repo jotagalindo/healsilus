@@ -155,10 +155,12 @@ local function CheckForbidden(addonFiles)
 end
 
 -- 4c) Llamadas protegidas. La única forma de proteger una llamada es ns.Protect / ns.ProtectOnce (anotan el fallo
--- en /ars diag): pcall solo en Arsilus/Core/Init.lua, que las define, y en las funciones de PCALL_ALLOWED, donde un
--- fallo del cliente es una respuesta ("no es un recuadro pequeño", "cuenta como enemiga", "se da por colocado") y no
--- un error que anotar. Se lista por función (la de nivel superior que contiene la llamada) para no depender de
--- números de línea; una entrada sin pcall también es un problema (la lista no se queda vieja).
+-- en /ars diag): pcall y xpcall solo en Arsilus/Core/Init.lua, que las define, y en las funciones de PCALL_ALLOWED,
+-- donde un fallo del cliente es una respuesta ("no es un recuadro pequeño", "cuenta como enemiga", "se da por
+-- colocado") y no un error que anotar. Se lista por función (la de nivel superior que contiene la llamada) para no
+-- depender de números de línea: la función empieza en su línea "function" sin sangría y acaba en la primera línea
+-- "end" sin sangría, así que el código de nivel superior (y las funciones anónimas que empiezan en él) no cuenta
+-- como suyo. Una entrada sin pcall también es un problema (la lista no se queda vieja).
 local PCALL_FILE = "Arsilus/Core/Init.lua"
 local PCALL_ALLOWED = {
   ["Arsilus_Tank/Frames/NamePlateThreat.lua"] = { IsSmallBox = true, MarkSeen = true, HasNoSpot = true },
@@ -183,18 +185,22 @@ local function CheckProtectedCalls(addonFiles)
         lineNumber = lineNumber + 1
         current = TopLevelFunctionName(line) or current
         local code = string.gsub(line, "%-%-.*$", "")
-        if string.find(code, "%f[%w_]pcall%s*%(") then
+        if string.find(code, "%f[%w_]x?pcall%s*%(") then
           if current and allowed[current] then
             used[current] = true
           else
-            Problem(string.format("%s:%d: uses pcall outside the allowed functions (use ns.Protect or ns.ProtectOnce)",
-              path, lineNumber))
+            Problem(string.format("%s:%d: uses pcall or xpcall outside the allowed functions"
+              .. " (use ns.Protect or ns.ProtectOnce)", path, lineNumber))
           end
+        end
+        if string.find(line, "^end%f[%W]") then
+          current = nil
         end
       end
       for name in pairs(allowed) do
         if not used[name] then
-          Problem(path .. ": allowed pcall function " .. name .. " has no pcall (update PCALL_ALLOWED in tools/check.lua)")
+          Problem(path .. ": allowed pcall function " .. name
+            .. " has no pcall (update PCALL_ALLOWED in tools/check.lua)")
         end
       end
     end
