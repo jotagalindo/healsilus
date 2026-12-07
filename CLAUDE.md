@@ -122,11 +122,18 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
 - Rework a Arsilus (núcleo + Healing, Tank, Bags + Healsilus de transición), versión 0.1.0, en la rama
   `claude/arsiulus-core-rework-4daa8a` (worktree `.claude/worktrees/arsiulus-core-rework-4daa8a`), con la
   pasada de rendimiento que estaba sin commit y las marcas de misión de las bolsas. Plan:
-  `docs/superpowers/plans/2026-12-06-arsilus-core-rework.md`. 834 pruebas OK.
-- Pendiente del plan: abrir la PR contra `main` con el CI en verde (tarea 18) y fusionarla cuando el usuario lo
-  pida; renombrar el repo a `jotagalindo/arsilus` (tarea 19); instalar la 0.1.0 en el juego (tarea 20: aún no
-  está instalada).
-- En el juego sigue la copia combinada de antes del rework (`AddOns\Healsilus` + `AddOns\Healsilus_Bags`).
+  `docs/superpowers/plans/2026-12-06-arsilus-core-rework.md`. 834 pruebas OK. PR #12 contra `main`, abierta.
+- Pendiente del plan: fusionar la PR #12 cuando el usuario lo pida (squash con el título en inglés
+  `feat: split Healsilus into the Arsilus core with Healing, Tank and Bags modules (v0.1.0)`), que publica la
+  release 0.1.0; después renombrar el repo a `jotagalindo/arsilus` (tarea 19).
+- En el juego, desde el 2026-12-07, la 0.1.0 de la rama (zip de `tools/package.ps1`): las cinco carpetas, sin
+  `AddOns\Healsilus_Bags`, y `WTF\...\SavedVariables\Arsilus_Bags.lua` (`ArsilusBagsDB`) hecho a mano desde
+  `Healsilus_Bags.lua`, que se borró (el cliente lo escribe con un salto de línea delante de `HealsilusBagsDB = {`).
+  Aún sin abrir el juego: el traspaso de `HealsilusDB` se hará en el primer arranque. Copias para volver atrás:
+  `Interface\Healsilus-backup-2026-12-07-arsilus`, `Interface\Healsilus_Bags-backup-2026-12-07-arsilus` y
+  `Healsilus*.lua.backup-2026-12-07-arsilus` en `SavedVariables` (con el juego cerrado: borrar las cinco carpetas,
+  devolver las dos copias a `AddOns` con su nombre, restaurar los dos `.lua` y borrar `Arsilus.lua` y
+  `Arsilus_Bags.lua`).
 - El usuario tiene tu % de amenaza en "encima del nivel" con fondo (perfil activo, `plates.threat`): tras el
   traspaso debe seguir igual.
 - Pendiente de probar en el juego: el apartado 42 de la checklist (traspaso, módulos e interruptor) y, de antes,
@@ -488,11 +495,11 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   - el mundo falso de las pruebas solo tiene lo que existe en Forever: `GetMinimapShape`, `GetCoinTextureString`,
     `GetActiveSpecGroup` y `GetActiveTalentGroup` sueltas no existen (el grupo de especialización es
     `C_SpecializationInfo.GetActiveSpecGroup`).
-- Instalación (pendiente, tarea 20): las cinco carpetas con el juego cerrado; `Healsilus_Bags.lua` de `WTF` se copia
-  a mano como `Arsilus_Bags.lua` con `ArsilusBagsDB` dentro (las bolsas nunca salieron en una release); borrar
-  `AddOns\Healsilus_Bags`. Hay que cerrar y abrir el juego.
-- Pendiente: PR (tarea 18), renombrar el repo (tarea 19), instalar (tarea 20) y el apartado 42 de la checklist en el
-  juego.
+- Instalado el 2026-12-07 con el juego cerrado (las cinco carpetas del zip de `tools/package.ps1`; `Healsilus_Bags.lua`
+  de `WTF` copiado como `Arsilus_Bags.lua` con `ArsilusBagsDB` dentro, porque las bolsas nunca salieron en una
+  release; `AddOns\Healsilus_Bags` borrado). Copias en "Estado actual". Hay que abrir el juego (no basta `/reload`).
+- PR #12. Pendiente: fusionarla cuando el usuario lo pida, renombrar el repo (tarea 19) y el apartado 42 de la
+  checklist en el juego.
 
 ### 2026-12-07 — Repaso final del rework (misma rama)
 
