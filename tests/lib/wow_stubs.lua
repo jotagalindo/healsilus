@@ -34,8 +34,10 @@ function Stubs.AlphaFromBoolean(value, alphaIfTrue, alphaIfFalse)
 end
 
 -- API de curvas de Forever (C_CurveUtil, Enum.LuaCurveType y UnitHealthPercent) en un entorno: cada curva creada
--- recuerda su tipo y sus puntos. Devuelve la lista de curvas creadas.
-function Stubs.InstallCurveApi(environment)
+-- recuerda su tipo y sus puntos. Devuelve la lista de curvas creadas. options.healthPercent: lo que devuelve
+-- UnitHealthPercent (1 si no se da); options.withColor: además CreateColor, que da el color como { r, g, b, a }.
+function Stubs.InstallCurveApi(environment, options)
+  options = options or {}
   local created = {}
   local function Factory()
     local curve = { points = {} }
@@ -50,8 +52,14 @@ function Stubs.InstallCurveApi(environment)
   end
   environment.C_CurveUtil = { CreateCurve = Factory, CreateColorCurve = Factory }
   environment.Enum.LuaCurveType = { Linear = 0, Step = 1 }
+  local healthPercent = options.healthPercent or 1
   environment.UnitHealthPercent = function()
-    return 1
+    return healthPercent
+  end
+  if options.withColor then
+    environment.CreateColor = function(red, green, blue, alpha)
+      return { r = red, g = green, b = blue, a = alpha }
+    end
   end
   return created
 end

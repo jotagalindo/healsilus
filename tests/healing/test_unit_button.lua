@@ -82,23 +82,6 @@ describe("UnitButton click registration", function()
   end)
 end)
 
-local function InstallCurves(environment)
-  local function Factory()
-    local curve = {}
-    function curve:SetType() end
-    function curve:AddPoint() end
-    return curve
-  end
-  environment.C_CurveUtil = { CreateCurve = Factory, CreateColorCurve = Factory }
-  environment.Enum.LuaCurveType = { Linear = 0 }
-  environment.CreateColor = function()
-    return {}
-  end
-  environment.UnitHealthPercent = function()
-    return 75
-  end
-end
-
 local function FakeRegion()
   local region = { shown = true }
   function region:SetText(text)
@@ -318,7 +301,7 @@ describe("UnitButton health text", function()
 
   it("switches a button to percent when the deficit cannot be abbreviated", function()
     local ns, environment, world = LoadUnitButton()
-    InstallCurves(environment)
+    Stubs.InstallCurveApi(environment, { healthPercent = 75, withColor = true })
     world.missing = Stubs.MakeSecret()
     local party = FakeButton("party1")
     ns.UnitButton:UpdateHealthText(party)
@@ -329,7 +312,7 @@ describe("UnitButton health text", function()
 
   it("shows current health, current over maximum and current with percent", function()
     local ns, environment = LoadUnitButton()
-    InstallCurves(environment)
+    Stubs.InstallCurveApi(environment, { healthPercent = 75, withColor = true })
     environment.UnitHealth = function()
       return 7500
     end
@@ -361,7 +344,7 @@ describe("UnitButton health text", function()
 
   it("switches a button to percent when the health number cannot be abbreviated", function()
     local ns, environment = LoadUnitButton()
-    InstallCurves(environment)
+    Stubs.InstallCurveApi(environment, { healthPercent = 75, withColor = true })
     environment.UnitHealth = function()
       return Stubs.MakeSecret()
     end
@@ -375,7 +358,7 @@ describe("UnitButton health text", function()
 
   it("lets the client hide a secret deficit at full health with a color curve", function()
     local ns, environment, world = LoadUnitButton()
-    InstallCurves(environment)
+    Stubs.InstallCurveApi(environment, { healthPercent = 75, withColor = true })
     -- La curva de visibilidad devuelve un color con el alfa que tocaría a esa vida (aquí, llena).
     environment.UnitHealthPercent = function(_, usePredicted, curve)
       if curve == ns.Curves.deficitVisibility then
@@ -401,7 +384,7 @@ describe("UnitButton health text", function()
 
   it("records once and keeps the text visible if the client refuses the fade", function()
     local ns, environment, world = LoadUnitButton()
-    InstallCurves(environment)
+    Stubs.InstallCurveApi(environment, { healthPercent = 75, withColor = true })
     environment.AbbreviateLargeNumbers = function()
       return "0"
     end

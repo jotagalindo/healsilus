@@ -4,14 +4,6 @@ local Loader = require("loader")
 local describe, it = Harness.describe, Harness.it
 local assertEquals, assertTrue = Harness.assertEquals, Harness.assertTrue
 
-local function ReadFile(path)
-  local handle = assert(io.open(path, "rb"))
-  local content = handle:read("*a")
-  handle:close()
-  return content
-end
-
-
 describe("Bags module setup", function()
   it("shares Arsilus's core like the other modules, without a profile section", function()
     local world = BagsWorld.New()
@@ -45,10 +37,8 @@ describe("Bags module setup", function()
   end)
 
   it("depends on Arsilus and saves ArsilusBagsDB", function()
-    local toc = ReadFile("Arsilus_Bags/Arsilus_Bags.toc")
-    assertTrue(string.find(toc, "## Dependencies: Arsilus", 1, true) ~= nil)
-    assertTrue(string.find(toc, "## SavedVariables: ArsilusBagsDB", 1, true) ~= nil)
-    assertTrue(string.find(toc, "## Interface: 16001", 1, true) ~= nil)
+    local fields = Loader.TocFields("Arsilus_Bags/Arsilus_Bags.toc")
+    assertEquals({ fields.Dependencies, fields.SavedVariables, fields.Interface }, { "Arsilus", "ArsilusBagsDB", "16001" })
   end)
 
   it("speaks Spanish on Spanish clients", function()

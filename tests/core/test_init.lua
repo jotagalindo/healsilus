@@ -295,10 +295,7 @@ describe("Init", function()
     local ns = LoadInit()
     for _, toc in ipairs({ "Arsilus/Arsilus.toc", "Arsilus_Healing/Arsilus_Healing.toc", "Arsilus_Tank/Arsilus_Tank.toc",
       "Arsilus_Bags/Arsilus_Bags.toc", "Healsilus/Healsilus.toc" }) do
-      local handle = assert(io.open(toc, "rb"))
-      local version = string.match(handle:read("*a"), "## Version:%s*([^%s]+)")
-      handle:close()
-      assertEquals(version, ns.version, toc)
+      assertEquals(Loader.TocFields(toc).Version, ns.version, toc)
     end
   end)
 end)
