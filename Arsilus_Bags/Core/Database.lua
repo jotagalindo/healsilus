@@ -80,8 +80,8 @@ local function NormalizePosition(saved)
   return { point = saved.point, relativePoint = saved.relativePoint, x = saved.x, y = saved.y }
 end
 
--- saved: lo guardado (nil o false sin datos: así lo deja el cliente la primera vez). fixes: lista donde anotar lo corregido (la del núcleo al cargar; sin
--- ella no se anota nada). Devuelve una tabla nueva con todo normalizado.
+-- saved: lo guardado (nil o false sin datos: así lo deja el cliente la primera vez). fixes: lista donde anotar lo
+-- corregido (la del núcleo al cargar; sin ella no se anota nada). Devuelve una tabla nueva con todo normalizado.
 function Database.Normalize(saved, fixes)
   fixes = fixes or {}
   if saved and type(saved) ~= "table" then

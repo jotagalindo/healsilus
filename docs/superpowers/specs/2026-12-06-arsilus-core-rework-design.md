@@ -62,8 +62,9 @@ división: `tests/core`, `tests/healing`, `tests/tank`, `tests/bags`; `tests/lib
   `Arsilus_Tank` no puede aparecer nada de `Arsilus_Healing`, y al revés.
 - Puntos de registro del núcleo:
   - `Config:RegisterGroup(key, label, order)` y `Config:RegisterTab(key, label, build, refresh,
-    icon, group)`: la ventana agrupa las pestañas por módulo (Curación, Tanque, Bolsas, General).
-    Un módulo que no está cargado no aporta pestañas. `Config:AddHeaderButton` y
+    icon, group, options)`: la ventana agrupa las pestañas por módulo (Curación, Tanque, Bolsas, General).
+    Un módulo que no está cargado no aporta pestañas. Sin perfil activo solo se refrescan las
+    pestañas registradas con `options.needsProfile = false` (Módulos y Bolsas: no leen el perfil). `Config:AddHeaderButton` y
     `Config:AddHeaderNote` ponen en la cabecera lo de un módulo (Curación: "Mover marcos" y el
     estilo activo).
   - `Modules.Register(key, { label, order, setEnabled })`: el interruptor del módulo.

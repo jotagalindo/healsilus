@@ -59,7 +59,8 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
 ## Cómo se trabaja
 
 - Comprobaciones (las mismas que el CI): `luajit tools/check.lua` (TOC de los cinco addons, sintaxis, globales,
-  abreviaturas prohibidas, traducciones, listas de pruebas, versiones y fronteras entre módulos) y
+  abreviaturas prohibidas, traducciones, listas de pruebas, versiones, fronteras entre módulos, `pcall`/`xpcall` solo
+  en `Arsilus/Core/Init.lua` y en las funciones de su lista, y contextos de error de Bolsas con "Bags:") y
   `luajit tests/run.lua`. LuaJIT está instalado con scoop. check.lua lee los ficheros de `git ls-files` y falla si
   no lista ninguno: dentro de Docker, desde un worktree, no funciona (el `.git` apunta a una ruta de Windows).
 - Pruebas en `tests/core`, `tests/healing`, `tests/tank` y `tests/bags` (cada fichero nuevo se añade a la lista de
@@ -121,7 +122,7 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
 - Rework a Arsilus (núcleo + Healing, Tank, Bags + Healsilus de transición), versión 0.1.0, en la rama
   `claude/arsiulus-core-rework-4daa8a` (worktree `.claude/worktrees/arsiulus-core-rework-4daa8a`), con la
   pasada de rendimiento que estaba sin commit y las marcas de misión de las bolsas. Plan:
-  `docs/superpowers/plans/2026-12-06-arsilus-core-rework.md`. 831 pruebas OK.
+  `docs/superpowers/plans/2026-12-06-arsilus-core-rework.md`. 834 pruebas OK.
 - Pendiente del plan: abrir la PR contra `main` con el CI en verde (tarea 18) y fusionarla cuando el usuario lo
   pida; renombrar el repo a `jotagalindo/arsilus` (tarea 19); instalar la 0.1.0 en el juego (tarea 20: aún no
   está instalada).
@@ -512,4 +513,7 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   bolsas en "Datos guardados corregidos", `setEnabled` de Bolsas aplica el estado que recibe, la ventana refresca sin
   perfil las pestañas que no lo necesitan (`needsProfile = false`), check.lua revisa los contextos "Bags:" y los
   `pcall`, fuera las comprobaciones de tablas que el TOC siempre carga y `Containers:Detach`, y pruebas de sesión con
-  el núcleo solo y con los tres módulos apagados al entrar. 831 pruebas OK.
+  el núcleo solo y con los tres módulos apagados al entrar. Tras la revisión: sin ArsilusDB la pestaña Módulos ya no
+  falla (el minimapa guarda sus valores solo en la sesión y un interruptor de módulo dice que no se puede guardar),
+  las líneas de APIs de la curación van en su propio proveedor de `/ars diag` y un color de barra importado que no
+  vale se nombra otra vez `buffs.barColor`. 834 pruebas OK.

@@ -313,6 +313,11 @@ Con el cliente en inglés, los textos citados salen en inglés ("Module Healing:
 - [ ] `/ars`, `/arsilus` y `/hs` abren la ventana; `/hs diag` y `/arsilus diag` dan lo mismo que `/ars diag`. `/ars nada` enseña la ayuda: la línea del núcleo, la de Curación y "/ars bags (abrir o cerrar las bolsas)".
 - [ ] Barra lateral: Curación (Clics, Marcos, Aspecto, Auras, Debuffs, Buffs y Estilos), Tanque (Aggro), Bolsas (Bolsas) y General (Módulos y Perfiles), cada grupo con su título. En la cabecera, "Mover marcos" y el estilo activo.
 - [ ] Pestaña Módulos: un interruptor por módulo y, en "Toda la cuenta", "Botón del minimapa" (lo mismo que `/ars minimap`).
+- [ ] Sin perfil activo (si `/ars diag` dice que no se pudo elegir) las pestañas Módulos y Bolsas se siguen abriendo al día y sin errores. Si además Arsilus no pudo cargar sus datos guardados, "Botón del minimapa" lo esconde solo durante la sesión y desmarcar un módulo dice "Arsilus no pudo cargar sus datos guardados en esta sesión…" sin cambiar nada.
+
+**Errores y datos corregidos**
+- [ ] Con el juego cerrado, poner a mano en `Arsilus_Bags.lua` un valor que no vale (por ejemplo `columns = "x"` en `settings`) y entrar: las bolsas usan el valor de serie y `/ars diag` lo dice en "Datos guardados corregidos" (`bags.settings.columns`).
+- [ ] Si el cliente rechaza buscar el recuadro del nivel de una placa, tu % sale donde suele estar ese recuadro y `/ars diag` anota el fallo una sola vez como `NamePlateThreat:LevelText` (no en cada placa).
 
 **Interruptor de cada módulo**
 - [ ] Desmarcar Curación en la pestaña Módulos: el chat dice "Módulo Curación: desactivado en este personaje…", desaparecen los bloques y vuelven los marcos de Blizzard al momento; marcarla los devuelve. Tras `/reload` sigue como lo dejaste; en otro personaje no cambia. Con la curación apagada, "Mover marcos" avisa de que está desactivada, y `/ars preview 5` y los botones de vista previa de la pestaña Marcos dicen "La curación está desactivada en este personaje: actívala antes en la pestaña Módulos para ver la vista previa." sin enseñar ningún marco; `/ars lock` sigue cambiando el candado.
