@@ -116,6 +116,8 @@ describe("Tank section", function()
     assertTrue(ns.Database.PLATE_POSITIONS.OUTSIDE_RIGHT)
     assertTrue(ns.Database.PLATE_POSITIONS.CENTER)
     assertEquals(ns.Core.Database.POSITIONS.ABOVE_LEVEL, nil)
+    -- Tamaño y desplazamiento de los textos: los rangos comunes del núcleo.
+    assertTrue(ns.Database.RANGES == ns.Core.Database.TEXT_RANGES)
   end)
 
   it("fills, clamps and cleans a stored section", function()

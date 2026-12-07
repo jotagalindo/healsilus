@@ -354,4 +354,35 @@ describe("Database (core)", function()
     core.Database.FillDefaults(target, { [1] = 5, list = { [2] = 7 }, size = 10 }, "", fixes, nil)
     assertEquals(#fixes, 3)
   end)
+
+  it("checks imported fields strictly: known names, the default's type, allowed values, inside tables too", function()
+    local core = Load(nil)
+    local defaults = { list = { 1 }, mode = "A", nested = { flag = true, size = 10 } }
+    local rules = {
+      opaque = { list = true },
+      enumFor = function(key)
+        return key == "mode" and { A = true, B = true } or nil
+      end,
+    }
+    local function Check(values)
+      return { core.Database.CheckFields(values, defaults, rules, "") }
+    end
+    assertEquals(Check({}), { true })
+    assertEquals(Check({ list = { "anything", 7 }, mode = "B", nested = { size = 99 } }), { true })
+    assertEquals(Check("not a table"), { false, "profile" })
+    assertEquals(Check({ ghost = 1 }), { false, "ghost" })
+    assertEquals(Check({ mode = 3 }), { false, "mode" })
+    assertEquals(Check({ mode = "Z" }), { false, "mode" })
+    assertEquals(Check({ list = "x" }), { false, "list" })
+    assertEquals(Check({ nested = true }), { false, "nested" })
+    assertEquals(Check({ nested = { flag = "yes" } }), { false, "nested.flag" })
+    assertEquals(Check({ nested = { color = "red" } }), { false, "nested.color" })
+    assertEquals({ core.Database.CheckFields({ flag = 1 }, { flag = true }, nil, "frames") }, { false, "frames.flag" })
+    assertEquals({ core.Database.CheckFields(5, { flag = true }, nil, "frames") }, { false, "frames" })
+  end)
+
+  it("gives the modules one size and offset range for their texts", function()
+    local core = Load(nil)
+    assertEquals(core.Database.TEXT_RANGES, { size = { 6, 24 }, x = { -60, 60 }, y = { -60, 60 } })
+  end)
 end)

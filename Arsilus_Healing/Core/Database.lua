@@ -54,16 +54,16 @@ Database.RANGES = {
   g = { 0, 1 },
   b = { 0, 1 },
   a = { 0, 1 },
-  -- Textos de los estilos.
-  size = { 6, 24 },
-  x = { -60, 60 },
-  y = { -60, 60 },
   -- Alto (px) de la barra de maná/energía de los estilos.
   thickness = { 2, 12 },
   -- Umbrales de la curva de vida (fracción de vida).
   injuredAt = { 0.02, 1 },
   criticalAt = { 0, 0.98 },
 }
+-- Textos de los estilos: los mismos rangos que todos los textos de los módulos.
+for key, range in pairs(CoreDatabase.TEXT_RANGES) do
+  Database.RANGES[key] = range
+end
 
 -- Tipos de debuff que se pueden quitar, en el orden en que se muestran en la pestaña Debuffs.
 Database.DISPEL_TYPES = { "Magic", "Curse", "Poison", "Disease" }
@@ -266,44 +266,17 @@ function Database.IsValidColor(color)
   return true
 end
 
--- Validación estricta para perfiles importados: cualquier campo desconocido o mal tipado rechaza todo.
--- Devuelve true, o false y la ruta del primer campo que falla.
+-- Validación estricta para perfiles importados: cualquier campo desconocido o mal tipado rechaza todo
+-- (Database.CheckFields del núcleo, que deja para aquí el contenido de las colecciones del usuario y el rango de
+-- los colores). Devuelve true, o false y la ruta del primer campo que falla.
 function Database.ValidateProfile(profile)
-  if type(profile) ~= "table" then
-    return false, "profile"
+  local valid, failedPath = CoreDatabase.CheckFields(profile, Database.DefaultProfile(), Database.RULES, "")
+  if not valid then
+    return false, failedPath
   end
-  local defaults = Database.DefaultProfile()
-  for key in pairs(profile) do
-    if defaults[key] == nil then
-      return false, tostring(key)
-    end
-  end
-  if profile.bindings ~= nil then
-    if type(profile.bindings) ~= "table" then
-      return false, "bindings"
-    end
-    for key, binding in pairs(profile.bindings) do
-      if not Database.IsValidBindingKey(key) or not Database.IsValidBinding(binding) then
-        return false, "bindings." .. tostring(key)
-      end
-    end
-  end
-  for _, section in ipairs({ "clicks", "frames", "auras", "buffs", "styleRules" }) do
-    local values = profile[section]
-    if values ~= nil then
-      if type(values) ~= "table" then
-        return false, section
-      end
-      for key, value in pairs(values) do
-        local fieldPath = section .. "." .. tostring(key)
-        local defaultValue = defaults[section][key]
-        if defaultValue == nil or type(value) ~= type(defaultValue) then
-          return false, fieldPath
-        end
-        if Database.ENUMS[key] and not Database.ENUMS[key][value] then
-          return false, fieldPath
-        end
-      end
+  for key, binding in pairs(profile.bindings or {}) do
+    if not Database.IsValidBindingKey(key) or not Database.IsValidBinding(binding) then
+      return false, "bindings." .. tostring(key)
     end
   end
   if profile.auras and profile.auras.hotSpellIDs then

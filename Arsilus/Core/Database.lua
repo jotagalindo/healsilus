@@ -20,6 +20,10 @@ for point in pairs(Database.ANCHOR_POINTS) do
   Database.POSITIONS[point] = true
 end
 
+-- Rangos de los textos que colocan los módulos (textos de los estilos de Curación y de las placas de Tanque):
+-- tamaño de la letra y desplazamiento desde su punto.
+Database.TEXT_RANGES = { size = { 6, 24 }, x = { -60, 60 }, y = { -60, 60 } }
+
 function Database.IsPositiveInteger(value)
   return type(value) == "number" and value > 0 and value % 1 == 0
 end
@@ -57,6 +61,39 @@ function Database.FillDefaults(target, defaults, path, fixes, rules)
       end
     end
   end
+end
+
+-- Validación estricta de lo importado (la de cada apartado, profile.validate): cada campo de values debe existir
+-- en defaults con su mismo tipo y, si rules.enumFor(clave, ruta) da valores permitidos, ser uno de ellos; las
+-- tablas se revisan por dentro, salvo las de rules.opaque (su contenido lo revisa el módulo). Nada se corrige ni se
+-- anota: o vale todo o se rechaza. path: la ruta de values ("" en la raíz del apartado, que en la respuesta se llama
+-- "profile"). Devuelve true, o false y la ruta del primer campo que falla.
+function Database.CheckFields(values, defaults, rules, path)
+  if type(values) ~= "table" then
+    return false, path == "" and "profile" or path
+  end
+  rules = rules or {}
+  for key, value in pairs(values) do
+    local fieldPath = path == "" and tostring(key) or (path .. "." .. tostring(key))
+    local defaultValue = defaults[key]
+    if defaultValue == nil or type(value) ~= type(defaultValue) then
+      return false, fieldPath
+    end
+    if type(value) == "table" then
+      if not (rules.opaque and rules.opaque[key]) then
+        local valid, failedPath = Database.CheckFields(value, defaultValue, rules, fieldPath)
+        if not valid then
+          return false, failedPath
+        end
+      end
+    else
+      local allowed = rules.enumFor and rules.enumFor(key, fieldPath)
+      if allowed and not allowed[value] then
+        return false, fieldPath
+      end
+    end
+  end
+  return true
 end
 
 -- visit(perfil, clase) por cada perfil guardado: los de clase y los propios y por especialización de cada

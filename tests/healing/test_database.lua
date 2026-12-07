@@ -89,6 +89,13 @@ describe("Database.NormalizeProfile", function()
     assertEquals(field, "clicks.targetOnClick")
   end)
 
+  it("limits the style texts with the core text ranges", function()
+    local ns = LoadDatabase()
+    for key, range in pairs(ns.Core.Database.TEXT_RANGES) do
+      assertTrue(ns.Database.RANGES[key] == range, key)
+    end
+  end)
+
   it("does not accept the nameplate-only position for aura icons", function()
     local ns = LoadDatabase()
     assertEquals(ns.Database.ENUMS.position.ABOVE_LEVEL, nil)

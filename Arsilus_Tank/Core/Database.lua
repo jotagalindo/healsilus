@@ -21,7 +21,7 @@ end
 
 -- Valores permitidos por nombre de campo y rangos: en este apartado position solo existe dentro de cada texto.
 Database.ENUMS = { position = Database.PLATE_POSITIONS }
-Database.RANGES = { size = { 6, 24 }, x = { -60, 60 }, y = { -60, 60 } }
+Database.RANGES = CoreDatabase.TEXT_RANGES
 
 -- Reglas de FillDefaults del núcleo para este apartado.
 Database.RULES = {
@@ -86,39 +86,11 @@ function Database.NormalizeProfile(profile, fixes)
   return profile
 end
 
--- Validación estricta para apartados importados: cualquier campo desconocido o mal tipado rechaza todo.
--- Devuelve true, o false y la ruta del primer campo que falla.
+-- Validación estricta para apartados importados (Database.CheckFields del núcleo): cualquier texto o campo
+-- desconocido, mal tipado o con una posición que no existe rechaza todo. Devuelve true, o false y la ruta del
+-- primer campo que falla.
 function Database.ValidateProfile(profile)
-  if type(profile) ~= "table" then
-    return false, "profile"
-  end
-  for key in pairs(profile) do
-    if key ~= "plates" then
-      return false, tostring(key)
-    end
-  end
-  if profile.plates == nil then
-    return true
-  end
-  if type(profile.plates) ~= "table" then
-    return false, "plates"
-  end
-  local defaults = Database.DefaultPlates()
-  for textKey, text in pairs(profile.plates) do
-    local textPath = "plates." .. tostring(textKey)
-    local textDefaults = defaults[textKey]
-    if textDefaults == nil or type(text) ~= "table" then
-      return false, textPath
-    end
-    for field, value in pairs(text) do
-      local defaultValue = textDefaults[field]
-      local allowed = Database.ENUMS[field]
-      if defaultValue == nil or type(value) ~= type(defaultValue) or (allowed and not allowed[value]) then
-        return false, textPath .. "." .. tostring(field)
-      end
-    end
-  end
-  return true
+  return CoreDatabase.CheckFields(profile, Database.DefaultProfile(), Database.RULES, "")
 end
 
 -- Copia de los datos de Healsilus (Handover.SOURCE, en Handover.ImportSection) o perfil de un texto HS2
