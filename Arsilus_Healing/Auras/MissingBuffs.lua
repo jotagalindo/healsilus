@@ -147,7 +147,7 @@ end
 
 -- Modo nativo (partida PvP con la Marca secreta): fuera de combate y con las auras secretas, la marca sale
 -- en todas las barras a la vista y un contenedor nativo dibuja encima la Marca de quien la lleva, así que
--- solo se ve en quien no la tiene. Healsilus no sabe a quién le falta: no hay color de barra, ni tooltip,
+-- solo se ve en quien no la tiene. El módulo no sabe a quién le falta: no hay color de barra, ni tooltip,
 -- ni override de clics (cualquier clic pondría la Marca a todos y no se podría curar). Los clics propios
 -- "Poner el buff que falta" y "su versión de grupo" sí la ponen en cualquier barra (ver NativeMacros).
 function MissingBuffs:NativeMode()
@@ -194,7 +194,7 @@ function MissingBuffs.GroupBuffMacro(missing)
   return ""
 end
 
--- Macros de los clics de buff con la marca nativa: Healsilus no sabe a quién le falta, así que en todas las
+-- Macros de los clics de buff con la marca nativa: el módulo no sabe a quién le falta, así que en todas las
 -- barras con la marca el clic normal pone el buff vigilado (la Marca) y el de grupo su versión de grupo.
 function MissingBuffs.NativeMacros(cover)
   local groupLabel = cover.groupLabel or cover.label

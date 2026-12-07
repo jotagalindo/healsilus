@@ -112,7 +112,7 @@ describe("Headers layout", function()
   end)
 
   -- La initialConfigFunction lee hs-width/hs-height: sin ellos el primer botón falla y la cabecera
-  -- deja de crear el resto (en el juego salían "1 botones" en /hs diag).
+  -- deja de crear el resto (en el juego salían "1 botones" en /ars diag).
   it("sets the button size before showing, then precreates with a negative starting index", function()
     local ns = LoadHeaders()
     local header = FakeHeader("party")

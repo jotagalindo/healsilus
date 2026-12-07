@@ -435,7 +435,7 @@ describe("MissingBuffs in a battleground raid", function()
     assertEquals(bar.healsilusMissing, {})
   end)
 
-  -- Para /hs diag: distinguir en el juego "lejos" de "auras secretas" y de "no se podía leer".
+  -- Para /ars diag: distinguir en el juego "lejos" de "auras secretas" y de "no se podía leer".
   it("notes how the last read of each bar ended", function()
     local ns, environment, units = LoadMissingBuffs()
     local tank = FakeButton("party1")
@@ -545,9 +545,9 @@ describe("MissingBuffs during a PvP match", function()
     assertEquals(ns.Diagnostics.errors[1].context, "MissingBuffs.ShouldSpellAuraBeSecret")
   end)
 
-  -- Si ni la Marca se puede leer, Healsilus pone la marca en todas las barras a la vista y el contenedor
+  -- Si ni la Marca se puede leer, el módulo pone la marca en todas las barras a la vista y el contenedor
   -- nativo (Auras/Containers.lua) dibuja encima la Marca de quien la lleva: solo queda a la vista en
-  -- quien no la tiene. Nada de color de barra, tooltip ni clic de buff: Healsilus no sabe a quién le falta.
+  -- quien no la tiene. Nada de color de barra, tooltip ni clic de buff: el módulo no sabe a quién le falta.
   local function WithCovers(ns)
     local covers = {}
     ns.Containers = {
