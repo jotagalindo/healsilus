@@ -1,5 +1,5 @@
 # Entorno de desarrollo y de CI: LuaJIT (Lua 5.1, la versión del cliente de WoW), git (lo usa tools/check.lua),
-# shellcheck y zip (empaquetado de releases).
+# shellcheck, zip y unzip (empaquetado de releases, tools/package.sh, y sus pruebas, tests/core/test_package.lua).
 FROM debian:bookworm-slim
 
 RUN apt-get update \

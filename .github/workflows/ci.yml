@@ -23,13 +23,13 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Build the development image
-        run: docker build -t healsilus-dev tools
+        run: docker build -t arsilus-dev tools
 
       - name: check.lua (TOC, syntax, globals, translations)
-        run: docker run --rm -v "$PWD:/addon" healsilus-dev luajit tools/check.lua
+        run: docker run --rm -v "$PWD:/addon" arsilus-dev luajit tools/check.lua
 
       - name: shellcheck
-        run: docker run --rm -v "$PWD:/addon" healsilus-dev shellcheck tools/package.sh
+        run: docker run --rm -v "$PWD:/addon" arsilus-dev shellcheck tools/package.sh
 
       - name: actionlint
         run: docker run --rm -v "$PWD:/repo" --workdir /repo rhysd/actionlint:1.7.12 -color
@@ -42,17 +42,17 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Build the development image
-        run: docker build -t healsilus-dev tools
+        run: docker build -t arsilus-dev tools
 
       - name: Tests
-        run: docker run --rm -v "$PWD:/addon" healsilus-dev luajit tests/run.lua
+        run: docker run --rm -v "$PWD:/addon" arsilus-dev luajit tests/run.lua
 
-      - name: Package the addon
-        run: docker run --rm -v "$PWD:/addon" healsilus-dev sh tools/package.sh
+      - name: Package the addons
+        run: docker run --rm -v "$PWD:/addon" arsilus-dev sh tools/package.sh
 
       - name: Upload the package
         uses: actions/upload-artifact@v7
         with:
-          name: Healsilus
+          name: Arsilus
           path: dist/*.zip
           if-no-files-found: error

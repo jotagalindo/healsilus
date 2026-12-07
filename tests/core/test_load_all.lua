@@ -12,10 +12,6 @@ local OWN_GLOBALS = {
   "Arsilus_OnAddonCompartmentLeave", "SLASH_ARSILUS1", "SLASH_ARSILUS2", "SLASH_ARSILUS3",
 }
 
--- Único icono que aún no está en el repositorio: lo generará tools/icons/build.py desde modules.svg. Esta prueba
--- falla en cuanto exista, para quitarlo de aquí.
-local ICONS_NOT_BUILT_YET = { "Arsilus/Media/Icons/modules.tga" }
-
 -- Todos instalados, con una cuenta de Healsilus que traer (reverse: los addons independientes en el otro orden,
 -- GameWorld.LoadOrder). Comprueba que el arranque no anota ningún error ni lee nada sin revisar.
 local function StartAll(reverse)
@@ -195,7 +191,7 @@ describe("The five addons together", function()
       seen[file] = true
     end
     table.sort(missing)
-    assertEquals(missing, ICONS_NOT_BUILT_YET)
+    assertEquals(missing, {})
   end)
 
   it("fade a party bar out of range with SetAlphaFromBoolean when the range flag is secret", function()

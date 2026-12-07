@@ -1,6 +1,7 @@
-# Release automática. Se publica una release de GitHub con el zip listo para Interface\AddOns:
-#   * al llegar a main una versión nueva: si "## Version:" del TOC aún no tiene release, se crean la etiqueta
-#     vX.Y.Z (sobre ese commit) y la release; si ya la tiene, no se hace nada;
+# Release automática. Se publica una release de GitHub con el zip de las cinco carpetas listo para
+# Interface\AddOns (Arsilus-X.Y.Z.zip, de tools/package.sh):
+#   * al llegar a main una versión nueva: si "## Version:" de Arsilus/Arsilus.toc aún no tiene release, se crean la
+#     etiqueta vX.Y.Z (sobre ese commit) y la release; si ya la tiene, no se hace nada;
 #   * al subir a mano una etiqueta vX.Y.Z (debe coincidir con el TOC).
 # Antes pasa las comprobaciones y las pruebas. Notas: docs/releases/vX.Y.Z.md si existe; si no, las genera
 # GitHub a partir de los commits. Las versiones 0.x y las etiquetas con guion (v1.1.0-beta1) salen como prerelease.
@@ -32,7 +33,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          version=$(tr -d '\r' < Healsilus.toc | sed -n 's/^## Version:[[:space:]]*\([^[:space:]]*\).*$/\1/p')
+          version=$(tr -d '\r' < Arsilus/Arsilus.toc | sed -n 's/^## Version:[[:space:]]*\([^[:space:]]*\).*$/\1/p')
           tag="v$version"
           publish=true
           if [ "$GITHUB_REF_TYPE" = "tag" ]; then
@@ -48,15 +49,15 @@ jobs:
 
       - name: Build the development image
         if: steps.version.outputs.publish == 'true'
-        run: docker build -t healsilus-dev tools
+        run: docker build -t arsilus-dev tools
 
       - name: check.lua and tests
         if: steps.version.outputs.publish == 'true'
-        run: docker run --rm -v "$PWD:/addon" healsilus-dev
+        run: docker run --rm -v "$PWD:/addon" arsilus-dev
 
-      - name: Package the addon (the tag must match the TOC version)
+      - name: Package the addons (the tag must match the TOC version)
         if: steps.version.outputs.publish == 'true'
-        run: docker run --rm -v "$PWD:/addon" healsilus-dev sh tools/package.sh "${{ steps.version.outputs.tag }}"
+        run: docker run --rm -v "$PWD:/addon" arsilus-dev sh tools/package.sh "${{ steps.version.outputs.tag }}"
 
       - name: Publish the GitHub release
         if: steps.version.outputs.publish == 'true'
@@ -65,14 +66,14 @@ jobs:
           TAG: ${{ steps.version.outputs.tag }}
         run: |
           version="${TAG#v}"
-          archive="dist/Healsilus-${version}.zip"
+          archive="dist/Arsilus-${version}.zip"
           notes_file="docs/releases/${TAG}.md"
           if gh release view "$TAG" > /dev/null 2>&1; then
             gh release upload "$TAG" "$archive" --clobber
             exit 0
           fi
           prerelease_flag=""
-          title="Healsilus $TAG"
+          title="Arsilus $TAG"
           case "$version" in
             0.* | *-*) prerelease_flag="--prerelease"; title="$title (beta)" ;;
           esac
