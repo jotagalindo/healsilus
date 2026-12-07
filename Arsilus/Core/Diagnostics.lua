@@ -6,33 +6,38 @@ local L = ns.L
 
 local Diagnostics = ns.Diagnostics
 
+-- APIs y eventos del cliente que usa el núcleo (curvas, secretos, menús, ajustes, especialización). Los de cada
+-- módulo los comprueba el módulo con Diagnostics.CheckLines entre sus líneas.
 local API_CHECKS = {
-  { "CreateUnitHealPredictionCalculator", function() return CreateUnitHealPredictionCalculator end },
-  { "UnitGetDetailedHealPrediction", function() return UnitGetDetailedHealPrediction end },
   { "UnitHealthPercent", function() return UnitHealthPercent end },
-  { "UnitHealthMissing", function() return UnitHealthMissing end },
-  { "AbbreviateLargeNumbers", function() return AbbreviateLargeNumbers end },
   { "C_CurveUtil.CreateColorCurve", function() return C_CurveUtil and C_CurveUtil.CreateColorCurve end },
   { "issecretvalue", function() return issecretvalue end },
-  { "C_UnitAuras.GetAuraDataBySpellName", function() return C_UnitAuras and C_UnitAuras.GetAuraDataBySpellName end },
   { "C_Secrets.ShouldAurasBeSecret", function() return C_Secrets and C_Secrets.ShouldAurasBeSecret end },
-  { "C_SpellBook.GetSpellBookItemInfo", function() return C_SpellBook and C_SpellBook.GetSpellBookItemInfo end },
   -- La misma que usa Profiles.ActiveSpecGroup.
   { "C_SpecializationInfo.GetActiveSpecGroup", function() return ns.Profiles.SpecGroupFunction() end },
   { "MenuUtil.CreateContextMenu", function() return MenuUtil and MenuUtil.CreateContextMenu end },
   { "Settings.RegisterCanvasLayoutCategory", function() return Settings and Settings.RegisterCanvasLayoutCategory end },
   { "C_EventUtils.IsEventValid", function() return C_EventUtils and C_EventUtils.IsEventValid end },
-  { "RegisterStateDriver", function() return RegisterStateDriver end },
 }
 
-local EVENT_CHECKS = {
-  "PLAYER_SPECIALIZATION_CHANGED", "ACTIVE_TALENT_GROUP_CHANGED", "UNIT_IN_RANGE_UPDATE",
-  "UNIT_HEAL_PREDICTION", "UNIT_ABSORB_AMOUNT_CHANGED", "UNIT_THREAT_SITUATION_UPDATE",
-}
+local EVENT_CHECKS = { "PLAYER_SPECIALIZATION_CHANGED", "ACTIVE_TALENT_GROUP_CHANGED" }
 
 -- La palabra de "existe" o "falta" de todas las líneas (también las de los módulos).
 function Diagnostics.Status(present)
   return present and L.DIAG_OK or L.DIAG_MISSING
+end
+
+-- Una línea de "existe" o "falta" por cada API y cada evento del cliente de la lista: apis = { { nombre, función que
+-- devuelve la API o nil } }, events = { nombres de evento }. La usan el núcleo y los módulos con sus listas.
+function Diagnostics.CheckLines(apis, events)
+  local lines = {}
+  for _, check in ipairs(apis) do
+    lines[#lines + 1] = check[1] .. ": " .. Diagnostics.Status(check[2]() ~= nil)
+  end
+  for _, event in ipairs(events) do
+    lines[#lines + 1] = string.format(L.DIAG_EVENT, event, Diagnostics.Status(ns.IsEventValid(event)))
+  end
+  return lines
 end
 
 -- Línea de un módulo cargado: encendido o apagado en este personaje. Si su apartado de los perfiles no se pudo
@@ -110,11 +115,8 @@ end
 function Diagnostics:Run()
   local version, build, _, interface = GetBuildInfo()
   ns.Print(string.format(L.DIAG_HEADER, ns.version, tostring(version), tostring(build), tostring(interface)))
-  for _, check in ipairs(API_CHECKS) do
-    ns.Print(check[1] .. ": " .. Diagnostics.Status(check[2]() ~= nil))
-  end
-  for _, event in ipairs(EVENT_CHECKS) do
-    ns.Print(string.format(L.DIAG_EVENT, event, Diagnostics.Status(ns.IsEventValid(event))))
+  for _, line in ipairs(Diagnostics.CheckLines(API_CHECKS, EVENT_CHECKS)) do
+    ns.Print(line)
   end
   for _, line in ipairs(Diagnostics.ModuleLines()) do
     ns.Print(line)

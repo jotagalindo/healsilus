@@ -1,10 +1,26 @@
--- Líneas de la curación en /ars diag: contenedores de auras, alpha por booleano, lectura de auras y de amenaza,
--- hechizos sin resolver, botones de cada cabecera y estilo activo.
+-- Líneas de la curación en /ars diag: APIs y eventos del cliente que usa, contenedores de auras, alpha por booleano,
+-- lectura de auras y de amenaza, hechizos sin resolver, botones de cada cabecera y estilo activo.
 local _, ns = ...
 local L = ns.L
 
 local HealingDiagnostics = {}
 ns.HealingDiagnostics = HealingDiagnostics
+
+-- APIs y eventos del cliente que solo usa la curación (predicción de curación, vida que falta, libro de hechizos,
+-- cabeceras seguras, auras y alcance): sus líneas de "existe" o "falta" salen las primeras de las suyas.
+HealingDiagnostics.API_CHECKS = {
+  { "CreateUnitHealPredictionCalculator", function() return CreateUnitHealPredictionCalculator end },
+  { "UnitGetDetailedHealPrediction", function() return UnitGetDetailedHealPrediction end },
+  { "UnitHealthMissing", function() return UnitHealthMissing end },
+  { "AbbreviateLargeNumbers", function() return AbbreviateLargeNumbers end },
+  { "C_UnitAuras.GetAuraDataBySpellName", function() return C_UnitAuras and C_UnitAuras.GetAuraDataBySpellName end },
+  { "C_SpellBook.GetSpellBookItemInfo", function() return C_SpellBook and C_SpellBook.GetSpellBookItemInfo end },
+  { "RegisterStateDriver", function() return RegisterStateDriver end },
+}
+
+HealingDiagnostics.EVENT_CHECKS = {
+  "UNIT_IN_RANGE_UPDATE", "UNIT_HEAL_PREDICTION", "UNIT_ABSORB_AMOUNT_CHANGED", "UNIT_THREAT_SITUATION_UPDATE",
+}
 
 -- IDs usados por el perfil (y por el perfil de serie del druida y la resurrección de tu clase) que el
 -- cliente no reconoce.
@@ -106,17 +122,14 @@ end
 -- hechizos que comprobar; el resto de líneas sale igual.
 function HealingDiagnostics.Lines()
   local Status = ns.Diagnostics.Status
-  local lines = {
-    string.format(L.DIAG_AURA_CONTAINER, Status(ns.Containers:IsSupported())),
-    string.format(L.DIAG_ALPHA_BOOLEAN, Status(ns.UnitButton.alphaFromBooleanWorks)),
-  }
-  if ns.MissingBuffs then
-    lines[#lines + 1] = HealingDiagnostics.AurasLine()
-    lines[#lines + 1] = HealingDiagnostics.AuraReadsLine()
-    local neverSecretLine = HealingDiagnostics.NeverSecretBuffsLine()
-    if neverSecretLine then
-      lines[#lines + 1] = neverSecretLine
-    end
+  local lines = ns.Diagnostics.CheckLines(HealingDiagnostics.API_CHECKS, HealingDiagnostics.EVENT_CHECKS)
+  lines[#lines + 1] = string.format(L.DIAG_AURA_CONTAINER, Status(ns.Containers:IsSupported()))
+  lines[#lines + 1] = string.format(L.DIAG_ALPHA_BOOLEAN, Status(ns.UnitButton.alphaFromBooleanWorks))
+  lines[#lines + 1] = HealingDiagnostics.AurasLine()
+  lines[#lines + 1] = HealingDiagnostics.AuraReadsLine()
+  local neverSecretLine = HealingDiagnostics.NeverSecretBuffsLine()
+  if neverSecretLine then
+    lines[#lines + 1] = neverSecretLine
   end
   lines[#lines + 1] = HealingDiagnostics.ThreatLine()
   if ns.Profiles.active then
@@ -130,9 +143,7 @@ function HealingDiagnostics.Lines()
   for _, header in ipairs(ns.Headers.list) do
     lines[#lines + 1] = string.format(L.DIAG_HEADER_BUTTONS, header.healsilusKind, ns.Headers:CountButtons(header))
   end
-  if ns.Styles then
-    lines[#lines + 1] = string.format(L.DIAG_STYLE, tostring(ns.Styles.activeName), tostring(ns.Styles.context))
-  end
+  lines[#lines + 1] = string.format(L.DIAG_STYLE, tostring(ns.Styles.activeName), tostring(ns.Styles.context))
   return lines
 end
 

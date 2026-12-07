@@ -90,6 +90,34 @@ describe("Diagnostics", function()
     assertTrue(Printed(environment, "C_SpecializationInfo.GetActiveSpecGroup: MISSING"))
   end)
 
+  it("checks only the client APIs and events the core uses: the modules check theirs", function()
+    local ns, environment = LoadTools()
+    SetBuildInfo(environment)
+    environment.__state.printed = {}
+    ns.Diagnostics:Run()
+    assertTrue(Printed(environment, "C_CurveUtil.CreateColorCurve: MISSING"))
+    assertTrue(Printed(environment, "event PLAYER_SPECIALIZATION_CHANGED: OK"))
+    assertFalse(Printed(environment, "CreateUnitHealPredictionCalculator"))
+    assertFalse(Printed(environment, "RegisterStateDriver"))
+    assertFalse(Printed(environment, "UNIT_HEAL_PREDICTION"))
+    assertFalse(Printed(environment, "UNIT_THREAT_SITUATION_UPDATE"))
+  end)
+
+  it("turns a list of client APIs and events into status lines", function()
+    local ns, environment = LoadTools()
+    environment.C_EventUtils = {
+      IsEventValid = function(event)
+        return event == "KNOWN_EVENT"
+      end,
+    }
+    assertEquals(ns.Diagnostics.CheckLines({
+      { "Present", function() return print end },
+      { "Absent", function() return nil end },
+    }, { "KNOWN_EVENT", "UNKNOWN_EVENT" }), {
+      "Present: OK", "Absent: MISSING", "event KNOWN_EVENT: OK", "event UNKNOWN_EVENT: MISSING",
+    })
+  end)
+
   it("names where the settings came from and which modules brought theirs, sorted", function()
     local ns = LoadTools({
       migratedFrom = "HealsilusDB",

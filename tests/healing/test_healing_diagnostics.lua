@@ -22,6 +22,33 @@ local function LoadTools()
   return ns, environment
 end
 
+-- Lo que leen las líneas de la curación de las piezas que este fichero no carga: sin buffs vigilados, sin barras ni
+-- cabeceras y con el estilo de serie.
+local function StubPieces(ns, containersSupported, alphaFromBooleanWorks)
+  ns.Containers = {
+    IsSupported = function()
+      return containersSupported
+    end,
+  }
+  ns.MissingBuffs = {
+    resolved = {}, READ_OUTCOMES = { "READ", "FAR", "SECRET", "BLOCKED", "NATIVE" },
+    CanRead = function()
+      return true
+    end,
+    AlwaysReadable = function()
+      return {}
+    end,
+  }
+  ns.UnitButton = { alphaFromBooleanWorks = alphaFromBooleanWorks, buttons = {} }
+  ns.Headers = { list = {} }
+  ns.Styles = { activeName = "Healsilus", context = "solo" }
+end
+
+-- Cuántas líneas de APIs y eventos del cliente van delante de las demás.
+local function CheckCount(ns)
+  return #ns.Diagnostics.CheckLines(ns.HealingDiagnostics.API_CHECKS, ns.HealingDiagnostics.EVENT_CHECKS)
+end
+
 describe("Healing diagnostics", function()
   -- El cliente de prueba no conoce el Revivir del druida (437138 ni 50769): sale el primero.
   it("lists spell IDs used by the profile that the client cannot resolve", function()
@@ -93,58 +120,59 @@ describe("Healing diagnostics", function()
     assertEquals(ns.HealingDiagnostics.ThreatLine(), "Threat readable now: no")
   end)
 
+  it("checks the client APIs and events the healing uses first, the core does not", function()
+    local ns = LoadTools()
+    StubPieces(ns, true, true)
+    local lines = ns.HealingDiagnostics.Lines()
+    local checks = ns.Diagnostics.CheckLines(ns.HealingDiagnostics.API_CHECKS, ns.HealingDiagnostics.EVENT_CHECKS)
+    for position, line in ipairs(checks) do
+      assertEquals(lines[position], line)
+    end
+    local text = table.concat(checks, "|")
+    for _, expected in ipairs({ "CreateUnitHealPredictionCalculator: ", "UnitGetDetailedHealPrediction: ",
+      "UnitHealthMissing: ", "AbbreviateLargeNumbers: ", "C_UnitAuras.GetAuraDataBySpellName: ",
+      "C_SpellBook.GetSpellBookItemInfo: ", "RegisterStateDriver: ", "event UNIT_IN_RANGE_UPDATE: ",
+      "event UNIT_HEAL_PREDICTION: ", "event UNIT_ABSORB_AMOUNT_CHANGED: ", "event UNIT_THREAT_SITUATION_UPDATE: " }) do
+      assertTrue(string.find(text, expected, 1, true) ~= nil, expected)
+    end
+  end)
+
   it("gives its lines to /ars diag", function()
     local ns = LoadTools()
-    ns.Containers = {
-      IsSupported = function()
-        return true
-      end,
-    }
-    ns.UnitButton = { alphaFromBooleanWorks = false }
-    ns.Headers = { list = {} }
-    ns.MissingBuffs = nil
-    ns.Styles = nil
+    StubPieces(ns, true, false)
+    local offset = CheckCount(ns)
     local lines = ns.HealingDiagnostics.Lines()
-    assertEquals(lines[1], "Native aura containers: OK")
-    assertEquals(lines[2], "SetAlphaFromBoolean: MISSING")
-    assertEquals(lines[4], "Unknown spell IDs: 437138, 467")
-    assertEquals(#lines, 4)
+    assertEquals(lines[offset + 1], "Native aura containers: OK")
+    assertEquals(lines[offset + 2], "SetAlphaFromBoolean: MISSING")
+    assertEquals(lines[offset + 6], "Unknown spell IDs: 437138, 467")
+    assertEquals(lines[#lines], "Style: Healsilus · situation: solo")
+    assertEquals(#lines, offset + 7)
     ns.HealingDiagnostics.UnresolvedSpells = function()
       return {}
     end
-    assertEquals(ns.HealingDiagnostics.Lines()[4], "Every spell ID in the profile exists.")
-    ns.Styles = { activeName = "Healsilus", context = "solo" }
-    lines = ns.HealingDiagnostics.Lines()
-    assertEquals(lines[#lines], "Style: Healsilus · situation: solo")
+    assertEquals(ns.HealingDiagnostics.Lines()[offset + 6], "Every spell ID in the profile exists.")
     assertEquals(ns.Diagnostics.providers, { { key = "healing", lines = ns.HealingDiagnostics.Lines } })
   end)
 
-  it("adds the buff lines with buffs, the buttons of each header, and no spell line without its section", function()
+  it("adds the never-secret buffs, the buttons of each header, and no spell line without its section", function()
     local ns = LoadTools()
-    ns.Containers = {
-      IsSupported = function()
-        return false
-      end,
-    }
-    ns.MissingBuffs = {
-      resolved = {}, READ_OUTCOMES = { "READ", "FAR", "SECRET", "BLOCKED", "NATIVE" },
-      CanRead = function()
-        return true
-      end,
-      AlwaysReadable = function()
-        return { { label = "Marca de lo Salvaje", readable = true } }
-      end,
-    }
-    ns.UnitButton = { alphaFromBooleanWorks = true, buttons = {} }
+    StubPieces(ns, false, true)
+    ns.MissingBuffs.AlwaysReadable = function()
+      return { { label = "Marca de lo Salvaje", readable = true } }
+    end
     ns.Headers = {
       list = { { healsilusKind = "party" } },
       CountButtons = function()
         return 5
       end,
     }
-    ns.Styles = nil
     ns.Profiles = { active = false }
-    assertEquals(ns.HealingDiagnostics.Lines(), {
+    local lines = ns.HealingDiagnostics.Lines()
+    local afterChecks = {}
+    for position = CheckCount(ns) + 1, #lines do
+      afterChecks[#afterChecks + 1] = lines[position]
+    end
+    assertEquals(afterChecks, {
       "Native aura containers: MISSING",
       "SetAlphaFromBoolean: OK",
       "Auras readable now: yes · watched buffs: 0 · bars missing a buff: 0",
@@ -152,6 +180,7 @@ describe("Healing diagnostics", function()
       "Buffs readable even when auras are secret (PvP match): Marca de lo Salvaje: yes",
       "Threat readable now: yes",
       "Header party: 5 buttons",
+      "Style: Healsilus · situation: solo",
     })
   end)
 end)
