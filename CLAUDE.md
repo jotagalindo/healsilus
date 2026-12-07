@@ -1,4 +1,4 @@
-# Healsilus — contexto para Claude
+# Arsilus — contexto para Claude
 
 Este fichero lo carga cada conversación de Claude en este proyecto. **Mantenlo al día:** al terminar
 cada tarea, añade en "Registro" qué se hizo, en qué rama o PR está y qué queda pendiente, y corrige
@@ -8,9 +8,15 @@ El usuario escribe en español: responde en español.
 
 ## Qué es
 
-Addon de marcos de curación con click-casting, estilo HealBot, para **World of Warcraft: Forever**
-(modo de época vanilla de Blizzard, nivel 60). Hecho desde cero, no es un fork de HealBot.
-Repo: GitHub `jotagalindo/healsilus`. Versiones publicadas como beta (0.0.x, prerelease).
+Addons para **World of Warcraft: Forever** (modo de época vanilla de Blizzard, nivel 60), hechos desde cero: el
+núcleo **Arsilus** (ventana de opciones, perfiles con un apartado por módulo, minimapa, comandos `/ars`, `/arsilus`
+y `/hs`, diagnóstico e interruptor de módulos por personaje) y los módulos `Arsilus_Healing` (marcos de curación con
+click-casting, estilo HealBot; no es un fork), `Arsilus_Tank` (amenaza y vida en las placas) y `Arsilus_Bags`
+(bolsas, con sus datos de la cuenta en `ArsilusBagsDB`). `Healsilus` es el addon de transición que solo carga
+`HealsilusDB` para el traspaso. Hasta la v0.0.5 todo era un solo addon, Healsilus. Repo: GitHub
+`jotagalindo/healsilus`, que se renombrará a `jotagalindo/arsilus` tras fusionar el rework (la documentación ya
+usa el nombre nuevo: GitHub redirige el viejo). Versiones publicadas como beta (0.x, prerelease). Diseño del
+reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
 
 - Cliente: `C:\Program Files (x86)\World of Warcraft\_forever_\`, TOC `## Interface: 16001`.
 - Referencia de la API: GitHub `Gethe/wow-ui-source`, rama `forever`
@@ -37,9 +43,11 @@ Repo: GitHub `jotagalindo/healsilus`. Versiones publicadas como beta (0.0.x, pre
   `C_*`). Ejemplo: `GetCoinTextureString` no existe, es `C_CurrencyInfo.GetCoinTextureString`. El mundo falso
   de las pruebas solo debe tener lo que tiene Forever.
 - Los errores de Lua no se ven de serie en el juego: lo importante se anota con `ns.RecordError` y
-  sale en `/hs diag`.
-- El bus `ns.Events` (Core/Events.lua) no protege a los receptores: si uno falla, los siguientes del
-  mismo evento no se ejecutan. Lo crítico se escucha en un marco propio o protegido con `pcall`.
+  sale en `/ars diag`.
+- El bus `ns.Events` (`Arsilus/Core/Events.lua`) no protege a los receptores con `Fire`: si uno falla, los
+  siguientes del mismo evento no se ejecutan. Los avisos que escuchan varios módulos (`LOGIN_STARTED`,
+  `PROFILES_READY`, `READY`, `PROFILE_CHANGED`, `MODULE_TOGGLED`) van con `FireProtected`, que anota el fallo y
+  sigue. Lo crítico se escucha en un marco propio o protegido con `pcall`.
 - Los receptores del bus van en el orden del TOC: un receptor no puede fiarse de un estado que cambia
   otro módulo en el mismo aviso. "¿En combate?" se lee siempre de `ns.CombatQueue:InCombat()`, que
   cambia antes de avisar `COMBAT_STARTED`/`COMBAT_ENDED`.
@@ -50,9 +58,20 @@ Repo: GitHub `jotagalindo/healsilus`. Versiones publicadas como beta (0.0.x, pre
 
 ## Cómo se trabaja
 
-- Comprobaciones (las mismas que el CI): `luajit tools/check.lua` (TOC, sintaxis, globales,
-  abreviaturas prohibidas, traducciones) y `luajit tests/run.lua`. LuaJIT está instalado con scoop.
-- Cada clave de `Locales/enUS.lua` tiene que estar en `Locales/esES.lua` y al revés.
+- Comprobaciones (las mismas que el CI): `luajit tools/check.lua` (TOC de los cinco addons, sintaxis, globales,
+  abreviaturas prohibidas, traducciones, listas de pruebas, versiones y fronteras entre módulos) y
+  `luajit tests/run.lua`. LuaJIT está instalado con scoop. check.lua lee los ficheros de `git ls-files` y falla si
+  no lista ninguno: dentro de Docker, desde un worktree, no funciona (el `.git` apunta a una ruta de Windows).
+- Pruebas en `tests/core`, `tests/healing`, `tests/tank` y `tests/bags` (cada fichero nuevo se añade a la lista de
+  `tests/run.lua`; `luajit tests/run.lua tests/tank` pasa solo una carpeta), ayudas en `tests/lib`. Las de punta a
+  punta (`tests/core/test_handover_flow.lua`, `test_load_all.lua`) cargan los cinco addons con
+  `tests/lib/game_world.lua`, que solo tiene globales y eventos que existen en Forever: uno nuevo se comprueba en la
+  rama `forever` antes de añadirlo.
+- Cada addon tiene sus `Locales/enUS.lua` y `Locales/esES.lua` con las mismas claves. Los módulos de curación y
+  tanque caen en los textos del núcleo si les falta una clave, y no pueden repetir una del núcleo (lo comprueba
+  check.lua). Bolsas solo tiene los suyos.
+- Un módulo solo usa el núcleo (`ns.Core`, los servicios de `Arsilus.SHARED_NAMES`), nunca otro módulo; check.lua
+  lo comprueba en el código y en las pruebas.
 - Prohibido abreviar nombres (`buf`, `len`, `cnt`, `tmp`, `val`, `idx`): lo comprueba check.lua.
 - Comentarios del código en español; mensajes de commit en inglés (`fix: …`, `feat: …`).
 - Diseño en `docs/superpowers/specs/`, pruebas en el juego en `docs/testing/in-game-checklist.md`
@@ -60,63 +79,54 @@ Repo: GitHub `jotagalindo/healsilus`. Versiones publicadas como beta (0.0.x, pre
 - PR contra `main`: título en español; cuerpo con una línea en inglés y secciones en español
   ("Qué pasaba", "Arreglo", "Pruebas"...). El auto-merge está desactivado: se espera al CI y se hace
   `gh pr merge --squash` **solo cuando el usuario lo pide**.
-- Release: al llegar a `main` una versión nueva del TOC (`## Version:`), el workflow `release.yml`
-  crea la etiqueta y la release con el zip. Subir la versión = TOC + `Core/Init.lua` + notas.
+- Release: al llegar a `main` una versión nueva de `Arsilus/Arsilus.toc` (`## Version:`), el workflow
+  `release.yml` crea la etiqueta y la release con `Arsilus-<versión>.zip` (las cinco carpetas, de
+  `tools/package.sh`; `tools/package.ps1` hace lo mismo en Windows) y las notas de `docs/releases/v<versión>.md`.
+  Subir la versión = las cinco TOC + `Arsilus/Core/Init.lua` + notas (check.lua no acepta versiones distintas).
+- Iconos: SVG en `tools/icons/` y `python tools/icons/build.py` escribe los `.tga` en `<addon>/Media/`.
 - Las sesiones en worktrees (`.claude/worktrees/`) no pueden escribir en el checkout principal.
 
 ## Instalar en el juego
 
 - **Cada arreglo se instala en el juego en cuanto está hecho**, sin esperar a que el usuario lo pida
   (lo pidió el 2026-12-02), y se le dice si basta `/reload` o hay que reiniciar el juego.
-- `AddOns\Healsilus` es una **copia**, no el enlace (junction) al repo: los cambios del repo no llegan
-  solos al juego. Suele ser una copia combinada (checkout principal + varios PR): se parchean solo los
-  ficheros del arreglo, sin `/MIR` de una sola rama encima.
-- Para instalar: copiar `Healsilus.toc` y las carpetas `Core Data Frames Auras UI Locales Media` con
-  `robocopy <origen> "<AddOns>\Healsilus" /MIR`. Antes, copia de seguridad de la carpeta instalada.
-- Con el juego abierto basta `/reload` si no hay ficheros nuevos en el TOC; si los hay, cerrar y abrir el juego.
-- `AddOns\Healsilus_Bags` (módulo de bolsas) es otra carpeta copiada aparte, desde `Healsilus_Bags/` del repo
-  (su TOC y `Core Frames UI Locales Media`). Una carpeta de addon nueva siempre pide cerrar y abrir el juego.
-- Volver al enlace con el repo: borrar la copia y
-  `cmd /c mklink /J "<AddOns>\Healsilus" "C:\Users\Jonás\Documents\Personal\repos\healsilus"`.
+- En `AddOns` van cinco carpetas, **copias** (no enlaces al repo): `Healsilus` (la de transición, solo su TOC y
+  `Handover.lua`), `Arsilus`, `Arsilus_Healing`, `Arsilus_Tank` y `Arsilus_Bags`. Los cambios del repo no llegan
+  solos al juego.
+- Para instalar: copia de seguridad de las carpetas instaladas y luego, por cada carpeta del arreglo,
+  `robocopy <repo>\<carpeta> "<AddOns>\<carpeta>" /MIR` (o las cinco desde el zip de `tools/package.sh`).
+- Con el juego abierto basta `/reload` si no hay ficheros nuevos en ningún TOC; si los hay, o si hay una carpeta
+  de addon nueva, cerrar y abrir el juego.
+- Datos guardados (`WTF\Account\*\SavedVariables\`): `Arsilus.lua` (`ArsilusDB`: núcleo y perfiles con un apartado
+  por módulo), `Arsilus_Bags.lua` (`ArsilusBagsDB`, las bolsas) y `Healsilus.lua` (`HealsilusDB`, lo de antes; solo
+  se lee para el traspaso y nunca se cambia).
+- Paso de Healsilus a Arsilus (una vez, con el juego cerrado): copia de seguridad de `AddOns\Healsilus`,
+  `AddOns\Healsilus_Bags` y de `Healsilus*.lua` de `SavedVariables`; instalar las cinco carpetas (`/MIR` deja
+  `Healsilus` solo con lo de transición); borrar `AddOns\Healsilus_Bags`; copiar `Healsilus_Bags.lua` como
+  `Arsilus_Bags.lua` cambiando dentro `HealsilusBagsDB` por `ArsilusBagsDB` (las bolsas nunca salieron en una
+  release y el traspaso no las cubre). `Healsilus` se deja activado hasta que cada módulo se haya cargado una vez
+  con él: un módulo que se carga por primera vez sin `HealsilusDB` empieza con sus valores de serie.
+- Volver al enlace con el repo: apartar las copias y `powershell -File tools/link-addon.ps1` (crea las cinco
+  junctions; se niega mientras alguna de las cinco sea una carpeta de verdad y avisa si queda
+  `AddOns\Healsilus_Bags`).
 
-## Estado actual (2026-12-02)
+## Estado actual (2026-12-07)
 
-- `main` = v0.0.5 (PR #4: pestaña Aggro, resucitar con un clic, maná más claro).
-- Checkout principal en la rama `feat/click-resurrect` con **cambios sin commit** en 20 ficheros
-  (pasada de rendimiento y arreglos: `Frames/NamePlateThreat.lua`, `UnitButton.lua`, `Curves.lua`,
-  `ClickCast.lua`, `Auras/*`...). No los toques sin preguntar: son trabajo pendiente del usuario.
-- **PR #5 abierto** (rama `claude/vibrant-pare-c61fa8`): amenaza en todas las placas de enemigo y
-  `/hs diag` que las cuenta. Va contra `main` y chocará con los cambios sin commit de
-  `Frames/NamePlateThreat.lua`. Al juntarlos, el reloj de la pasada de rendimiento (`SetTicking`) debe
-  encenderse desde `OnCombatStarted` del módulo (marco propio), no desde el bus, y el `Tick` de esa
-  pasada debe llevar el `Resync` de cada repaso (sin cortar cuando no hay placas vigiladas).
-- **PR #6 abierto** (rama `claude/zealous-payne-d2ca96`, otra sesión): buffs que faltan en grupos de BG.
-- **PR #10 abierto** (rama `claude/target-in-dungeon`, contra la rama del PR #7): "» Nombre" de a quién pega
-  el mob también en mazmorras. Instalado en el juego.
-- **PR #11 abierto** (rama `claude/bags-module`, contra `main`): módulo de bolsas `Healsilus_Bags`, addon
-  aparte que depende de Healsilus. Instalado en el juego (`AddOns\Healsilus_Bags`). Ver el registro del 2026-12-03.
-- **En el juego está instalada una copia combinada**: el checkout principal con sus cambios sin commit
-  + todo el PR #5 (también el repaso de placas en cada vuelta del reloj y la línea nueva de `/hs diag`)
-  + el PR #6. 399 pruebas OK. El usuario pidió borrar todas las copias de seguridad
-  (`Interface\Healsilus-backup-*`, mandadas a la papelera de Windows): ahora solo existe la instalada.
-- El usuario tiene tu % de amenaza en "encima del nivel" con fondo (perfil activo, `plates.threat`).
-- **PR #7** (rama `claude/amenaza-mobs-sin-porcentaje`, sobre el PR #5): 0 % / 100 % en los mobs que
-  pelean sin tenerte en su lista. Instalado en el juego encima de la copia combinada. Checklist apartado 35.
-- Pendiente: que el usuario pruebe el apartado 33 de la checklist (3+ mobs pegándole y mobs que se suman
-  a una pelea ya empezada: el % en todas las placas) y, si a algún mob nuevo le falta el %, pase las
-  líneas "último combate" y "Placas que aparecieron a mitad del último combate" de `/hs diag`.
-- **Arreglo de buffs que faltan en campos de batalla** (**PR #6**, rama `claude/zealous-payne-d2ca96`, contra
-  `main`): ver Registro. Aplica limpio sobre los cambios sin commit salvo el final de
-  `tests/test_missing_buffs.lua` y de la checklist (las dos tandas añaden cosas al final).
-- **En el juego está instalada una copia combinada**: el checkout principal con sus cambios sin commit
-  + todo el PR #5, incluido el arreglo del marco interior de las placas (conflictos resueltos, 397
-  pruebas OK), **+ el código del PR #6** (aplicado limpio sobre esa copia; mismos ficheros, basta
-  `/reload`). Copias de seguridad: sin el PR #6,
-  `C:\Program Files (x86)\World of Warcraft\_forever_\Interface\Healsilus-backup-2026-12-01-buffs`;
-  la anterior a todo, `...\Interface\Healsilus-backup-2026-12-01`.
-- El usuario tiene tu % de amenaza en "encima del nivel" con fondo (perfil activo, `plates.threat`).
-- Pendiente: que el usuario pruebe el apartado 33 de la checklist (3+ mobs pegándole y mobs que se suman
-  a una pelea ya empezada: el % en todas las placas) y pase la línea de placas de `/hs diag`.
+- `main` lleva los PR #5–#11 fusionados (amenaza en todas las placas, 0 %/100 % en mobs sin lista, a quién pega
+  el mob en mazmorras, buffs en BG y marca nativa, clic de la versión de grupo del buff, Revivir del druida,
+  bolsas `Healsilus_Bags`). Su TOC sigue en 0.0.5: no hay release desde la v0.0.5.
+- Rework a Arsilus (núcleo + Healing, Tank, Bags + Healsilus de transición), versión 0.1.0, en la rama
+  `claude/arsiulus-core-rework-4daa8a` (worktree `.claude/worktrees/arsiulus-core-rework-4daa8a`), con la
+  pasada de rendimiento que estaba sin commit y las marcas de misión de las bolsas. Plan:
+  `docs/superpowers/plans/2026-12-06-arsilus-core-rework.md`. 803 pruebas OK.
+- Pendiente del plan: abrir la PR contra `main` con el CI en verde (tarea 18) y fusionarla cuando el usuario lo
+  pida; renombrar el repo a `jotagalindo/arsilus` (tarea 19); instalar la 0.1.0 en el juego (tarea 20: aún no
+  está instalada).
+- En el juego sigue la copia combinada de antes del rework (`AddOns\Healsilus` + `AddOns\Healsilus_Bags`).
+- El usuario tiene tu % de amenaza en "encima del nivel" con fondo (perfil activo, `plates.threat`): tras el
+  traspaso debe seguir igual.
+- Pendiente de probar en el juego: el apartado 42 de la checklist (traspaso, módulos e interruptor) y, de antes,
+  los apartados 33 a 41.
 
 ## Registro
 
@@ -243,8 +253,8 @@ Repo: GitHub `jotagalindo/healsilus`. Versiones publicadas como beta (0.0.x, pre
 
   La nuestra copia su estado abierto con `hooksecurefunc`. En combate no se crea ni se recoloca nada: se
   repinta en su sitio y se reordena al salir.
-- El zip de la release lleva `Healsilus/` y `Healsilus_Bags/`; los dos TOC deben tener la misma versión.
-  `tools/link-addon.ps1` enlaza las dos carpetas. `tools/check.lua` revisa los dos addons. 465 pruebas OK.
+- El zip de la release llevaba entonces `Healsilus/` y `Healsilus_Bags/`, y `tools/link-addon.ps1` y
+  `tools/check.lua` trataban esos dos addons (con Arsilus son cinco: ver el registro del 2026-12-07). 465 pruebas OK.
 - Instalado:
   - `Healsilus_Bags` copiado a `AddOns\Healsilus_Bags`;
   - los cambios del núcleo, aplicados con `patch` a la copia combinada (`UI/Config.lua`,
@@ -436,3 +446,46 @@ Repo: GitHub `jotagalindo/healsilus`. Versiones publicadas como beta (0.0.x, pre
   en quien lleva el buff: ahí el aviso queda agujereado. Sin probar si una máscara de un botón escondido
   deja de agujerear (si no, el aviso no saldría en nadie que la haya llevado). Fichero nuevo: hay que
   reiniciar el juego.
+
+### 2026-12-07 — Healsilus pasa a ser Arsilus: núcleo y tres módulos (rama `claude/arsiulus-core-rework-4daa8a`)
+
+- Petición (2026-12-06): un "super addon" con un núcleo y módulos que se apagan por separado. Spec
+  `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`, plan
+  `docs/superpowers/plans/2026-12-06-arsilus-core-rework.md`. Antes se fusionaron en `main` los PR #5–#11 y se
+  llevó a la rama la pasada de rendimiento que solo estaba instalada en el juego.
+- Qué: el núcleo `Arsilus` y los módulos `Arsilus_Healing`, `Arsilus_Tank` y `Arsilus_Bags`, más `Healsilus`
+  como addon de transición. Perfiles en `ArsilusDB` con un apartado por módulo (`Database.RegisterSection`:
+  `healing` y `tank`, cada uno con su versión y sus migraciones); bolsas en `ArsilusBagsDB`, de la cuenta y sin
+  apartado. `Arsilus.Share(ns, nombre, apartado)` da a Curación y Tanque los servicios del núcleo con los nombres de
+  siempre y una vista de los perfiles con solo su apartado, así que el código movido casi no cambió; Bolsas usa
+  `ns.Core`. Ventana agrupada por módulo (General = Módulos y Perfiles). `/ars`, `/arsilus` y `/hs`. Release
+  0.1.0: `Arsilus-0.1.0.zip` con las cinco carpetas.
+- Interruptor por personaje (`characters[PJ].disabledModules`), al momento: pestaña Módulos, clic derecho del
+  minimapa (menú; el tooltip da la línea de cada módulo), `/ars on|off <módulo>` y `/ars toggle` (curación).
+  Curación y Bolsas, en combate, al salir; Tanque al momento y apagado de verdad (sin repaso ni placas montadas).
+  Sustituye al "Desactivar Healsilus" (quien lo tenía apagado queda con la curación apagada).
+- Traspaso: la primera vez, el núcleo copia personajes, minimapa y depuración de `HealsilusDB`; cada módulo trae su
+  parte la primera vez que se carga (aunque sea otro día), tras pasar una copia por sus pasos antiguos (versiones 1
+  a 8 de Healsilus). `HealsilusDB` nunca se cambia. `/ars diag` dice de dónde vino y qué módulos ya lo hicieron.
+  Los textos `HS2:` se siguen importando (repartidos por apartados); los nuevos son `AR1:`. Probado de punta a punta
+  con cuentas de las versiones 1, 6, 7 y 8 (`tests/core/test_handover_flow.lua`).
+- Bolsas: exclamación y reborde amarillo de Blizzard en los objetos de misión (`GetContainerItemQuestInfo`; de lo
+  guardado, solo el reborde) y el borde de 1 px en dorado en ellos. Checklist apartado 40.
+- Pruebas por carpeta (`tests/core|healing|tank|bags`) y de punta a punta con los cinco addons
+  (`tests/lib/game_world.lua`). check.lua revisa los cinco addons, la versión común y que un módulo no use otro.
+  803 pruebas OK.
+- Lecciones:
+  - un receptor que falla en un aviso que escuchan varios módulos corta a los demás: `PROFILE_CHANGED`, los avisos
+    del arranque y `MODULE_TOGGLED` van con `FireProtected`;
+  - si el apartado de un módulo está listo se decide una vez, en `Share` (`SectionReady`/`RequireSection`): sin él,
+    las pestañas solo enseñan una nota, los comandos avisan y `/ars diag` dice que no funciona en esta sesión;
+  - las bolsas solo arrancan con `READY` (cuando ya se sabe quién es el personaje y su interruptor): antes
+    sustituían las de Blizzard aunque estuvieran apagadas;
+  - el mundo falso de las pruebas solo tiene lo que existe en Forever: `GetMinimapShape`, `GetCoinTextureString`,
+    `GetActiveSpecGroup` y `GetActiveTalentGroup` sueltas no existen (el grupo de especialización es
+    `C_SpecializationInfo.GetActiveSpecGroup`).
+- Instalación (pendiente, tarea 20): las cinco carpetas con el juego cerrado; `Healsilus_Bags.lua` de `WTF` se copia
+  a mano como `Arsilus_Bags.lua` con `ArsilusBagsDB` dentro (las bolsas nunca salieron en una release); borrar
+  `AddOns\Healsilus_Bags`. Hay que cerrar y abrir el juego.
+- Pendiente: PR (tarea 18), renombrar el repo (tarea 19), instalar (tarea 20) y el apartado 42 de la checklist en el
+  juego.

@@ -1,10 +1,10 @@
 # Verificación en el juego
 
-Haz cada paso en un druida con Healsilus enlazado (`tools/link-addon.ps1`) y HealBot desactivado. Si algo falla, copia la salida de `/hs diag` y el error de Lua.
+Haz cada paso en un druida con Arsilus y sus módulos instalados (o enlazados con `tools/link-addon.ps1`) y HealBot desactivado. Si algo falla, copia la salida de `/ars diag` y el error de Lua. Los comandos viejos (`/hs …`) siguen funcionando, pero la lista usa `/ars`.
 
 ## 1. Diagnóstico
 - [ ] `/reload` sin errores de Lua.
-- [ ] `/hs diag`: la cabecera muestra `Interface 16001`.
+- [ ] `/ars diag`: la cabecera muestra `Interface 16001`.
 - [ ] Todas las APIs salen `OK`. Anota las que salgan `FALTA`.
 - [ ] `Contenedores nativos de auras: OK`.
 - [ ] `SetAlphaFromBoolean: OK`. Si sale `FALTA`, el rango con secretos usa alfa fija (diseño §11).
@@ -15,14 +15,14 @@ Haz cada paso en un druida con Healsilus enlazado (`tools/link-addon.ps1`) y Hea
 ## 2. Valores secretos forzados (fuera de combate)
 - [ ] `/console secretCombatRestrictionsForced 1`, `/console secretEncounterRestrictionsForced 1` y `/console secretMapRestrictionsForced 1`.
 - [ ] Las barras, la curación entrante, los HoTs y los debuffs siguen funcionando sin errores de Lua.
-- [ ] El texto de vida en déficit funciona o cambia solo a porcentaje (queda anotado en `/hs diag`).
+- [ ] El texto de vida en déficit funciona o cambia solo a porcentaje (queda anotado en `/ars diag`).
 - [ ] Vuelve a poner los tres CVars a `0`.
 
 ## 3. Muñeco de entrenamiento
 - [ ] Cada clic de la tabla lanza su hechizo sobre la barra (izquierdo Toque de sanación, derecho Rejuvenecer, Shift+izquierdo Recrecimiento...).
 - [ ] Un rango fijo elegido en la pestaña Clics lanza ese rango.
 - [ ] En combate, cambia una casilla: aparece "Pendiente" y se aplica al salir.
-- [ ] `/hs preview 20` muestra 20 marcos falsos; al entrar en combate se cierran solos.
+- [ ] `/ars preview 20` muestra 20 marcos falsos; al entrar en combate se cierran solos.
 
 ## 4. Grupo de mazmorra
 - [ ] Las barras atenúan a quien está fuera de rango.
@@ -73,24 +73,23 @@ Haz cada paso en un druida con Healsilus enlazado (`tools/link-addon.ps1`) y Hea
 - [ ] En combate los clics hacen lo normal (Toque de sanación con el izquierdo), aunque tenga una maldición.
 
 ## 12. Texto de vida, rol, aggro y posición de auras
-- [ ] Con "Déficit", una barra con la vida llena no muestra nada (antes salía "-0"); al perder vida sale "-1,2 mil". Si sigue saliendo "-0", `/hs diag` anota `UnitButton:DeficitFade`.
-- [ ] Aspecto → "Texto de vida" (arriba de la columna del medio): prueba Vida actual (7,5 mil), Actual / máxima (7,5 mil / 10 mil) y Actual y porcentaje. En combate siguen cambiando sin errores (si no, `/hs diag` anota `UnitButton:HealthNumberText` y esa barra pasa a porcentaje).
+- [ ] Con "Déficit", una barra con la vida llena no muestra nada (antes salía "-0"); al perder vida sale "-1,2 mil". Si sigue saliendo "-0", `/ars diag` anota `UnitButton:DeficitFade`.
+- [ ] Aspecto → "Texto de vida" (arriba de la columna del medio): prueba Vida actual (7,5 mil), Actual / máxima (7,5 mil / 10 mil) y Actual y porcentaje. En combate siguen cambiando sin errores (si no, `/ars diag` anota `UnitButton:HealthNumberText` y esa barra pasa a porcentaje).
 - [ ] Aspecto → "Mostrar icono de tanque / sanador / DPS": en grupo con roles elegidos sale el icono; sin "Incluir el de DPS" solo tanques y sanadores. Cambia de rol y el icono se actualiza.
 - [ ] Aggro: contra un muñeco o un mob, quien tiene el aggro lleva borde rojo y 3 puntos rojos; con mucha amenaza sin tanquear, 1 punto. Desmarca "Borde rojo" o "Puntos rojos" y comprueba que cada uno se quita por separado.
-- [ ] `/hs diag` en combate: `Amenaza legible ahora: sí`. Si sale `no`, el juego oculta la amenaza en esa zona y no se puede mostrar (HealBot tampoco).
+- [ ] `/ars diag` en combate: `Amenaza legible ahora: sí`. Si sale `no`, el juego oculta la amenaza en esa zona y no se puede mostrar (HealBot tampoco).
 - [ ] Auras y Debuffs → "Posición de los iconos": Encima, Debajo, A la izquierda y A la derecha de la barra colocan los iconos fuera de la barra; las esquinas, dentro.
 
 ## 13. Modo mover y activar/desactivar
-- [ ] En la ventana de opciones, "Mover marcos": se cierra la ventana, sale la barra "Healsilus: mover marcos" arriba, la rejilla (líneas rojas en el centro) y todos los bloques activos rellenos con miembros de ejemplo (grupo, tanques, objetivo, foco y mascotas si están activadas).
+- [ ] En la ventana de opciones, "Mover marcos": se cierra la ventana, sale la barra "Arsilus: mover marcos" arriba, la rejilla (líneas rojas en el centro) y todos los bloques activos rellenos con miembros de ejemplo (grupo, tanques, objetivo, foco y mascotas si están activadas).
 - [ ] Arrastra un cuadrado azul: al soltarlo, la esquina superior izquierda del bloque cae en una línea de la rejilla. Sin "Pegar a la rejilla" se queda donde lo sueltas (salvo el imán entre bloques).
 - [ ] "Rejilla: 32 px" cambia a 64 y 16; "Ejemplo: 5" cambia a 10, 20 y 40 miembros.
-- [ ] "Terminar" quita la rejilla y los ejemplos y bloquea los marcos. Al entrar en combate el modo mover se cierra solo. `/hs move` hace lo mismo que el botón.
-- [ ] Clic derecho en el botón del minimapa: "Healsilus desactivado", desaparecen los bloques, vuelven los marcos de Blizzard y el icono sale en gris. Tras `/reload` sigue desactivado en ese personaje (los demás no cambian).
-- [ ] Otro clic derecho (o "Activar Healsilus" en la ventana, o `/hs toggle`): vuelven los bloques y se ocultan otra vez los de Blizzard.
+- [ ] "Terminar" quita la rejilla y los ejemplos y bloquea los marcos. Al entrar en combate el modo mover se cierra solo. `/ars move` hace lo mismo que el botón.
+- [ ] Apagar y encender la curación (antes "Desactivar Healsilus" y el clic derecho del minimapa) ahora va en el apartado 42: pestaña Módulos, menú del clic derecho del minimapa, `/ars off healing` y `/ars toggle`.
 
 ## 14. Aspecto de la ventana de opciones
-- [ ] `/hs`: ventana oscura con una franja verde arriba, barra lateral con el logo, "BETA" y las nueve pestañas con su icono; la elegida lleva fondo verde suave y una raya verde a la izquierda.
-- [ ] Al pasar el ratón por botones, casillas, colores y pestañas se ilumina el borde o el fondo. "Mover marcos" va en verde; "Desactivar Healsilus" en rojo (y "Activar Healsilus" en verde cuando está apagado).
+- [ ] `/ars`: ventana oscura con una franja verde arriba, barra lateral con el logo, "Arsilus", "BETA" y las pestañas con su icono, agrupadas por módulo (apartado 42); la elegida lleva fondo verde suave y una raya verde a la izquierda.
+- [ ] Al pasar el ratón por botones, casillas, colores y pestañas se ilumina el borde o el fondo. "Mover marcos" va en verde. Ya no hay botón de "Desactivar Healsilus": lo sustituye la pestaña Módulos.
 - [ ] Casillas cuadradas con relleno verde al marcarlas; pulsar el texto de la casilla también la cambia.
 - [ ] Deslizadores: tramo verde hasta el tirador y el valor en verde a la derecha. Desplegables con el texto a la izquierda y una flecha hacia abajo.
 - [ ] Ninguna pestaña se sale de la tarjeta ni se pisa con el título de la pestaña.
@@ -98,7 +97,7 @@ Haz cada paso en un druida con Healsilus enlazado (`tools/link-addon.ps1`) y Hea
 
 ## 15. Barra de maná / energía
 - [ ] Cada barra tiene debajo una franja fina con el recurso de esa persona: maná en azul, ira en rojo, energía en amarillo, foco en naranja (mascotas de cazador). La barra de vida queda justo encima, sin pisarse.
-- [ ] Gasta maná o ira: la franja baja y sube en tiempo real, también en combate. Si en combate se queda quieta o sale un error, pásame `/hs diag`.
+- [ ] Gasta maná o ira: la franja baja y sube en tiempo real, también en combate. Si en combate se queda quieta o sale un error, pásame `/ars diag`.
 - [ ] Druida: al pasar a felino la franja se vuelve amarilla (energía), en oso roja (ira) y al volver a forma normal, azul.
 - [ ] Aspecto → "Barra de maná / energía": desmarca "Mostrar maná, ira o energía" y la franja desaparece y la vida vuelve a ocupar todo el alto. "Solo en los sanadores" la deja solo en quien tiene rol de sanador. "Alto de la barra" la hace más gruesa o fina.
 - [ ] La vista previa y el modo mover también muestran la franja en los miembros de ejemplo.
@@ -113,7 +112,7 @@ Haz cada paso en un druida con Healsilus enlazado (`tools/link-addon.ps1`) y Hea
 
 ## 18. Opacidad
 - [ ] Aspecto → Barra → Opacidad: "Con la vida llena" a 0.3. Las barras a tope se atenúan (relleno, fondo, maná y textos); al recibir daño vuelven a ser opacas al momento, también en combate. El aggro, el rol y las auras no se atenúan.
-- [ ] "Fuera de alcance" sigue funcionando y se combina con la anterior. Si sale un error de "FullHealthFade" en `/hs diag`, pásamelo.
+- [ ] "Fuera de alcance" sigue funcionando y se combina con la anterior. Si sale un error de "FullHealthFade" en `/ars diag`, pásamelo.
 
 ## 19. Mover con imán
 - [ ] "Mover marcos": cada bloque tiene un recuadro verde con su nombre; se arrastra el bloque entero (ya no hay cuadrados azules).
@@ -122,9 +121,9 @@ Haz cada paso en un druida con Healsilus enlazado (`tools/link-addon.ps1`) y Hea
 
 ## 20. Iconos propios
 - [ ] **Cierra y vuelve a abrir el juego** tras actualizar (las texturas nuevas no se cargan con `/reload`).
-- [ ] La barra lateral muestra el logo nuevo (cruz blanca con una hoja sobre un cuadrado verde) y nueve iconos de línea: ratón, barras, paleta, hoja, gota tachada, escudo, placa de nombre (raya, barra a medias y flecha), capas y persona. Grises; claros al pasar el ratón; verdes en la pestaña elegida.
-- [ ] El botón del minimapa y la lista de addons (pantalla de personajes) usan el mismo logo; con Healsilus desactivado, el del minimapa sale en gris.
-- [ ] Si algún icono sale como un cuadrado verde o negro, la carpeta `Media` no está dentro de `AddOns\Healsilus`: dímelo.
+- [ ] La barra lateral muestra el logo nuevo (cruz blanca con una hoja sobre un cuadrado verde) e iconos de línea: en Curación ratón, barras, paleta, hoja, gota tachada, escudo y capas; en Tanque la placa de nombre (raya, barra a medias y flecha); en Bolsas una bolsa; en General tres cuadros y un "+" (Módulos) y una persona (Perfiles). Grises; claros al pasar el ratón; verdes en la pestaña elegida.
+- [ ] El botón del minimapa y la lista de addons (pantalla de personajes) usan el mismo logo (Arsilus Bags, su bolsa); con todos los módulos apagados, el del minimapa sale en gris.
+- [ ] Si algún icono sale como un cuadrado verde o negro, a la carpeta de ese addon (`AddOns\Arsilus`, `Arsilus_Healing`, `Arsilus_Tank` o `Arsilus_Bags`) le falta su `Media`: dímelo.
 
 ## 21. Colocar HoTs, debuffs y buffs
 - [ ] Aspecto → Auras: elige HoTs, pulsa otro punto del selector (dentro o uno de los 4 de fuera) y los HoTs reales y los de la vista de ejemplo se mueven ahí. Lo mismo con Debuffs y Buff que falta.
@@ -153,7 +152,7 @@ Haz cada paso en un druida con Healsilus enlazado (`tools/link-addon.ps1`) y Hea
 - [ ] En banda (o con la vista previa de 40 abierta), arrastra rápido cualquier deslizador (ancho, alto, tamaño de texto, opacidad, tamaño de iconos): los FPS no caen; el número cambia al momento y las barras siguen el valor unas 6 veces por segundo y quedan con el último al soltar.
 - [ ] Mover la posición X/Y de HoTs o debuffs no hace parpadear los iconos; cambiar su tamaño los rehace una sola vez, un instante después de soltar.
 - [ ] Cambiar la textura, la fuente o un color no cambia los clics: el clic izquierdo sigue lanzando lo de siempre.
-- [ ] Tras varios minutos tocando opciones, la memoria del addon (/hs diag o el gestor de addons) no sube sin parar.
+- [ ] Tras varios minutos tocando opciones, la memoria del addon (/ars diag o el gestor de addons) no sube sin parar.
 
 ## 26. Distancia de quien no está en tu grupo
 - [ ] Pon como objetivo a un jugador amistoso que no está en tu grupo, a tu lado: su barra de objetivo se ve entera (no atenuada).
@@ -182,7 +181,7 @@ Haz cada paso en un druida con Healsilus enlazado (`tools/link-addon.ps1`) y Hea
 ## 30. Nombre en verde si ya lo están resucitando
 - [ ] Alguien empieza a lanzar una resurrección sobre un muerto: su nombre se pone verde en todas las barras donde salga; si cancela o al aceptar la resurrección, vuelve a blanco.
 - [ ] Con la barra atenuada (fuera de alcance o con la vida llena), el nombre verde se atenúa igual.
-- [ ] /hs diag no muestra errores de "UnitButton:ResurrectColor".
+- [ ] /ars diag no muestra errores de "UnitButton:ResurrectColor".
 
 ## 31. Placas de nombre: vida y aggro
 - [ ] **Cierra y abre el juego** (la pestaña es un archivo nuevo: con `/reload` no aparece). En la barra lateral sale "Aggro" entre Buffs y Estilos. Pestaña "Aggro": los tres textos ("% de vida", "Mi % de amenaza" y "A quién pega el mob") vienen marcados, con la vida en el centro de la barra, tu % dentro a la derecha y el nombre debajo de la barra. El selector de cada texto tiene los nueve puntos de dentro, cuatro casillas por fuera (encima, debajo, izquierda y derecha) y una pequeña encima de la de la derecha ("Justo encima del nivel"). Cada texto tiene además la casilla "Fondo oscuro detrás", desmarcada de serie. En Marcos ya no hay casillas de placas.
@@ -198,15 +197,15 @@ Haz cada paso en un druida con Healsilus enlazado (`tools/link-addon.ps1`) y Hea
 - [ ] Con placas a la vista, elegir otra posición (por ejemplo "Arriba izquierda" para tu % o "A la derecha de la barra" para el nombre), mover los deslizadores de desplazamiento y cambiar el tamaño: los textos se mueven y crecen al momento, igual que en la placa de ejemplo. Las placas que aparecen después salen ya en su sitio nuevo.
 - [ ] Con el nombre en "Izquierda" (dentro), se corta antes del % de vida del centro; sin % de vida, en el centro de la barra. Los % nunca se cortan.
 - [ ] La placa de ejemplo enseña también los textos de encima y de debajo sin cortarlos y un recuadro de nivel "50" a la derecha; "Restablecer posiciones y tamaños" está en su esquina, sin tapar nada.
-- [ ] "Mi % de amenaza" en "Justo encima del nivel": en combate el % sale centrado justo encima del recuadro del nivel (el "50" verde de la derecha), con un poco de aire y sin pisar su borde, en las placas de verdad y en la de ejemplo. /hs diag dice en cuántas placas encontró ese recuadro; si en alguna no, el % sale encima de donde suele estar y se afina con los deslizadores X e Y.
+- [ ] "Mi % de amenaza" en "Justo encima del nivel": en combate el % sale centrado justo encima del recuadro del nivel (el "50" verde de la derecha), con un poco de aire y sin pisar su borde, en las placas de verdad y en la de ejemplo. /ars diag dice en cuántas placas encontró ese recuadro; si en alguna no, el % sale encima de donde suele estar y se afina con los deslizadores X e Y.
 - [ ] "Fondo oscuro detrás" en cada texto: sale un recuadro negro semitransparente detrás del texto, también con el % secreto en combate (del ancho de "100%"), y desaparece cuando el texto no se ve. Detrás del nombre se ajusta a lo largo del nombre. "Restablecer posiciones y tamaños" no quita los fondos.
 - [ ] /reload y cerrar y abrir el juego: los textos siguen donde los dejaste. Cambiar de perfil (otra especialización o personaje) usa las posiciones de ese perfil.
 - [ ] "Restablecer posiciones y tamaños" pregunta antes y los devuelve a su sitio de serie sin volver a marcar lo que tenías desmarcado.
 - [ ] Al actualizar desde la versión anterior se respeta lo que tenías desmarcado en Marcos → "Placas de nombre". Si ya habías probado la pestaña Aggro, la vida y tu % siguen donde los dejaste y el nombre pasa a debajo de la barra.
-- [ ] En combate ya no sale en el chat "error en NamePlateThreat:Percent … self:Evaluate(x) … untainted execution". Con el % secreto el número sigue saliendo: gris si vas por debajo del tanque, naranja si estás a punto de quitárselo y rojo claro si lo tienes tú (o en blanco si el juego tampoco deja saber eso; entonces /hs diag anota una vez "NamePlateThreat:Color").
-- [ ] Si /hs diag anota "NamePlateThreat:Percent" (el juego no deja formatear el % secreto), el número debe seguir saliendo porque lo escribe el propio texto. Si además anota "NamePlateThreat:PercentFormatted", solo sale "100%" en los mobs que te pegan a ti y nada en el resto: pasa esa salida.
+- [ ] En combate ya no sale en el chat "error en NamePlateThreat:Percent … self:Evaluate(x) … untainted execution". Con el % secreto el número sigue saliendo: gris si vas por debajo del tanque, naranja si estás a punto de quitárselo y rojo claro si lo tienes tú (o en blanco si el juego tampoco deja saber eso; entonces /ars diag anota una vez "NamePlateThreat:Color").
+- [ ] Si /ars diag anota "NamePlateThreat:Percent" (el juego no deja formatear el % secreto), el número debe seguir saliendo porque lo escribe el propio texto. Si además anota "NamePlateThreat:PercentFormatted", solo sale "100%" en los mobs que te pegan a ti y nada en el resto: pasa esa salida.
 - [ ] Con 4 o más mobs a la vez (solo y en grupo), cada placa enseña su propio % y su vida, también al entrar y salir placas de la pantalla; ninguna se queda vacía ni con el texto de otro mob.
-- [ ] Dentro de una mazmorra o banda también sale el %. Si no sale, mira /hs diag después del combate: la línea "Placas de nombre" dice en cuántas placas tu % llegó legible, secreto o fuera de su lista, y si hay errores de "NamePlateThreat".
+- [ ] Dentro de una mazmorra o banda también sale el %. Si no sale, mira /ars diag después del combate: la línea "Placas de nombre" dice en cuántas placas tu % llegó legible, secreto o fuera de su lista, y si hay errores de "NamePlateThreat".
 
 ## 32. Barra de maná más clara
 - [ ] La barra de maná es de un azul claro que se distingue bien sobre el fondo oscuro; ira, energía y el resto conservan sus colores.
@@ -215,8 +214,8 @@ Haz cada paso en un druida con Healsilus enlazado (`tools/link-addon.ps1`) y Hea
 - [ ] Contra 3 o más mobs que te pegan a ti, golpeando solo a uno: **todas** sus placas dicen "100%" (o tu % real) a la vez, no solo la del que golpeas. Prueba con las placas ya a la vista antes de entrar en combate (acércate, espera a ver sus placas y luego atácalos).
 - [ ] Lo mismo tras `/reload` con placas a la vista.
 - [ ] Con un combate ya empezado, deja que se sumen mobs nuevos (o mata uno y entra otro): sus placas también sacan tu %, en su sitio. Pruébalo con el % "encima del nivel" y en su sitio de serie (dentro, a la derecha), y con el % de vida en el centro de su propia barra.
-- [ ] Al terminar, con los mobs ya muertos, `/hs diag`: "placas de enemigo a la vista: 0" y en "último combate" el número de mobs de la pelea (no 0). Lo normal es todo en "legible" o "secreto". Si alguna placa no mostró tu %, pasa esa línea entera: "sin repasar" quiere decir que no llegó a repasarse; "fuera de su lista", que el juego no dio tu amenaza con ese mob. Pasa también cualquier error "NamePlateThreat:Update", "NamePlateThreat:Resync" o "NamePlateThreat:CombatStart".
-- [ ] Tras una pelea en la que se sumaron mobs a mitad (sobre todo si alguno no sacó tu %), `/hs diag`, línea "Placas que aparecieron a mitad del último combate": cuántas fueron y cómo llegó tu % en ellas. "placas recogidas sin aviso" mayor que 0 quiere decir que el juego no avisó de alguna placa y el repaso la recogió; "tu % sin sitio en pantalla" mayor que 0, que el % se escribió anclado a algo que no se ve. Si algún mob nuevo se quedó sin %, pasa esa línea y la de "último combate".
+- [ ] Al terminar, con los mobs ya muertos, `/ars diag`: "placas de enemigo a la vista: 0" y en "último combate" el número de mobs de la pelea (no 0). Lo normal es todo en "legible" o "secreto". Si alguna placa no mostró tu %, pasa esa línea entera: "sin repasar" quiere decir que no llegó a repasarse; "fuera de su lista", que el juego no dio tu amenaza con ese mob. Pasa también cualquier error "NamePlateThreat:Update", "NamePlateThreat:Resync" o "NamePlateThreat:CombatStart".
+- [ ] Tras una pelea en la que se sumaron mobs a mitad (sobre todo si alguno no sacó tu %), `/ars diag`, línea "Placas que aparecieron a mitad del último combate": cuántas fueron y cómo llegó tu % en ellas. "placas recogidas sin aviso" mayor que 0 quiere decir que el juego no avisó de alguna placa y el repaso la recogió; "tu % sin sitio en pantalla" mayor que 0, que el % se escribió anclado a algo que no se ve. Si algún mob nuevo se quedó sin %, pasa esa línea y la de "último combate".
 
 ## 34. Buffs que faltan en un campo de batalla
 (El 33 ya lo usan el PR de amenaza en las placas y el repaso de rendimiento.)
@@ -225,27 +224,27 @@ Haz cada paso en un druida con Healsilus enlazado (`tools/link-addon.ps1`) y Hea
 - [ ] En un campo de batalla (banda de 10), en la cueva antes de abrir las puertas: llevan marca exactamente los que no tienen Marca ni Don; los que la tienen, no.
 - [ ] Ya dentro, un compañero lejos (en otra base, fuera de la vista) que lleva la Marca **no** sale con marca. Si de lejos no se sabe nada de él, su barra no enseña aviso; al acercarse (a unos 40 m) el aviso se pone al día en menos de un segundo.
 - [ ] Cuando entra o sale gente de la banda (también en mitad de una pelea), ninguna barra enseña lo que le faltaba a otra persona: tras salir de combate, cada barra dice lo de quien está en ella.
-- [ ] En el campo de batalla, fuera de combate, `/hs diag`: pásame las líneas "Auras legibles ahora" y "Última lectura de buffs por barra". Lo normal es casi todo en "leídas" y algunas en "lejos". Si "Auras legibles ahora" dice "no" fuera de combate, o hay muchas en "auras secretas", el juego no deja leer las auras de los demás ahí y Healsilus no puede saber quién tiene el buff.
+- [ ] En el campo de batalla, fuera de combate, `/ars diag`: pásame las líneas "Auras legibles ahora" y "Última lectura de buffs por barra". Lo normal es casi todo en "leídas" y algunas en "lejos". Si "Auras legibles ahora" dice "no" fuera de combate, o hay muchas en "auras secretas", el juego no deja leer las auras de los demás ahí y Arsilus no puede saber quién tiene el buff.
 - [ ] Espinas solo se avisa en tanques (rol de tanque o tanque principal). En un campo de batalla nadie tiene rol, así que ahí no sale: es lo esperado.
 
 ## 35. % en todos los mobs que pelean, aunque no estés en su lista
 - [ ] En grupo, contra muchos mobs iguales que pegan a otros (como las Cresas de baba): **todas** sus placas llevan tu %, en su sitio. Los que no has tocado dicen "0%" en gris; los que has golpeado (o cuyo objetivo has curado), tu % real.
 - [ ] Un mob que va a por ti dice "100%" en rojo claro aunque aún no le hayas pegado.
 - [ ] Un mob que no está peleando (de otro grupo que aún no se ha unido) no lleva nada, ni dentro ni fuera de combate.
-- [ ] Si aun así a algún mob que pelea le falta el %, `/hs diag` tras la pelea y pasa las líneas "Placas de nombre" y "Placas que aparecieron a mitad del último combate". "fuera de su lista" sigue contando estos mobs aunque enseñen 0 % o 100 %.
+- [ ] Si aun así a algún mob que pelea le falta el %, `/ars diag` tras la pelea y pasa las líneas "Placas de nombre" y "Placas que aparecieron a mitad del último combate". "fuera de su lista" sigue contando estos mobs aunque enseñen 0 % o 100 %.
 
 ## 36. Buffs que faltan durante una partida PvP
-(El 35 ya lo usa el PR de amenaza en mobs sin %.) Con la partida empezada (puertas abiertas), el juego vuelve secretas todas las auras hasta que acaba, también fuera de combate. Healsilus solo puede vigilar ahí los buffs que el juego marca como nunca secretos.
-- [ ] En el campo de batalla, con la partida empezada y fuera de combate, `/hs diag`: la línea "Buffs legibles aunque las auras sean secretas (partida PvP)" dice, por cada buff vigilado, "sí" o "no". Pásame esa línea.
+(El 35 ya lo usa el PR de amenaza en mobs sin %.) Con la partida empezada (puertas abiertas), el juego vuelve secretas todas las auras hasta que acaba, también fuera de combate. Arsilus solo puede vigilar ahí los buffs que el juego marca como nunca secretos.
+- [ ] En el campo de batalla, con la partida empezada y fuera de combate, `/ars diag`: la línea "Buffs legibles aunque las auras sean secretas (partida PvP)" dice, por cada buff vigilado, "sí" o "no". Pásame esa línea.
 - [ ] Si la Marca sale con "sí": fuera de combate, a quien no tiene Marca ni Don le sale la marca, y a quien la lleva no. En "Última lectura de buffs por barra" casi todas salen como "leídas".
 - [ ] Si la Marca sale con "no": durante la partida las marcas no se ponen al día (el juego no deja saber quién la lleva). Las de la cueva se quedan hasta que alguien entra o sale de la banda, y entonces se quitan. En "Última lectura de buffs por barra" salen como "sin poder leer".
 - [ ] En combate no sale ninguna marca, como siempre, y vuelven al salir.
-- [ ] Si `/hs diag` anota un error "MissingBuffs.ShouldSpellAuraBeSecret", pásamelo.
-- [ ] **Marca nativa** (la Marca sale "no" en esa línea; hace falta **reiniciar el juego** la primera vez, hay un fichero nuevo `Media/Transparent.tga`): en la partida, fuera de combate, el aviso de la Marca (icono con marco naranja) sale **solo en quien no la tiene**; en quien la lleva (Marca o Regalo) **no se ve nada**: el juego agujerea el aviso. Ponle la Marca a alguien: en menos de un segundo su aviso desaparece. La barra no cambia de color y el tooltip no dice nada del buff (Healsilus no sabe a quién le falta).
-- [ ] Si sale el aviso en **todos** (también en quien la lleva) o en **nadie** (tampoco en quien no la tiene), dímelo: es lo que haría el juego si no respeta el agujero o lo deja puesto con el botón escondido. Sin errores en `/hs diag` (si sale "Containers:InitializeCover", pásamelo).
+- [ ] Si `/ars diag` anota un error "MissingBuffs.ShouldSpellAuraBeSecret", pásamelo.
+- [ ] **Marca nativa** (la Marca sale "no" en esa línea; hace falta **reiniciar el juego** la primera vez, hay un fichero nuevo `Media/Transparent.tga`): en la partida, fuera de combate, el aviso de la Marca (icono con marco naranja) sale **solo en quien no la tiene**; en quien la lleva (Marca o Regalo) **no se ve nada**: el juego agujerea el aviso. Ponle la Marca a alguien: en menos de un segundo su aviso desaparece. La barra no cambia de color y el tooltip no dice nada del buff (Arsilus no sabe a quién le falta).
+- [ ] Si sale el aviso en **todos** (también en quien la lleva) o en **nadie** (tampoco en quien no la tiene), dímelo: es lo que haría el juego si no respeta el agujero o lo deja puesto con el botón escondido. Sin errores en `/ars diag` (si sale "Containers:InitializeCover", pásamelo).
 - [ ] En combate no sale ni aviso ni icono; al salir vuelven. Los compañeros lejos no enseñan nada.
 - [ ] Al acabar la partida (o al salir), vuelve el aviso normal: solo en quien le falta, sin iconos encima.
-- [ ] `/hs diag` en la partida: "Última lectura de buffs por barra" cuenta las barras con "marca nativa".
+- [ ] `/ars diag` en la partida: "Última lectura de buffs por barra" cuenta las barras con "marca nativa".
 
 ## 37. Clic para la versión de grupo del buff que falta
 - [ ] Pestaña Buffs: bajo "Fuera de combate, cualquier clic pone el buff…" salen "Clic para el buff que falta" y "Clic para su versión de grupo", cada uno con su botón. Elige "Shift + Izquierdo" para la versión de grupo: el menú enseña lo que tiene ahora cada clic. En la pestaña Clics, esa casilla dice "Poner la versión de grupo del buff que falta".
@@ -259,15 +258,15 @@ Haz cada paso en un druida con Healsilus enlazado (`tools/link-addon.ps1`) y Hea
 (33 a 37 los usan los PR #5 a #8.) Con "Fuera de combate, cualquier clic sobre alguien muerto lo resucita" activado y jugando druida:
 - [ ] Fuera de combate, clic normal, derecho o con Mayús sobre la barra de alguien muerto: lanza **Revivir**, nunca Renacer (Renacer no se gasta y su reutilización no se pone en marcha).
 - [ ] Tu clic de Renacer (Ctrl + Derecho de serie) en combate sí lo lanza.
-- [ ] Si Revivir no sale (el addon no lo encuentra), los clics sobre un muerto hacen lo de siempre y nada lanza Renacer; dímelo para buscar su ID en `/hs diag`.
+- [ ] Si Revivir no sale (el addon no lo encuentra), los clics sobre un muerto hacen lo de siempre y nada lanza Renacer; dímelo para buscar su ID en `/ars diag`.
 
 ## 39. A quién pega el mob, también en mazmorras
 - [ ] En una mazmorra, en grupo, cuando un mob pega a otro jugador que no es el tanque: debajo de su placa sale "» Nombre" con el color de su clase. Si pega al tanque o a ti, no sale nada.
 - [ ] Lo mismo fuera de mazmorras (mundo abierto en grupo).
 - [ ] Un mob que va a por una mascota no lleva nombre.
 
-## 40. Bolsas (Healsilus_Bags)
-- [ ] La primera vez, tras cerrar y abrir el juego: "Healsilus Bags" sale en la lista de AddOns y se activa sin errores.
+## 40. Bolsas (Arsilus_Bags)
+- [ ] La primera vez, tras cerrar y abrir el juego: "Arsilus Bags" sale en la lista de AddOns y se activa sin errores.
 - [ ] La B, el botón de la mochila y "abrir todas las bolsas" abren y cierran la ventana de bolsas; las de Blizzard no se ven. Esc y la X la cierran, y la B la vuelve a abrir a la primera.
 - [ ] Arrastrar la ventana de bolsas (y la del banco) por la cabecera, el pie o cualquier hueco sin objeto la mueve a cualquier sitio de la pantalla, también en combate; encima de esas zonas sale el cursor de mover. Tras `/reload` y al volver a entrar sigue donde la dejaste. El banco, mientras no lo muevas, sigue a las bolsas. "Recolocar las ventanas" en la pestaña Bolsas las devuelve a su sitio.
 - [ ] Apartados en orden (Equipo, Consumibles, Materiales, Misión, Otros, Basura) con su número, y Libres al final con cuántos huecos quedan. Los grises van a Basura.
@@ -282,8 +281,8 @@ Haz cada paso en un druida con Healsilus enlazado (`tools/link-addon.ps1`) y Hea
 - [ ] Pie de la ventana del banco (en el banquero): un hueco por cada bolsa del banco que puede haber. Los comprados, con su bolsa y sus casillas (soltar una bolsa encima la cambia, arrastrarla la saca, Mayús + clic la enlaza, con el ratón encima se encienden sus objetos). El siguiente sin comprar, con borde de color y candado: su tooltip dice el precio (en rojo si no te llega) y un clic abre la confirmación de Blizzard; al aceptar se compra (sin avisos de "acción bloqueada") y el borde pasa al siguiente. Los demás, con candado. Entrar en combate con la ventana abierta no da errores y se puede mover y cerrar; al salir, el clic de comprar vuelve a funcionar. Con el banco guardado no se ven.
 - [ ] Botón "Personajes": con un segundo personaje que ya entró una vez, se ven sus bolsas y su banco guardados (solo lectura, con tooltips). "Borrar personaje…" pide confirmación y lo quita; el actual no sale para borrar.
 - [ ] Tooltip de un objeto que tienen dos personajes: una línea por personaje con el color de su clase ("12 (bolsas 10, banco 2)") y el total.
-- [ ] Pestaña Bolsas en `/hs`: objetos por fila y tamaño cambian la ventana al momento; desmarcar "Usar estas bolsas en vez de las de Blizzard" devuelve las de Blizzard (la nuestra solo con `/hs bags`); desmarcar los tooltips los quita.
-- [ ] `/hs diag` muestra la línea "Bolsas: …" sin errores de "Bags:".
+- [ ] Pestaña Bolsas en `/ars`: objetos por fila y tamaño cambian la ventana al momento; desmarcar "Usar estas bolsas en vez de las de Blizzard" devuelve las de Blizzard (la nuestra solo con `/ars bags`); desmarcar los tooltips los quita.
+- [ ] `/ars diag` muestra la línea "Bolsas: …" sin errores de "Bags:".
 - [ ] Objetos de misión, como en las bolsas de Blizzard: el que empieza una misión que aún no tienes lleva la exclamación; al aceptar la misión pasa al reborde amarillo sin que se mueva nada (también en combate), y si la abandonas vuelve la exclamación. Los demás objetos de misión llevan el reborde amarillo. En las bolsas guardadas de otro personaje, los objetos de misión llevan el reborde y nunca la exclamación.
 - [ ] Las marcas de misión cubren la casilla entera con cualquier tamaño de objeto de la pestaña Bolsas (del más pequeño al más grande). En los objetos de misión (con exclamación o con reborde) la línea de fuera de la casilla es dorada, la del reborde de misión, y no la del color de la calidad, como en las bolsas de Blizzard; el resto de objetos sigue con su borde de 1 px del color de la calidad. Al dejar de ser de misión (entregada la misión, objeto cambiado) vuelve el color de la calidad.
 - [ ] Entra en el juego llevando un objeto de una misión que ya tienes en el diario y abre las bolsas enseguida: sale con el reborde amarillo, no con la exclamación.
@@ -296,4 +295,36 @@ Haz cada paso en un druida con Healsilus enlazado (`tools/link-addon.ps1`) y Hea
 - [ ] Cambiar un clic en la pestaña Clics se aplica al momento; el clic "Poner el buff que falta" pone el buff correcto y, tras ponerlo, vuelve a lo normal.
 - [ ] Placas de nombre en combate: tu % y "» Nombre" siguen saliendo y actualizándose; al acabar el combate desaparecen. Al cambiar el rol de tanque en el grupo, el aviso de a quién pega se ajusta.
 - [ ] Varios cambios de grupo seguidos (gente que entra y sale de la banda): el aviso de buff que falta se pone al día una sola vez, medio segundo después.
-- [ ] /hs diag no anota errores nuevos.
+- [ ] /ars diag no anota errores nuevos.
+
+## 42. Arsilus: núcleo, módulos y traspaso desde Healsilus
+Con el cliente en inglés, los textos citados salen en inglés ("Module Healing: on", "It will apply when combat ends.").
+
+**Traspaso**
+- [ ] Tras instalar (con el juego cerrado, `Healsilus_Bags.lua` ya copiado como `Arsilus_Bags.lua` con `ArsilusBagsDB` dentro): en la lista de AddOns salen Arsilus beta, Arsilus Healing, Arsilus Tank, Arsilus Bags y Healsilus (Arsilus), todos activados y sin errores. `Healsilus_Bags` ya no sale.
+- [ ] Al entrar: los bloques de curación están donde los tenías, con tus clics, tu estilo y tus plantillas; las placas con tus textos de Aggro (también tu % "encima del nivel" con fondo); las bolsas con tus apartados a mano y tus otros personajes; el botón del minimapa donde estaba.
+- [ ] `/ars diag`: una línea por módulo ("Módulo Curación: activado", "Módulo Tanque: activado", "Módulo Bolsas: activado"), "Configuración traída de HealsilusDB · módulos ya traspasados: healing, tank", la línea "Bolsas: …" y "Sin errores registrados.".
+- [ ] Si en algún personaje tenías Healsilus desactivado, al entrar con él la curación sale apagada (pestaña Módulos sin marcar) y lo demás encendido.
+- [ ] Desactiva Arsilus Tank en la lista de AddOns antes de la primera entrada, entra, y actívalo en otra sesión (con Healsilus aún activado): trae entonces tus textos de Aggro, y `/ars diag` pasa de "módulos ya traspasados: healing" a "healing, tank".
+- [ ] Quitar la carpeta `Healsilus` y entrar: todo sigue igual y `/ars diag` sigue diciendo de dónde vino la configuración. Un módulo que se activa por primera vez sin ella empieza con sus valores de serie y `/ars diag` lo dice en "Datos guardados corregidos" ("HealsilusDB not loaded, Healsilus settings not brought over").
+- [ ] Importar un perfil exportado con Healsilus (texto que empieza por `HS2:`) en Perfiles: se importa entero (curación y placas). Exportar da un texto que empieza por `AR1:` y se importa igual en otro personaje.
+
+**Comandos y ventana**
+- [ ] `/ars`, `/arsilus` y `/hs` abren la ventana; `/hs diag` y `/arsilus diag` dan lo mismo que `/ars diag`. `/ars nada` enseña la ayuda: la línea del núcleo, la de Curación y "/ars bags (abrir o cerrar las bolsas)".
+- [ ] Barra lateral: Curación (Clics, Marcos, Aspecto, Auras, Debuffs, Buffs y Estilos), Tanque (Aggro), Bolsas (Bolsas) y General (Módulos y Perfiles), cada grupo con su título. En la cabecera, "Mover marcos" y el estilo activo.
+- [ ] Pestaña Módulos: un interruptor por módulo y, en "Toda la cuenta", "Botón del minimapa" (lo mismo que `/ars minimap`).
+
+**Interruptor de cada módulo**
+- [ ] Desmarcar Curación en la pestaña Módulos: el chat dice "Módulo Curación: desactivado en este personaje…", desaparecen los bloques y vuelven los marcos de Blizzard al momento; marcarla los devuelve. Tras `/reload` sigue como lo dejaste; en otro personaje no cambia. Con la curación apagada, "Mover marcos" avisa de que está desactivada.
+- [ ] `/ars toggle` y `/ars off healing` / `/ars on healing` hacen lo mismo que la casilla, y la casilla los sigue con la ventana abierta.
+- [ ] Desmarcar Tanque: desaparecen los textos de las placas al momento, también en combate; marcarlo los devuelve (en combate, tu % vuelve en menos de medio segundo). Con el tanque apagado, `/ars diag` dice "Placas de nombre: no".
+- [ ] Desmarcar Bolsas: se cierran nuestras bolsas, la B abre las de Blizzard y el banquero el banco de Blizzard; los tooltips ya no cuentan. `/ars bags` dice que están desactivadas en este personaje. Marcarlas las devuelve (en el banquero, se abre nuestro banco).
+- [ ] En combate, apagar o encender Curación o Bolsas avisa "Se aplicará al salir de combate." y se aplica al salir, sin "acción bloqueada".
+- [ ] Clic derecho en el botón del minimapa: menú con los tres módulos marcados; desmarcar uno lo apaga (y la pestaña Módulos lo sigue). Con los tres apagados, el icono sale en gris; al encender uno vuelve a color.
+- [ ] Tooltip del botón del minimapa: "Arsilus", una línea por módulo (en verde los encendidos, en rojo los apagados) y las tres líneas de ayuda (clic izquierdo, clic derecho, arrastrar). Lo mismo en el desplegable de addons del minimapa, si sale Arsilus en él.
+- [ ] `/ars off tank` y `/ars on tank` hacen lo mismo que la casilla; `/ars off nada` dice "Módulo desconocido." y qué módulos hay; `/ars off` solo, cómo se usa.
+
+**Módulos desactivados en la lista de AddOns**
+- [ ] Desactivar Arsilus Tank en la lista de AddOns y entrar: no sale el grupo Tanque, ni su interruptor, ni sus líneas en `/ars diag`; lo demás funciona. Volver a activarlo: vuelve con tus textos.
+- [ ] Lo mismo con Arsilus Bags: sin él, la B abre las bolsas de Blizzard, no sale el grupo Bolsas y `/ars bags` enseña la ayuda. Al volver a activarlo siguen tus apartados a mano y tus otros personajes.
+- [ ] Lo mismo con Arsilus Healing: sin él, los marcos de Blizzard, sin grupo Curación ni "Mover marcos"; `/ars move` enseña la ayuda. Al volver a activarlo, tus bloques y tus clics.
