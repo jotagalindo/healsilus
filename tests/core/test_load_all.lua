@@ -287,3 +287,74 @@ describe("The five addons together", function()
     assertEquals(game:Errors(), {})
   end)
 end)
+
+-- Lo último escrito en el chat, sin el prefijo de Arsilus.
+local function LastPrinted(game)
+  local printed = game:Printed()
+  return (string.gsub(printed[#printed] or "", "^|cff33ff99Arsilus:|r ", ""))
+end
+
+describe("The core without any module", function()
+  for _, installed in ipairs({ { "Arsilus" }, { "Healsilus", "Arsilus" } }) do
+    it("logs in, answers /ars diag, refuses /ars off tank and opens no minimap menu: " .. table.concat(installed, " + "),
+      function()
+        local game = GameWorld.New()
+        local core = game:Start(installed, { HealsilusDB = { version = 8 } }).core
+        local L = core.L
+        assertEquals(core.Modules.KeyList(), {})
+        game:Command("diag")
+        -- /ars diag llega al final: la lista de errores, vacía.
+        assertEquals(LastPrinted(game), L.DIAG_NO_ERRORS)
+        game:Command("off tank")
+        assertEquals(LastPrinted(game), L.MODULE_UNKNOWN .. " " .. L.MODULE_USAGE)
+        core.MinimapButton.button:Click("RightButton")
+        assertEquals(LastPrinted(game), L.MODULES_NONE)
+        assertEquals(game.world.menus, {})
+        assertEquals(game:Errors(), {})
+        assertEquals(game:Unreviewed(), {})
+      end)
+  end
+end)
+
+describe("A character with every module switched off", function()
+  -- Una sesión apaga los tres módulos y sale; la siguiente entra con lo que el cliente guardó.
+  local function LoginSwitchedOff()
+    local first = GameWorld.New()
+    first:Start(GameWorld.FOLDERS, { HealsilusDB = { version = 8 } })
+    for _, key in ipairs({ "healing", "tank", "bags" }) do
+      first:Command("off " .. key)
+    end
+    local game = GameWorld.New()
+    local addons = game:Start(GameWorld.FOLDERS, first:SavedVariables())
+    return game, addons
+  end
+
+  it("logs in without healing blocks, with Blizzard's bags and without the tank, and gets them back with /ars on", function()
+    local game, addons = LoginSwitchedOff()
+    local environment = game.environment
+    local headers = addons.healing.Headers
+    local blizzardBags = addons.bags.BlizzardBags
+    assertEquals(environment.ArsilusDB.characters["Arsilus-Bah"].disabledModules,
+      { healing = true, tank = true, bags = true })
+    for kind, header in pairs(headers.byKind) do
+      assertFalse(header:IsShown(), kind)
+    end
+    assertTrue(environment.ContainerFrame1:GetParent() == environment.UIParent)
+    assertTrue(environment.ContainerFrameCombinedBags:GetParent() == environment.UIParent)
+    environment.__fireEvent("PLAYER_REGEN_DISABLED")
+    environment.__state.inCombat = true
+    assertFalse(addons.tank.NamePlateThreat.ticking)
+    environment.__state.inCombat = false
+    environment.__fireEvent("PLAYER_REGEN_ENABLED")
+    assertEquals(game:Errors(), {})
+    game:Command("on healing")
+    game:Command("on bags")
+    assertTrue(environment.HealsilusHeader_party:IsShown())
+    assertTrue(environment.ContainerFrame1:GetParent() == blizzardBags.hiddenParent)
+    assertTrue(environment.ContainerFrameCombinedBags:GetParent() == blizzardBags.hiddenParent)
+    environment.ToggleBag(0)
+    assertTrue(environment.HealsilusBagsFrame:IsShown())
+    assertEquals(game:Errors(), {})
+    assertEquals(game:Unreviewed(), {})
+  end)
+end)
