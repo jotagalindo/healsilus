@@ -53,4 +53,5 @@ function TabModules.Refresh(panel)
   TabModules.column:Refresh()
 end
 
-ns.Config:RegisterTab("modules", L.TAB_MODULES, TabModules.Build, TabModules.Refresh)
+-- No lee el perfil activo: se refresca también sin él.
+ns.Config:RegisterTab("modules", L.TAB_MODULES, TabModules.Build, TabModules.Refresh, nil, nil, { needsProfile = false })

@@ -66,15 +66,17 @@ function Config:RegisterGroup(key, label, order)
 end
 
 -- icon (opcional): textura de la pestaña; sin ella, Media/Icons/<clave> del núcleo. group: su grupo ("core" si
--- no se da). Si la ventana ya está construida (un módulo que carga más tarde), la pestaña se crea al momento.
--- Una clave repetida se rechaza: saldría dos veces en la barra lateral y taparía la pestaña de otro.
-function Config:RegisterTab(key, label, build, refresh, icon, group)
+-- no se da). options.needsProfile = false: la pestaña no lee el perfil activo (Módulos, Bolsas) y se refresca
+-- también sin él; las demás solo con perfil (sus controles lo leen). Si la ventana ya está construida (un módulo
+-- que carga más tarde), la pestaña se crea al momento. Una clave repetida se rechaza: saldría dos veces en la barra
+-- lateral y taparía la pestaña de otro.
+function Config:RegisterTab(key, label, build, refresh, icon, group, options)
   if self.tabs[key] then
     error("Arsilus: settings tab " .. tostring(key) .. " registered twice")
   end
   self.tabs[key] = {
     key = key, label = label, build = build, refresh = refresh, icon = icon or (ns.MEDIA_PATH .. "Icons\\" .. key),
-    group = group or "core",
+    group = group or "core", needsProfile = not (options and options.needsProfile == false),
   }
   self.tabOrder[#self.tabOrder + 1] = key
   if self.built then
@@ -339,14 +341,19 @@ function Config:UpdatePending()
   end
 end
 
+-- Sin perfil activo (aún no elegido, o no se pudo elegir: el error está en /ars diag) la línea del perfil no cambia
+-- y solo se refrescan las pestañas que no lo necesitan (needsProfile falso).
 function Config:Refresh()
-  if not self.built or not self.frame:IsShown() or not ns.Profiles.active then
+  if not self.built or not self.frame:IsShown() then
     return
   end
-  self.sourceText:SetText(Config.HeaderText())
+  local hasProfile = ns.Profiles.active ~= nil
+  if hasProfile then
+    self.sourceText:SetText(Config.HeaderText())
+  end
   self:UpdatePending()
   local tab = self.tabs[self.selected]
-  if tab and tab.ready and tab.refresh then
+  if tab and tab.ready and tab.refresh and (hasProfile or not tab.needsProfile) then
     tab.refresh(tab.panel)
   end
 end

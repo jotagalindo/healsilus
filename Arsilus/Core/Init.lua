@@ -203,12 +203,13 @@ end
 -- options.section = false: módulo sin apartado en los perfiles (Bolsas guarda todo en su variable de la cuenta). No
 -- recibe vista de los perfiles ni SectionReady/RequireSection: nada suyo puede quedar sin preparar en el núcleo, y así
 -- una llamada por error falla a la vista en vez de dar por listo un apartado que no existe. Sus pestañas se
--- construyen y se refrescan tal cual.
+-- construyen tal cual y se refrescan también sin perfil activo (needsProfile = false en Config:RegisterTab).
 -- Con apartado (lo de serie): la vista de los perfiles con solo el suyo (Profiles) y la única comprobación de que está
 -- listo en esta sesión (si no se pudo preparar, el error está en /ars diag y su Profiles.active es false), que se
 -- decide al entrar al mundo y no cambia después: SectionReady la responde, RequireSection la exige a comandos y
 -- botones (si no, dice por qué y devuelve false) y las pestañas sin su apartado solo dicen por qué y no se refrescan
--- (sus controles leen y escriben el apartado). La ventana se construye después de entrar al mundo, cuando ya se sabe.
+-- (sus controles leen y escriben el apartado); con él, se refrescan solo con perfil activo, como las del núcleo que
+-- lo leen. La ventana se construye después de entrar al mundo, cuando ya se sabe.
 function ns.Share(moduleNs, moduleName, key, options)
   assert(moduleNs.Core == nil, moduleName .. " is already shared")
   moduleNs.name = moduleName
@@ -222,11 +223,14 @@ function ns.Share(moduleNs, moduleName, key, options)
   function moduleNs.IsEnabled()
     return moduleNs.Modules.IsEnabled(key)
   end
-  local function AddTab(tabKey, label, build, refresh, icon)
-    ns.Config:RegisterTab(tabKey, label, build, refresh, icon or (moduleNs.MEDIA_PATH .. "Icons\\" .. tabKey), key)
+  local function AddTab(tabKey, label, build, refresh, icon, tabOptions)
+    ns.Config:RegisterTab(tabKey, label, build, refresh, icon or (moduleNs.MEDIA_PATH .. "Icons\\" .. tabKey), key,
+      tabOptions)
   end
   if options and options.section == false then
-    moduleNs.RegisterTab = AddTab
+    function moduleNs.RegisterTab(tabKey, label, build, refresh, icon)
+      AddTab(tabKey, label, build, refresh, icon, { needsProfile = false })
+    end
     return moduleNs
   end
   local section = key

@@ -188,6 +188,8 @@ describe("TabPlates controls", function()
     local ns = LoadTabPlates()
     local tab = ns.Config.tabs.plates
     assertEquals(tab.group, "tank")
+    -- Edita su apartado del perfil activo: sin perfil no se refresca.
+    assertTrue(tab.needsProfile)
     assertEquals(tab.icon, "Interface\\AddOns\\Arsilus_Tank\\Media\\Icons\\plates")
   end)
 

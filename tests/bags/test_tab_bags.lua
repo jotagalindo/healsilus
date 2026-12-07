@@ -23,6 +23,8 @@ describe("Bags options tab", function()
     assertEquals(Config.tabs.bags.icon, "Interface\\AddOns\\Arsilus_Bags\\Media\\Bags")
     assertEquals(ns.TabBags.ICON, Config.tabs.bags.icon)
     assertEquals(Config.groups.bags.order, 30)
+    -- Sin apartado en los perfiles: se refresca también sin perfil activo.
+    assertEquals(Config.tabs.bags.needsProfile, false)
   end)
 
   it("shows the saved settings", function()

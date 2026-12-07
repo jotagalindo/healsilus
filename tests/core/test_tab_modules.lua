@@ -69,6 +69,8 @@ describe("Modules tab", function()
   it("is a tab of the General group", function()
     local ns = Start()
     assertEquals(ns.Config.tabs.modules.group, "core")
+    -- Solo lee los módulos y el minimapa: se refresca también sin perfil activo.
+    assertFalse(ns.Config.tabs.modules.needsProfile)
     assertEquals(ns.Config.tabs.modules.icon, "Interface\\AddOns\\Arsilus\\Media\\Icons\\modules")
   end)
 

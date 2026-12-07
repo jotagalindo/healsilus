@@ -289,6 +289,35 @@ describe("Config", function()
     assertEquals(ns.Diagnostics.errors[1].context, "Config:note")
   end)
 
+  it("refreshes without an active profile only the tabs that do not need one", function()
+    local ns, environment = LoadConfig()
+    UseFakeFrames(environment)
+    local refreshed = {}
+    local function Refresh(key)
+      return function()
+        refreshed[#refreshed + 1] = key
+      end
+    end
+    ns.Config:RegisterTab("modules", "Modules", Noop, Refresh("modules"), nil, nil, { needsProfile = false })
+    ns.Config:RegisterTab("profiles", "Profiles", Noop, Refresh("profiles"))
+    ns.Config:RegisterTab("bags", "Bags", Noop, Refresh("bags"), nil, "bags", { needsProfile = false })
+    ns.Config:Build()
+    ns.Config.frame:Show()
+    ns.Profiles.active = nil
+    refreshed = {}
+    for _, key in ipairs({ "modules", "profiles", "bags" }) do
+      ns.Config:SelectTab(key)
+    end
+    assertEquals(refreshed, { "modules", "bags" })
+    -- Con perfil, todas.
+    ns.Profiles.active = {}
+    refreshed = {}
+    for _, key in ipairs({ "modules", "profiles", "bags" }) do
+      ns.Config:SelectTab(key)
+    end
+    assertEquals(refreshed, { "modules", "profiles", "bags" })
+  end)
+
   it("refreshes when a module is switched on or off", function()
     local ns = LoadConfig()
     local refreshed = 0
