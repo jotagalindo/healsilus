@@ -1,0 +1,333 @@
+-- Botones de objeto de las ventanas de bolsas.
+-- Vivos: los de Blizzard (ContainerFrameItemButtonTemplate), con todo lo de siempre: usar, arrastrar,
+-- vender, equipar, partir montones, enfriamiento y tooltip. Cada uno es de un hueco fijo: cuelga de un
+-- marco por bolsa con el número de la bolsa como ID y lleva el hueco como su propio ID, como Bagnon (la
+-- plantilla saca la bolsa del ID del padre; nunca se escribe button.bagID). Se les quitan OnEvent y
+-- OnShow: los repinta el módulo. Estilo de Arsilus: fondo del tema, borde de 1 px del color de la
+-- calidad (dorado en los objetos de misión) y sin el marco ni el borde de calidad de Blizzard; las marcas
+-- de misión sí, las de Blizzard. Lo que el cliente marca como nuevo (C_NewItems) brilla como en sus bolsas.
+-- De solo lectura: botones propios para lo guardado (otros personajes, tu banco lejos del banquero):
+-- icono, borde, número, marca de misión y tooltip del enlace. No se usan ni se arrastran.
+-- Nuestros campos en los botones llevan el prefijo healsilus.
+local _, ns = ...
+
+local ItemButton = { created = 0 }
+ns.ItemButton = ItemButton
+
+ItemButton.TEMPLATE = "ContainerFrameItemButtonTemplate"
+ItemButton.DIMMED_ALPHA = 0.25
+local WHITE = "Interface\\Buttons\\WHITE8X8"
+local BORDER_BACKDROP = { edgeFile = WHITE, edgeSize = 1 }
+local COMMON_QUALITY = 1
+-- Recorte del icono para quitarle el borde que ya trae la textura.
+local ICON_CROP = 0.08
+
+-- Marcas de misión de Blizzard (Blizzard_FrameXMLBase/Constants.lua): exclamación y reborde amarillo.
+ItemButton.QUEST_TEXTURES = { bang = TEXTURE_ITEM_QUEST_BANG, border = TEXTURE_ITEM_QUEST_BORDER }
+-- Por encima del icono, como IconQuestTexture en ContainerFrameItemButtonTemplate.
+local QUEST_LAYER, QUEST_SUBLEVEL = "OVERLAY", 2
+
+local function Theme()
+  return ns.Widgets.THEME
+end
+
+-- La textura de la marca de misión cubre el botón entero: la de la plantilla mide 37 x 38 (el botón de
+-- Blizzard) y la nuestra cambia de tamaño con la opción. Escondida hasta que haya una marca.
+local function FitQuestTexture(button, texture)
+  texture:ClearAllPoints()
+  texture:SetAllPoints(button)
+  texture:Hide()
+  button.healsilusQuest = texture
+end
+
+-- mark: "bang", "border" o nil (sin marca), el questMark de Inventory. Solo pinta: vale en combate.
+function ItemButton.PaintQuest(button, mark)
+  local texture = button.healsilusQuest
+  local path = mark and ItemButton.QUEST_TEXTURES[mark]
+  if path then
+    texture:SetTexture(path)
+    texture:Show()
+  else
+    texture:Hide()
+  end
+end
+
+-- Color del borde de 1 px de un objeto de misión: el de la línea de fuera de UI-Icon-QuestBorder y
+-- UI-Icon-QuestBang (255, 215, 82). Nuestro borde va por encima de la marca de misión y taparía esa línea;
+-- en las bolsas de Blizzard la marca va por encima del borde de calidad, así que la misión gana a la calidad.
+ItemButton.QUEST_BORDER_COLOR = { 1, 0.84, 0.32 }
+
+-- Color del borde: el dorado de misión si el objeto lleva marca de misión (questMark); si no, el de la
+-- calidad si es poco común o mejor; el gris del tema si es común, pobre o el cliente aún no la sabe.
+function ItemButton.BorderColor(quality, questMark)
+  if questMark then
+    local gold = ItemButton.QUEST_BORDER_COLOR
+    return gold[1], gold[2], gold[3]
+  end
+  if type(quality) == "number" and quality > COMMON_QUALITY and C_Item and C_Item.GetItemQualityColor then
+    local red, green, blue = C_Item.GetItemQualityColor(quality)
+    if red then
+      return red, green, blue
+    end
+  end
+  local border = Theme().border
+  return border[1], border[2], border[3]
+end
+
+-- questMark: el de Inventory ("bang", "border" o nil).
+function ItemButton.PaintBorder(button, quality, questMark)
+  button.healsilusBorder:SetBackdropBorderColor(ItemButton.BorderColor(quality, questMark))
+end
+
+-- Fondo del tema debajo del icono y borde de 1 px por encima.
+local function AddStyle(button)
+  local control = Theme().control
+  local background = button:CreateTexture(nil, "BACKGROUND", nil, -8)
+  background:SetAllPoints(button)
+  background:SetColorTexture(control[1], control[2], control[3], control[4])
+  local border = CreateFrame("Frame", nil, button, "BackdropTemplate")
+  border:SetAllPoints(button)
+  border:SetFrameLevel(button:GetFrameLevel() + 2)
+  border:SetBackdrop(BORDER_BACKDROP)
+  button.healsilusBackground = background
+  button.healsilusBorder = border
+  ItemButton.PaintBorder(button, nil)
+end
+
+local function FitIcon(button)
+  local icon = button.icon
+  icon:ClearAllPoints()
+  icon:SetPoint("TOPLEFT", button, "TOPLEFT", 1, -1)
+  icon:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -1, 1)
+  icon:SetTexCoord(ICON_CROP, 1 - ICON_CROP, ICON_CROP, 1 - ICON_CROP)
+end
+
+-- Objetos nuevos, como las bolsas de Blizzard (ContainerFrameItemButtonMixin:UpdateNewItem en
+-- Mainline/ContainerFrame.lua de Forever): el brillo de la plantilla (NewItemTexture) con el atlas de la calidad
+-- (ColorManager; blanco si el cliente aún no la sabe), que parpadea (newitemglowAnim) tras un destello (flash y
+-- flashAnim). Pasar el ratón lo olvida: el OnEnter de la plantilla, que no se quita, llama a
+-- C_NewItems.RemoveNewItem y apaga el brillo. Cerrar la ventana lo olvida también (ForgetNew).
+-- Más brillo que en las de Blizzard: encima va una segunda capa del mismo atlas que suma luz (ADD) y no parpadea
+-- (healsilusNewBoost). El parpadeo de la plantilla baja al 20 % cada medio segundo; con la capa fija, lo nuevo
+-- nunca se apaga y en lo más alto brilla el doble.
+ItemButton.NEW_ITEM_ATLAS = "bags-glow-white"
+-- Misma capa y subcapa que NewItemTexture en ContainerFrame.xml de Forever: la suma de luz no depende del orden.
+local NEW_ITEM_LAYER, NEW_ITEM_SUBLEVEL = "OVERLAY", 2
+
+function ItemButton.NewItemAtlas(quality)
+  local atlas = quality ~= nil and ColorManager and ColorManager.GetAtlasDataForNewItemQuality(quality)
+  return atlas or ItemButton.NEW_ITEM_ATLAS
+end
+
+-- true si el cliente marca como nuevo el objeto de ese hueco; una respuesta secreta no se puede comparar.
+function ItemButton.IsNew(bag, slot)
+  if not (C_NewItems and C_NewItems.IsNewItem) then
+    return false
+  end
+  local isNew = C_NewItems.IsNewItem(bag, slot)
+  return not ns.IsSecret(isNew) and isNew == true
+end
+
+-- Enciende o apaga el brillo (healsilusNew dice cómo quedó). Solo pinta: vale en combate.
+function ItemButton.PaintNew(button, isNew, quality)
+  local glow = button.NewItemTexture
+  if not glow then
+    return
+  end
+  button.healsilusNew = isNew
+  local boost = button.healsilusNewBoost
+  local flash, pulse = button.flashAnim, button.newitemglowAnim
+  if isNew then
+    local atlas = ItemButton.NewItemAtlas(quality)
+    glow:SetAtlas(atlas)
+    glow:Show()
+    boost:SetAtlas(atlas)
+    boost:Show()
+    if not flash:IsPlaying() and not pulse:IsPlaying() then
+      flash:Play()
+      pulse:Play()
+    end
+  else
+    glow:Hide()
+    boost:Hide()
+    if flash:IsPlaying() or pulse:IsPlaying() then
+      flash:Stop()
+      pulse:Stop()
+    end
+  end
+end
+
+-- El brillo según lo que diga ahora el cliente del objeto del botón (healsilusItem, el que pintó UpdateLive).
+function ItemButton.UpdateNew(button)
+  local item = button.healsilusItem
+  local isNew = item ~= nil and ItemButton.IsNew(button.healsilusBag, button:GetID())
+  ItemButton.PaintNew(button, isNew, item and item.quality)
+end
+
+-- Al cerrar la ventana: lo que brillaba deja de ser nuevo para el cliente (como UpdateNewItemList al cerrar las
+-- bolsas de Blizzard) y se apaga.
+function ItemButton.ForgetNew(button)
+  if not button.healsilusNew then
+    return
+  end
+  if C_NewItems and C_NewItems.RemoveNewItem then
+    C_NewItems.RemoveNewItem(button.healsilusBag, button:GetID())
+  end
+  ItemButton.PaintNew(button, false)
+end
+
+-- El brillo y su destello, del tamaño del botón: la plantilla les da el del atlas (para su botón de 37 px) y el
+-- nuestro cambia de tamaño con la opción. Con la capa fija que lo refuerza, del mismo tamaño. Apagado hasta que haya
+-- algo nuevo. El OnEnter de la plantilla solo apaga su brillo: el gancho, que corre después, apaga la capa fija con
+-- lo que diga ya el cliente.
+local function FitNewItemGlow(button)
+  if not button.NewItemTexture then
+    return
+  end
+  for _, key in ipairs({ "NewItemTexture", "flash" }) do
+    local texture = button[key]
+    if texture then
+      texture:ClearAllPoints()
+      texture:SetAllPoints(button)
+    end
+  end
+  local boost = button:CreateTexture(nil, NEW_ITEM_LAYER, nil, NEW_ITEM_SUBLEVEL)
+  boost:SetBlendMode("ADD")
+  boost:SetAllPoints(button)
+  button.healsilusNewBoost = boost
+  ItemButton.PaintNew(button, false)
+  button:HookScript("OnEnter", ItemButton.UpdateNew)
+end
+
+-- holder: marco de la bolsa (su ID es el número de la bolsa). Solo fuera de combate.
+function ItemButton.CreateLive(holder, slot, size)
+  ItemButton.created = ItemButton.created + 1
+  local button = CreateFrame("ItemButton", "HealsilusBagsItem" .. ItemButton.created, holder, ItemButton.TEMPLATE)
+  button:SetID(slot)
+  button:SetSize(size, size)
+  button:SetScript("OnEvent", nil)
+  button:SetScript("OnShow", nil)
+  button.healsilusBag = holder:GetID()
+  button.healsilusCooldown = button.Cooldown or _G[button:GetName() .. "Cooldown"]
+  if button.ClearNormalTexture then
+    button:ClearNormalTexture()
+  end
+  if button.IconBorder then
+    button.IconBorder:SetAlpha(0)
+  end
+  FitNewItemGlow(button)
+  if button.BattlepayItemTexture then
+    button.BattlepayItemTexture:Hide()
+  end
+  -- La textura de misión de la plantilla, la misma que pinta Blizzard.
+  FitQuestTexture(button, button.IconQuestTexture)
+  FitIcon(button)
+  AddStyle(button)
+  return button
+end
+
+-- Enfriamiento del objeto de su hueco, como Bagnon (CooldownFrame_Set). Si el cliente lo da como
+-- secreto no se puede comparar: se pasa tal cual al marco de enfriamiento, que sí lo acepta. Usa
+-- button.hasItem, que pone UpdateLive; vale en combate.
+function ItemButton.UpdateCooldown(button)
+  local cooldown = button.healsilusCooldown
+  if not cooldown then
+    return
+  end
+  if not button.hasItem then
+    CooldownFrame_Set(cooldown, 0, 0, 0)
+    return
+  end
+  local start, duration, enable = C_Container.GetContainerItemCooldown(button.healsilusBag, button:GetID())
+  local IsSecret = ns.IsSecret
+  if IsSecret(start) or IsSecret(duration) or IsSecret(enable) then
+    cooldown:SetCooldown(start, duration)
+    return
+  end
+  CooldownFrame_Set(cooldown, start, duration, enable)
+end
+
+-- item: el de Inventory.ReadSlot, o nil si el hueco está vacío. Solo pinta (también el brillo de objeto nuevo): vale
+-- en combate.
+-- hasItem y readable son los campos que lee la plantilla de Blizzard (como hace Bagnon).
+function ItemButton.UpdateLive(button, item)
+  button.healsilusItem = item
+  button.hasItem = item ~= nil or nil
+  button.readable = item ~= nil and item.readable == true or nil
+  SetItemButtonTexture(button, item and item.icon or nil)
+  SetItemButtonCount(button, item and item.count or 0)
+  SetItemButtonDesaturated(button, item ~= nil and item.locked == true)
+  ItemButton.UpdateCooldown(button)
+  ItemButton.PaintBorder(button, item and item.quality, item and item.questMark)
+  ItemButton.PaintQuest(button, item and item.questMark)
+  ItemButton.UpdateNew(button)
+end
+
+-- Los objetos que no coinciden con el buscador se apagan enteros (icono, número, fondo, borde, marca de misión y
+-- enfriamiento, que cuelgan del botón); no se mueven. En Forever, ItemButtonMixin tapa el SetAlpha del marco en los
+-- botones de la plantilla con uno que solo cambia icon, IconBorder, IconOverlay, Stock y Count
+-- (Blizzard_ItemButton/Shared/ItemButtonTemplate.lua): el fondo, el borde y la marca se quedaban encendidos y el
+-- IconBorder que escondemos volvía a tener alfa. Se usa el del marco: el de UIParent, que no lleva ese mixin.
+function ItemButton.SetMatched(button, matched)
+  UIParent.SetAlpha(button, matched and 1 or ItemButton.DIMMED_ALPHA)
+end
+
+-- onMove(button) con Alt + clic derecho. La plantilla de Blizzard no hace nada con ese clic (va a
+-- OnModifiedClick); el gancho corre después de su OnClick.
+function ItemButton.HookMove(button, onMove)
+  button:HookScript("OnClick", function(self, mouseButton)
+    if mouseButton == "RightButton" and IsAltKeyDown() then
+      onMove(self)
+    end
+  end)
+end
+
+local function ShowSavedTooltip(button)
+  local item = button.healsilusItem
+  if item and item.link then
+    GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
+    GameTooltip:SetHyperlink(item.link)
+    GameTooltip:Show()
+  end
+end
+
+local function HideTooltip()
+  GameTooltip:Hide()
+end
+
+-- Botón de solo lectura: tooltip del enlace, Mayús + clic lo enlaza en el chat (o lo que diga el
+-- clic modificado del cliente) y Alt + clic derecho abre el menú de apartados (onMove).
+function ItemButton.CreateSaved(parent, size, onMove)
+  local button = CreateFrame("Button", nil, parent)
+  button:SetSize(size, size)
+  button.icon = button:CreateTexture(nil, "ARTWORK")
+  FitIcon(button)
+  button.Count = button:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
+  button.Count:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -2, 2)
+  FitQuestTexture(button, button:CreateTexture(nil, QUEST_LAYER, nil, QUEST_SUBLEVEL))
+  AddStyle(button)
+  button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+  button:SetScript("OnEnter", ShowSavedTooltip)
+  button:SetScript("OnLeave", HideTooltip)
+  button:SetScript("OnClick", function(self, mouseButton)
+    local item = self.healsilusItem
+    if not item then
+      return
+    end
+    if mouseButton == "RightButton" and IsAltKeyDown() then
+      onMove(self)
+    elseif item.link and IsModifiedClick() then
+      HandleModifiedItemClick(item.link)
+    end
+  end)
+  return button
+end
+
+-- item: uno de Inventory.FromSaved.
+function ItemButton.UpdateSaved(button, item)
+  button.healsilusItem = item
+  button.icon:SetTexture(item.icon)
+  button.Count:SetText(item.count > 1 and tostring(item.count) or "")
+  ItemButton.PaintBorder(button, item.quality, item.questMark)
+  ItemButton.PaintQuest(button, item.questMark)
+end

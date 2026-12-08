@@ -1,4 +1,4 @@
-"""Genera las texturas de Media/ a partir de los SVG de esta carpeta: python tools/icons/build.py
+"""Genera las texturas de <addon>/Media/ a partir de los SVG de esta carpeta: python tools/icons/build.py
 
 Los iconos de las pestañas son blancos sobre transparente (64 × 64): el addon los tiñe con SetVertexColor.
 El logo (128 × 128) va en color. WoW lee TGA de 32 bits sin comprimir con lados potencia de dos.
@@ -11,9 +11,13 @@ import cairosvg
 from PIL import Image
 
 HERE = pathlib.Path(__file__).resolve().parent
-MEDIA = HERE.parent.parent / "Media"
-BAGS_MEDIA = HERE.parent.parent / "Healsilus_Bags" / "Media"
-TAB_ICONS = ["clicks", "frames", "appearance", "auras", "debuffs", "buffs", "plates", "styles", "profiles"]
+ROOT = HERE.parent.parent
+# Iconos de pestaña de cada addon: van a <addon>/Media/Icons/<nombre>.tga.
+TAB_ICONS = {
+    "Arsilus": ["profiles", "modules"],
+    "Arsilus_Healing": ["clicks", "frames", "appearance", "auras", "debuffs", "buffs", "styles"],
+    "Arsilus_Tank": ["plates"],
+}
 
 
 def render(svg, size, target):
@@ -25,11 +29,14 @@ def render(svg, size, target):
 
 
 def main():
-    for name in TAB_ICONS:
-        render(HERE / f"{name}.svg", 64, MEDIA / "Icons" / f"{name}.tga")
-    render(HERE / "logo.svg", 128, MEDIA / "Logo.tga")
-    render(HERE / "bags.svg", 64, BAGS_MEDIA / "Bags.tga")
-    print("Media/Icons: %d iconos, Media/Logo.tga, Healsilus_Bags/Media/Bags.tga" % len(TAB_ICONS))
+    count = 0
+    for addon, names in TAB_ICONS.items():
+        for name in names:
+            render(HERE / f"{name}.svg", 64, ROOT / addon / "Media" / "Icons" / f"{name}.tga")
+            count += 1
+    render(HERE / "logo.svg", 128, ROOT / "Arsilus" / "Media" / "Logo.tga")
+    render(HERE / "bags.svg", 64, ROOT / "Arsilus_Bags" / "Media" / "Bags.tga")
+    print("%d iconos de pestaña, Arsilus/Media/Logo.tga, Arsilus_Bags/Media/Bags.tga" % count)
 
 
 if __name__ == "__main__":

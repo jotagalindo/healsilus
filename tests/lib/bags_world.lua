@@ -1,19 +1,14 @@
--- Mundo falso para las pruebas del módulo de bolsas: carga la parte del núcleo de Healsilus que usa el
--- módulo y luego los ficheros del módulo, con bolsas y objetos de mentira, marcos falsos, menús que se
+-- Mundo falso para las pruebas del módulo de bolsas: carga el núcleo de Arsilus y luego los ficheros del
+-- módulo, con bolsas y objetos de mentira, marcos falsos, menús que se
 -- pueden recorrer, ventanas de bolsa de Blizzard y tooltips.
 local Stubs = require("wow_stubs")
 local Loader = require("loader")
+local SavedData = require("saved_data")
 local FakeFrames = require("fake_frames")
 
 local BagsWorld = {}
 
-BagsWorld.CORE_FILES = {
-  "Core/Init.lua", "Locales/enUS.lua", "Core/Events.lua", "Core/CombatQueue.lua", "Core/Database.lua",
-  "Core/StyleData.lua", "Frames/Media.lua", "UI/Widgets.lua", "UI/Config.lua", "Core/Diagnostics.lua",
-  "Core/Commands.lua",
-}
-
--- Objetos conocidos: clase 0 consumible, 2 arma, 7 comerciable, 12 misión, 15 miscelánea.
+-- Objetos conocidos: clase 0 consumible, 2 arma, 7 comerciable, 12 misión, 13 llave, 15 miscelánea.
 BagsWorld.ITEMS = {
   [118] = { name = "Minor Healing Potion", classID = 0, quality = 1, icon = 134830 },
   [2140] = { name = "Carving Knife", classID = 2, quality = 2, icon = 135641 },
@@ -25,7 +20,11 @@ BagsWorld.ITEMS = {
   [19019] = { name = "Thunderfury", classID = 2, quality = 5, icon = 135349 },
   [4245] = { name = "Small Silk Pack", classID = 1, quality = 1, icon = 133652 },
   [14046] = { name = "Runecloth Bag", classID = 1, quality = 1, icon = 133654 },
+  [7146] = { name = "The Scarlet Key", classID = 13, quality = 1, icon = 134235 },
 }
+
+-- Llavero de Forever: la bolsa Enum.BagIndex.Keyring.
+BagsWorld.KEYRING = -1
 
 -- Hueco de inventario de cada bolsa equipada (como CharacterBag0Slot = 20 para la bolsa 1).
 BagsWorld.FIRST_BAG_INVENTORY_SLOT = 20
@@ -87,14 +86,26 @@ end
 local World = {}
 World.__index = World
 
--- options: locale ("enUS" de serie).
+-- options: locale ("enUS" de serie) y permissive (lo que este mundo no tiene devuelve un objeto falso, para
+-- cargar también el resto de los addons: tests/lib/game_world.lua).
 function BagsWorld.New(options)
   options = options or {}
-  local environment = Stubs.NewEnvironment({ locale = options.locale })
+  local environment = Stubs.NewEnvironment({ locale = options.locale, permissive = options.permissive })
   local state = environment.__state
   local world = setmetatable({
     environment = environment, state = state, bags = {}, money = 12345, menus = {}, confirmations = {},
-    tooltipLines = {}, bankCloses = 0, altDown = false, cooldowns = {},
+    tooltipLines = {}, bankCloses = 0, altDown = false, cooldowns = {}, quests = {},
+    -- Objetos que el cliente marca como nuevos (C_NewItems, abajo): newItems["bolsa:hueco"] = true o un secreto.
+    newItems = {},
+    -- Monedas seguidas en la mochila y los cambios de sus casillas (C_CurrencyInfo, abajo).
+    currencies = {}, backpackChanges = {},
+    -- Objetos que el cliente aún no ha cargado (sin calidad hasta su GET_ITEM_INFO_RECEIVED).
+    uncached = {},
+    -- Objetos de tus bolsas cuyos datos el cliente acaba de olvidar, como se vio con la subasta abierta al pasar el
+    -- ratón: forgotten[itemID] = true (sin calidad ni datos de misión) o "secret" (la calidad llega como secreto).
+    forgotten = {},
+    -- Llavero: shown (C_ActionBar.ShouldShowKeyring) y has (HasKey). Sus huecos, con SetBag(BagsWorld.KEYRING, n).
+    keyring = { shown = true, has = true },
     -- equipped[hueco de inventario] = { itemID, locked }; cursorItem: lo que lleva el cursor;
     -- bagActions: PutItemInBag y PickupBagFromSlot por orden ({ "put", hueco }).
     equipped = {}, cursorItem = nil, bagActions = {},
@@ -110,11 +121,26 @@ function BagsWorld.New(options)
   environment.UISpecialFrames = {}
   environment.StaticPopupDialogs = {}
   environment.SlashCmdList = {}
-  environment.HealsilusDB = { debug = false, minimap = { angle = 225, hide = false } }
   environment.RAID_CLASS_COLORS = {
     DRUID = { r = 1, g = 0.49, b = 0.04 }, PRIEST = { r = 1, g = 1, b = 1 }, MAGE = { r = 0.25, g = 0.78, b = 0.92 },
   }
   environment.BACKPACK_CONTAINER = 0
+  -- El llavero, como en Forever (Blizzard_FrameXMLBase/Constants.lua, ActionBarFrameDocumentation y
+  -- PlayerScriptDocumentation). GetKeyRingSize no está en la documentación, pero las bolsas de Blizzard de Forever
+  -- la usan para su tamaño (Mainline/ContainerFrame.lua).
+  environment.KEYRING_CONTAINER = BagsWorld.KEYRING
+  environment.C_ActionBar = {
+    ShouldShowKeyring = function()
+      return world.keyring.shown
+    end,
+  }
+  environment.HasKey = function()
+    return world.keyring.has
+  end
+  environment.GetKeyRingSize = function()
+    local keyring = world.bags[BagsWorld.KEYRING]
+    return keyring and keyring.size or 0
+  end
   environment.NUM_BAG_SLOTS = 4
   environment.NUM_BANKBAGSLOTS = 2
   environment.NUM_CONTAINER_FRAMES = 2
@@ -123,11 +149,63 @@ function BagsWorld.New(options)
   end
   -- Como en Forever: el oro con iconos solo está en C_CurrencyInfo; la global de antes no existe.
   environment.GetCoinTextureString = nil
+  -- Monedas seguidas en la mochila (world.currencies, en orden): { name, quantity, iconFileID, currencyTypesID }.
+  -- Las casillas "Mostrar en la mochila" quitan o ponen una (backpackChanges las apunta por orden).
+  local function SetBackpack(currencyID, backpack)
+    world.backpackChanges[#world.backpackChanges + 1] = { currencyID, backpack }
+    for index, currency in ipairs(world.currencies) do
+      if currency.currencyTypesID == currencyID then
+        if not backpack then
+          table.remove(world.currencies, index)
+        end
+        return
+      end
+    end
+  end
   environment.C_CurrencyInfo = {
     GetCoinTextureString = function(money)
       return tostring(money) .. "c"
     end,
+    -- Como en Forever (BackpackCurrencyInfo): nada si en ese puesto no hay moneda.
+    GetBackpackCurrencyInfo = function(index)
+      local currency = world.currencies[index]
+      if not currency then
+        return nil
+      end
+      return {
+        name = currency.name, quantity = currency.quantity, iconFileID = currency.iconFileID,
+        currencyTypesID = currency.currencyTypesID,
+      }
+    end,
+    GetCurrencyLink = function(currencyID)
+      return "|Hcurrency:" .. currencyID .. "|h"
+    end,
+    -- index: puesto en la ventana de Monedas; aquí, el ID de la moneda.
+    SetCurrencyBackpack = function(index, backpack)
+      SetBackpack(index, backpack)
+    end,
+    SetCurrencyBackpackByID = function(currencyID, backpack)
+      SetBackpack(currencyID, backpack)
+    end,
   }
+  -- Como los de Forever (LocalizationDocumentation): aceptan secretos y devuelven un secreto.
+  environment.BreakUpLargeNumbers = function(number)
+    if Stubs.IsSecret(number) then
+      return Stubs.MakeSecret()
+    end
+    local text = tostring(math.floor(number))
+    local grouped
+    repeat
+      text, grouped = string.gsub(text, "^(%d+)(%d%d%d)", "%1,%2")
+    until grouped == 0
+    return text
+  end
+  environment.AbbreviateNumbers = function(number)
+    if Stubs.IsSecret(number) then
+      return Stubs.MakeSecret()
+    end
+    return string.format("%.1fK", number / 1000)
+  end
   environment.IsAltKeyDown = function()
     return world.altDown
   end
@@ -191,12 +269,19 @@ function BagsWorld.New(options)
     return world.bankTabs.bags[slot]
   end
   world.BankTabBag = BankTabBag
+  -- Marcas de misión de las bolsas, como en Forever (Blizzard_FrameXMLBase/Constants.lua).
+  environment.TEXTURE_ITEM_QUEST_BANG = "Interface\\ContainerFrame\\UI-Icon-QuestBang"
+  environment.TEXTURE_ITEM_QUEST_BORDER = "Interface\\ContainerFrame\\UI-Icon-QuestBorder"
   environment.C_Container = {
     ContainerIDToInventoryID = function(bag)
       return BagsWorld.FIRST_BAG_INVENTORY_SLOT + bag - 1
     end,
     PickupContainerItem = function(bag, slot)
       world.bagActions[#world.bagActions + 1] = { "container", bag, slot }
+    end,
+    -- Limpiar de Blizzard (ContainerDocumentation de Forever): se anota en world.bagActions.
+    SortBags = function()
+      world.bagActions[#world.bagActions + 1] = { "sort" }
     end,
     GetContainerNumSlots = function(bag)
       local container = world.bags[bag]
@@ -220,9 +305,16 @@ function BagsWorld.New(options)
         return nil
       end
       local item = BagsWorld.ITEMS[entry.itemID]
+      local quality = item.quality
+      local forgotten = world.forgotten[entry.itemID]
+      if forgotten == "secret" then
+        quality = Stubs.MakeSecret()
+      elseif forgotten then
+        quality = nil
+      end
       return {
         itemID = entry.secret and Stubs.MakeSecret() or entry.itemID, hyperlink = BagsWorld.Link(entry.itemID),
-        stackCount = entry.count, quality = item.quality, iconFileID = item.icon, isLocked = entry.locked,
+        stackCount = entry.count, quality = quality, iconFileID = item.icon, isLocked = entry.locked,
         isReadable = false,
       }
     end,
@@ -234,6 +326,48 @@ function BagsWorld.New(options)
       end
       return 0, 0, 1
     end,
+    -- Como en Forever, siempre una tabla { isQuestItem, questID, isActive }.
+    -- world.quests["bolsa:hueco"] = { isQuestItem, questID, isActive, secret }; sin entrada, no es de misión.
+    -- secret: el campo que el cliente da como valor secreto ("questID", "isActive" o "isQuestItem").
+    GetContainerItemQuestInfo = function(bag, slot)
+      local container = world.bags[bag]
+      local entry = container and container.items[slot]
+      local quest = world.quests[bag .. ":" .. slot] or {}
+      if entry and world.forgotten[entry.itemID] == true then
+        quest = {}
+      end
+      local info = { isQuestItem = quest.isQuestItem == true, questID = quest.questID, isActive = quest.isActive == true }
+      if quest.secret then
+        info[quest.secret] = Stubs.MakeSecret()
+      end
+      return info
+    end,
+  }
+  -- Como en Forever (NewItemsDocumentation): lo recién conseguido es nuevo hasta que se quita.
+  environment.C_NewItems = {
+    IsNewItem = function(bag, slot)
+      local isNew = world.newItems[bag .. ":" .. slot]
+      if Stubs.IsSecret(isNew) then
+        return isNew
+      end
+      return isNew == true
+    end,
+    RemoveNewItem = function(bag, slot)
+      world.newItems[bag .. ":" .. slot] = nil
+    end,
+    ClearAll = function()
+      world.newItems = {}
+    end,
+  }
+  -- El brillo de cada calidad, como NEW_ITEM_ATLAS_BY_QUALITY de Forever (Blizzard_Colors/Mainline/ColorConstants.lua).
+  local NEW_ITEM_ATLASES = {
+    [0] = "bags-glow-white", [1] = "bags-glow-white", [2] = "bags-glow-green", [3] = "bags-glow-blue",
+    [4] = "bags-glow-purple", [5] = "bags-glow-orange", [6] = "bags-glow-artifact", [7] = "bags-glow-heirloom",
+  }
+  environment.ColorManager = {
+    GetAtlasDataForNewItemQuality = function(quality)
+      return NEW_ITEM_ATLASES[quality]
+    end,
   }
   environment.C_Item = {
     GetItemInfoInstant = function(item)
@@ -244,9 +378,13 @@ function BagsWorld.New(options)
       end
       return itemID, "Type", "Subtype", "", info.icon, info.classID, 0
     end,
+    -- Como el cliente: nada de un objeto que aún no tiene cargado (world.uncached[itemID]).
     GetItemQualityByID = function(item)
       local itemID = ItemIDFrom(item)
-      local info = itemID and BagsWorld.ITEMS[itemID]
+      if itemID == nil or world.uncached[itemID] then
+        return nil
+      end
+      local info = BagsWorld.ITEMS[itemID]
       return info and info.quality
     end,
     GetItemNameByID = function(itemID)
@@ -308,9 +446,14 @@ function BagsWorld.New(options)
   environment.StaticPopup_Show = function(name, text, _, data)
     world.confirmations[#world.confirmations + 1] = { name = name, text = text, data = data }
   end
-  environment.hooksecurefunc = function(name, hook)
-    local original = environment[name]
-    environment[name] = function(...)
+  -- Como el cliente: hooksecurefunc(nombre, gancho) para un global o hooksecurefunc(tabla, nombre, gancho).
+  environment.hooksecurefunc = function(first, second, third)
+    local target, name, hook = environment, first, second
+    if type(first) == "table" then
+      target, name, hook = first, second, third
+    end
+    local original = target[name]
+    target[name] = function(...)
       original(...)
       hook(...)
     end
@@ -330,6 +473,9 @@ function BagsWorld.New(options)
   environment.GameTooltip.SetBagItem = function(_, bag, slot)
     world.tooltipBagItem = { bag, slot }
     return BankTabBag(bag, slot) ~= nil
+  end
+  environment.GameTooltip.SetBackpackToken = function(_, index)
+    world.tooltipBackpackToken = index
   end
   environment.GameTooltip.SetText = function(_, text)
     world.tooltipText = text
@@ -384,12 +530,11 @@ function BagsWorld.New(options)
   end
 
   world:SetBag(0, 8)
-  world.core = Loader.Load(environment, BagsWorld.CORE_FILES)
   return world
 end
 
 function BagsWorld.ModuleFiles()
-  return Loader.TocFiles("Healsilus_Bags/Healsilus_Bags.toc")
+  return Loader.TocFiles("Arsilus_Bags/Arsilus_Bags.toc")
 end
 
 -- family: 0 bolsa normal; otra cifra, bolsa especial (carcaj, bolsa de almas...).
@@ -407,9 +552,11 @@ function World:Clear(bag, slot)
   self.bags[bag].items[slot] = nil
 end
 
--- files: los del TOC del módulo si no se dicen otros.
+-- files: los del TOC del módulo si no se dicen otros. El núcleo entero (menos su arranque) se carga delante,
+-- como en el juego.
 function World:LoadModule(files)
-  self.ns = Loader.Load(self.environment, files or BagsWorld.ModuleFiles(), {}, "Healsilus_Bags")
+  local addons = Loader.LoadAddons(self.environment, files or BagsWorld.ModuleFiles())
+  self.core, self.ns = addons.core, addons.bags
   return self.ns
 end
 
@@ -421,11 +568,14 @@ function World:RunTimers()
   self.environment.__runTimers()
 end
 
--- Carga del módulo como en el juego: ADDON_LOADED con los datos guardados y luego PLAYER_LOGIN.
-function World:Login(saved)
-  self.environment.HealsilusBagsDB = saved
-  self:Fire("ADDON_LOADED", "Healsilus_Bags")
-  self:Fire("PLAYER_LOGIN")
+-- Entrada como en el juego, con el arranque de verdad del núcleo (SavedData.Login): ArsilusDB (arsilus: su
+-- contenido, opcional), ADDON_LOADED de las bolsas con sus datos (saved), PLAYER_LOGIN (el núcleo elige el perfil
+-- del personaje y avisa READY, que es cuando las bolsas se ponen en marcha) y el resto de la entrada al mundo.
+function World:Login(saved, arsilus)
+  SavedData.Login(self.environment, {
+    arsilus = arsilus,
+    modules = { { folder = "Arsilus_Bags", variables = { ArsilusBagsDB = saved or false } } },
+  })
 end
 
 function World:LastMenu()

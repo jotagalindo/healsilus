@@ -1,4 +1,4 @@
-# Healsilus — contexto para Claude
+# Arsilus — contexto para Claude
 
 Este fichero lo carga cada conversación de Claude en este proyecto. **Mantenlo al día:** al terminar
 cada tarea, añade en "Registro" qué se hizo, en qué rama o PR está y qué queda pendiente, y corrige
@@ -8,9 +8,15 @@ El usuario escribe en español: responde en español.
 
 ## Qué es
 
-Addon de marcos de curación con click-casting, estilo HealBot, para **World of Warcraft: Forever**
-(modo de época vanilla de Blizzard, nivel 60). Hecho desde cero, no es un fork de HealBot.
-Repo: GitHub `jotagalindo/healsilus`. Versiones publicadas como beta (0.0.x, prerelease).
+Addons para **World of Warcraft: Forever** (modo de época vanilla de Blizzard, nivel 60), hechos desde cero: el
+núcleo **Arsilus** (ventana de opciones, perfiles con un apartado por módulo, minimapa, comandos `/ars`, `/arsilus`
+y `/hs`, diagnóstico e interruptor de módulos por personaje) y los módulos `Arsilus_Healing` (marcos de curación con
+click-casting, estilo HealBot; no es un fork), `Arsilus_Tank` (amenaza y vida en las placas) y `Arsilus_Bags`
+(bolsas, con sus datos de la cuenta en `ArsilusBagsDB`). `Healsilus` es el addon de transición que solo carga
+`HealsilusDB` para el traspaso. Hasta la v0.0.5 todo era un solo addon, Healsilus. Repo: GitHub
+`jotagalindo/healsilus`, que se renombrará a `jotagalindo/arsilus` tras fusionar el rework (la documentación ya
+usa el nombre nuevo: GitHub redirige el viejo). Versiones publicadas como beta (0.x, prerelease). Diseño del
+reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
 
 - Cliente: `C:\Program Files (x86)\World of Warcraft\_forever_\`, TOC `## Interface: 16001`.
 - Referencia de la API: GitHub `Gethe/wow-ui-source`, rama `forever`
@@ -37,9 +43,11 @@ Repo: GitHub `jotagalindo/healsilus`. Versiones publicadas como beta (0.0.x, pre
   `C_*`). Ejemplo: `GetCoinTextureString` no existe, es `C_CurrencyInfo.GetCoinTextureString`. El mundo falso
   de las pruebas solo debe tener lo que tiene Forever.
 - Los errores de Lua no se ven de serie en el juego: lo importante se anota con `ns.RecordError` y
-  sale en `/hs diag`.
-- El bus `ns.Events` (Core/Events.lua) no protege a los receptores: si uno falla, los siguientes del
-  mismo evento no se ejecutan. Lo crítico se escucha en un marco propio o protegido con `pcall`.
+  sale en `/ars diag`.
+- El bus `ns.Events` (`Arsilus/Core/Events.lua`) no protege a los receptores con `Fire`: si uno falla, los
+  siguientes del mismo evento no se ejecutan. Los avisos que escuchan varios módulos (`LOGIN_STARTED`,
+  `PROFILES_READY`, `READY`, `PROFILE_CHANGED`, `MODULE_TOGGLED`) van con `FireProtected`, que anota el fallo y
+  sigue. Lo crítico se escucha en un marco propio o protegido con `ns.Protect`.
 - Los receptores del bus van en el orden del TOC: un receptor no puede fiarse de un estado que cambia
   otro módulo en el mismo aviso. "¿En combate?" se lee siempre de `ns.CombatQueue:InCombat()`, que
   cambia antes de avisar `COMBAT_STARTED`/`COMBAT_ENDED`.
@@ -50,9 +58,24 @@ Repo: GitHub `jotagalindo/healsilus`. Versiones publicadas como beta (0.0.x, pre
 
 ## Cómo se trabaja
 
-- Comprobaciones (las mismas que el CI): `luajit tools/check.lua` (TOC, sintaxis, globales,
-  abreviaturas prohibidas, traducciones) y `luajit tests/run.lua`. LuaJIT está instalado con scoop.
-- Cada clave de `Locales/enUS.lua` tiene que estar en `Locales/esES.lua` y al revés.
+- Comprobaciones (las mismas que el CI): `luajit tools/check.lua` (TOC de los cinco addons, sintaxis, globales,
+  abreviaturas prohibidas, traducciones, listas de pruebas, versiones, fronteras entre módulos, `pcall`/`xpcall` solo
+  en `Arsilus/Core/Init.lua` y en las funciones de su lista, y contextos de error de Bolsas con "Bags:") y
+  `luajit tests/run.lua`. LuaJIT está instalado con scoop. check.lua lee los ficheros de `git ls-files` y falla si
+  no lista ninguno: dentro de Docker, desde un worktree, no funciona (el `.git` apunta a una ruta de Windows).
+- Pruebas en `tests/core`, `tests/healing`, `tests/tank` y `tests/bags` (cada fichero nuevo se añade a la lista de
+  `tests/run.lua`; `luajit tests/run.lua tests/tank` pasa solo una carpeta), ayudas en `tests/lib`. Las de punta a
+  punta (`tests/core/test_handover_flow.lua`, `test_load_all.lua`) cargan los cinco addons con
+  `tests/lib/game_world.lua`, que solo tiene globales y eventos que existen en Forever: uno nuevo se comprueba en la
+  rama `forever` antes de añadirlo.
+- Cada addon tiene sus `Locales/enUS.lua` y `Locales/esES.lua` con las mismas claves. Los tres módulos (curación,
+  tanque y bolsas) caen en los textos del núcleo si les falta una clave, y no pueden repetir una del núcleo (lo
+  comprueba check.lua).
+- Un módulo solo usa el núcleo (`ns.Core`, los servicios de `Arsilus.SHARED_NAMES` que le da `Arsilus.Share`),
+  nunca otro módulo; check.lua lo comprueba en el código y en las pruebas. Los tres módulos pasan por `Share`
+  (Bolsas con `{ section = false }`: sin apartado en los perfiles). "¿Está encendido mi módulo?" es siempre
+  `ns.IsEnabled()`, y toda llamada protegida va con `ns.Protect(contexto, acción, ...)` (o `ns.ProtectOnce` para lo
+  que se repite sin parar), que anota el fallo en `/ars diag`: nunca un `pcall` con `RecordError` a mano.
 - Prohibido abreviar nombres (`buf`, `len`, `cnt`, `tmp`, `val`, `idx`): lo comprueba check.lua.
 - Comentarios del código en español; mensajes de commit en inglés (`fix: …`, `feat: …`).
 - Diseño en `docs/superpowers/specs/`, pruebas en el juego en `docs/testing/in-game-checklist.md`
@@ -60,63 +83,67 @@ Repo: GitHub `jotagalindo/healsilus`. Versiones publicadas como beta (0.0.x, pre
 - PR contra `main`: título en español; cuerpo con una línea en inglés y secciones en español
   ("Qué pasaba", "Arreglo", "Pruebas"...). El auto-merge está desactivado: se espera al CI y se hace
   `gh pr merge --squash` **solo cuando el usuario lo pide**.
-- Release: al llegar a `main` una versión nueva del TOC (`## Version:`), el workflow `release.yml`
-  crea la etiqueta y la release con el zip. Subir la versión = TOC + `Core/Init.lua` + notas.
+- Release: al llegar a `main` una versión nueva de `Arsilus/Arsilus.toc` (`## Version:`), el workflow
+  `release.yml` crea la etiqueta y la release con `Arsilus-<versión>.zip` (las cinco carpetas, de
+  `tools/package.sh`; `tools/package.ps1` hace lo mismo en Windows) y las notas de `docs/releases/v<versión>.md`.
+  Subir la versión = las cinco TOC + `Arsilus/Core/Init.lua` + notas (check.lua no acepta versiones distintas).
+- Iconos: SVG en `tools/icons/` y `python tools/icons/build.py` escribe los `.tga` en `<addon>/Media/`.
 - Las sesiones en worktrees (`.claude/worktrees/`) no pueden escribir en el checkout principal.
 
 ## Instalar en el juego
 
 - **Cada arreglo se instala en el juego en cuanto está hecho**, sin esperar a que el usuario lo pida
   (lo pidió el 2026-12-02), y se le dice si basta `/reload` o hay que reiniciar el juego.
-- `AddOns\Healsilus` es una **copia**, no el enlace (junction) al repo: los cambios del repo no llegan
-  solos al juego. Suele ser una copia combinada (checkout principal + varios PR): se parchean solo los
-  ficheros del arreglo, sin `/MIR` de una sola rama encima.
-- Para instalar: copiar `Healsilus.toc` y las carpetas `Core Data Frames Auras UI Locales Media` con
-  `robocopy <origen> "<AddOns>\Healsilus" /MIR`. Antes, copia de seguridad de la carpeta instalada.
-- Con el juego abierto basta `/reload` si no hay ficheros nuevos en el TOC; si los hay, cerrar y abrir el juego.
-- `AddOns\Healsilus_Bags` (módulo de bolsas) es otra carpeta copiada aparte, desde `Healsilus_Bags/` del repo
-  (su TOC y `Core Frames UI Locales Media`). Una carpeta de addon nueva siempre pide cerrar y abrir el juego.
-- Volver al enlace con el repo: borrar la copia y
-  `cmd /c mklink /J "<AddOns>\Healsilus" "C:\Users\Jonás\Documents\Personal\repos\healsilus"`.
+- En `AddOns` van cinco carpetas, **copias** (no enlaces al repo): `Healsilus` (la de transición, solo su TOC y
+  `Handover.lua`), `Arsilus`, `Arsilus_Healing`, `Arsilus_Tank` y `Arsilus_Bags`. Los cambios del repo no llegan
+  solos al juego.
+- Para instalar: copia de seguridad de las carpetas instaladas y luego, por cada carpeta del arreglo,
+  `robocopy <repo>\<carpeta> "<AddOns>\<carpeta>" /MIR` (o las cinco desde el zip de `tools/package.sh`).
+- Con el juego abierto basta `/reload` si no hay ficheros nuevos en ningún TOC; si los hay, o si hay una carpeta
+  de addon nueva, cerrar y abrir el juego.
+- Datos guardados (`WTF\Account\*\SavedVariables\`): `Arsilus.lua` (`ArsilusDB`: núcleo y perfiles con un apartado
+  por módulo), `Arsilus_Bags.lua` (`ArsilusBagsDB`, las bolsas) y `Healsilus.lua` (`HealsilusDB`, lo de antes; solo
+  se lee para el traspaso y nunca se cambia).
+- Paso de Healsilus a Arsilus (una vez, con el juego cerrado): copia de seguridad de `AddOns\Healsilus`,
+  `AddOns\Healsilus_Bags` y de `Healsilus*.lua` de `SavedVariables`; instalar las cinco carpetas (`/MIR` deja
+  `Healsilus` solo con lo de transición); borrar `AddOns\Healsilus_Bags`; copiar `Healsilus_Bags.lua` como
+  `Arsilus_Bags.lua` cambiando dentro `HealsilusBagsDB` por `ArsilusBagsDB` (las bolsas nunca salieron en una
+  release y el traspaso no las cubre). `Healsilus` se deja activado hasta que cada módulo se haya cargado una vez
+  con él: un módulo que se carga por primera vez sin `HealsilusDB` empieza con sus valores de serie.
+- Volver al enlace con el repo: apartar las copias y `powershell -File tools/link-addon.ps1` (crea las cinco
+  junctions; se niega mientras alguna de las cinco sea una carpeta de verdad y avisa si queda
+  `AddOns\Healsilus_Bags`).
 
-## Estado actual (2026-12-02)
+## Estado actual (2026-12-08)
 
-- `main` = v0.0.5 (PR #4: pestaña Aggro, resucitar con un clic, maná más claro).
-- Checkout principal en la rama `feat/click-resurrect` con **cambios sin commit** en 20 ficheros
-  (pasada de rendimiento y arreglos: `Frames/NamePlateThreat.lua`, `UnitButton.lua`, `Curves.lua`,
-  `ClickCast.lua`, `Auras/*`...). No los toques sin preguntar: son trabajo pendiente del usuario.
-- **PR #5 abierto** (rama `claude/vibrant-pare-c61fa8`): amenaza en todas las placas de enemigo y
-  `/hs diag` que las cuenta. Va contra `main` y chocará con los cambios sin commit de
-  `Frames/NamePlateThreat.lua`. Al juntarlos, el reloj de la pasada de rendimiento (`SetTicking`) debe
-  encenderse desde `OnCombatStarted` del módulo (marco propio), no desde el bus, y el `Tick` de esa
-  pasada debe llevar el `Resync` de cada repaso (sin cortar cuando no hay placas vigiladas).
-- **PR #6 abierto** (rama `claude/zealous-payne-d2ca96`, otra sesión): buffs que faltan en grupos de BG.
-- **PR #10 abierto** (rama `claude/target-in-dungeon`, contra la rama del PR #7): "» Nombre" de a quién pega
-  el mob también en mazmorras. Instalado en el juego.
-- **PR #11 abierto** (rama `claude/bags-module`, contra `main`): módulo de bolsas `Healsilus_Bags`, addon
-  aparte que depende de Healsilus. Instalado en el juego (`AddOns\Healsilus_Bags`). Ver el registro del 2026-12-03.
-- **En el juego está instalada una copia combinada**: el checkout principal con sus cambios sin commit
-  + todo el PR #5 (también el repaso de placas en cada vuelta del reloj y la línea nueva de `/hs diag`)
-  + el PR #6. 399 pruebas OK. El usuario pidió borrar todas las copias de seguridad
-  (`Interface\Healsilus-backup-*`, mandadas a la papelera de Windows): ahora solo existe la instalada.
-- El usuario tiene tu % de amenaza en "encima del nivel" con fondo (perfil activo, `plates.threat`).
-- **PR #7** (rama `claude/amenaza-mobs-sin-porcentaje`, sobre el PR #5): 0 % / 100 % en los mobs que
-  pelean sin tenerte en su lista. Instalado en el juego encima de la copia combinada. Checklist apartado 35.
-- Pendiente: que el usuario pruebe el apartado 33 de la checklist (3+ mobs pegándole y mobs que se suman
-  a una pelea ya empezada: el % en todas las placas) y, si a algún mob nuevo le falta el %, pase las
-  líneas "último combate" y "Placas que aparecieron a mitad del último combate" de `/hs diag`.
-- **Arreglo de buffs que faltan en campos de batalla** (**PR #6**, rama `claude/zealous-payne-d2ca96`, contra
-  `main`): ver Registro. Aplica limpio sobre los cambios sin commit salvo el final de
-  `tests/test_missing_buffs.lua` y de la checklist (las dos tandas añaden cosas al final).
-- **En el juego está instalada una copia combinada**: el checkout principal con sus cambios sin commit
-  + todo el PR #5, incluido el arreglo del marco interior de las placas (conflictos resueltos, 397
-  pruebas OK), **+ el código del PR #6** (aplicado limpio sobre esa copia; mismos ficheros, basta
-  `/reload`). Copias de seguridad: sin el PR #6,
-  `C:\Program Files (x86)\World of Warcraft\_forever_\Interface\Healsilus-backup-2026-12-01-buffs`;
-  la anterior a todo, `...\Interface\Healsilus-backup-2026-12-01`.
-- El usuario tiene tu % de amenaza en "encima del nivel" con fondo (perfil activo, `plates.threat`).
-- Pendiente: que el usuario pruebe el apartado 33 de la checklist (3+ mobs pegándole y mobs que se suman
-  a una pelea ya empezada: el % en todas las placas) y pase la línea de placas de `/hs diag`.
+- Rework a Arsilus (núcleo + Healing, Tank, Bags + Healsilus de transición), versión 0.1.0: PR #12 (rama
+  `claude/arsiulus-core-rework-4daa8a`, worktree `.claude/worktrees/arsiulus-core-rework-4daa8a`), fusionada en
+  `main` con squash el 2026-12-08 porque el usuario lo pidió, con el título
+  `feat: split Healsilus into the Arsilus core with Healing, Tank and Bags modules (v0.1.0)`. Al llegar a `main`,
+  `release.yml` publica la release beta 0.1.0 (`Arsilus-0.1.0.zip`). Plan:
+  `docs/superpowers/plans/2026-12-06-arsilus-core-rework.md`. 894 pruebas OK.
+- Lo último de la rama (2026-12-08): monedas de la mochila en las bolsas, bolsas quietas con la subasta abierta, el
+  llavero, el buscador que apaga la casilla entera, valores de serie del tanque, perfiles guardados por clase, bolsas
+  de profesión aparte, botón Limpiar, apartados compactos, estilo "Healsilus" de serie, perfil propio para la otra
+  especialización, nombre de la rama de talentos en cada especialización y editar otro perfil sin dejar el activo.
+- Pendiente del plan: renombrar el repo a `jotagalindo/arsilus` (tarea 19), cuando el usuario lo pida.
+- En el juego, desde el 2026-12-07, la 0.1.0 de la rama (zip de `tools/package.ps1`): las cinco carpetas, sin
+  `AddOns\Healsilus_Bags`, y `WTF\...\SavedVariables\Arsilus_Bags.lua` (`ArsilusBagsDB`) hecho a mano desde
+  `Healsilus_Bags.lua`, que se borró (el cliente lo escribe con un salto de línea delante de `HealsilusBagsDB = {`).
+  Aún sin abrir el juego: el traspaso de `HealsilusDB` se hará en el primer arranque. Copias para volver atrás:
+  `Interface\Healsilus-backup-2026-12-07-arsilus`, `Interface\Healsilus_Bags-backup-2026-12-07-arsilus` y
+  `Healsilus*.lua.backup-2026-12-07-arsilus` en `SavedVariables` (con el juego cerrado: borrar las cinco carpetas,
+  devolver las dos copias a `AddOns` con su nombre, restaurar los dos `.lua` y borrar `Arsilus.lua` y
+  `Arsilus_Bags.lua`).
+- El usuario tiene tu % de amenaza en "encima del nivel" con fondo (perfil activo, `plates.threat`): tras el
+  traspaso debe seguir igual.
+- Pendiente de probar en el juego: los apartados 42 a 46 de la checklist (traspaso, módulos e interruptor, monedas,
+  subasta, llavero y buscador), 47 (a quién se nombra en las placas), 48 (objetos nuevos), 49 (valores de serie del
+  tanque), 50 (perfiles guardados), 51 (bolsas de profesión, Limpiar y apartados compactos), 52 (estilo de serie), 53
+  (perfil de la segunda especialización), 54 (nombre de cada especialización y editar otro perfil) y, de antes, los
+  33 a 41.
+- El brillo de los objetos nuevos en las bolsas (hecho en la rama `claude/bags-new-items-9a35e9`) ya está en la del
+  PR #12 e instalado en el juego; apartado 48 de la checklist sin probar.
 
 ## Registro
 
@@ -243,8 +270,8 @@ Repo: GitHub `jotagalindo/healsilus`. Versiones publicadas como beta (0.0.x, pre
 
   La nuestra copia su estado abierto con `hooksecurefunc`. En combate no se crea ni se recoloca nada: se
   repinta en su sitio y se reordena al salir.
-- El zip de la release lleva `Healsilus/` y `Healsilus_Bags/`; los dos TOC deben tener la misma versión.
-  `tools/link-addon.ps1` enlaza las dos carpetas. `tools/check.lua` revisa los dos addons. 465 pruebas OK.
+- El zip de la release llevaba entonces `Healsilus/` y `Healsilus_Bags/`, y `tools/link-addon.ps1` y
+  `tools/check.lua` trataban esos dos addons (con Arsilus son cinco: ver el registro del 2026-12-07). 465 pruebas OK.
 - Instalado:
   - `Healsilus_Bags` copiado a `AddOns\Healsilus_Bags`;
   - los cambios del núcleo, aplicados con `patch` a la copia combinada (`UI/Config.lua`,
@@ -436,3 +463,250 @@ Repo: GitHub `jotagalindo/healsilus`. Versiones publicadas como beta (0.0.x, pre
   en quien lleva el buff: ahí el aviso queda agujereado. Sin probar si una máscara de un botón escondido
   deja de agujerear (si no, el aviso no saldría en nadie que la haya llevado). Fichero nuevo: hay que
   reiniciar el juego.
+
+### 2026-12-07 — Healsilus pasa a ser Arsilus: núcleo y tres módulos (rama `claude/arsiulus-core-rework-4daa8a`)
+
+- Petición (2026-12-06): un "super addon" con un núcleo y módulos que se apagan por separado. Spec
+  `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`, plan
+  `docs/superpowers/plans/2026-12-06-arsilus-core-rework.md`. Antes se fusionaron en `main` los PR #5–#11 y se
+  llevó a la rama la pasada de rendimiento que solo estaba instalada en el juego.
+- Qué: el núcleo `Arsilus` y los módulos `Arsilus_Healing`, `Arsilus_Tank` y `Arsilus_Bags`, más `Healsilus`
+  como addon de transición. Perfiles en `ArsilusDB` con un apartado por módulo (`Database.RegisterSection`:
+  `healing` y `tank`, cada uno con su versión y sus migraciones); bolsas en `ArsilusBagsDB`, de la cuenta y sin
+  apartado. `Arsilus.Share(ns, nombre, apartado)` da a Curación y Tanque los servicios del núcleo con los nombres de
+  siempre y una vista de los perfiles con solo su apartado, así que el código movido casi no cambió; Bolsas usa
+  `ns.Core`. Ventana agrupada por módulo (General = Módulos y Perfiles). `/ars`, `/arsilus` y `/hs`. Release
+  0.1.0: `Arsilus-0.1.0.zip` con las cinco carpetas.
+- Interruptor por personaje (`characters[PJ].disabledModules`), al momento: pestaña Módulos, clic derecho del
+  minimapa (menú; el tooltip da la línea de cada módulo), `/ars on|off <módulo>` y `/ars toggle` (curación).
+  Curación y Bolsas, en combate, al salir; Tanque al momento y apagado de verdad (sin repaso ni placas montadas).
+  Sustituye al "Desactivar Healsilus" (quien lo tenía apagado queda con la curación apagada).
+- Traspaso: la primera vez, el núcleo copia personajes, minimapa y depuración de `HealsilusDB`; cada módulo trae su
+  parte la primera vez que se carga (aunque sea otro día), tras pasar una copia por sus pasos antiguos (versiones 1
+  a 8 de Healsilus). `HealsilusDB` nunca se cambia. `/ars diag` dice de dónde vino y qué módulos ya lo hicieron.
+  Los textos `HS2:` se siguen importando (repartidos por apartados); los nuevos son `AR1:`. Probado de punta a punta
+  con cuentas de las versiones 1, 6, 7 y 8 (`tests/core/test_handover_flow.lua`).
+- Bolsas: exclamación y reborde amarillo de Blizzard en los objetos de misión (`GetContainerItemQuestInfo`; de lo
+  guardado, solo el reborde) y el borde de 1 px en dorado en ellos. Checklist apartado 40.
+- Pruebas por carpeta (`tests/core|healing|tank|bags`) y de punta a punta con los cinco addons
+  (`tests/lib/game_world.lua`). check.lua revisa los cinco addons, la versión común y que un módulo no use otro.
+  803 pruebas OK.
+- Lecciones:
+  - un receptor que falla en un aviso que escuchan varios módulos corta a los demás: `PROFILE_CHANGED`, los avisos
+    del arranque y `MODULE_TOGGLED` van con `FireProtected`;
+  - si el apartado de un módulo está listo se decide una vez, en `Share` (`SectionReady`/`RequireSection`): sin él,
+    las pestañas solo enseñan una nota, los comandos avisan y `/ars diag` dice que no funciona en esta sesión;
+  - las bolsas solo arrancan con `READY` (cuando ya se sabe quién es el personaje y su interruptor): antes
+    sustituían las de Blizzard aunque estuvieran apagadas;
+  - el mundo falso de las pruebas solo tiene lo que existe en Forever: `GetMinimapShape`, `GetCoinTextureString`,
+    `GetActiveSpecGroup` y `GetActiveTalentGroup` sueltas no existen (el grupo de especialización es
+    `C_SpecializationInfo.GetActiveSpecGroup`).
+- Instalado el 2026-12-07 con el juego cerrado (las cinco carpetas del zip de `tools/package.ps1`; `Healsilus_Bags.lua`
+  de `WTF` copiado como `Arsilus_Bags.lua` con `ArsilusBagsDB` dentro, porque las bolsas nunca salieron en una
+  release; `AddOns\Healsilus_Bags` borrado). Copias en "Estado actual". Hay que abrir el juego (no basta `/reload`).
+- PR #12. Pendiente: fusionarla cuando el usuario lo pida, renombrar el repo (tarea 19) y el apartado 42 de la
+  checklist en el juego.
+
+### 2026-12-07 — Repaso final del rework (misma rama)
+
+- Una sola protección en el núcleo: `ns.Protect(contexto, acción, ...)` (devuelve true y lo de la acción, o false y
+  el mensaje, que anota en `/ars diag`) y `ns.ProtectOnce` (cada fallo distinto una vez: repaso de las placas). Todos
+  los `pcall` + `RecordError` del núcleo, Curación, Tanque y Bolsas pasan por ahí con su contexto de siempre; solo
+  quedan tres `pcall` en `NamePlateThreat` (`IsSmallBox`, `MarkSeen`, `HasNoSpot`) que preguntan al cliente y toman
+  el fallo como respuesta, sin anotarlo (check.lua rechaza cualquier otro fuera de `Arsilus/Core/Init.lua`).
+  `Diagnostics.AddLines(clave, provider)`: un provider que falla sale como `Diagnostics:<clave>`.
+- Bolsas pasa por `Arsilus.Share(ns, addonName, "bags", { section = false })`: sin vista de los perfiles ni
+  `SectionReady`/`RequireSection`; sus textos caen en los del núcleo (check.lua lo comprueba); sus errores siguen con
+  "Bags:" en el contexto. `Share` da a los tres módulos `ns.IsEnabled()` (sustituye a `Headers.IsEnabled` y a los
+  `Modules.IsEnabled("tank")` sueltos) y `ns.RegisterTab` acepta un icono propio (Bolsas usa `Media/Bags`).
+- Con la curación apagada, `/ars preview` y los botones de vista previa de la pestaña Marcos avisan
+  (`L.PREVIEW_DISABLED`) y no enseñan nada; `/ars lock` sigue funcionando. Checklist apartado 42.
+- Segunda tanda de arreglos: comprobaciones de API de curación en `HealingDiagnostics` (`Diagnostics.CheckLines`),
+  `Database.CheckFields`/`TEXT_RANGES` y `Widgets.SectionControls` compartidos en el núcleo, correcciones de las
+  bolsas en "Datos guardados corregidos", `setEnabled` de Bolsas aplica el estado que recibe, la ventana refresca sin
+  perfil las pestañas que no lo necesitan (`needsProfile = false`), check.lua revisa los contextos "Bags:" y los
+  `pcall`, fuera las comprobaciones de tablas que el TOC siempre carga y `Containers:Detach`, y pruebas de sesión con
+  el núcleo solo y con los tres módulos apagados al entrar. Tras la revisión: sin ArsilusDB la pestaña Módulos ya no
+  falla (el minimapa guarda sus valores solo en la sesión y un interruptor de módulo dice que no se puede guardar),
+  las líneas de APIs de la curación van en su propio proveedor de `/ars diag` y un color de barra importado que no
+  vale se nombra otra vez `buffs.barColor`. 834 pruebas OK.
+
+### 2026-12-08 — Monedas, subasta y llavero en las bolsas (misma rama, PR #12)
+
+- Monedas (commit 884f388): las marcadas en "Mostrar en la mochila" salen en una fila encima del pie de la ventana de
+  bolsas (`Frames/CurrencyRow.lua`, `C_CurrencyInfo.GetBackpackCurrencyInfo`), con su tooltip
+  (`GameTooltip:SetBackpackToken`) y Mayús + clic para enlazar. Se repintan con `CURRENCY_DISPLAY_UPDATE` y al marcar o
+  desmarcar una, que no lanza aviso: `hooksecurefunc(C_CurrencyInfo, "SetCurrencyBackpack"/"…ByID")`. Checklist 43.
+- Subasta abierta (commit c76f2a0): las bolsas daban tirones y los objetos cambiaban de sitio.
+  - `GET_ITEM_INFO_RECEIVED` llega por cada objeto que carga el cliente (cientos por búsqueda) y cada uno leía,
+    guardaba y recolocaba todo. Ahora solo cuenta para un objeto nuestro que se leyó sin calidad, icono o clase
+    (`Inventory.waiting` / `Inventory.Received`).
+  - Los montones de un objeto se ordenaban por cantidad: vender o partir uno los cambiaba de sitio. Ahora van por
+    calidad, número de objeto y hueco.
+  - Checklist 44.
+- Llavero: opción `showKeyring` (de serie, encendida; "Ver el llavero en las bolsas" en la pestaña Bolsas). Como las
+  bolsas de Blizzard de Forever: `KEYRING_CONTAINER` (-1), solo si `C_ActionBar.ShouldShowKeyring()` y `HasKey()`, y su
+  tamaño con `GetKeyRingSize()` (no está en la documentación, pero lo usa `Mainline/ContainerFrame.lua`). Sus huecos
+  vacíos no cuentan como sitio libre. Apartado nuevo "Llaves" (clase 13) entre Misión y Otros. Al cambiar la opción se
+  guarda al momento lo que se ve. Checklist 45.
+- Buscador: en Forever `ItemButtonMixin:SetAlpha` (`Blizzard_ItemButton/Shared/ItemButtonTemplate.lua`) tapa el del
+  marco y solo cambia icon, IconBorder, IconOverlay, Stock y Count: al buscar, nuestro fondo, borde y marca de misión
+  seguían encendidos, y el `IconBorder` escondido volvía a tener alfa. `ItemButton.SetMatched` usa el del marco
+  (`UIParent.SetAlpha(botón, alfa)`). El botón falso de las pruebas imita el mixin. Checklist 46.
+
+### 2026-12-08 — Tanque: elegir a quién se nombra cuando el mob pega (misma rama, PR #12)
+
+- Petición: en el texto "» Nombre" de las placas, elegir si se ve cuando el mob pega al tanque, a otro o a ti.
+- `plates.target` gana `onTank`, `onOthers` y `onMe` (de serie false, true, false: lo de antes). Los perfiles
+  guardados se rellenan solos (FillDefaults) y los textos importados sin ellas valen (CheckFields solo mira lo que
+  traen). `NamePlateThreat.NamesMember`: tú (aunque lleves rol de tanque) es `onMe`, quien tiene rol de tanque o de
+  tanque principal es `onTank`, cualquier otro `onOthers`. `ShowsTarget`: sin ninguna de las tres no se busca a
+  quién pega.
+- Fuera `GroupHasTank` y su caché (`CachedGroupHasTank`, `ForgetGroupHasTank` y sus avisos de grupo y roles): sin
+  nadie con rol de tanque, `ns.IsTank` del que recibe ya es falso, así que solo recorría el grupo para nada.
+- Pestaña Aggro: fila de tres casillas ("Tanque", "Otros", "Mí") en el recuadro de a quién pega. Para que quepa, la
+  placa de ejemplo baja 26 px y el área de contenido de la ventana de opciones pasa de 780 × 480 a 780 × 506.
+  Checklist 47.
+
+### 2026-12-08 — Bolsas: los objetos nuevos brillan (hecho en `claude/bags-new-items-9a35e9`, ya en el PR #12)
+
+- Queja: una pieza de equipo recién despojada se mezcla con todo el equipo y cuesta encontrarla. Se propusieron un
+  apartado "Nuevos" o solo el brillo; el usuario eligió **solo el brillo**, en el sitio de siempre.
+- Como las bolsas de Blizzard de Forever (`Mainline/ContainerFrame.lua`, `ContainerFrameItemButtonMixin:UpdateNewItem`):
+  `C_NewItems.IsNewItem(bolsa, hueco)` y el `NewItemTexture` de `ContainerFrameItemButtonTemplate` con el atlas de su
+  calidad (`ColorManager.GetAtlasDataForNewItemQuality`; blanco si no se sabe), destello (`flash`/`flashAnim`) y
+  parpadeo (`newitemglowAnim`). Brillo y destello van del tamaño del botón (la plantilla les da el del atlas).
+  `ItemButton.IsNew` / `PaintNew` / `UpdateNew` / `ForgetNew`; `UpdateLive` lo pinta con lo demás (también en
+  combate, en su sitio). Los botones de solo lectura no tienen brillo.
+- Pasar el ratón: lo hace la plantilla (su `OnEnter` llama a `OnUpdate`, que hace `RemoveNewItem` y apaga el
+  brillo). `BAG_NEW_ITEMS_UPDATED` es trabajo ligero `newItems`: repinta solo el brillo de las ventanas abiertas
+  (`Window:RepaintNewItems`), sin leer ni recolocar; las cerradas no se marcan, porque al abrirse sin nada que rehacer
+  se repinta el brillo (`Window:Reopen`).
+- Cerrar la ventana (B, X, Esc o el cierre de Blizzard) olvida lo nuevo a la vista (`Window:ForgetNewItems`, como
+  `UpdateNewItemList` de Blizzard), también con la sustitución de Blizzard quitada. Lo de un botón escondido
+  (enseñaba otro personaje) solo se apaga y sigue nuevo.
+- Pruebas: el mundo falso tiene `C_NewItems`, `ColorManager` y `BAG_NEW_ITEMS_UPDATED` (en `FOREVER_EVENTS`); el botón
+  falso de la plantilla tiene `flash`, las dos animaciones y el `OnEnter` del mixin. 861 pruebas OK. Checklist 48.
+- Instalado (solo `AddOns\Arsilus_Bags`, sin ficheros nuevos en el TOC: basta `/reload`). Copia anterior:
+  `Interface\Arsilus_Bags-backup-2026-12-08-newitems`. Sin probar en el juego.
+- Más brillo (petición del usuario): el parpadeo de la plantilla (`newitemglowAnim`, `ContainerFrame.xml` de Forever)
+  baja al 20 % cada medio segundo. Encima va una capa fija del mismo atlas que suma luz (`healsilusNewBoost`, ADD,
+  OVERLAY 2, del tamaño del botón): nunca baja de ese mínimo y en lo más alto brilla el doble. El `OnEnter` de la
+  plantilla solo apaga su brillo; un gancho de `OnEnter` (`UpdateNew`) apaga la capa fija al momento. Instalado (solo
+  `AddOns\Arsilus_Bags`), basta `/reload`. Copia anterior: `Interface\Arsilus_Bags-backup-2026-12-08-brightglow`.
+
+### 2026-12-08 — Tanque: valores de serie de las placas y placa de ejemplo (misma rama, PR #12)
+
+- Petición, con captura de la pestaña Aggro: que lo de serie sea lo que tiene el usuario. `DefaultPlates`: vida en el
+  centro sin fondo; tu % `ABOVE_LEVEL`, y 3, con fondo; el nombre `BELOW`, y −4, con fondo, solo "Otros". Solo
+  cambia los perfiles nuevos y lo que restablece "Restablecer posiciones y tamaños" (FillDefaults solo rellena lo que
+  falta). Pruebas que miraban otras posiciones ponen ahora la suya con y = 0. Checklist 49.
+- Placa de ejemplo: con desplazamiento, el nombre se montaba sobre la nota de abajo. La nota y el botón de restablecer
+  van en una columna a la izquierda (230 px) y la barra en un marco a la derecha, de arriba abajo del recuadro, que
+  recorta lo que se sale (`SetClipsChildren`, existe en Forever): un desplazamiento llega a 60 px (120 al doble).
+- El usuario retiró la petición de plantillas de placas: los perfiles ya cubren el tanque.
+- Instalado (`AddOns\Arsilus_Tank`), basta `/reload`. Copia anterior:
+  `Interface\Arsilus_Tank-backup-2026-12-08-platedefaults`.
+
+### 2026-12-08 — Perfiles guardados por clase (misma rama, PR #12)
+
+- Pregunta del usuario: con dos especializaciones, ¿qué perfil coge? `Profiles.Resolve`: con "Perfil distinto por
+  especialización", el de la especialización activa si existe; si no (o sin la casilla), el propio si "Usar el
+  perfil compartido de la clase" está desmarcada; si no, el de la clase (compartido por todos los personajes de esa
+  clase). Al marcar la casilla solo se crea el de la especialización activa: la otra usa el de clase hasta que tenga
+  uno, y lo que se cambie ahí cambia el de clase. En la cuenta del usuario, "Arsilus-" tiene las dos casillas y solo
+  la especialización 1; el perfil de clase del druida usa "Mi estilo" en las cinco situaciones de curación.
+- Pidió un desplegable de clases para ver los perfiles guardados: recuadro "Perfiles guardados" en la pestaña
+  Perfiles (`TabProfiles.ClassOptions` / `RefreshSaved`, `Profiles:SavedClasses` / `ListSaved`, que con
+  `ListCopySources` recorren los perfiles con `EachSaved`). Cada fila: de qué es, "(en uso)" y "Copiar" (confirma y
+  copia en el activo). 14 filas como mucho y una línea con las que faltan. `Config.ClassName` público. Checklist 50.
+- Instalado (`AddOns\Arsilus`), basta `/reload`. Copia anterior: `Interface\Arsilus-backup-2026-12-08-savedprofiles`.
+
+### 2026-12-08 — Bolsas: con la subasta abierta, el ratón les quitaba los bordes (misma rama, PR #12)
+
+- Síntoma (dos capturas): con la casa de subastas abierta, al pasar el ratón por las bolsas, todos los objetos
+  salían con el borde gris, sin el dorado ni la marca de misión y en otro orden (el de sin calidad); luego volvían.
+- Lo que encaja (sin confirmar en el juego): una lectura completa en la que el cliente da los objetos sin calidad
+  (vacía o secreta) y `GetContainerItemQuestInfo` sin datos de misión, a la vez para todos. La documentación de
+  Forever no marca esas funciones como secretas: lo más probable es que el cliente olvide los datos de tus objetos
+  al cargar los cientos de la subasta y la lectura llegue antes de que los vuelva a cargar.
+- Arreglo: `Inventory.known["bolsa:hueco"]` guarda calidad, icono y marca de misión de cada objeto leído entero; una
+  lectura sin calidad del mismo objeto en el mismo hueco toma de ahí lo que falta (`Remember`) y no se queda
+  esperando su `GET_ITEM_INFO_RECEIVED`. Otro objeto en el hueco no hereda nada.
+- Herramienta para el juego (lo pidió el usuario): `/ars diag` lleva "Bolsas, últimas lecturas completas": si la
+  subasta está abierta (`AUCTION_HOUSE_SHOW`/`CLOSED`, en la documentación de Forever), cuántos objetos se esperan y
+  las 6 últimas lecturas (`Bags.trace`): qué avisos las pidieron, si la subasta estaba abierta, y cuántos objetos
+  llegaron sin calidad, como secreto, se completaron y llevan marca de misión (`Inventory.Stats`). Pedirle esas líneas
+  justo después de reproducirlo para confirmar la causa.
+- Pruebas: el mundo falso tiene `world.forgotten[itemID]` (true: sin calidad ni misión; "secret": calidad secreta) y
+  los dos avisos de la subasta en `FOREVER_EVENTS`. Las dos pruebas nuevas fallan sin el arreglo. 869 pruebas OK.
+  Checklist 44 (dos líneas nuevas).
+- Instalado (`AddOns\Arsilus_Bags`), basta `/reload`. Copia anterior:
+  `Interface\Arsilus_Bags-backup-2026-12-08-auctionhover`.
+
+### 2026-12-08 — Bolsas: bolsas de profesión aparte, botón Limpiar y apartados compactos (misma rama, PR #12)
+
+- Petición: que las bolsas sepan de las de profesión (se puso una de hierbas) y un botón para meter ahí las hierbas
+  y dejar sitio, como el de Blizzard. Queja: con 0 huecos libres, la ventana decía 1. El usuario eligió el botón
+  Limpiar y los libres separados. Después pidió compactar los apartados (los pequeños ocupaban una fila cada uno).
+- Causa del "1 libre": `Inventory.Read` sumaba los huecos de las bolsas de profesión y, con las normales llenas, ponía
+  como hueco de Libres el de la de hierbas. Blizzard (`CalculateTotalNumberOfFreeBagSlots`) solo cuenta las de tipo 0.
+- `Inventory.Read`: `total`, `freeCount` y `firstFree` solo de las bolsas normales; `special` = una entrada por bolsa
+  de profesión `{ bag, family, total, freeCount, firstFree }` (tipo: segundo valor de `GetContainerNumFreeSlots`; si
+  llega secreto, cuenta como normal). `Inventory.FamilyKey` da el nombre por el primer bit (carcaj 1 ... minería 1024).
+- Ventana: `BagWindow.FreeSection` arma Libres: recuento "38 · Hierbas 3/12" y una casilla por sitio con hueco (la de
+  las normales y una por bolsa de profesión con sitio, con el icono de la bolsa medio transparente si está equipada;
+  las del banco van sin icono). Las capas de número son un conjunto (`window.freeOverlays`).
+- Limpiar: botón en la cabecera de la ventana de bolsas (no en la del banco), solo con lo de ahora. Como el
+  `BagItemAutoSortButton` de Forever: `PlaySound(SOUNDKIT.UI_BAG_SORTING_01)` y `C_Container.SortBags()`; en combate
+  solo avisa en el chat. El banco de Forever ordena con `C_Container.SortBank(tipo)`, por pestañas compradas y con
+  su confirmación: no se ha hecho.
+- Compactar (opción `compactSections`, de serie encendida, en la pestaña Bolsas): `BagWindow.ComputeLayout(sections,
+  free, options)` pone los apartados como bloques uno detrás de otro en la fila mientras quepan, cada uno del ancho de
+  sus casillas o de su título (medido con dos textos escondidos, `Window:TitleWidth`); el recuento de cada título va
+  a la derecha de su bloque. Sin compactar, como antes. El ancho de la ventana ya sale de `ComputeLayout` (mínimo 300).
+- Pruebas: el mundo falso tiene `C_Container.SortBags` (anota `{ "sort" }` en `world.bagActions`). Las pruebas de
+  colocación de siempre apagan la opción; las nuevas la encienden. 878 pruebas OK. Checklist 51.
+
+### 2026-12-08 — Curación: "Healsilus" de serie en todas las situaciones (misma rama, PR #12)
+
+- Petición (con captura de la pestaña Estilos, las cinco reglas en "Healsilus"): que una instalación limpia use el
+  estilo "Healsilus". El usuario **no** quiere que el estilo cambie de nombre (se empezó a preparar un cambio a
+  "Arsilus" y lo paró antes de tocar nada).
+- `Database.DefaultStyleRules`: las cinco situaciones con `L.STYLE_DEFAULT_NAME`; antes las bandas de 20 y 40 usaban
+  "Compacto banda", que sigue instalado. Solo perfiles nuevos: FillDefaults no cambia reglas guardadas, y el paso
+  antiguo de la 6 a la 7 (traspaso de Healsilus) sigue poniendo "Compacto banda" en las bandas de 20 como entonces.
+- Las dos pruebas de cambio de estilo al entrar en banda ponen ellas la regla de 40 en "Compact raid". Checklist 52.
+
+### 2026-12-08 — Perfiles: la especialización sin perfil estrena uno copiado (misma rama, PR #12)
+
+- El usuario tenía "Perfil distinto por especialización" con perfil solo en la especialización 1; en la 2 usaba el
+  perfil de clase (compartido por todos sus druidas). Eligió que la 2 estrene el suyo, copiado del de la 1.
+- `Profiles.EnsureSpecProfile` (desde `Profiles:Refresh`, al entrar y al cambiar de especialización): con la casilla
+  marcada, una especialización sin perfil recibe una copia del de otra especialización del personaje (la de número
+  más bajo) o, si no hay ninguna, del que usaría sin la casilla. `SetUseSpecProfiles` solo cambia la casilla y refresca.
+  `Profiles.Resolve` sigue sin crear nada de especialización. 880 pruebas OK. Checklist 53.
+- En su cuenta: al entrar en la especialización 2 se le crea el perfil copiado de la 1; lo que hubiera cambiado en la 2
+  sobre el perfil de clase sigue en el de clase (se puede copiar con "Perfiles guardados").
+
+### 2026-12-08 — Perfiles: nombre de cada especialización y editar otro perfil (misma rama, PR #12)
+
+- Petición (captura de la pestaña Perfiles): poner el nombre de la especialización según dónde tienes más talentos, y
+  poder ver y cambiar el perfil de feral o equilibrio estando en la de sanador. El usuario eligió perfiles por
+  especialización (los dos grupos de talentos), no por rama.
+- Nombre: como las cabeceras de las ramas de la ventana de talentos de Forever (`Blizzard_PlayerSpells/Camelot/
+  ClassTalents`): `C_SpecializationInfo.GetCombatConfigIDForSpecGroup(grupo)` → `C_Traits.GetConfigInfo` (árbol) →
+  `GetGroupDisplayInfoByTreeID` (una rama por grupo de nodos, con su nombre) → `GetGroupCurrencyInfo`
+  (`currencyInfos[1].spent`). `Profiles.ReadSpecName` da el nombre, false sin puntos o nil si el cliente no lo dice;
+  `UpdateSpecNames` (en `Refresh` y con `PLAYER_TALENT_UPDATE`) lo guarda en `characters[PJ].specNames[grupo]`, así
+  sale también el del grupo que no usas y el de otros personajes. `GetNumSpecGroups` es global en Forever.
+- Editar otro perfil: `Profiles.edited` / `Editing()` / `Edit(perfil)` / `EditSpec(n)` (estrena la especialización sin
+  perfil, como al cambiar a ella). Cada vista de módulo tiene `.editing` además de `.active`; las pestañas, los
+  controles de apartado (`Widgets.SectionControls`) y los de estilo (`Styles:Editing`: el estilo que usaría ese perfil
+  en la situación de ahora) leen el editado. Copiar, restablecer e importar van al editado (`ReplaceEditing`,
+  `ResetEditing`; `EntryOf`/`Store` sobre `EachSaved`). `Config:Changed` solo avisa `SETTINGS_CHANGED` si se edita el
+  activo (los estilos, de la cuenta, siempre): los marcos y placas no rehacen nada por otro perfil. Cabecera:
+  "Editando: …" y "Volver al que usas"; aviso `EDITING_CHANGED`. Perfiles guardados: "Editar" en los de tu clase,
+  "(editando)", y tus especializaciones sin perfil "(aún sin perfil)". Al pasar a ser el activo (o desmarcar los
+  perfiles por especialización) se deja de editar.
+- 894 pruebas OK. Checklist 54. Notas de la 0.1.0 al día.

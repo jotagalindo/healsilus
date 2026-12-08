@@ -1,0 +1,11 @@
+## Interface: 16001
+## Title: Healsilus |cff999999(Arsilus)|r
+## Notes: Hands your Healsilus settings over to Arsilus. Keep it enabled until every Arsilus module you use has loaded once with it; then you can remove it.
+## Notes-esES: Pasa tu configuración de Healsilus a Arsilus. Déjalo activado hasta que cada módulo de Arsilus que uses se haya cargado una vez con él; después puedes quitarlo.
+## Notes-esMX: Pasa tu configuración de Healsilus a Arsilus. Déjalo activado hasta que cada módulo de Arsilus que uses se haya cargado una vez con él; después puedes quitarlo.
+## Author: jotagalindo
+## Version: 0.1.0
+## SavedVariables: HealsilusDB
+## IconTexture: Interface\AddOns\Arsilus\Media\Logo
+
+Handover.lua

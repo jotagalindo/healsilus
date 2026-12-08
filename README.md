@@ -1,40 +1,108 @@
-# Healsilus
+# Arsilus
 
-[![CI](https://github.com/jotagalindo/healsilus/actions/workflows/ci.yml/badge.svg)](https://github.com/jotagalindo/healsilus/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/jotagalindo/healsilus?include_prereleases)](https://github.com/jotagalindo/healsilus/releases)
+[![CI](https://github.com/jotagalindo/arsilus/actions/workflows/ci.yml/badge.svg)](https://github.com/jotagalindo/arsilus/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/jotagalindo/arsilus?include_prereleases)](https://github.com/jotagalindo/arsilus/releases)
 
-Marcos de curación con click-casting (estilo HealBot) para **World of Warcraft: Forever**, hechos desde cero para las restricciones de addons de la arquitectura Midnight (valores secretos).
+Addons para **World of Warcraft: Forever**, hechos desde cero para las restricciones de addons de la arquitectura
+Midnight (valores secretos): un núcleo, **Arsilus**, y tres módulos que se activan y desactivan por separado.
 
-> **Estado: beta (v0.0.5).** Las pruebas offline pasan, pero falta la verificación en el juego ([checklist](docs/testing/in-game-checklist.md)). Si algo falla, abre un issue con la salida de `/hs diag`.
+| Addon | Qué es |
+|---|---|
+| `Arsilus` | El núcleo: ventana de opciones, perfiles, minimapa, comandos y diagnóstico. Necesario para los demás. |
+| `Arsilus_Healing` | Curación: marcos de grupo y banda con click-casting (estilo HealBot). |
+| `Arsilus_Tank` | Tanque: tu % de amenaza, el % de vida y a quién pega cada enemigo, en las placas de nombre. |
+| `Arsilus_Bags` | Bolsas: todas en una ventana por apartados, el banco y tus otros personajes. |
+| `Healsilus` | De transición: trae tu configuración de Healsilus. Déjalo activado hasta que cada módulo que uses se haya cargado una vez con él; después puedes quitarlo. |
+
+Arsilus es la continuación de **Healsilus** (hasta la v0.0.5): tu configuración se traspasa sola.
+
+> **Estado: beta (v0.1.0).** Las pruebas offline pasan, pero falta la verificación en el juego ([checklist](docs/testing/in-game-checklist.md)). Si algo falla, abre un issue con la salida de `/ars diag`.
 
 ![Boceto de los marcos](docs/images/frames-mockup.svg)
 
 ## Instalación
 
-1. Descarga `Healsilus-X.Y.Z.zip` de la última [release](https://github.com/jotagalindo/healsilus/releases).
-2. Descomprímelo en `World of Warcraft\_forever_\Interface\AddOns` (deben quedar las carpetas `AddOns\Healsilus` y `AddOns\Healsilus_Bags`; la segunda son las bolsas y puedes desactivarla en la lista de AddOns del juego).
-3. Desactiva HealBot para que no compitan por los clics y entra al juego: `/hs`.
-
-Si actualizas desde otra versión, **cierra y abre el juego** (no basta `/reload`): las texturas nuevas de `Media` solo se cargan al arrancar.
+1. Descarga `Arsilus-X.Y.Z.zip` de la última [release](https://github.com/jotagalindo/arsilus/releases).
+2. Si venías de Healsilus 0.0.5 o anterior: con el juego cerrado, borra la carpeta `AddOns\Healsilus` vieja (y
+   `AddOns\Healsilus_Bags` si la tienes). Tu configuración no está ahí, sino en `WTF`, y la carpeta `Healsilus`
+   del zip la recoge.
+3. Descomprime el zip en `World of Warcraft\_forever_\Interface\AddOns`. Quedan cinco carpetas: `Arsilus`,
+   `Arsilus_Healing`, `Arsilus_Tank`, `Arsilus_Bags` y `Healsilus`. Los módulos que no quieras puedes
+   desactivarlos en la lista de AddOns del juego (o al momento, en la pestaña **Módulos**).
+4. Desactiva HealBot para que no compitan por los clics, **cierra y abre el juego** (las carpetas nuevas no se
+   cargan con `/reload`) y escribe `/ars`.
 
 ## Qué hace
 
+**Núcleo (Arsilus)**
+- Ventana de opciones con las pestañas agrupadas por módulo: Curación, Tanque, Bolsas y General (Módulos y
+  Perfiles). Un módulo que no está cargado no tiene grupo.
+- Pestaña **Módulos**: enciende o apaga cada módulo al momento en este personaje, sin `/reload`. También desde el
+  clic derecho del botón del minimapa (su tooltip dice cómo está cada módulo) y con `/ars on|off healing|tank|bags`.
+  En combate, la curación y las bolsas cambian al salir de combate; el tanque, al momento.
+- Perfiles por clase, por personaje y por especialización, con un apartado por módulo. Exportar e importar
+  (también los perfiles exportados con Healsilus).
+
+**Curación (Arsilus_Healing)**
 - Click-casting: botón del ratón + Alt/Ctrl/Shift → hechizo (con rango opcional), macro, objetivo o menú.
 - Barras de grupo y banda (10/20/40), bloque de tanques, mascotas, objetivo y foco amistosos.
 - Curación entrante y escudos, rango, aggro, muerto y desconectado.
-- Placas de nombre: el % de vida en todas y, en las de los enemigos, tu % de amenaza (con un color que avisa de lo cerca que estás de quitarle el aggro al tanque) y, debajo de la barra, a qué compañero pega cada mob. En la pestaña **Aggro** activas o desactivas cada texto y lo colocas donde quieras, dentro de la barra (nueve puntos) o fuera (encima, debajo, a un lado o justo encima del recuadro del nivel), con desplazamiento, tamaño y un fondo oscuro opcional para leerlo mejor, con una placa de ejemplo que cambia al momento; se guarda en el perfil.
-- Tus HoTs con cuenta atrás, debuffs con el color del tipo de dispel y buffs tuyos que faltan (con su icono). HoTs, debuffs y buff que falta se colocan donde quieras: dentro o fuera de la barra, con desplazamiento, tamaño y dirección.
+- Tus HoTs con cuenta atrás, debuffs con el color del tipo de dispel y buffs tuyos que faltan (con su icono). HoTs,
+  debuffs y buff que falta se colocan donde quieras: dentro o fuera de la barra, con desplazamiento, tamaño y
+  dirección.
 - Barra de maná, ira o energía, eligiendo qué recursos se ven. Opacidad fuera de alcance y con la vida llena.
-- Plantillas de disposición de la barra: dos propuestas sin solapes ("Sanador" y "Banda compacta") y las tuyas guardadas.
-- Modo mover: arrastras cada bloque entero y se pega a los demás con guías de alineación (imán), con rejilla opcional.
-- Perfiles por clase, por personaje y por especialización. Exportar e importar.
-- **Estilos (skins)** compartidos por toda la cuenta: tamaño y disposición, textura (también de LibSharedMedia), fondo, colores de la curva de vida, fuente y posición de cada texto, esquinas de los iconos y forma del aviso de dispel. Cuatro de serie, y cambio automático según estés solo, en grupo o en banda de 10/20/40. Se exportan e importan aparte.
+- Plantillas de disposición de la barra: dos propuestas sin solapes ("Sanador" y "Banda compacta") y las tuyas
+  guardadas.
+- Modo mover: arrastras cada bloque entero y se pega a los demás con guías de alineación (imán), con rejilla
+  opcional.
+- **Estilos (skins)** compartidos por toda la cuenta: tamaño y disposición, textura (también de LibSharedMedia),
+  fondo, colores de la curva de vida, fuente y posición de cada texto, esquinas de los iconos y forma del aviso de
+  dispel. Cuatro de serie, y cambio automático según estés solo, en grupo o en banda de 10/20/40. Se exportan e
+  importan aparte.
 - Perfil de serie para druida.
-- **Bolsas** (addon aparte, `Healsilus_Bags`): todas tus bolsas en una ventana al estilo de Healsilus, repartidas en apartados (Equipo, Consumibles, Materiales, Misión, Otros y Basura; Alt + clic derecho cambia un objeto de apartado), con buscador, huecos libres y oro, tus bolsas equipadas en el pie (suelta una más grande encima para cambiarla), y se mueve arrastrándola a donde quieras (también en combate). El banco se abre al lado en el banquero, con sus huecos de bolsa en el pie (cambiar la bolsa de cada uno y comprar el siguiente), y puedes ver las bolsas y el banco guardados de tus otros personajes. En los tooltips de objeto, cuántos tiene cada personaje. Pestaña **Bolsas** en `/hs`.
+
+**Tanque (Arsilus_Tank)**
+- Placas de nombre: el % de vida en todas y, en las de los enemigos, tu % de amenaza (con un color que avisa de lo
+  cerca que estás de quitarle el aggro al tanque) y, debajo de la barra, a qué compañero pega cada mob. En la
+  pestaña **Aggro** activas o desactivas cada texto y lo colocas donde quieras, dentro de la barra (nueve puntos) o
+  fuera (encima, debajo, a un lado o justo encima del recuadro del nivel), con desplazamiento, tamaño y un fondo
+  oscuro opcional, con una placa de ejemplo que cambia al momento; se guarda en el perfil.
+
+**Bolsas (Arsilus_Bags)**
+- Todas tus bolsas en una ventana repartidas en apartados (Equipo, Consumibles, Materiales, Misión, Otros y Basura;
+  Alt + clic derecho cambia un objeto de apartado), con buscador, huecos libres y oro, tus bolsas equipadas en el
+  pie (suelta una más grande encima para cambiarla), y se mueve arrastrándola a donde quieras (también en combate).
+- Los objetos de misión se marcan como en las bolsas de Blizzard: la exclamación en el que empieza una misión que
+  aún no tienes y el reborde amarillo en los demás.
+- El banco se abre al lado en el banquero, con sus huecos de bolsa en el pie (cambiar la bolsa de cada uno y
+  comprar el siguiente), y puedes ver las bolsas y el banco guardados de tus otros personajes. En los tooltips de
+  objeto, cuántos tiene cada personaje.
+- Sus opciones son de toda la cuenta (pestaña **Bolsas**).
 
 ## Normas de Blizzard
 
-El addon nunca decide qué hechizo lanzar ni a quién: cada lanzamiento es un clic tuyo sobre una asignación fija. Los valores secretos solo se pasan a widgets nativos y nada seguro se toca en combate.
+Arsilus nunca decide qué hechizo lanzar ni a quién: cada lanzamiento es un clic tuyo sobre una asignación fija.
+Los valores secretos solo se pasan a widgets nativos y nada seguro se toca en combate.
+
+## Comandos
+
+`/ars`, `/arsilus` y `/hs` son lo mismo.
+
+| Comando | Qué hace |
+|---|---|
+| `/ars` | Abre o cierra la configuración |
+| `/ars diag` | Diagnóstico del cliente, del núcleo y de cada módulo |
+| `/ars on <módulo>` · `/ars off <módulo>` | Enciende o apaga un módulo en este personaje (`healing`, `tank`, `bags`) |
+| `/ars minimap` | Muestra u oculta el botón del minimapa (clic izquierdo: configuración; derecho: módulos) |
+| `/ars debug` | Mensajes de depuración |
+| `/ars lock` | Curación: bloquea o desbloquea los marcos para moverlos |
+| `/ars move` | Curación: modo mover (bloques de ejemplo, imán y rejilla) |
+| `/ars toggle` | Curación: la apaga o la enciende en este personaje |
+| `/ars preview 5` (10, 20, 40) | Curación: vista previa con miembros falsos (con la curación encendida); `/ars preview` la cierra |
+| `/ars bags` | Bolsas: abre o cierra las bolsas |
+
+Los de Curación y Bolsas solo existen con su módulo cargado en la lista de AddOns; sin él, `/ars` responde con la
+lista de comandos.
 
 ## Instalación (desarrollo)
 
@@ -42,50 +110,56 @@ El addon nunca decide qué hechizo lanzar ni a quién: cada lanzamiento es un cl
 powershell -ExecutionPolicy Bypass -File tools/link-addon.ps1
 ```
 
-Enlaza las dos carpetas: la raíz del repositorio como `AddOns\Healsilus` y `Healsilus_Bags` como
-`AddOns\Healsilus_Bags`. Luego, en el juego, `/reload` y `/hs` (la primera vez que aparece `Healsilus_Bags`, cierra
-y abre el juego).
-
-## Comandos
-
-| Comando | Qué hace |
-|---|---|
-| `/hs` | Abre la configuración |
-| `/hs diag` | Diagnóstico del cliente y del addon |
-| `/hs lock` | Bloquea o desbloquea los marcos para moverlos |
-| `/hs move` | Modo mover (bloques de ejemplo, imán y rejilla) |
-| `/hs toggle` | Activa o desactiva Healsilus en este personaje |
-| `/hs bags` | Abre o cierra las bolsas |
-| `/hs preview 5` (10, 20, 40) | Vista previa con miembros falsos; `/hs preview` la cierra |
-| `/hs debug` | Mensajes de depuración |
-| `/hs minimap` | Muestra u oculta el botón del minimapa (clic izquierdo: configuración; derecho: bloquear marcos) |
+Enlaza las cinco carpetas del repositorio en `AddOns` (junctions: no copia nada). Si alguna ya existe como carpeta
+de verdad (una copia instalada), no enlaza ninguna y dice cuáles apartar. Luego cierra y abre el juego la primera
+vez y escribe `/ars`.
 
 ## Desarrollo
 
-Requisitos: Docker. El contenedor trae LuaJIT (Lua 5.1, la versión del cliente), git, shellcheck y zip.
+Requisitos: Docker. El contenedor trae LuaJIT (Lua 5.1, la versión del cliente), git, shellcheck, zip y unzip.
 
 ```powershell
-docker build -t healsilus-dev tools
+docker build -t arsilus-dev tools
 ```
 
 ```powershell
-docker run --rm -v "${PWD}:/addon" healsilus-dev
+docker run --rm -v "${PWD}:/addon" arsilus-dev
 ```
 
 El segundo comando ejecuta `luajit tools/check.lua` (TOC y ficheros, sintaxis, globales, patrones prohibidos,
-traducciones) y `luajit tests/run.lua` (pruebas offline sobre un cliente simulado, `tests/lib/wow_stubs.lua`).
-Sin Docker también funcionan con LuaJIT instalado (`scoop install luajit`): `luajit tools/check.lua` y
-`luajit tests/run.lua`.
+traducciones, la misma versión en todas las TOC y que un módulo solo use el núcleo) y `luajit tests/run.lua`
+(pruebas offline sobre un cliente simulado, `tests/lib/wow_stubs.lua`). Las pruebas están en `tests/core`,
+`tests/healing`, `tests/tank` y `tests/bags`; `luajit tests/run.lua tests/tank` ejecuta solo las de una carpeta.
+Las de punta a punta (`tests/core/test_handover_flow.lua` y `tests/core/test_load_all.lua`) cargan los cinco
+addons como el cliente en un mundo que solo tiene lo que existe en Forever (`tests/lib/game_world.lua`).
+Sin Docker también funcionan con LuaJIT instalado (`scoop install luajit`).
+
+`tools/check.lua` lee la lista de ficheros de `git ls-files` y falla si git no lista ninguno: dentro de Docker,
+desde un worktree de git, el `.git` del worktree apunta a una ruta de Windows que el contenedor no ve; ahí se
+ejecuta con el LuaJIT de Windows.
 
 Para generar el zip en local (queda en `dist/`):
 
 ```powershell
-docker run --rm -v "${PWD}:/addon" healsilus-dev sh tools/package.sh
+docker run --rm -v "${PWD}:/addon" arsilus-dev sh tools/package.sh
 ```
 
-El zip lleva las dos carpetas, `Healsilus/` y `Healsilus_Bags/`. El script comprueba, en cada addon, que existen
-todos los ficheros que lista su TOC y que no hay ningún `.lua` fuera del TOC (el juego no lo cargaría).
-En Windows sin Docker, `tools/package.ps1` hace el mismo zip.
+El zip, `Arsilus-<versión>.zip`, lleva las cinco carpetas. El script comprueba, en cada addon, que existen todos
+los ficheros que lista su TOC, que no hay ningún `.lua` fuera de él (el juego no lo cargaría) y que todas las TOC
+tienen la versión del núcleo. En Windows sin Docker, `tools/package.ps1` hace el mismo zip.
+
+### Cómo se reparte el código
+
+- Cada módulo declara `## Dependencies: Arsilus` y usa el núcleo por la global `Arsilus`.
+- Los tres módulos reciben sus servicios con `Arsilus.Share`: su tabla tiene `ns.Events`, `ns.Widgets`,
+  `ns.Config`, `ns.Protect`… (`Arsilus.SHARED_NAMES`), `ns.IsEnabled()` (encendido en este personaje) y textos que
+  caen en los del núcleo. Curación y Tanque ven en `ns.Profiles.active` solo su apartado del perfil. Bolsas no
+  tiene apartado en los perfiles (`Share` con `{ section = false }`): guarda sus datos de la cuenta en
+  `ArsilusBagsDB`.
+- Un módulo nunca usa otro módulo; `tools/check.lua` lo comprueba en su código y en sus pruebas.
+- Lo que un módulo añade al núcleo lo registra: su apartado de los perfiles (`Database.RegisterSection`), su
+  interruptor (`Modules.Register`), sus pestañas (`ns.RegisterTab`), sus comandos (`Commands.Register`) y sus
+  líneas de `/ars diag` (`Diagnostics.AddLines` con la clave del módulo).
 
 ### Integración continua
 
@@ -96,28 +170,31 @@ En Windows sin Docker, `tools/package.ps1` hace el mismo zip.
 
 ### Publicar una release
 
-1. Cambia `## Version:` en `Healsilus.toc` y en `Healsilus_Bags/Healsilus_Bags.toc`, y `ns.version` en
-   `Core/Init.lua` y en `Healsilus_Bags/Core/Init.lua` (por ejemplo a `0.0.3`; `tools/package.sh` no empaqueta si los
-   dos TOC no tienen la misma versión) y escribe las notas en `docs/releases/v0.0.3.md`.
+1. Cambia `## Version:` en las cinco TOC y `ns.version` en `Arsilus/Core/Init.lua` (por ejemplo a `0.1.1`; los
+   módulos toman la del núcleo, y `tools/check.lua` y `tools/package.sh` no aceptan versiones distintas) y escribe
+   las notas en `docs/releases/v0.1.1.md`.
 2. Llévalo a `main` (merge de la pull request). No hace falta crear la etiqueta.
 
-[`.github/workflows/release.yml`](.github/workflows/release.yml) se ejecuta en cada push a `main`: si la versión del
-TOC aún no tiene release, pasa las comprobaciones y las pruebas, empaqueta el addon, crea la etiqueta `v0.0.3` sobre
-ese commit y publica la release con `Healsilus-0.0.3.zip` y las notas de `docs/releases/` (o, si no hay, las
-generadas a partir de los commits). Si la versión ya tiene release, no hace nada. Mientras la versión sea 0.x (fase
-beta, pendiente de probar en el juego) la release se publica como *prerelease*; lo mismo ocurre con cualquier
-etiqueta con guion (`v1.1.0-beta1`).
+[`.github/workflows/release.yml`](.github/workflows/release.yml) se ejecuta en cada push a `main`: si la versión de
+`Arsilus/Arsilus.toc` aún no tiene release, pasa las comprobaciones y las pruebas, empaqueta, crea la etiqueta
+`v0.1.1` sobre ese commit y publica la release con `Arsilus-0.1.1.zip` y las notas de `docs/releases/` (o, si no
+hay, las generadas a partir de los commits). Si la versión ya tiene release, no hace nada. Mientras la versión sea
+0.x (fase beta, pendiente de probar en el juego) la release se publica como *prerelease*; lo mismo ocurre con
+cualquier etiqueta con guion (`v1.1.0-beta1`).
 
-También se puede publicar subiendo la etiqueta a mano (`git tag v0.0.3` y `git push origin v0.0.3`; debe coincidir
+También se puede publicar subiendo la etiqueta a mano (`git tag v0.1.1` y `git push origin v0.1.1`; debe coincidir
 con el TOC). Si creas la release desde la web con una etiqueta nueva, el workflow solo le adjunta el zip.
 
 La verificación en el juego está en [docs/testing/in-game-checklist.md](docs/testing/in-game-checklist.md).
 
 | Fichero | Responsabilidad |
 |---|---|
+| `Arsilus/`, `Arsilus_Healing/`, `Arsilus_Tank/`, `Arsilus_Bags/`, `Healsilus/` | Los cinco addons, cada uno con su TOC |
 | `tools/check.lua` | Comprobaciones estáticas |
 | `tests/run.lua` | Pruebas offline (lista de ficheros de prueba) |
+| `tests/lib/` | Cliente simulado, cargador de addons y mundo de las pruebas de punta a punta |
 | `tools/package.sh` | Zip de la release (`tools/package.ps1`: lo mismo en PowerShell) |
+| `tools/link-addon.ps1` | Enlaza las cinco carpetas en `AddOns` para desarrollar |
 | `tools/Dockerfile` | Entorno de desarrollo y CI |
-| `tools/icons/` | Logo e iconos (SVG) y `build.py`, que genera los `.tga` de `Media/` |
+| `tools/icons/` | Logo e iconos (SVG) y `build.py`, que genera los `.tga` de cada `<addon>/Media/` |
 | `.github/workflows/` | CI y release |

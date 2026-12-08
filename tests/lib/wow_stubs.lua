@@ -19,6 +19,51 @@ function Stubs.IsSecret(value)
   return type(value) == "table" and getmetatable(value) == SecretMeta
 end
 
+-- Transparencia que deja SetAlphaFromBoolean, que en Forever tienen los marcos y las regiones (texturas, textos):
+-- SimpleFrameAPIDocumentation.lua y SimpleRegionAPIDocumentation.lua, (value, alphaIfTrue, alphaIfFalse). Con un
+-- booleano legible, alphaIfTrue o alphaIfFalse (1 y 0 si no se dan: la documentación pone 255 y 0, el máximo y el
+-- mínimo). Con uno secreto, la transparencia también pasa a ser secreta (SecretArgumentsAddAspect Alpha).
+function Stubs.AlphaFromBoolean(value, alphaIfTrue, alphaIfFalse)
+  if Stubs.IsSecret(value) then
+    return Stubs.MakeSecret()
+  end
+  if value then
+    return alphaIfTrue == nil and 1 or alphaIfTrue
+  end
+  return alphaIfFalse == nil and 0 or alphaIfFalse
+end
+
+-- API de curvas de Forever (C_CurveUtil, Enum.LuaCurveType y UnitHealthPercent) en un entorno: cada curva creada
+-- recuerda su tipo y sus puntos. Devuelve la lista de curvas creadas. options.healthPercent: lo que devuelve
+-- UnitHealthPercent (1 si no se da); options.withColor: además CreateColor, que da el color como { r, g, b, a }.
+function Stubs.InstallCurveApi(environment, options)
+  options = options or {}
+  local created = {}
+  local function Factory()
+    local curve = { points = {} }
+    function curve:SetType(kind)
+      self.kind = kind
+    end
+    function curve:AddPoint(position, value)
+      self.points[#self.points + 1] = { position, value }
+    end
+    created[#created + 1] = curve
+    return curve
+  end
+  environment.C_CurveUtil = { CreateCurve = Factory, CreateColorCurve = Factory }
+  environment.Enum.LuaCurveType = { Linear = 0, Step = 1 }
+  local healthPercent = options.healthPercent or 1
+  environment.UnitHealthPercent = function()
+    return healthPercent
+  end
+  if options.withColor then
+    environment.CreateColor = function(red, green, blue, alpha)
+      return { r = red, g = green, b = blue, a = alpha }
+    end
+  end
+  return created
+end
+
 -- Objeto permisivo: cualquier método existe y devuelve otro objeto permisivo.
 local MockMeta = {}
 MockMeta.__index = function(mock, key)
@@ -30,6 +75,17 @@ MockMeta.__index = function(mock, key)
 end
 MockMeta.__call = function()
   return Stubs.NewMock()
+end
+
+-- Gestor de estilos de mentira para las pestañas de la curación: el estilo dado es el aplicado y el editado
+-- (Styles:Editing, como cuando se edita el perfil activo).
+function Stubs.EditingStyles(style)
+  return {
+    active = style, activeName = "Healsilus",
+    Editing = function(self)
+      return self.active, self.activeName
+    end,
+  }
 end
 
 function Stubs.NewMock()
@@ -100,8 +156,18 @@ local function NewFrame(state, frameType, name, parent)
   function frame:GetAlpha()
     return self.alpha
   end
+  function frame:SetAlphaFromBoolean(value, alphaIfTrue, alphaIfFalse)
+    self.alpha = Stubs.AlphaFromBoolean(value, alphaIfTrue, alphaIfFalse)
+  end
   function frame:GetName()
     return self.name
+  end
+  -- Texturas y textos del marco: marcos de mentira que aceptan cualquier método.
+  function frame:CreateTexture()
+    return NewFrame(state, "Texture", nil, self)
+  end
+  function frame:CreateFontString()
+    return NewFrame(state, "FontString", nil, self)
   end
   state.frames[#state.frames + 1] = frame
   if name then
@@ -122,7 +188,8 @@ function Stubs.NewEnvironment(options)
   local environment = {}
   local state = {
     inCombat = false, locale = options.locale or "enUS", playerName = "Arsilus", realm = "Bah",
-    classToken = options.classToken or "DRUID", specGroup = 1, spells = options.spells or {},
+    classToken = options.classToken or "DRUID", specGroup = 1, specGroupCount = 1, talents = {},
+    spells = options.spells or {},
     spellbook = options.spellbook or {}, printed = {}, frames = {}, timers = {}, environment = environment,
   }
   for _, name in ipairs(STANDARD_GLOBALS) do
@@ -176,6 +243,27 @@ function Stubs.NewEnvironment(options)
     return NewFrame(state, frameType, name, parent)
   end
   environment.UIParent = NewFrame(state, "Frame", "UIParent")
+  -- Lo que el núcleo toca al cargarse (diálogos, ventanas que cierra Esc, comandos y textos de botones).
+  environment.StaticPopupDialogs = {}
+  environment.UISpecialFrames = {}
+  environment.SlashCmdList = {}
+  environment.YES = "Yes"
+  environment.NO = "No"
+  -- El minimapa (su ancho coloca el botón de Arsilus) y la página de Opciones → AddOns: lo que el arranque del
+  -- núcleo usa al entrar al mundo. settingsCategories recoge cada página registrada.
+  state.settingsCategories = {}
+  environment.Minimap = NewFrame(state, "Frame", "Minimap", environment.UIParent)
+  function environment.Minimap:GetWidth()
+    return 140
+  end
+  environment.Settings = {
+    RegisterCanvasLayoutCategory = function(panel, name)
+      return { panel = panel, name = name }
+    end,
+    RegisterAddOnCategory = function(category)
+      state.settingsCategories[#state.settingsCategories + 1] = category
+    end,
+  }
   environment.C_Timer = {
     After = function(delay, callback)
       state.timers[#state.timers + 1] = { delay = delay, callback = callback }
@@ -212,9 +300,41 @@ function Stubs.NewEnvironment(options)
       }
     end,
   }
+  -- Talentos como en Forever: state.talents[grupo] = { { name = "Feral", spent = 31 }, ... }, una rama por grupo de
+  -- nodos del árbol (configuración 1000 + grupo, árbol 2000 + grupo, grupo de nodos 10 × grupo + rama). Un grupo sin
+  -- talentos no tiene configuración. GetNumSpecGroups da state.specGroupCount.
+  local function Branches(group)
+    return state.talents[group] or {}
+  end
   environment.C_SpecializationInfo = {
     GetActiveSpecGroup = function()
       return state.specGroup
+    end,
+    GetCombatConfigIDForSpecGroup = function(group)
+      return state.talents[group] and 1000 + group or nil
+    end,
+  }
+  environment.GetNumSpecGroups = function()
+    return state.specGroupCount
+  end
+  environment.C_Traits = {
+    GetConfigInfo = function(configID)
+      return { ID = configID, treeIDs = { configID + 1000 } }
+    end,
+    GetGroupDisplayInfoByTreeID = function(treeID)
+      local group, displays = treeID - 2000, {}
+      for position, branch in ipairs(Branches(group)) do
+        displays[position] = { groupID = 10 * group + position, displayName = branch.name }
+      end
+      return displays
+    end,
+    GetGroupCurrencyInfo = function(configID, groupIDs)
+      local group, infos = configID - 1000, {}
+      for position, groupID in ipairs(groupIDs) do
+        local branch = Branches(group)[groupID - 10 * group]
+        infos[position] = { traitNodeGroupID = groupID, currencyInfos = { { spent = branch and branch.spent or 0 } } }
+      end
+      return infos
     end,
   }
   environment.__state = state

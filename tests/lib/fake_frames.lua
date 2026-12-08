@@ -1,10 +1,57 @@
--- Marcos falsos para las pruebas del módulo de bolsas: recuerdan puntos, tamaño, texto, textura,
+-- Marcos falsos para las pruebas del módulo de bolsas y las de punta a punta: recuerdan puntos, tamaño, texto, textura,
 -- visibilidad, padre, ID, scripts y eventos. Show y Hide lanzan OnShow y OnHide como en el juego, y
--- SetText de una caja de texto lanza OnTextChanged. Cualquier otro método (nombre en PascalCase)
--- existe y no hace nada; un campo que nadie ha puesto vale nil.
+-- SetText de una caja de texto lanza OnTextChanged; las cabeceras de grupo seguras nacen ocultas y crean sus botones
+-- como las de Blizzard. Cualquier otro método (nombre en PascalCase) existe y no hace nada; un campo que nadie ha
+-- puesto vale nil.
+local Stubs = require("wow_stubs")
+
 local FakeFrames = {}
 
 local Methods = {}
+
+-- Cabeceras de grupo seguras, como en Blizzard_RestrictedAddOnEnvironment de Forever: nacen ocultas
+-- (SecureGroupHeaders.xml, hidden="true") y, al mostrarse o al cambiar un atributo estando a la vista, crean los
+-- botones que les faltan (configureChildren de SecureGroupHeaders.lua).
+local GROUP_HEADER_TEMPLATES = { SecureGroupHeaderTemplate = true, SecureGroupPetHeaderTemplate = true }
+
+local function IsVisible(frame)
+  while frame do
+    if not frame.shown then
+      return false
+    end
+    frame = frame.parent
+  end
+  return true
+end
+
+-- Las cuentas de configureChildren con una lista de unidades vacía (en los mundos de las pruebas no hay grupo): los
+-- botones que se crean solo dependen de startingIndex (negativo para crearlos de antemano), unitsPerColumn y
+-- maxColumns. Los botones nuevos se guardan en childN sin volver a actualizar la cabecera, como el cliente; su
+-- initialConfigFunction (código restringido) no se ejecuta.
+local function UpdateGroupHeader(header)
+  local unitCount = 0
+  local startingIndex = header:GetAttribute("startingIndex") or 1
+  local displayed = unitCount - (startingIndex - 1)
+  local unitsPerColumn = header:GetAttribute("unitsPerColumn")
+  local columns = 1
+  if unitsPerColumn and displayed > unitsPerColumn then
+    columns = math.min(math.ceil(displayed / unitsPerColumn), header:GetAttribute("maxColumns") or 1)
+  else
+    unitsPerColumn = displayed
+  end
+  local loopFinish = math.min((startingIndex - 1) + unitsPerColumn * columns, unitCount)
+  local needed = math.max(1, loopFinish - (startingIndex - 1))
+  for position = 1, needed do
+    local key = "child" .. position
+    if not header:GetAttribute(key) then
+      local name = header.name and (header.name .. "UnitButton" .. position)
+      local button = FakeFrames.New(header.state, header:GetAttribute("templateType") or "Button", name, header,
+        header:GetAttribute("template"))
+      header[position] = button
+      header.attributes[key] = button
+    end
+  end
+end
 
 function Methods:SetPoint(point, relativeTo, relativePoint, x, y)
   self.points[#self.points + 1] = { point = point, relativeTo = relativeTo, relativePoint = relativePoint, x = x, y = y }
@@ -14,8 +61,9 @@ function Methods:ClearAllPoints()
   self.points = {}
 end
 
+-- No quita los puntos que ya tuviera: el código llama antes a ClearAllPoints, como el de Blizzard.
 function Methods:SetAllPoints(target)
-  self.points = { { point = "ALL", relativeTo = target } }
+  self.points[#self.points + 1] = { point = "ALL", relativeTo = target }
 end
 
 function Methods:GetPoint(index)
@@ -57,6 +105,9 @@ function Methods:Show()
   if not self.shown then
     self.shown = true
     self:RunScript("OnShow")
+    if GROUP_HEADER_TEMPLATES[self.template] and IsVisible(self) then
+      UpdateGroupHeader(self)
+    end
   end
 end
 
@@ -85,6 +136,10 @@ end
 
 function Methods:GetAlpha()
   return self.alpha
+end
+
+function Methods:SetAlphaFromBoolean(value, alphaIfTrue, alphaIfFalse)
+  self.alpha = Stubs.AlphaFromBoolean(value, alphaIfTrue, alphaIfFalse)
 end
 
 function Methods:SetID(id)
@@ -148,6 +203,27 @@ function Methods:SetTexture(texture)
   self.texture = texture
 end
 
+function Methods:SetAtlas(atlas)
+  self.atlas = atlas
+end
+
+function Methods:SetBlendMode(mode)
+  self.blendMode = mode
+end
+
+-- Grupos de animación: solo si están en marcha.
+function Methods:Play()
+  self.playing = true
+end
+
+function Methods:Stop()
+  self.playing = false
+end
+
+function Methods:IsPlaying()
+  return self.playing == true
+end
+
 function Methods:SetDesaturated(desaturated)
   self.desaturated = desaturated
 end
@@ -155,6 +231,9 @@ end
 function Methods:SetAttribute(name, value)
   self.attributes = self.attributes or {}
   self.attributes[name] = value
+  if GROUP_HEADER_TEMPLATES[self.template] and name ~= "_ignore" and not self.attributes._ignore and IsVisible(self) then
+    UpdateGroupHeader(self)
+  end
 end
 
 function Methods:GetAttribute(name)
@@ -194,8 +273,23 @@ function Methods:GetStringWidth()
   return 50
 end
 
-function Methods:CreateTexture()
-  return FakeFrames.New(self.state, "Texture", nil, self)
+-- Barra de estado: como en el cliente, siempre tiene una textura de relleno que se puede teñir.
+function Methods:GetStatusBarTexture()
+  if not self.statusBarTexture then
+    self.statusBarTexture = FakeFrames.New(self.state, "Texture", nil, self)
+  end
+  return self.statusBarTexture
+end
+
+function Methods:SetStatusBarTexture(texture)
+  self:GetStatusBarTexture():SetTexture(texture)
+end
+
+-- Recuerda su capa y subcapa (drawLayer), como GetDrawLayer del cliente.
+function Methods:CreateTexture(_, layer, _, sublevel)
+  local texture = FakeFrames.New(self.state, "Texture", nil, self)
+  texture.drawLayer = { layer, sublevel }
+  return texture
 end
 
 function Methods:CreateFontString()
@@ -234,7 +328,7 @@ local Meta = {
 function FakeFrames.New(state, kind, name, parent, template)
   local object = {
     state = state, kind = kind, name = name, parent = parent, template = template,
-    shown = true, alpha = 1, id = 0, width = 0, height = 0, frameLevel = 1,
+    shown = not GROUP_HEADER_TEMPLATES[template], alpha = 1, id = 0, width = 0, height = 0, frameLevel = 1,
     points = {}, scripts = {}, events = {},
   }
   setmetatable(object, Meta)
@@ -244,9 +338,41 @@ function FakeFrames.New(state, kind, name, parent, template)
     object.Count = FakeFrames.New(state, "FontString", nil, object)
     object.Cooldown = FakeFrames.New(state, "Cooldown", nil, object)
     object.IconBorder = FakeFrames.New(state, "Texture", nil, object)
+    -- Como en ContainerFrame.xml de Forever: 37 x 38, anclada arriba del botón.
+    object.IconQuestTexture = FakeFrames.New(state, "Texture", nil, object)
+    object.IconQuestTexture:SetSize(37, 38)
+    object.IconQuestTexture:SetPoint("TOP", object, "TOP", 0, 0)
     object.EmptyBagIcon = FakeFrames.New(state, "Texture", nil, object)
+    -- Brillo de objeto nuevo y su destello, con sus animaciones (newitemglowAnim lo hace parpadear y flashAnim
+    -- enciende el destello una vez), como en ContainerFrame.xml de Forever.
     object.NewItemTexture = FakeFrames.New(state, "Texture", nil, object)
+    object.flash = FakeFrames.New(state, "Texture", nil, object)
+    object.newitemglowAnim = FakeFrames.New(state, "AnimationGroup", nil, object)
+    object.flashAnim = FakeFrames.New(state, "AnimationGroup", nil, object)
     object.BattlepayItemTexture = FakeFrames.New(state, "Texture", nil, object)
+    object.IconOverlay = FakeFrames.New(state, "Texture", nil, object)
+    object.Stock = FakeFrames.New(state, "FontString", nil, object)
+    -- Como ItemButtonMixin en Forever (Blizzard_ItemButton/Shared/ItemButtonTemplate.lua): el SetAlpha de la
+    -- plantilla tapa el del marco y solo cambia estas cinco partes; el marco entero sigue igual.
+    object.SetAlpha = function(self, alpha)
+      for _, key in ipairs({ "icon", "IconBorder", "IconOverlay", "Stock", "Count" }) do
+        self[key]:SetAlpha(alpha)
+      end
+    end
+  end
+  -- Como ContainerFrameItemButtonMixin:OnEnter en Forever (Mainline/ContainerFrame.lua), que llama a su OnUpdate:
+  -- el objeto deja de ser nuevo para el cliente (la bolsa es el ID del padre) y su brillo se apaga.
+  if template == "ContainerFrameItemButtonTemplate" then
+    object.scripts.OnEnter = function(self)
+      local newItems = state and state.environment.C_NewItems
+      if newItems then
+        newItems.RemoveNewItem(self:GetParent():GetID(), self:GetID())
+      end
+      self.NewItemTexture:Hide()
+      self.BattlepayItemTexture:Hide()
+      self.flashAnim:Stop()
+      self.newitemglowAnim:Stop()
+    end
   end
   if state then
     state.frames[#state.frames + 1] = object
