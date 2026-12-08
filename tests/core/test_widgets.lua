@@ -162,11 +162,11 @@ describe("Widgets point picker", function()
 end)
 
 describe("Widgets section controls", function()
-  it("read and write a field of the module's active section and announce its part after afterChange", function()
+  it("read and write a field of the module's edited section and announce its part after afterChange", function()
     local ns = LoadWidgets()
     local calls = {}
     local moduleNs = {
-      Profiles = { active = { frames = { showPets = false }, plates = { threat = { size = 10 } } } },
+      Profiles = { editing = { frames = { showPets = false }, plates = { threat = { size = 10 } } } },
       Config = {
         Changed = function(_, part)
           calls[#calls + 1] = "changed " .. part
@@ -178,13 +178,13 @@ describe("Widgets section controls", function()
     Setter("frames", "showPets", function(value)
       calls[#calls + 1] = "after " .. tostring(value)
     end)(true)
-    assertTrue(moduleNs.Profiles.active.frames.showPets)
+    assertTrue(moduleNs.Profiles.editing.frames.showPets)
     Setter("plates", { "threat", "size" })(14)
     assertEquals(Getter("plates", { "threat", "size" })(), 14)
-    assertEquals(moduleNs.Profiles.active.plates, { threat = { size = 14 } })
+    assertEquals(moduleNs.Profiles.editing.plates, { threat = { size = 14 } })
     assertEquals(calls, { "after true", "changed frames", "changed plates" })
-    -- Leen el perfil activo de ese momento (otro perfil, otra tabla).
-    moduleNs.Profiles = { active = { frames = { showPets = "other" } } }
+    -- Leen el perfil editado de ese momento (otro perfil, otra tabla).
+    moduleNs.Profiles = { editing = { frames = { showPets = "other" } } }
     assertEquals(Getter("frames", "showPets")(), "other")
   end)
 end)

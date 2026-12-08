@@ -1,5 +1,5 @@
 -- Lo que la curación añade a piezas del núcleo sin tocarlas (Arsilus.Extend): controles que editan su apartado
--- y el estilo activo y el menú de hechizos (Widgets), el mapa de colores de dispel (Media) y exportar e importar
+-- y el estilo del perfil editado y el menú de hechizos (Widgets), el mapa de colores de dispel (Media) y exportar e importar
 -- estilos (Serializer). Los otros módulos siguen viendo las piezas del núcleo tal cual.
 local _, ns = ...
 local Core = ns.Core
@@ -13,13 +13,14 @@ ns.Media = ns.Extend(Core.Media, {})
 ns.Serializer = ns.Extend(Core.Serializer, {})
 local Widgets = ns.Widgets
 
--- Controles que editan su apartado: SectionGetter("frames", "showPets") lee frames.showPets del perfil activo
+-- Controles que editan su apartado: SectionGetter("frames", "showPets") lee frames.showPets del perfil editado
 -- (los del núcleo, sobre la vista de la curación).
 Widgets.SectionGetter, Widgets.SectionSetter = Core.Widgets.SectionControls(ns)
 
--- Controles que editan el estilo activo: StyleGetter("text", "name", "size") lee style.text.name.size.
+-- Controles que editan el estilo del perfil editado (Styles:Editing): StyleGetter("text", "name", "size") lee
+-- style.text.name.size.
 local function StyleTable(path, depth)
-  local current = ns.Styles.active
+  local current = ns.Styles:Editing()
   for position = 1, depth do
     current = current[path[position]]
   end

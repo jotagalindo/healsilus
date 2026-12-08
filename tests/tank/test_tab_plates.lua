@@ -11,7 +11,8 @@ local function LoadTabPlates()
   local environment = Stubs.NewEnvironment()
   environment.StaticPopupDialogs = {}
   local ns = Loader.LoadAddons(environment, FILES).tank
-  ns.Profiles = { active = ns.Database.NormalizeProfile(ns.Database.DefaultProfile(), {}) }
+  local profile = ns.Database.NormalizeProfile(ns.Database.DefaultProfile(), {})
+  ns.Profiles = { active = profile, editing = profile }
   local announced = {}
   ns.Events:Register("SETTINGS_CHANGED", function(section)
     announced[#announced + 1] = section
@@ -102,6 +103,18 @@ describe("TabPlates controls", function()
     ns.TabPlates.Setter("plates", { "threat", "background" })(false)
     assertFalse(plates.threat.background)
     assertEquals(announced, { "plates", "plates", "plates", "plates", "plates" })
+  end)
+
+  it("edits the profile chosen in the Profiles tab, not the one in use", function()
+    local ns = LoadTabPlates()
+    local active = ns.Profiles.active
+    local edited = ns.Database.NormalizeProfile(ns.Database.DefaultProfile(), {})
+    ns.Profiles.editing = edited
+    ns.TabPlates.Setter("plates", { "threat", "size" })(17)
+    ns.TabPlates.PositionSetter("target")("ABOVE")
+    assertEquals(edited.plates.threat.size, 17)
+    assertEquals(edited.plates.target.position, "ABOVE")
+    assertEquals(active.plates, ns.Database.DefaultPlates())
   end)
 
   it("resets positions and sizes but keeps which texts are shown", function()

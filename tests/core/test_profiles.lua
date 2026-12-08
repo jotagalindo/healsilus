@@ -189,11 +189,11 @@ describe("Profiles state", function()
     local ns, _, db, healing = LoadProfiles()
     ns.Profiles:Initialize()
     local replacement = HealingProfile(healing, { auras = { hotsMax = 6 } })
-    ns.Profiles:ReplaceActive(replacement)
+    ns.Profiles:ReplaceEditing(replacement)
     assertTrue(db.classProfiles.DRUID == replacement)
     ns.Profiles:SetUseClassProfile(false)
     local own = HealingProfile(healing, { auras = { hotsMax = 5 } })
-    ns.Profiles:ReplaceActive(own)
+    ns.Profiles:ReplaceEditing(own)
     assertTrue(db.characters["Arsilus-Bah"].own == own)
     assertEquals(db.classProfiles.DRUID.healing.auras.hotsMax, 6)
   end)
@@ -203,7 +203,7 @@ describe("Profiles state", function()
     ns.Profiles:Initialize()
     ns.Profiles.active.healing.frames.showTanks = false
     ns.Profiles.active.healing.bindings = {}
-    ns.Profiles:ResetActive()
+    ns.Profiles:ResetEditing()
     assertEquals(db.classProfiles.DRUID.healing.frames.showTanks, true)
     assertEquals(db.classProfiles.DRUID.healing.bindings["1"], { kind = "spell", spellID = 5185 })
   end)
@@ -247,5 +247,153 @@ describe("Profiles state", function()
     end
     assertEquals(ns.Profiles.SpecGroupFunction(), nil)
     assertEquals(ns.Profiles.ActiveSpecGroup(), 1)
+  end)
+end)
+
+describe("Profiles spec names", function()
+  it("names each spec group by the talent branch with the most points, also the group not in use", function()
+    local ns, environment, db = LoadProfiles()
+    local state = environment.__state
+    state.specGroupCount = 2
+    state.talents[1] = { { name = "Balance", spent = 0 }, { name = "Feral", spent = 1 }, { name = "Restoration", spent = 31 } }
+    state.talents[2] = { { name = "Balance", spent = 14 }, { name = "Feral", spent = 31 }, { name = "Restoration", spent = 6 } }
+    ns.Profiles:Initialize()
+    assertEquals(db.characters["Arsilus-Bah"].specNames, { [1] = "Restoration", [2] = "Feral" })
+    assertEquals(ns.Profiles.SpecName("Arsilus-Bah", 2), "Feral")
+    assertEquals(ns.Profiles.SpecName("Otro-Bah", 1), nil)
+  end)
+
+  it("forgets the name of a group without points and keeps the last known one when the client does not say", function()
+    local ns, environment, db = LoadProfiles()
+    local state = environment.__state
+    state.specGroupCount = 2
+    state.talents[1] = { { name = "Balance", spent = 0 }, { name = "Restoration", spent = 0 } }
+    ns.Profiles:Initialize()
+    local names = db.characters["Arsilus-Bah"].specNames
+    names[1], names[2] = "Feral", "Balance"
+    ns.Profiles:UpdateSpecNames()
+    -- El grupo 1 no tiene puntos: se olvida. El 2 no tiene configuración (el cliente no lo dice): se queda.
+    assertEquals(names, { [2] = "Balance" })
+    assertEquals(ns.Profiles.ReadSpecName(2), nil)
+    assertEquals(ns.Profiles.ReadSpecName(1), false)
+  end)
+
+  it("ignores secret points and answers nil without the talent APIs", function()
+    local ns, environment = LoadProfiles()
+    local state = environment.__state
+    state.talents[1] = { { name = "Balance", spent = 10 }, { name = "Feral", spent = 31 } }
+    local GetGroupCurrencyInfo = environment.C_Traits.GetGroupCurrencyInfo
+    environment.C_Traits.GetGroupCurrencyInfo = function(configID, groupIDs)
+      local infos = GetGroupCurrencyInfo(configID, groupIDs)
+      infos[2].currencyInfos[1].spent = Stubs.MakeSecret()
+      return infos
+    end
+    assertEquals(ns.Profiles.ReadSpecName(1), "Balance")
+    environment.C_Traits = nil
+    assertEquals(ns.Profiles.ReadSpecName(1), nil)
+    environment.GetNumSpecGroups = nil
+    assertEquals(ns.Profiles.SpecGroupCount(), 1)
+  end)
+end)
+
+describe("Profiles editing another profile", function()
+  -- Druida con perfil por especialización: la 1 (en uso) y la 2 guardadas; vistas de la curación.
+  local function StartWithTwoSpecs()
+    local ns, environment, db, healing = LoadProfiles()
+    environment.__state.specGroupCount = 2
+    ns.Profiles:Initialize()
+    ns.Profiles:SetUseSpecProfiles(true)
+    local character = db.characters["Arsilus-Bah"]
+    character.specs[2] = HealingProfile(healing, { auras = { hotsMax = 2 } })
+    return ns, db, character, ns.Profiles:View("healing"), environment
+  end
+
+  it("shows another profile of your class to the tabs without changing the one in use", function()
+    local ns, _, character, view = StartWithTwoSpecs()
+    local active = ns.Profiles.active
+    local announced, changed = {}, 0
+    ns.Events:Register("EDITING_CHANGED", function(profile)
+      announced[#announced + 1] = profile
+    end)
+    ns.Events:Register("PROFILE_CHANGED", function()
+      changed = changed + 1
+    end)
+    ns.Profiles:Edit(character.specs[2])
+    assertTrue(ns.Profiles.active == active)
+    assertFalse(ns.Profiles:IsEditingActive())
+    assertTrue(view.active == active.healing)
+    assertTrue(view.editing == character.specs[2].healing)
+    assertEquals(#announced, 1)
+    assertTrue(announced[1] == character.specs[2])
+    assertEquals(changed, 0)
+    -- Editar el activo es volver a él.
+    ns.Profiles:Edit(active)
+    assertTrue(ns.Profiles:IsEditingActive())
+    assertTrue(view.editing == active.healing)
+    assertEquals(#announced, 2)
+  end)
+
+  it("refuses a profile of another class or one that is not stored", function()
+    local ns, db = StartWithTwoSpecs()
+    db.classProfiles.PRIEST = { healing = {} }
+    local ok = pcall(ns.Profiles.Edit, ns.Profiles, db.classProfiles.PRIEST)
+    assertFalse(ok)
+    ok = pcall(ns.Profiles.Edit, ns.Profiles, {})
+    assertFalse(ok)
+    assertTrue(ns.Profiles:IsEditingActive())
+  end)
+
+  it("copies, resets and imports into the edited profile and keeps editing it", function()
+    local ns, _, character, view = StartWithTwoSpecs()
+    local active = ns.Profiles.active
+    ns.Profiles:Edit(character.specs[2])
+    ns.Profiles:ResetEditing()
+    assertTrue(ns.Profiles.active == active)
+    assertEquals(character.specs[2].healing.auras.hotsMax, active.healing.auras.hotsMax)
+    assertTrue(ns.Profiles:Editing() == character.specs[2])
+    assertTrue(view.editing == character.specs[2].healing)
+    active.healing.auras.hotsMax = 5
+    ns.Profiles:CopyFrom(active)
+    assertEquals(character.specs[2].healing.auras.hotsMax, 5)
+    assertFalse(character.specs[2] == active)
+    assertTrue(ns.Profiles.active == character.specs[1])
+  end)
+
+  it("stops editing it when it becomes the one in use, and when spec profiles are switched off", function()
+    local ns, _, character, _, environment = StartWithTwoSpecs()
+    ns.Profiles:Edit(character.specs[2])
+    environment.__state.specGroup = 2
+    ns.Profiles:Refresh()
+    assertTrue(ns.Profiles.active == character.specs[2])
+    assertTrue(ns.Profiles:IsEditingActive())
+    environment.__state.specGroup = 1
+    ns.Profiles:Refresh()
+    ns.Profiles:Edit(character.specs[2])
+    ns.Profiles:SetUseSpecProfiles(false)
+    assertTrue(ns.Profiles:IsEditingActive())
+    assertTrue(ns.Profiles.active == ns.Database.db.classProfiles.DRUID)
+  end)
+
+  it("lists your specs without a profile, and editing one gives it a copy like switching to it", function()
+    local ns, _, character = StartWithTwoSpecs()
+    character.specs[2] = nil
+    local entries = ns.Profiles:ListSaved("DRUID")
+    local missing
+    for _, entry in ipairs(entries) do
+      if entry.missing then
+        missing = entry
+      end
+      assertTrue(entry.editable)
+      assertEquals(entry.active == true, entry.profile == ns.Profiles.active)
+    end
+    assertEquals(missing.specIndex, 2)
+    ns.Profiles:EditSpec(2)
+    assertTrue(character.specs[2] ~= nil)
+    assertFalse(character.specs[2] == character.specs[1])
+    assertTrue(ns.Profiles:Editing() == character.specs[2])
+    for _, entry in ipairs(ns.Profiles:ListSaved("DRUID")) do
+      assertFalse(entry.missing == true)
+      assertEquals(entry.editing, entry.profile == character.specs[2])
+    end
   end)
 end)

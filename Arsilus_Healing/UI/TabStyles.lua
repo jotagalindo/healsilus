@@ -37,8 +37,9 @@ end
 
 function TabStyles.Rows()
   local rows = {}
+  local _, editingName = ns.Styles:Editing()
   for _, name in ipairs(ns.Styles:Names()) do
-    rows[#rows + 1] = { name = name, active = name == ns.Styles.activeName }
+    rows[#rows + 1] = { name = name, active = name == editingName }
   end
   return rows
 end
@@ -134,7 +135,7 @@ function TabStyles.Build(panel)
   local rules = Widgets.Stack(panel, 0, -46)
   for _, context in ipairs(ns.StyleData.CONTEXTS) do
     rules:Add(Widgets.Dropdown(panel, TabStyles.CONTEXT_LABELS[context], 240, StyleOptions, function()
-      return ns.Profiles.active.styleRules[context]
+      return ns.Profiles.editing.styleRules[context]
     end, function(name)
       ns.Styles:SetRule(context, name)
       ns.Config:Refresh()
@@ -151,7 +152,7 @@ function TabStyles.Build(panel)
   TabStyles.pool = Widgets.RowPool(panel, CreateStyleRow)
 
   local export = Widgets.Button(panel, L.STYLES_EXPORT, 200, function()
-    Widgets.TextDialog(L.STYLES_EXPORT_TITLE, ns.Serializer.ExportStyle(ns.Styles.active), nil, nil)
+    Widgets.TextDialog(L.STYLES_EXPORT_TITLE, ns.Serializer.ExportStyle((ns.Styles:Editing())), nil, nil)
   end)
   export:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", LIST_X, 6)
   local import = Widgets.Button(panel, L.STYLES_IMPORT, 200, function()
@@ -161,7 +162,8 @@ function TabStyles.Build(panel)
 end
 
 function TabStyles.Refresh()
-  TabStyles.inUse:SetText(string.format(L.STYLES_IN_USE, tostring(ns.Styles.activeName),
+  local _, editingName = ns.Styles:Editing()
+  TabStyles.inUse:SetText(string.format(L.STYLES_IN_USE, tostring(editingName),
     TabStyles.CONTEXT_LABELS[ns.Styles.context] or ""))
   TabStyles.rules:Refresh()
   TabStyles.pool:Render(TabStyles.Rows(), PaintRow, LIST_X, LIST_TOP, ROW_HEIGHT)

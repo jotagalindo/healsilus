@@ -85,7 +85,7 @@ local SAMPLE_GAP = 6
 local SLIDER_HEIGHT, DROPDOWN_HEIGHT, CHECKBOX_HEIGHT, PICKER_HEIGHT = 46, 48, 26, 66
 
 local function Style()
-  return ns.Styles.active
+  return (ns.Styles:Editing())
 end
 
 -- Los controles de texto editan el elemento elegido en "Texto a editar".
@@ -343,9 +343,10 @@ end
 local LAYOUT_ROW_HEIGHT = 26
 
 local function ApplyLayout(name, data)
-  local styleName = ns.Styles.activeName or ""
+  local style, styleName = ns.Styles:Editing()
+  styleName = styleName or ""
   Widgets.Confirm(string.format(L.BAR_LAYOUT_CONFIRM, styleName), function()
-    ns.BarLayouts.Apply(data, Style(), ns.Profiles.active)
+    ns.BarLayouts.Apply(data, style, ns.Profiles.editing)
     ns.Config:Changed("auras")
     ns.Config:Changed("style")
     ns.Print(string.format(L.BAR_LAYOUT_APPLIED, name, styleName))
@@ -356,7 +357,7 @@ local SAVE_ERRORS = { ["name taken"] = L.BAR_LAYOUT_NAME_TAKEN, ["bad name"] = L
 
 local function SaveLayout()
   Widgets.TextDialog(L.BAR_LAYOUT_SAVE_TITLE, "", L.ACCEPT, function(text)
-    local saved, failure = ns.BarLayouts.Save(text, Style(), ns.Profiles.active)
+    local saved, failure = ns.BarLayouts.Save(text, Style(), ns.Profiles.editing)
     if not saved then
       ns.Print(SAVE_ERRORS[failure] or failure)
     end

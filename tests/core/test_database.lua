@@ -89,7 +89,7 @@ describe("Database (core)", function()
     })
     local db = core.Database:Initialize()
     assertEquals(db.characters["Arsilus-Bah"], {
-      useClassProfile = true, useSpecProfiles = false, specs = { [1] = {} }, disabledModules = { tank = true },
+      useClassProfile = true, useSpecProfiles = false, specs = { [1] = {} }, specNames = {}, disabledModules = { tank = true },
     })
     assertEquals(db.characters.broken, nil)
     assertEquals(db.classProfiles.BAD, nil)

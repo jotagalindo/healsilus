@@ -114,21 +114,19 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   junctions; se niega mientras alguna de las cinco sea una carpeta de verdad y avisa si queda
   `AddOns\Healsilus_Bags`).
 
-## Estado actual (2026-12-07)
+## Estado actual (2026-12-08)
 
-- `main` lleva los PR #5–#11 fusionados (amenaza en todas las placas, 0 %/100 % en mobs sin lista, a quién pega
-  el mob en mazmorras, buffs en BG y marca nativa, clic de la versión de grupo del buff, Revivir del druida,
-  bolsas `Healsilus_Bags`). Su TOC sigue en 0.0.5: no hay release desde la v0.0.5.
-- Rework a Arsilus (núcleo + Healing, Tank, Bags + Healsilus de transición), versión 0.1.0, en la rama
-  `claude/arsiulus-core-rework-4daa8a` (worktree `.claude/worktrees/arsiulus-core-rework-4daa8a`), con la
-  pasada de rendimiento que estaba sin commit y las marcas de misión de las bolsas. Plan:
-  `docs/superpowers/plans/2026-12-06-arsilus-core-rework.md`. 849 pruebas OK. PR #12 contra `main`, abierta.
-  Encima, el 2026-12-08: monedas de la mochila en las bolsas, bolsas quietas con la subasta abierta, el llavero, el
-  buscador que apaga la casilla entera, valores de serie del tanque, perfiles guardados por clase, bolsas de
-  profesión aparte, botón Limpiar y apartados compactos. 878 pruebas OK.
-- Pendiente del plan: fusionar la PR #12 cuando el usuario lo pida (squash con el título en inglés
-  `feat: split Healsilus into the Arsilus core with Healing, Tank and Bags modules (v0.1.0)`), que publica la
-  release 0.1.0; después renombrar el repo a `jotagalindo/arsilus` (tarea 19).
+- Rework a Arsilus (núcleo + Healing, Tank, Bags + Healsilus de transición), versión 0.1.0: PR #12 (rama
+  `claude/arsiulus-core-rework-4daa8a`, worktree `.claude/worktrees/arsiulus-core-rework-4daa8a`), fusionada en
+  `main` con squash el 2026-12-08 porque el usuario lo pidió, con el título
+  `feat: split Healsilus into the Arsilus core with Healing, Tank and Bags modules (v0.1.0)`. Al llegar a `main`,
+  `release.yml` publica la release beta 0.1.0 (`Arsilus-0.1.0.zip`). Plan:
+  `docs/superpowers/plans/2026-12-06-arsilus-core-rework.md`. 894 pruebas OK.
+- Lo último de la rama (2026-12-08): monedas de la mochila en las bolsas, bolsas quietas con la subasta abierta, el
+  llavero, el buscador que apaga la casilla entera, valores de serie del tanque, perfiles guardados por clase, bolsas
+  de profesión aparte, botón Limpiar, apartados compactos, estilo "Healsilus" de serie, perfil propio para la otra
+  especialización, nombre de la rama de talentos en cada especialización y editar otro perfil sin dejar el activo.
+- Pendiente del plan: renombrar el repo a `jotagalindo/arsilus` (tarea 19), cuando el usuario lo pida.
 - En el juego, desde el 2026-12-07, la 0.1.0 de la rama (zip de `tools/package.ps1`): las cinco carpetas, sin
   `AddOns\Healsilus_Bags`, y `WTF\...\SavedVariables\Arsilus_Bags.lua` (`ArsilusBagsDB`) hecho a mano desde
   `Healsilus_Bags.lua`, que se borró (el cliente lo escribe con un salto de línea delante de `HealsilusBagsDB = {`).
@@ -142,7 +140,8 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
 - Pendiente de probar en el juego: los apartados 42 a 46 de la checklist (traspaso, módulos e interruptor, monedas,
   subasta, llavero y buscador), 47 (a quién se nombra en las placas), 48 (objetos nuevos), 49 (valores de serie del
   tanque), 50 (perfiles guardados), 51 (bolsas de profesión, Limpiar y apartados compactos), 52 (estilo de serie), 53
-  (perfil de la segunda especialización) y, de antes, los 33 a 41.
+  (perfil de la segunda especialización), 54 (nombre de cada especialización y editar otro perfil) y, de antes, los
+  33 a 41.
 - El brillo de los objetos nuevos en las bolsas (hecho en la rama `claude/bags-new-items-9a35e9`) ya está en la del
   PR #12 e instalado en el juego; apartado 48 de la checklist sin probar.
 
@@ -689,3 +688,25 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   `Profiles.Resolve` sigue sin crear nada de especialización. 880 pruebas OK. Checklist 53.
 - En su cuenta: al entrar en la especialización 2 se le crea el perfil copiado de la 1; lo que hubiera cambiado en la 2
   sobre el perfil de clase sigue en el de clase (se puede copiar con "Perfiles guardados").
+
+### 2026-12-08 — Perfiles: nombre de cada especialización y editar otro perfil (misma rama, PR #12)
+
+- Petición (captura de la pestaña Perfiles): poner el nombre de la especialización según dónde tienes más talentos, y
+  poder ver y cambiar el perfil de feral o equilibrio estando en la de sanador. El usuario eligió perfiles por
+  especialización (los dos grupos de talentos), no por rama.
+- Nombre: como las cabeceras de las ramas de la ventana de talentos de Forever (`Blizzard_PlayerSpells/Camelot/
+  ClassTalents`): `C_SpecializationInfo.GetCombatConfigIDForSpecGroup(grupo)` → `C_Traits.GetConfigInfo` (árbol) →
+  `GetGroupDisplayInfoByTreeID` (una rama por grupo de nodos, con su nombre) → `GetGroupCurrencyInfo`
+  (`currencyInfos[1].spent`). `Profiles.ReadSpecName` da el nombre, false sin puntos o nil si el cliente no lo dice;
+  `UpdateSpecNames` (en `Refresh` y con `PLAYER_TALENT_UPDATE`) lo guarda en `characters[PJ].specNames[grupo]`, así
+  sale también el del grupo que no usas y el de otros personajes. `GetNumSpecGroups` es global en Forever.
+- Editar otro perfil: `Profiles.edited` / `Editing()` / `Edit(perfil)` / `EditSpec(n)` (estrena la especialización sin
+  perfil, como al cambiar a ella). Cada vista de módulo tiene `.editing` además de `.active`; las pestañas, los
+  controles de apartado (`Widgets.SectionControls`) y los de estilo (`Styles:Editing`: el estilo que usaría ese perfil
+  en la situación de ahora) leen el editado. Copiar, restablecer e importar van al editado (`ReplaceEditing`,
+  `ResetEditing`; `EntryOf`/`Store` sobre `EachSaved`). `Config:Changed` solo avisa `SETTINGS_CHANGED` si se edita el
+  activo (los estilos, de la cuenta, siempre): los marcos y placas no rehacen nada por otro perfil. Cabecera:
+  "Editando: …" y "Volver al que usas"; aviso `EDITING_CHANGED`. Perfiles guardados: "Editar" en los de tu clase,
+  "(editando)", y tus especializaciones sin perfil "(aún sin perfil)". Al pasar a ser el activo (o desmarcar los
+  perfiles por especialización) se deja de editar.
+- 894 pruebas OK. Checklist 54. Notas de la 0.1.0 al día.

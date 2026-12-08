@@ -34,7 +34,7 @@ local function Setter(spec)
 end
 
 local function HotSpellIDs()
-  return ns.Profiles.active.auras.hotSpellIDs
+  return ns.Profiles.editing.auras.hotSpellIDs
 end
 
 function TabAuras.HotItems()

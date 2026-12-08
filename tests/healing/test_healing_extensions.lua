@@ -38,7 +38,8 @@ describe("Healing extensions", function()
 
   it("writes section settings into the healing section of the profile and announces the section", function()
     local ns = LoadHealing()
-    ns.Profiles = { active = ns.Database.DefaultProfile() }
+    local profile = ns.Database.DefaultProfile()
+    ns.Profiles = { active = profile, editing = profile }
     local announced, after = {}, {}
     ns.Events:Register("SETTINGS_CHANGED", function(section)
       announced[#announced + 1] = section
@@ -91,7 +92,7 @@ end)
 describe("Widgets style setter", function()
   it("writes the value and names the part of the style that changed", function()
     local ns = LoadHealing()
-    ns.Styles = { active = ns.StyleData.DefaultStyle() }
+    ns.Styles = Stubs.EditingStyles(ns.StyleData.DefaultStyle())
     local changes = {}
     ns.Config = {
       Changed = function(_, section, part)

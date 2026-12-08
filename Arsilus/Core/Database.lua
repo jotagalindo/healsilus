@@ -281,7 +281,8 @@ function Database:InitializeSection(name)
   return ok
 end
 
--- disabledModules: módulos apagados en este personaje (Core/Modules.lua), clave → true.
+-- disabledModules: módulos apagados en este personaje (Core/Modules.lua), clave → true. specNames: nombre de la rama
+-- de talentos con más puntos de cada especialización (Profiles:UpdateSpecNames), número → texto.
 function Database.NormalizeCharacter(character, fixes)
   if type(character.class) ~= "string" then
     character.class = nil
@@ -303,6 +304,14 @@ function Database.NormalizeCharacter(character, fixes)
     if not Database.IsPositiveInteger(specIndex) or type(profile) ~= "table" then
       character.specs[specIndex] = nil
       fixes[#fixes + 1] = "characters.specs." .. tostring(specIndex)
+    end
+  end
+  if type(character.specNames) ~= "table" then
+    character.specNames = {}
+  end
+  for specIndex, name in pairs(character.specNames) do
+    if not Database.IsPositiveInteger(specIndex) or type(name) ~= "string" then
+      character.specNames[specIndex] = nil
     end
   end
   if type(character.disabledModules) ~= "table" then

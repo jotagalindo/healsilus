@@ -57,6 +57,16 @@ function Styles:Resolve(profile, context)
   return styles[name], name
 end
 
+-- Estilo que enseñan y cambian las pestañas: el que usa el perfil editado en la situación de ahora (el aplicado, si
+-- se edita el activo). Los estilos son de la cuenta: cambiar el de otro perfil cambia a todos los que lo usan.
+function Styles:Editing()
+  local profile = ns.Profiles.editing
+  if not profile or profile == ns.Profiles.active then
+    return self.active, self.activeName
+  end
+  return self:Resolve(profile, self.context)
+end
+
 function Styles:Refresh(force)
   local profile = ns.Profiles.active
   if not profile then
@@ -148,8 +158,9 @@ function Styles:Delete(name)
   return true
 end
 
+-- Regla de la situación context en el perfil editado; solo cambia el estilo aplicado si es el activo.
 function Styles:SetRule(context, name)
-  ns.Profiles.active.styleRules[context] = name
+  ns.Profiles.editing.styleRules[context] = name
   self:Refresh()
 end
 

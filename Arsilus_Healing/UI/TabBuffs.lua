@@ -24,11 +24,11 @@ function TabBuffs.NextTargets(targets)
 end
 
 local function Watched()
-  return ns.Profiles.active.buffs.watched
+  return ns.Profiles.editing.buffs.watched
 end
 
 local function Bindings()
-  return ns.Profiles.active.bindings
+  return ns.Profiles.editing.bindings
 end
 
 -- Los dos clics que se eligen aquí: el que pone el buff que falta (la Marca) y el que pone su versión de

@@ -64,7 +64,7 @@ local SAMPLE_LEVEL_WIDTH, SAMPLE_LEVEL = 18, 50
 local SAMPLE_HEALTH, SAMPLE_THREAT, SAMPLE_NAME = 56, 85, "Velenna"
 
 local function Plates()
-  return ns.Profiles.active.plates
+  return ns.Profiles.editing.plates
 end
 
 -- Controles que editan el apartado del tanque (los del núcleo): Getter("plates", { "threat", "size" }) lee

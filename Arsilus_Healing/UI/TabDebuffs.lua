@@ -28,9 +28,9 @@ local TYPE_LABELS = {
   Disease = L.DISPEL_DISEASE,
 }
 
--- Colores, forma del aviso y esquina de los iconos: del estilo activo.
+-- Colores, forma del aviso y esquina de los iconos: del estilo del perfil editado.
 local function Look()
-  return ns.Styles.active.auras
+  return (ns.Styles:Editing()).auras
 end
 
 TabDebuffs.MODE_OPTIONS = {
@@ -53,7 +53,7 @@ end
 
 -- Una fila por tipo, en el orden de Database.DISPEL_TYPES.
 function TabDebuffs.Rows()
-  local bindings = ns.Profiles.active.bindings
+  local bindings = ns.Profiles.editing.bindings
   local clicks = ns.Dispels.ClicksFor(bindings)
   local rows = {}
   for _, dispelType in ipairs(ns.Database.DISPEL_TYPES) do
@@ -75,7 +75,7 @@ function TabDebuffs.Assign(spellID, key)
     ns.Print(L.DEBUFFS_PICK_FIRST)
     return false
   end
-  ns.Dispels.Assign(ns.Profiles.active.bindings, key, spellID)
+  ns.Dispels.Assign(ns.Profiles.editing.bindings, key, spellID)
   ns.Config:Changed("bindings")
   ns.Print(string.format(L.DEBUFFS_ASSIGNED, ns.Spells:GetName(spellID) or "?", ns.TabClicks.KeyLabel(key)))
   return true
@@ -135,7 +135,7 @@ local function OpenSpellChoices(owner, dispelType, spells)
 end
 
 local function OpenKeyChoices(owner, dispelType)
-  local bindings = ns.Profiles.active.bindings
+  local bindings = ns.Profiles.editing.bindings
   Widgets.OpenMenu(owner, function(root)
     if root.SetScrollMode then
       root:SetScrollMode(400)

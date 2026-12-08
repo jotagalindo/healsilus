@@ -48,7 +48,7 @@ TabClicks.OPTIONS = {
 }
 
 local function Bindings()
-  return ns.Profiles.active.bindings
+  return ns.Profiles.editing.bindings
 end
 
 local function SetBinding(key, binding)

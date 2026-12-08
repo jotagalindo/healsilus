@@ -42,7 +42,7 @@ local function Start()
     captured.confirmed[#captured.confirmed + 1] = message
     onAccept()
   end
-  return ns, db, captured
+  return ns, db, captured, environment
 end
 
 local function OpenProfilesTab(ns)
@@ -113,7 +113,7 @@ describe("TabProfiles saved profiles", function()
     -- copia nueva, no la misma tabla.
     local before = db.classProfiles.DRUID
     ns.TabProfiles.saved.rows.rows[2].copy:Click()
-    assertEquals(captured.confirmed, { "Replace the active profile with a copy of Otro-Bah · own profile?" })
+    assertEquals(captured.confirmed, { "Replace DRUID · class profile with a copy of Otro-Bah · own profile?" })
     assertFalse(db.classProfiles.DRUID == before)
     assertFalse(db.classProfiles.DRUID == db.characters["Otro-Bah"].own)
     assertTrue(ns.Profiles.active == db.classProfiles.DRUID)
@@ -157,5 +157,76 @@ describe("TabProfiles saved profiles", function()
     ns.TabProfiles.RefreshSaved()
     assertFalse(more:IsShown())
     assertEquals(#SavedRows(ns), 14)
+  end)
+end)
+
+-- Si cada fila visible lleva el botón de editar.
+local function EditButtons(ns)
+  local shown = {}
+  for _, row in ipairs(ns.TabProfiles.saved.rows.rows) do
+    if row:IsShown() then
+      shown[#shown + 1] = row.edit:IsShown()
+    end
+  end
+  return shown
+end
+
+describe("TabProfiles editing another profile", function()
+  it("edits another profile of your class from its row, says so in the header and goes back to the one in use", function()
+    local ns, db, captured = Start()
+    OtherProfiles(ns, db)
+    OpenProfilesTab(ns)
+    assertEquals(EditButtons(ns), { false, true, true })
+    assertFalse(ns.Config.editingText:IsShown())
+    ns.TabProfiles.saved.rows.rows[2].edit:Click()
+    assertTrue(ns.Profiles:Editing() == db.characters["Otro-Bah"].own)
+    assertTrue(ns.Profiles.active == db.classProfiles.DRUID)
+    -- El que está en uso se puede volver a editar y copiar en el editado; el editado ni se copia ni se edita.
+    assertEquals(SavedRows(ns), {
+      { "DRUID · class profile (in use)", true },
+      { "Otro-Bah · own profile (editing)", false },
+      { "Otro-Bah · specialization 2", true },
+    })
+    assertEquals(EditButtons(ns), { true, false, true })
+    assertTrue(ns.Config.editingText:IsShown())
+    assertTrue(ns.Config.editingBack:IsShown())
+    assertEquals(ns.Config.editingText.text, "Editing: Otro-Bah · own profile")
+    assertEquals(ns.Config.sourceText.text, "Active profile: DRUID · class profile")
+    -- Copiar en el editado lo nombra en la confirmación y no toca el activo.
+    local active = db.classProfiles.DRUID
+    ns.TabProfiles.saved.rows.rows[3].copy:Click()
+    assertEquals(captured.confirmed, { "Replace Otro-Bah · own profile with a copy of Otro-Bah · specialization 2?" })
+    assertTrue(db.classProfiles.DRUID == active)
+    assertTrue(ns.Profiles:Editing() == db.characters["Otro-Bah"].own)
+    ns.Config.editingBack:Click()
+    assertTrue(ns.Profiles:IsEditingActive())
+    assertFalse(ns.Config.editingText:IsShown())
+    -- Los de otra clase solo se copian.
+    captured.dropdown.setValue("PRIEST")
+    assertEquals(EditButtons(ns), { false, false })
+  end)
+
+  it("names your specs by their talent branch and lists the one without a profile, which Edit creates", function()
+    local ns, db, _, environment = Start()
+    local state = environment.__state
+    state.specGroupCount = 2
+    state.talents[1] = { { name = "Balance", spent = 5 }, { name = "Restoration", spent = 31 } }
+    state.talents[2] = { { name = "Feral", spent = 31 }, { name = "Restoration", spent = 3 } }
+    ns.Profiles:SetUseSpecProfiles(true)
+    OpenProfilesTab(ns)
+    assertEquals(ns.TabProfiles.specText.text, "Active specialization: 1 · Restoration")
+    assertEquals(ns.Config.sourceText.text, "Active profile: Arsilus-Bah · specialization 1 · Restoration")
+    assertEquals(SavedRows(ns), {
+      { "DRUID · class profile", true },
+      { "Arsilus-Bah · specialization 1 · Restoration (in use)", false },
+      { "Arsilus-Bah · specialization 2 · Feral (no profile yet)", false },
+    })
+    assertEquals(EditButtons(ns), { true, false, true })
+    ns.TabProfiles.saved.rows.rows[3].edit:Click()
+    local character = db.characters["Arsilus-Bah"]
+    assertTrue(character.specs[2] ~= nil)
+    assertTrue(ns.Profiles:Editing() == character.specs[2])
+    assertTrue(ns.Profiles.active == character.specs[1])
+    assertEquals(SavedRows(ns)[3], { "Arsilus-Bah · specialization 2 · Feral (editing)", false })
   end)
 end)

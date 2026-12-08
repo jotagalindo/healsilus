@@ -405,3 +405,13 @@ Con el cliente en inglés, los textos citados salen en inglés ("Module Healing:
 - [ ] Con "Perfil distinto por especialización" marcada y solo la especialización 1 con perfil, cambiar a la 2: la cabecera de la ventana dice "especialización 2" (no "perfil de clase") y todo se ve como en la 1.
 - [ ] Cambiar algo en la 2 (un clic, un color): al volver a la 1 sigue como estaba, y en Perfiles guardados el perfil de clase del druida tampoco ha cambiado.
 - [ ] Entrar en el juego directamente en la 2: ya usa su propio perfil. Con la casilla desmarcada, la 2 vuelve a usar el de la clase sin crear nada.
+
+## 54. Perfiles: el nombre de cada especialización y editar otro perfil
+- [ ] Pestaña Perfiles: "Especialización activa: 1 · Restauración" (la rama con más puntos). En la cabecera y en Perfiles guardados, tus especializaciones llevan también su rama ("especialización 2 · Feral"), la que no usas incluida. Mover puntos de una rama a otra cambia el nombre sin `/reload`.
+- [ ] Con "Perfil distinto por especialización" y la 2 aún sin perfil, en Perfiles guardados sale "especialización 2 · Feral (aún sin perfil)" con el botón "Editar": al pulsarlo se crea, copia del de la 1, y pasa a "(editando)".
+- [ ] Siendo sanador, "Editar" en el perfil de la especialización feral: la cabecera dice "Editando: … · especialización 2 · Feral" con el botón "Volver al que usas". Las pestañas (Clics, Marcos, Auras, Buffs, Dispel, Estilos, Aggro) enseñan lo de ese perfil.
+- [ ] Cambiar ahí un clic, una opción de los marcos o una posición de las placas: tus marcos y placas de ahora no cambian. Al pasar a la especialización feral, se aplica lo cambiado y la cabecera deja de decir "Editando".
+- [ ] Mientras editas otro perfil, "Copiar", "Restablecer" e "Importar" nombran ese perfil en la confirmación y no tocan el que usas; "Exportar" saca el editado.
+- [ ] En las pestañas Marcos y Estilos se ve el estilo que ese perfil usa en la situación de ahora; cambiar ese estilo sí se nota al momento si lo usas tú también (los estilos son de la cuenta).
+- [ ] "Volver al que usas" (o "Editar" en la fila "(en uso)") devuelve las pestañas a tu perfil. Desmarcar "Perfil distinto por especialización" también.
+- [ ] Los perfiles de otra clase (desplegable de clases) solo se pueden copiar, no editar.

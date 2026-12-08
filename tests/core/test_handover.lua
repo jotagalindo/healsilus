@@ -92,7 +92,7 @@ describe("Handover", function()
     assertEquals(db.migratedFrom, "HealsilusDB")
     assertEquals(db.classProfiles, { DRUID = {} })
     assertEquals(db.characters["Arsilus-Bah"], {
-      class = "DRUID", useClassProfile = false, useSpecProfiles = true, own = {}, specs = { [2] = {} },
+      class = "DRUID", useClassProfile = false, useSpecProfiles = true, own = {}, specs = { [2] = {} }, specNames = {},
       disabledModules = { healing = true },
     })
     assertEquals(db.characters["Gone-Bah"].disabledModules, { healing = true })

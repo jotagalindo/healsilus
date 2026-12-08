@@ -1,7 +1,7 @@
 -- Arranque del núcleo: ArsilusDB al cargarse el núcleo y, al entrar al mundo, el orden en que confían los
 -- módulos: LOGIN_STARTED (Curación lee el libro de hechizos), perfil activo, PROFILES_READY (Curación crea sus
 -- marcos), página de Opciones, botón del minimapa y READY. Los avisos a los módulos van protegidos.
--- También elige otro perfil al cambiar de especialización.
+-- También elige otro perfil al cambiar de especialización y pone al día el nombre de cada una al cambiar talentos.
 local addonName, ns = ...
 
 -- El orden de ADDON_LOADED del núcleo y de los módulos da igual: Database.RegisterSection prepara al momento el
@@ -43,3 +43,11 @@ end
 
 ns.Events:RegisterGameEvent("PLAYER_SPECIALIZATION_CHANGED", OnSpecializationChanged)
 ns.Events:RegisterGameEvent("ACTIVE_TALENT_GROUP_CHANGED", OnSpecializationChanged)
+
+-- Al poner o quitar puntos de talento puede cambiar la rama con más puntos, que da nombre a la especialización.
+ns.Events:RegisterGameEvent("PLAYER_TALENT_UPDATE", function()
+  if ns.Profiles.active then
+    ns.Profiles:UpdateSpecNames()
+    ns.Config:Refresh()
+  end
+end)

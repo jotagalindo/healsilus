@@ -20,7 +20,7 @@ local API_CHECKS = {
   { "C_EventUtils.IsEventValid", function() return C_EventUtils and C_EventUtils.IsEventValid end },
 }
 
-local EVENT_CHECKS = { "PLAYER_SPECIALIZATION_CHANGED", "ACTIVE_TALENT_GROUP_CHANGED" }
+local EVENT_CHECKS = { "PLAYER_SPECIALIZATION_CHANGED", "ACTIVE_TALENT_GROUP_CHANGED", "PLAYER_TALENT_UPDATE" }
 
 -- La palabra de "existe" o "falta" de todas las líneas (también las de los módulos).
 function Diagnostics.Status(present)

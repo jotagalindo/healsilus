@@ -1,6 +1,7 @@
 -- Ventana de configuración: barra lateral con el logo y las pestañas agrupadas por módulo (Curación, Tanque,
--- Bolsas y General), cabecera con el perfil activo, el aviso de cambios pendientes y lo que añadan los módulos
--- (botones y notas), y una tarjeta con el contenido de la pestaña elegida.
+-- Bolsas y General), cabecera con el perfil activo, el que se edita si es otro (con un botón para volver), el aviso
+-- de cambios pendientes y lo que añadan los módulos (botones y notas), y una tarjeta con el contenido de la pestaña
+-- elegida.
 local _, ns = ...
 local L = ns.L
 local Widgets = ns.Widgets
@@ -35,10 +36,19 @@ function Config.ClassName(classToken)
 end
 local ClassName = Config.ClassName
 
+-- Una especialización con el nombre de su rama de talentos, si se sabe (Profiles.SpecName).
+local function DescribeSpec(characterKey, specIndex)
+  local name = ns.Profiles.SpecName(characterKey, specIndex)
+  if name then
+    return string.format(L.SOURCE_SPEC_NAMED, characterKey, specIndex, name)
+  end
+  return string.format(L.SOURCE_SPEC, characterKey, specIndex)
+end
+
 function Config.DescribeSource()
   local profiles = ns.Profiles
   if profiles.source == "spec" then
-    return string.format(L.SOURCE_SPEC, profiles.characterKey, ns.Profiles.ActiveSpecGroup())
+    return DescribeSpec(profiles.characterKey, ns.Profiles.ActiveSpecGroup())
   end
   if profiles.source == "character" then
     return string.format(L.SOURCE_CHARACTER, profiles.characterKey)
@@ -46,6 +56,7 @@ function Config.DescribeSource()
   return string.format(L.SOURCE_CLASS, ClassName(profiles.classToken))
 end
 
+-- Un perfil guardado (entrada de ListCopySources, ListSaved o EntryOf).
 function Config.DescribeCopySource(source)
   if source.kind == "class" then
     return string.format(L.SOURCE_CLASS, ClassName(source.classToken))
@@ -53,7 +64,15 @@ function Config.DescribeCopySource(source)
   if source.kind == "character" then
     return string.format(L.SOURCE_CHARACTER, source.characterKey)
   end
-  return string.format(L.SOURCE_SPEC, source.characterKey, source.specIndex)
+  return DescribeSpec(source.characterKey, source.specIndex)
+end
+
+-- El perfil que enseñan las pestañas: el activo o, si se edita otro, ese.
+function Config.DescribeEditing()
+  if ns.Profiles:IsEditingActive() then
+    return Config.DescribeSource()
+  end
+  return Config.DescribeCopySource(ns.Profiles.EntryOf(ns.Profiles:Editing()))
 end
 
 -- Grupo de la barra lateral: uno por módulo (Modules.Register lo registra) y General ("core") para el núcleo.
@@ -180,12 +199,23 @@ local function BuildSidebar(frame)
   return sidebar
 end
 
--- Franja superior derecha: perfil activo con las notas de los módulos, aviso de pendientes y el botón de cerrar
--- (los botones de los módulos se añaden con AddHeaderButton).
+-- Franja superior derecha: perfil activo con las notas de los módulos y, debajo, el perfil editado si es otro (con
+-- el botón para volver al activo) y el aviso de pendientes; a la derecha, el botón de cerrar (los botones de los
+-- módulos se añaden con AddHeaderButton).
 function Config:BuildHeader(frame)
   local sourceText = Widgets.Label(frame, "", "GameFontHighlight")
   sourceText:SetPoint("TOPLEFT", frame, "TOPLEFT", SIDEBAR_WIDTH + MARGIN + 2, -18)
   sourceText:SetWordWrap(false)
+  local editingText = Widgets.Label(frame, "", "GameFontHighlightSmall")
+  editingText:SetPoint("TOPLEFT", sourceText, "BOTTOMLEFT", 0, -5)
+  editingText:SetTextColor(ColorValues(THEME.accent))
+  editingText:Hide()
+  local editingBack = Widgets.Button(frame, L.PROFILES_EDITING_BACK, 130, function()
+    ns.Profiles:Edit(nil)
+  end)
+  editingBack:SetHeight(18)
+  editingBack:SetPoint("LEFT", editingText, "RIGHT", 8, 0)
+  editingBack:Hide()
   local pendingText = Widgets.Label(frame, L.CONFIG_PENDING, "GameFontHighlightSmall")
   pendingText:SetPoint("TOPLEFT", sourceText, "BOTTOMLEFT", 0, -5)
   pendingText:SetTextColor(ColorValues(THEME.badge))
@@ -200,6 +230,21 @@ function Config:BuildHeader(frame)
   divider:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -1, -HEADER_HEIGHT + 4)
   divider:SetHeight(1)
   self.sourceText, self.pendingText = sourceText, pendingText
+  self.editingText, self.editingBack = editingText, editingBack
+end
+
+-- Línea del perfil editado: solo si es otro que el activo; el aviso de pendientes va detrás de su botón.
+function Config:UpdateEditing()
+  local editingOther = not ns.Profiles:IsEditingActive()
+  self.editingText:SetShown(editingOther)
+  self.editingBack:SetShown(editingOther)
+  self.pendingText:ClearAllPoints()
+  if editingOther then
+    self.editingText:SetText(string.format(L.PROFILES_EDITING, Config.DescribeEditing()))
+    self.pendingText:SetPoint("LEFT", self.editingBack, "RIGHT", 12, 0)
+  else
+    self.pendingText:SetPoint("TOPLEFT", self.sourceText, "BOTTOMLEFT", 0, -5)
+  end
 end
 
 -- Botón de cabecera de un módulo (Curación: "Mover marcos"), de derecha a izquierda desde el de cerrar. Si la
@@ -352,6 +397,7 @@ function Config:Refresh()
   local hasProfile = ns.Profiles.active ~= nil
   if hasProfile then
     self.sourceText:SetText(Config.HeaderText())
+    self:UpdateEditing()
   end
   self:UpdatePending()
   local tab = self.tabs[self.selected]
@@ -361,9 +407,12 @@ function Config:Refresh()
 end
 
 -- part (opcional, para "style"): la parte del estilo que cambió ("bar", "text", "layout", "auras"…).
--- Sin part, los receptores rehacen todo lo de esa sección.
+-- Sin part, los receptores rehacen todo lo de esa sección. Con otro perfil en edición, lo cambiado no está en uso y
+-- no se avisa (los marcos y las placas no tienen nada que rehacer); los estilos son de la cuenta y siempre avisan.
 function Config:Changed(section, part)
-  ns.Events:Fire("SETTINGS_CHANGED", section, part)
+  if section == "style" or ns.Profiles:IsEditingActive() then
+    ns.Events:Fire("SETTINGS_CHANGED", section, part)
+  end
   self:Refresh()
 end
 
@@ -393,6 +442,10 @@ function Config:RegisterSettingsCategory()
 end
 
 ns.Events:Register("PROFILE_CHANGED", function()
+  Config:Refresh()
+end)
+
+ns.Events:Register("EDITING_CHANGED", function()
   Config:Refresh()
 end)
 

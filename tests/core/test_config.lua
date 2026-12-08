@@ -14,11 +14,24 @@ local function LoadConfig()
   environment.LOCALIZED_CLASS_NAMES_MALE = { DRUID = "Druid" }
   local ns = Loader.LoadAddons(environment, FILES).core
   ns.Profiles = {
-    source = "class", characterKey = "Arsilus-Bah", classToken = "DRUID", active = {},
+    source = "class", characterKey = "Arsilus-Bah", classToken = "DRUID", active = {}, specNames = {},
     ActiveSpecGroup = function()
       return 2
     end,
   }
+  -- Lo que la ventana pregunta del perfil editado: aquí siempre el activo, salvo que la prueba ponga edited.
+  function ns.Profiles:IsEditingActive()
+    return self.edited == nil
+  end
+  function ns.Profiles:Editing()
+    return self.edited or self.active
+  end
+  ns.Profiles.SpecName = function(characterKey, specIndex)
+    return ns.Profiles.specNames[characterKey .. ":" .. specIndex]
+  end
+  ns.Profiles.EntryOf = function(profile)
+    return ns.Profiles.entries and ns.Profiles.entries[profile]
+  end
   return ns, environment
 end
 
@@ -83,6 +96,32 @@ describe("Config", function()
     assertEquals(ns.Config.DescribeSource(), "Arsilus-Bah · own profile")
     ns.Profiles.source = "spec"
     assertEquals(ns.Config.DescribeSource(), "Arsilus-Bah · specialization 2")
+  end)
+
+  it("names a spec by its talent branch when it is known", function()
+    local ns = LoadConfig()
+    ns.Profiles.source = "spec"
+    ns.Profiles.specNames["Arsilus-Bah:2"] = "Feral"
+    assertEquals(ns.Config.DescribeSource(), "Arsilus-Bah · specialization 2 · Feral")
+    assertEquals(ns.Config.DescribeCopySource({ kind = "spec", characterKey = "Arsilus-Bah", specIndex = 2 }),
+      "Arsilus-Bah · specialization 2 · Feral")
+  end)
+
+  it("announces changes only while editing the profile in use, except styles, and always refreshes", function()
+    local ns = LoadConfig()
+    local announced, refreshed = {}, 0
+    ns.Events:Register("SETTINGS_CHANGED", function(section, part)
+      announced[#announced + 1] = section .. ":" .. tostring(part)
+    end)
+    ns.Config.Refresh = function()
+      refreshed = refreshed + 1
+    end
+    ns.Config:Changed("plates")
+    ns.Profiles.edited = {}
+    ns.Config:Changed("plates")
+    ns.Config:Changed("style", "bar")
+    assertEquals(announced, { "plates:nil", "style:bar" })
+    assertEquals(refreshed, 3)
   end)
 
   it("describes copy sources", function()

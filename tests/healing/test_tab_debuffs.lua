@@ -18,8 +18,9 @@ local function LoadTabDebuffs()
     "Arsilus_Healing/Data/Spells.lua", "Arsilus_Healing/Data/Druid.lua", "Arsilus_Healing/Data/Dispels.lua", "Arsilus_Healing/Frames/ClickCast.lua", "Arsilus/UI/Widgets.lua",
     "Arsilus/UI/Config.lua", "Arsilus_Healing/UI/TabClicks.lua", "Arsilus_Healing/UI/TabDebuffs.lua",
   }).healing
-  ns.Profiles = { active = ns.Database.NormalizeProfile(ns.ClassDefaults.DRUID(), {}) }
-  ns.Styles = { active = ns.StyleData.DefaultStyle() }
+  local profile = ns.Database.NormalizeProfile(ns.ClassDefaults.DRUID(), {})
+  ns.Profiles = { active = profile, editing = profile }
+  ns.Styles = Stubs.EditingStyles(ns.StyleData.DefaultStyle())
   ns.UnitButton = { buttons = {} }
   ns.Headers = { list = {} }
   return ns, environment

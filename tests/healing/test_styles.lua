@@ -89,6 +89,31 @@ describe("Styles selection", function()
     assertEquals(ns.Profiles.active.styleRules.solo, "Classic")
     assertEquals(ns.Styles.activeName, "Classic")
   end)
+
+  it("shows the style another edited profile uses here and changes its rule without touching the one in use", function()
+    local ns, _, _, changes = LoadStyles()
+    local core = ns.Core
+    local other = core.Database.NewProfile("DRUID")
+    core.Database.db.characters["Otro-Bah"] = {
+      class = "DRUID", useClassProfile = false, useSpecProfiles = false, specs = {}, specNames = {},
+      disabledModules = {}, own = other,
+    }
+    other.healing.styleRules.solo = "Classic"
+    -- Lo aplicado al entrar (Initialize) ya avisó; desde aquí no debe cambiar nada.
+    local announced = #changes
+    local style, name = ns.Styles:Editing()
+    assertTrue(style == ns.Styles.active)
+    assertEquals(name, "Healsilus")
+    core.Profiles:Edit(other)
+    style, name = ns.Styles:Editing()
+    assertEquals(name, "Classic")
+    assertTrue(style == ns.Database.db.styles.Classic)
+    ns.Styles:SetRule("solo", "Compact raid")
+    assertEquals(other.healing.styleRules.solo, "Compact raid")
+    assertEquals(ns.Profiles.active.styleRules.solo, "Healsilus")
+    assertEquals(ns.Styles.activeName, "Healsilus")
+    assertEquals(#changes, announced)
+  end)
 end)
 
 describe("Styles management", function()

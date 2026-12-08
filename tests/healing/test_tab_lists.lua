@@ -19,7 +19,8 @@ local function LoadTabs()
     "Arsilus_Healing/Data/Spells.lua", "Arsilus_Healing/Data/Druid.lua", "Arsilus/UI/Widgets.lua", "Arsilus/UI/Config.lua", "Arsilus_Healing/UI/TabAuras.lua", "Arsilus_Healing/UI/TabBuffs.lua",
     "Arsilus_Healing/UI/TabClicks.lua",
   }).healing
-  ns.Profiles = { active = ns.Database.NormalizeProfile(ns.ClassDefaults.DRUID(), {}) }
+  local profile = ns.Database.NormalizeProfile(ns.ClassDefaults.DRUID(), {})
+  ns.Profiles = { active = profile, editing = profile }
   return ns
 end
 

@@ -1,6 +1,7 @@
--- Pestaña Perfiles: perfil de clase o propio, perfiles por especialización, copiar, restablecer, exportar e importar.
--- A la derecha, los perfiles guardados de cada clase (un desplegable de clases), con cuál se usa ahora y un botón
--- para copiar cualquiera de ellos en el activo.
+-- Pestaña Perfiles: perfil de clase o propio, perfiles por especialización (con el nombre de su rama de talentos),
+-- copiar, restablecer, exportar e importar el perfil editado. A la derecha, los perfiles guardados de cada clase (un
+-- desplegable de clases), con cuál se usa ahora y cuál se edita, un botón para editar cualquiera de tu clase sin
+-- dejar de usar el tuyo y otro para copiarlo en el editado.
 local _, ns = ...
 local L = ns.L
 local Widgets = ns.Widgets
@@ -11,16 +12,16 @@ ns.TabProfiles = TabProfiles
 -- Recuadro de perfiles guardados: a la derecha de los botones (que llegan a 310 px) y hasta el borde del panel
 -- (780 px). Caben 14 filas de 26 px debajo del desplegable (506 px de alto); el resto se cuenta en una línea.
 local SAVED_X, SAVED_WIDTH, SAVED_ROW_HEIGHT, SAVED_MAX_ROWS = 330, 450, 26, 14
-local SAVED_DROPDOWN_HEIGHT, SAVED_COPY_WIDTH = 50, 80
+local SAVED_DROPDOWN_HEIGHT, SAVED_BUTTON_WIDTH, SAVED_BUTTON_GAP = 50, 64, 6
 
 local function Character()
   return ns.Profiles:Character()
 end
 
--- Pide confirmación y copia el perfil guardado source (una entrada de ListCopySources o ListSaved) en el activo.
+-- Pide confirmación y copia el perfil guardado source (una entrada de ListCopySources o ListSaved) en el editado.
 local function ConfirmCopy(source)
   local label = ns.Config.DescribeCopySource(source)
-  Widgets.Confirm(string.format(L.PROFILES_COPY_CONFIRM, label), function()
+  Widgets.Confirm(string.format(L.PROFILES_COPY_CONFIRM, ns.Config.DescribeEditing(), label), function()
     ns.Profiles:CopyFrom(source.profile)
   end)
 end
@@ -64,28 +65,59 @@ function TabProfiles.ClassOptions()
   return options
 end
 
+-- Editar una fila: la especialización aún sin perfil lo estrena (EditSpec); las demás, su perfil.
+function TabProfiles.EditEntry(entry)
+  if entry.missing then
+    ns.Profiles:EditSpec(entry.specIndex)
+  else
+    ns.Profiles:Edit(entry.profile)
+  end
+end
+
 local function CreateSavedRow(parent)
   local row = CreateFrame("Frame", nil, parent)
   row:SetSize(SAVED_WIDTH - 2 * Widgets.SECTION_PADDING, SAVED_ROW_HEIGHT)
-  row.text = Widgets.Label(row, "", "GameFontHighlight")
+  row.text = Widgets.Label(row, "", "GameFontHighlightSmall")
   row.text:SetPoint("LEFT", row, "LEFT", 0, 0)
-  row.text:SetPoint("RIGHT", row, "RIGHT", -(SAVED_COPY_WIDTH + 8), 0)
+  row.text:SetPoint("RIGHT", row, "RIGHT", -(2 * (SAVED_BUTTON_WIDTH + SAVED_BUTTON_GAP)), 0)
   row.text:SetWordWrap(false)
-  row.copy = Widgets.Button(row, L.PROFILES_COPY_ROW, SAVED_COPY_WIDTH, function()
+  row.copy = Widgets.Button(row, L.PROFILES_COPY_ROW, SAVED_BUTTON_WIDTH, function()
     if row.entry then
       ConfirmCopy(row.entry)
     end
   end)
   row.copy:SetPoint("RIGHT", row, "RIGHT", 0, 0)
+  row.edit = Widgets.Button(row, L.PROFILES_EDIT_ROW, SAVED_BUTTON_WIDTH, function()
+    if row.entry then
+      TabProfiles.EditEntry(row.entry)
+    end
+  end)
+  row.edit:SetPoint("RIGHT", row.copy, "LEFT", -SAVED_BUTTON_GAP, 0)
   return row
 end
 
--- El que se usa ahora no se copia sobre sí mismo: dice "en uso" y no lleva botón.
+-- Texto de una fila: de qué es y si está en uso, se edita o aún no existe.
+function TabProfiles.SavedLabel(entry)
+  local label = ns.Config.DescribeCopySource(entry)
+  if entry.missing then
+    return string.format(L.PROFILES_MISSING_ROW, label)
+  end
+  if entry.active then
+    return string.format(L.PROFILES_IN_USE, label)
+  end
+  if entry.editing then
+    return string.format(L.PROFILES_EDITING_ROW, label)
+  end
+  return label
+end
+
+-- Editar: en los de tu clase que no se editan ya. Copiar: en los que existen y no son el editado (no se copia sobre
+-- sí mismo). El botón Editar del que está en uso vuelve a él.
 local function PaintSavedRow(row, entry)
   row.entry = entry
-  local label = ns.Config.DescribeCopySource(entry)
-  row.text:SetText(entry.active and string.format(L.PROFILES_IN_USE, label) or label)
-  row.copy:SetShown(not entry.active)
+  row.text:SetText(TabProfiles.SavedLabel(entry))
+  row.edit:SetShown(entry.editable and not entry.editing)
+  row.copy:SetShown(not entry.missing and not entry.editing)
 end
 
 local function BuildSaved(panel)
@@ -123,8 +155,8 @@ function TabProfiles.RefreshSaved()
 end
 
 -- Texto pegado en el diálogo de importar: dice por qué no vale o, tras confirmar, pone sus apartados en el perfil
--- activo (los demás se quedan como estaban). Los apartados se comprueban al pegar el texto y son esos los que se
--- guardan; van al perfil activo al confirmar, que es el que nombra el diálogo (si entretanto cambias de
+-- editado (los demás se quedan como estaban). Los apartados se comprueban al pegar el texto y son esos los que se
+-- guardan; van al perfil editado al confirmar, que es el que nombra el diálogo (si entretanto cambias de
 -- especialización o de perfil, se importan en el nuevo).
 function TabProfiles.ImportText(text)
   local sections, failure = ns.Serializer.Import(text)
@@ -132,7 +164,7 @@ function TabProfiles.ImportText(text)
     ns.Print(string.format(L.IMPORT_FAILED, failure))
     return
   end
-  Widgets.Confirm(L.IMPORT_CONFIRM, function()
+  Widgets.Confirm(string.format(L.IMPORT_CONFIRM, ns.Config.DescribeEditing()), function()
     ns.Profiles:ImportSections(sections)
   end)
 end
@@ -160,13 +192,13 @@ function TabProfiles.Build(panel)
   end)
   copy:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -100)
   local reset = Widgets.Button(panel, L.PROFILES_RESET, 150, function()
-    Widgets.Confirm(L.PROFILES_RESET_CONFIRM, function()
-      ns.Profiles:ResetActive()
+    Widgets.Confirm(string.format(L.PROFILES_RESET_CONFIRM, ns.Config.DescribeEditing()), function()
+      ns.Profiles:ResetEditing()
     end)
   end)
   reset:SetPoint("LEFT", copy, "RIGHT", 10, 0)
   local export = Widgets.Button(panel, L.PROFILES_EXPORT, 150, function()
-    Widgets.TextDialog(L.PROFILES_EXPORT_TITLE, ns.Serializer.Export(ns.Profiles.active), nil, nil)
+    Widgets.TextDialog(L.PROFILES_EXPORT_TITLE, ns.Serializer.Export(ns.Profiles:Editing()), nil, nil)
   end)
   export:SetPoint("TOPLEFT", copy, "BOTTOMLEFT", 0, -10)
   local import = Widgets.Button(panel, L.PROFILES_IMPORT, 150, function()
@@ -176,12 +208,26 @@ function TabProfiles.Build(panel)
 
   local note = Widgets.Label(panel, L.PROFILES_COMBAT_NOTE, "GameFontDisableSmall")
   note:SetPoint("TOPLEFT", export, "BOTTOMLEFT", 0, -16)
+  local editNote = Widgets.Label(panel, L.PROFILES_EDIT_NOTE, "GameFontDisableSmall")
+  editNote:SetPoint("TOPLEFT", note, "BOTTOMLEFT", 0, -6)
+  editNote:SetWidth(310)
+  editNote:SetWordWrap(true)
   BuildSaved(panel)
+end
+
+-- Especialización activa, con el nombre de su rama de talentos si se sabe.
+function TabProfiles.SpecText()
+  local group = ns.Profiles.ActiveSpecGroup()
+  local name = ns.Profiles.SpecName(ns.Profiles.characterKey, group)
+  if name then
+    return string.format(L.PROFILES_SPEC_GROUP_NAMED, group, name)
+  end
+  return string.format(L.PROFILES_SPEC_GROUP, group)
 end
 
 function TabProfiles.Refresh()
   TabProfiles.stack:Refresh()
-  TabProfiles.specText:SetText(string.format(L.PROFILES_SPEC_GROUP, ns.Profiles.ActiveSpecGroup()))
+  TabProfiles.specText:SetText(TabProfiles.SpecText())
   TabProfiles.saved.section:Refresh()
   TabProfiles.RefreshSaved()
 end
