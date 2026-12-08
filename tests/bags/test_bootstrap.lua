@@ -908,9 +908,13 @@ describe("Bags new items", function()
     local version = ns.CharacterStore.version
     local reads = CountReads(ns)
 
-    -- El OnEnter de la plantilla de Blizzard lo deja de marcar como nuevo, y el cliente avisa.
+    -- El OnEnter de la plantilla de Blizzard lo deja de marcar como nuevo, y el cliente avisa. La capa fija que
+    -- refuerza el brillo se apaga ya con el ratón, sin esperar al aviso.
+    assertTrue(knife.healsilusNewBoost:IsShown())
     knife:RunScript("OnEnter")
     assertEquals(world.newItems, {})
+    assertFalse(knife.NewItemTexture:IsShown())
+    assertFalse(knife.healsilusNewBoost:IsShown())
     world:Fire("BAG_NEW_ITEMS_UPDATED")
     world:RunTimers()
     assertFalse(knife.NewItemTexture:IsShown())
@@ -938,6 +942,7 @@ describe("Bags new items", function()
     assertFalse(window:IsOpen())
     assertEquals(world.newItems, {})
     assertFalse(knife.NewItemTexture:IsShown())
+    assertFalse(knife.healsilusNewBoost:IsShown())
     assertFalse(knife.newitemglowAnim:IsPlaying())
     environment.ToggleAllBags()
     assertFalse(knife.NewItemTexture:IsShown())

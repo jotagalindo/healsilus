@@ -367,8 +367,8 @@ Con el cliente en inglés, los textos citados salen en inglés ("Module Healing:
 - [ ] Cambiar de perfil: cada perfil guarda sus tres casillas.
 
 ## 48. Bolsas: los objetos nuevos brillan
-- [ ] Despojar o comprar algo con las bolsas abiertas: el objeto sale en su apartado de siempre (Equipo, Materiales...) con un brillo del color de su calidad (verde, azul, morado...; blanco en los comunes) que destella una vez y luego parpadea, como en las bolsas de Blizzard. Los demás objetos no brillan.
-- [ ] Pasar el ratón por encima: el brillo se apaga al momento y no vuelve. El objeto no se mueve.
+- [ ] Despojar o comprar algo con las bolsas abiertas: el objeto sale en su apartado de siempre (Equipo, Materiales...) con un brillo del color de su calidad (verde, azul, morado...; blanco en los comunes) que destella una vez y luego parpadea, más fuerte que en las bolsas de Blizzard: en lo más bajo del parpadeo se sigue viendo bien. Los demás objetos no brillan.
+- [ ] Pasar el ratón por encima: el brillo se apaga entero al momento (sin quedar un resto fijo) y no vuelve. El objeto no se mueve.
 - [ ] Conseguir algo con las bolsas cerradas y abrirlas: brilla. Cerrarlas (B, la X o Esc) y volver a abrirlas: ya no brilla nada.
 - [ ] En combate: lo que se despoja con las bolsas abiertas brilla en el hueco donde cae, sin que se mueva nada; al salir de combate se coloca en su apartado y sigue brillando hasta pasar el ratón o cerrar.
 - [ ] Con las bolsas guardadas de otro personaje no brilla nada; al volver a las tuyas, lo tuyo nuevo sigue brillando.

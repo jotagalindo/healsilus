@@ -107,7 +107,12 @@ end
 -- (ColorManager; blanco si el cliente aún no la sabe), que parpadea (newitemglowAnim) tras un destello (flash y
 -- flashAnim). Pasar el ratón lo olvida: el OnEnter de la plantilla, que no se quita, llama a
 -- C_NewItems.RemoveNewItem y apaga el brillo. Cerrar la ventana lo olvida también (ForgetNew).
+-- Más brillo que en las de Blizzard: encima va una segunda capa del mismo atlas que suma luz (ADD) y no parpadea
+-- (healsilusNewBoost). El parpadeo de la plantilla baja al 20 % cada medio segundo; con la capa fija, lo nuevo
+-- nunca se apaga y en lo más alto brilla el doble.
 ItemButton.NEW_ITEM_ATLAS = "bags-glow-white"
+-- Misma capa y subcapa que NewItemTexture en ContainerFrame.xml de Forever: la suma de luz no depende del orden.
+local NEW_ITEM_LAYER, NEW_ITEM_SUBLEVEL = "OVERLAY", 2
 
 function ItemButton.NewItemAtlas(quality)
   local atlas = quality ~= nil and ColorManager and ColorManager.GetAtlasDataForNewItemQuality(quality)
@@ -130,16 +135,21 @@ function ItemButton.PaintNew(button, isNew, quality)
     return
   end
   button.healsilusNew = isNew
+  local boost = button.healsilusNewBoost
   local flash, pulse = button.flashAnim, button.newitemglowAnim
   if isNew then
-    glow:SetAtlas(ItemButton.NewItemAtlas(quality))
+    local atlas = ItemButton.NewItemAtlas(quality)
+    glow:SetAtlas(atlas)
     glow:Show()
+    boost:SetAtlas(atlas)
+    boost:Show()
     if not flash:IsPlaying() and not pulse:IsPlaying() then
       flash:Play()
       pulse:Play()
     end
   else
     glow:Hide()
+    boost:Hide()
     if flash:IsPlaying() or pulse:IsPlaying() then
       flash:Stop()
       pulse:Stop()
@@ -167,8 +177,13 @@ function ItemButton.ForgetNew(button)
 end
 
 -- El brillo y su destello, del tamaño del botón: la plantilla les da el del atlas (para su botón de 37 px) y el
--- nuestro cambia de tamaño con la opción. Apagado hasta que haya algo nuevo.
+-- nuestro cambia de tamaño con la opción. Con la capa fija que lo refuerza, del mismo tamaño. Apagado hasta que haya
+-- algo nuevo. El OnEnter de la plantilla solo apaga su brillo: el gancho, que corre después, apaga la capa fija con
+-- lo que diga ya el cliente.
 local function FitNewItemGlow(button)
+  if not button.NewItemTexture then
+    return
+  end
   for _, key in ipairs({ "NewItemTexture", "flash" }) do
     local texture = button[key]
     if texture then
@@ -176,7 +191,12 @@ local function FitNewItemGlow(button)
       texture:SetAllPoints(button)
     end
   end
+  local boost = button:CreateTexture(nil, NEW_ITEM_LAYER, nil, NEW_ITEM_SUBLEVEL)
+  boost:SetBlendMode("ADD")
+  boost:SetAllPoints(button)
+  button.healsilusNewBoost = boost
   ItemButton.PaintNew(button, false)
+  button:HookScript("OnEnter", ItemButton.UpdateNew)
 end
 
 -- holder: marco de la bolsa (su ID es el número de la bolsa). Solo fuera de combate.

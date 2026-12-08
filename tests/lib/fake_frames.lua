@@ -207,6 +207,10 @@ function Methods:SetAtlas(atlas)
   self.atlas = atlas
 end
 
+function Methods:SetBlendMode(mode)
+  self.blendMode = mode
+end
+
 -- Grupos de animación: solo si están en marcha.
 function Methods:Play()
   self.playing = true

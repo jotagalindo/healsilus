@@ -587,3 +587,8 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   falso de la plantilla tiene `flash`, las dos animaciones y el `OnEnter` del mixin. 861 pruebas OK. Checklist 48.
 - Instalado (solo `AddOns\Arsilus_Bags`, sin ficheros nuevos en el TOC: basta `/reload`). Copia anterior:
   `Interface\Arsilus_Bags-backup-2026-12-08-newitems`. Sin probar en el juego.
+- Más brillo (petición del usuario): el parpadeo de la plantilla (`newitemglowAnim`, `ContainerFrame.xml` de Forever)
+  baja al 20 % cada medio segundo. Encima va una capa fija del mismo atlas que suma luz (`healsilusNewBoost`, ADD,
+  OVERLAY 2, del tamaño del botón): nunca baja de ese mínimo y en lo más alto brilla el doble. El `OnEnter` de la
+  plantilla solo apaga su brillo; un gancho de `OnEnter` (`UpdateNew`) apaga la capa fija al momento. Instalado (solo
+  `AddOns\Arsilus_Bags`), basta `/reload`. Copia anterior: `Interface\Arsilus_Bags-backup-2026-12-08-brightglow`.
