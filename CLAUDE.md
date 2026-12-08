@@ -123,8 +123,9 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   `claude/arsiulus-core-rework-4daa8a` (worktree `.claude/worktrees/arsiulus-core-rework-4daa8a`), con la
   pasada de rendimiento que estaba sin commit y las marcas de misión de las bolsas. Plan:
   `docs/superpowers/plans/2026-12-06-arsilus-core-rework.md`. 849 pruebas OK. PR #12 contra `main`, abierta.
-  Encima, el 2026-12-08: monedas de la mochila en las bolsas, bolsas quietas con la subasta abierta, el llavero y el
-  buscador que apaga la casilla entera.
+  Encima, el 2026-12-08: monedas de la mochila en las bolsas, bolsas quietas con la subasta abierta, el llavero, el
+  buscador que apaga la casilla entera, valores de serie del tanque, perfiles guardados por clase, bolsas de
+  profesión aparte, botón Limpiar y apartados compactos. 878 pruebas OK.
 - Pendiente del plan: fusionar la PR #12 cuando el usuario lo pida (squash con el título en inglés
   `feat: split Healsilus into the Arsilus core with Healing, Tank and Bags modules (v0.1.0)`), que publica la
   release 0.1.0; después renombrar el repo a `jotagalindo/arsilus` (tarea 19).
@@ -139,7 +140,10 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
 - El usuario tiene tu % de amenaza en "encima del nivel" con fondo (perfil activo, `plates.threat`): tras el
   traspaso debe seguir igual.
 - Pendiente de probar en el juego: los apartados 42 a 46 de la checklist (traspaso, módulos e interruptor, monedas,
-  subasta, llavero y buscador), 47 (a quién se nombra en las placas) y 48 (objetos nuevos) y, de antes, los 33 a 41.
+  subasta, llavero y buscador), 47 (a quién se nombra en las placas), 48 (objetos nuevos), 49 (valores de serie del
+  tanque), 50 (perfiles guardados), 51 (bolsas de profesión, Limpiar y apartados compactos) y, de antes, los 33 a 41.
+- Sin respuesta del usuario: si la segunda especialización debe tener su propio perfil al marcar "Perfil distinto por
+  especialización" (hoy usa el de clase hasta que tenga uno) y qué quería decir con "el estilo de Arsilus en curación".
 - El brillo de los objetos nuevos en las bolsas (hecho en la rama `claude/bags-new-items-9a35e9`) ya está en la del
   PR #12 e instalado en el juego; apartado 48 de la checklist sin probar.
 
@@ -641,3 +645,27 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   Checklist 44 (dos líneas nuevas).
 - Instalado (`AddOns\Arsilus_Bags`), basta `/reload`. Copia anterior:
   `Interface\Arsilus_Bags-backup-2026-12-08-auctionhover`.
+
+### 2026-12-08 — Bolsas: bolsas de profesión aparte, botón Limpiar y apartados compactos (misma rama, PR #12)
+
+- Petición: que las bolsas sepan de las de profesión (se puso una de hierbas) y un botón para meter ahí las hierbas
+  y dejar sitio, como el de Blizzard. Queja: con 0 huecos libres, la ventana decía 1. El usuario eligió el botón
+  Limpiar y los libres separados. Después pidió compactar los apartados (los pequeños ocupaban una fila cada uno).
+- Causa del "1 libre": `Inventory.Read` sumaba los huecos de las bolsas de profesión y, con las normales llenas, ponía
+  como hueco de Libres el de la de hierbas. Blizzard (`CalculateTotalNumberOfFreeBagSlots`) solo cuenta las de tipo 0.
+- `Inventory.Read`: `total`, `freeCount` y `firstFree` solo de las bolsas normales; `special` = una entrada por bolsa
+  de profesión `{ bag, family, total, freeCount, firstFree }` (tipo: segundo valor de `GetContainerNumFreeSlots`; si
+  llega secreto, cuenta como normal). `Inventory.FamilyKey` da el nombre por el primer bit (carcaj 1 ... minería 1024).
+- Ventana: `BagWindow.FreeSection` arma Libres: recuento "38 · Hierbas 3/12" y una casilla por sitio con hueco (la de
+  las normales y una por bolsa de profesión con sitio, con el icono de la bolsa medio transparente si está equipada;
+  las del banco van sin icono). Las capas de número son un conjunto (`window.freeOverlays`).
+- Limpiar: botón en la cabecera de la ventana de bolsas (no en la del banco), solo con lo de ahora. Como el
+  `BagItemAutoSortButton` de Forever: `PlaySound(SOUNDKIT.UI_BAG_SORTING_01)` y `C_Container.SortBags()`; en combate
+  solo avisa en el chat. El banco de Forever ordena con `C_Container.SortBank(tipo)`, por pestañas compradas y con
+  su confirmación: no se ha hecho.
+- Compactar (opción `compactSections`, de serie encendida, en la pestaña Bolsas): `BagWindow.ComputeLayout(sections,
+  free, options)` pone los apartados como bloques uno detrás de otro en la fila mientras quepan, cada uno del ancho de
+  sus casillas o de su título (medido con dos textos escondidos, `Window:TitleWidth`); el recuento de cada título va
+  a la derecha de su bloque. Sin compactar, como antes. El ancho de la ventana ya sale de `ComputeLayout` (mínimo 300).
+- Pruebas: el mundo falso tiene `C_Container.SortBags` (anota `{ "sort" }` en `world.bagActions`). Las pruebas de
+  colocación de siempre apagan la opción; las nuevas la encienden. 878 pruebas OK. Checklist 51.

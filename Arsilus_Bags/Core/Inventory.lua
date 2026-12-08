@@ -201,39 +201,60 @@ function Inventory.Stats(items)
   return stats
 end
 
--- items: objetos de los huecos ocupados; total y freeCount: huecos; firstFree: el primer hueco libre,
--- en una bolsa normal si hay alguno; nil si todo está lleno. El llavero solo aporta sus llaves: sus huecos
--- no son sitio para otros objetos y no cuentan.
+-- items: objetos de los huecos ocupados. total, freeCount y firstFree son solo de las bolsas normales, como el
+-- contador de huecos libres de Blizzard (CalculateTotalNumberOfFreeBagSlots, que solo suma las de tipo 0):
+-- firstFree es su primer hueco libre, nil si están llenas. special: las bolsas de profesión (hierbas,
+-- encantamiento, carcaj...), donde solo cabe lo suyo, en el orden de bagIDs:
+-- { { bag, family, total, freeCount, firstFree } }. El llavero solo aporta sus llaves: sus huecos no cuentan.
+-- Una bolsa cuyo tipo llega secreto cuenta como normal.
 function Inventory.Read(bagIDs)
-  local result = { items = {}, total = 0, freeCount = 0, firstFree = nil }
-  local firstSpecialFree = nil
+  local result = { items = {}, total = 0, freeCount = 0, firstFree = nil, special = {} }
   for _, bag in ipairs(bagIDs) do
     local slots = Inventory.NumSlots(bag)
     local keyring = Inventory.IsKeyring(bag)
-    local family = NORMAL_BAG
+    local counts = result
     if slots > 0 and not keyring then
       local _, bagFamily = C_Container.GetContainerNumFreeSlots(bag)
-      family = Readable(bagFamily) or NORMAL_BAG
+      local family = Readable(bagFamily) or NORMAL_BAG
+      if family ~= NORMAL_BAG then
+        counts = { bag = bag, family = family, total = 0, freeCount = 0, firstFree = nil }
+        result.special[#result.special + 1] = counts
+      end
     end
     for slot = 1, slots do
       local item = Inventory.ReadSlot(bag, slot)
-      if not keyring then
-        result.total = result.total + 1
-      end
       if item then
         result.items[#result.items + 1] = item
-      elseif not keyring then
-        result.freeCount = result.freeCount + 1
-        if family == NORMAL_BAG then
-          result.firstFree = result.firstFree or { bag = bag, slot = slot }
-        else
-          firstSpecialFree = firstSpecialFree or { bag = bag, slot = slot }
+      end
+      if not keyring then
+        counts.total = counts.total + 1
+        if not item then
+          counts.freeCount = counts.freeCount + 1
+          counts.firstFree = counts.firstFree or { bag = bag, slot = slot }
         end
       end
     end
   end
-  result.firstFree = result.firstFree or firstSpecialFree
   return result
+end
+
+-- Tipos de bolsa de profesión (el segundo valor de C_Container.GetContainerNumFreeSlots), un bit cada uno, como
+-- Enum.BagFamily del cliente. El 256 es el del llavero, que nunca llega aquí.
+Inventory.FAMILIES = {
+  { flag = 1, key = "quiver" }, { flag = 2, key = "ammo" }, { flag = 4, key = "soul" },
+  { flag = 8, key = "leatherworking" }, { flag = 16, key = "inscription" }, { flag = 32, key = "herb" },
+  { flag = 64, key = "enchanting" }, { flag = 128, key = "engineering" }, { flag = 512, key = "gem" },
+  { flag = 1024, key = "mining" },
+}
+
+-- Clave del tipo de una bolsa de profesión: la de su primer bit conocido, o "profession" si no se conoce ninguno.
+function Inventory.FamilyKey(family)
+  for _, entry in ipairs(Inventory.FAMILIES) do
+    if math.floor(family / entry.flag) % 2 == 1 then
+      return entry.key
+    end
+  end
+  return "profession"
 end
 
 -- De más a menos calidad y luego por número de objeto: un orden que no cambia cuando el cliente

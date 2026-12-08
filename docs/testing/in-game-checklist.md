@@ -387,3 +387,12 @@ Con el cliente en inglés, los textos citados salen en inglés ("Module Healing:
 - [ ] Elegir otra clase en el desplegable: salen los suyos (solo están las clases con algún perfil guardado y la tuya).
 - [ ] "Copiar" en una fila pide confirmar y pone una copia de ese perfil en el que usas; la lista sigue diciendo cuál está en uso.
 - [ ] Cambiar de especialización o marcar y desmarcar las casillas de arriba: "(en uso)" pasa al perfil que se usa ahora.
+
+## 51. Bolsas: bolsas de profesión, Limpiar y apartados compactos
+- [ ] Con una bolsa de hierbas (u otra de profesión) equipada: el pie ("x/y libres") y el número grande de Libres cuentan solo las bolsas normales, como el contador de Blizzard. Con las normales llenas dice 0, aunque la de hierbas tenga sitio.
+- [ ] El título de Libres sigue con cada bolsa de profesión y sus huecos: "38 · Hierbas 3/12". En Libres sale una casilla más con el icono de la bolsa de hierbas medio transparente y sus libres encima; soltar ahí una hierba la mete en esa bolsa. Con la bolsa de hierbas llena no hay casilla suya, pero el título sigue diciendo "Hierbas 0/12".
+- [ ] Botón "Limpiar" en la cabecera de la ventana de bolsas (no en la del banco): con el ratón encima explica lo que hace; al pulsarlo suena como el de Blizzard, junta los montones y mete las hierbas en su bolsa, dejando sitio en las normales.
+- [ ] En combate, "Limpiar" no hace nada y avisa en el chat de que no se puede en combate.
+- [ ] Con las bolsas guardadas de otro personaje no sale "Limpiar" (y vuelve al volver a las tuyas).
+- [ ] De serie, "Compactar los apartados" (pestaña Bolsas) está marcada: los apartados pequeños van uno al lado de otro en la misma fila mientras quepan, cada uno con su nombre y su recuento encima sin pisarse; uno con más objetos que una fila va solo en la suya.
+- [ ] Desmarcarla: cada apartado vuelve a su fila, con el recuento a la derecha de la ventana.

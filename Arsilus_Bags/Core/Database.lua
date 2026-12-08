@@ -10,6 +10,7 @@ ns.Database = Database
 
 Database.DEFAULT_SETTINGS = {
   replaceBlizzard = true, columns = 10, itemSize = 36, tooltipCounts = true, showKeyring = true,
+  compactSections = true,
 }
 Database.LIMITS = { columns = { 6, 20 }, itemSize = { 28, 44 } }
 
@@ -112,6 +113,7 @@ function Database.Normalize(saved, fixes)
       itemSize = Number(settings.itemSize, Database.LIMITS.itemSize, defaults.itemSize),
       tooltipCounts = Boolean(settings.tooltipCounts, defaults.tooltipCounts),
       showKeyring = Boolean(settings.showKeyring, defaults.showKeyring),
+      compactSections = Boolean(settings.compactSections, defaults.compactSections),
     },
     overrides = {}, characters = {}, positions = {},
   }

@@ -279,6 +279,10 @@ function BagsWorld.New(options)
     PickupContainerItem = function(bag, slot)
       world.bagActions[#world.bagActions + 1] = { "container", bag, slot }
     end,
+    -- Limpiar de Blizzard (ContainerDocumentation de Forever): se anota en world.bagActions.
+    SortBags = function()
+      world.bagActions[#world.bagActions + 1] = { "sort" }
+    end,
     GetContainerNumSlots = function(bag)
       local container = world.bags[bag]
       return container and container.size or 0

@@ -17,6 +17,8 @@ local function Load(saved)
   local world = BagsWorld.New()
   local ns = world:LoadModule(WINDOW_FILES)
   ns.db = ns.Database.Normalize(saved)
+  -- Las pruebas de colocación son con los apartados apilados; las de compactar lo encienden.
+  ns.db.settings.compactSections = false
   return ns, world
 end
 
@@ -57,18 +59,70 @@ describe("Bags window layout", function()
     local equipment = { { itemID = 2140 }, { itemID = 19019 } }
     local layout = ns.BagWindow.ComputeLayout({
       { key = "equipment", items = equipment }, { key = "materials", items = materials },
-    }, 3, 10, 36)
+    }, { text = "3", tiles = { { count = 3, bag = 0, slot = 4 } } }, { columns = 10, size = 36 })
     assertEquals(layout.width, 416)
     assertEquals(layout.height, 332)
     assertEquals(layout.titles, {
-      { key = "equipment", count = 2, x = 10, y = 68 }, { key = "materials", count = 12, x = 10, y = 130 },
-      { key = "free", count = 3, x = 10, y = 232 },
+      { key = "equipment", count = "2", x = 10, y = 68, width = 396 },
+      { key = "materials", count = "12", x = 10, y = 130, width = 396 },
+      { key = "free", count = "3", x = 10, y = 232, width = 396 },
     })
     assertTrue(layout.cells[2].item == equipment[2])
     assertEquals({ layout.cells[2].x, layout.cells[2].y }, { 50, 88 })
     assertTrue(layout.cells[13].item == materials[11])
     assertEquals({ layout.cells[13].x, layout.cells[13].y }, { 10, 190 })
-    assertEquals(layout.free, { x = 10, y = 252 })
+    assertEquals(layout.free, { { x = 10, y = 252 } })
+  end)
+
+  it("compacting, puts the sections side by side while they fit, each as wide as its tiles or its title", function()
+    local ns = Load()
+    local materials = {}
+    for position = 1, 12 do
+      materials[position] = { itemID = 2589 + position }
+    end
+    local equipment = { { itemID = 2140 }, { itemID = 19019 } }
+    local junk = { { itemID = 5374 } }
+    local measured = {}
+    local layout = ns.BagWindow.ComputeLayout({
+      { key = "equipment", items = equipment }, { key = "materials", items = materials }, { key = "junk", items = junk },
+    }, { text = "1", tiles = { { count = 1, bag = 0, slot = 9 } } }, {
+      columns = 10, size = 36, compact = true,
+      titleWidth = function(key, count)
+        measured[#measured + 1] = key .. " " .. count
+        return 108
+      end,
+    })
+    assertEquals(measured, { "equipment 2", "materials 12", "junk 1", "free 1" })
+    -- Equipo (2 casillas, más estrecho que su título) y Materiales (una fila entera) no caben juntos; Basura y
+    -- Libres, sí.
+    assertEquals(layout.titles, {
+      { key = "equipment", count = "2", x = 10, y = 68, width = 108 },
+      { key = "materials", count = "12", x = 10, y = 130, width = 396 },
+      { key = "junk", count = "1", x = 10, y = 232, width = 108 },
+      { key = "free", count = "1", x = 130, y = 232, width = 108 },
+    })
+    assertEquals({ layout.cells[2].x, layout.cells[2].y }, { 50, 88 })
+    assertEquals({ layout.cells[15].x, layout.cells[15].y }, { 10, 252 })
+    assertEquals(layout.free, { { x = 130, y = 252 } })
+    assertEquals(layout.height, 332)
+  end)
+
+  it("tells the free slots of the normal bags apart from those of each profession bag", function()
+    local ns = Load()
+    local free = ns.BagWindow.FreeSection({
+      freeCount = 38, firstFree = { bag = 0, slot = 4 },
+      special = {
+        { bag = 2, family = 32, total = 12, freeCount = 3, firstFree = { bag = 2, slot = 10 } },
+        { bag = 3, family = 64, total = 16, freeCount = 0 },
+      },
+    })
+    assertEquals(free.text, "38 · Herbs 3/12 · Enchanting 0/16")
+    assertEquals(#free.tiles, 2)
+    assertEquals({ free.tiles[1].count, free.tiles[1].bag, free.tiles[1].slot }, { 38, 0, 4 })
+    assertEquals({ free.tiles[2].count, free.tiles[2].bag, free.tiles[2].slot }, { 3, 2, 10 })
+    assertEquals(free.tiles[2].special.family, 32)
+    -- Sin sitio en ninguna, no hay apartado Libres.
+    assertNil(ns.BagWindow.FreeSection({ freeCount = 0, special = { { bag = 2, family = 32, total = 12, freeCount = 0 } } }))
   end)
 
   it("writes the money with Forever's C_CurrencyInfo, another client's global, or the bare number", function()
@@ -85,10 +139,10 @@ describe("Bags window layout", function()
 
   it("is only the header and the footer without items", function()
     local ns = Load()
-    local layout = ns.BagWindow.ComputeLayout({}, nil, 10, 36)
+    local layout = ns.BagWindow.ComputeLayout({}, nil, { columns = 10, size = 36 })
     assertEquals(layout.height, 112)
     assertEquals(layout.titles, {})
-    assertNil(layout.free)
+    assertEquals(layout.free, {})
   end)
 end)
 
@@ -116,9 +170,11 @@ describe("Bags window", function()
     assertEquals(Position(free, frame), { "TOPLEFT", "TOPLEFT", 10, -274 })
     assertTrue(free:IsShown())
     assertNil(free.healsilusItem)
-    assertTrue(window.freeOverlay:IsShown())
-    assertTrue(window.freeOverlay.points[1].relativeTo == free)
-    assertEquals(window.freeLabel.text, "1")
+    local overlay = window.freeOverlays[1]
+    assertTrue(overlay:IsShown())
+    assertTrue(overlay.points[1].relativeTo == free)
+    assertEquals(overlay.label.text, "1")
+    assertFalse(overlay.icon:IsShown())
     assertEquals(window.footerSlots.text, "1/4 free")
     assertEquals(window.footerMoney.text, "12345c")
     assertEquals(window.liveCount, 4)
@@ -145,6 +201,89 @@ describe("Bags window", function()
     window:Refresh()
     assertEquals(Titles(window), { "Materials 1", "Free 1" })
     assertFalse(key:IsShown())
+  end)
+
+  it("counts only the normal bags in the footer and gives each profession bag its own Free tile", function()
+    local ns, world = Load()
+    world:SetBag(0, 2)
+    world:Put(0, 1, 2589)
+    world:SetBag(1, 4, 32)
+    world:Put(1, 1, 2140)
+    world.equipped[20] = { itemID = 14046 }
+    local window = ns.BagWindow.New("bags", {})
+    window:Open()
+    assertEquals(window.footerSlots.text, "1/2 free")
+    assertEquals(Titles(window), { "Equipment 1", "Materials 1", "Free 1 · Herbs 3/4" })
+    local normal, herbs = window.freeOverlays[1], window.freeOverlays[2]
+    assertTrue(normal.points[1].relativeTo == window.liveButtons["0:2"])
+    assertEquals(normal.label.text, "1")
+    assertFalse(normal.icon:IsShown())
+    assertTrue(herbs.points[1].relativeTo == window.liveButtons["1:2"])
+    assertTrue(window.liveButtons["1:2"]:IsShown())
+    assertEquals(herbs.label.text, "3")
+    assertTrue(herbs.icon:IsShown())
+    assertEquals(herbs.icon.texture, 133654)
+    assertFalse(window.liveButtons["1:3"]:IsShown())
+  end)
+
+  it("says 0 free when only a profession bag has room", function()
+    local ns, world = Load()
+    world:SetBag(0, 1)
+    world:Put(0, 1, 2589)
+    world:SetBag(1, 2, 32)
+    local window = ns.BagWindow.New("bags", {})
+    window:Open()
+    assertEquals(window.footerSlots.text, "0/1 free")
+    assertEquals(Titles(window), { "Materials 1", "Free 0 · Herbs 2/2" })
+    assertTrue(window.freeOverlays[1].points[1].relativeTo == window.liveButtons["1:1"])
+    assertEquals(window.freeOverlays[1].label.text, "2")
+    assertTrue(window.freeOverlays[2] == nil or not window.freeOverlays[2]:IsShown())
+  end)
+
+  it("puts small sections side by side with Compact sections, each count at the right of its own block", function()
+    local ns, world = Load()
+    ns.db.settings.compactSections = true
+    world:SetBag(0, 4)
+    world:Put(0, 1, 2589, 5)
+    world:Put(0, 2, 2140)
+    world:Put(0, 3, 5374)
+    local window = ns.BagWindow.New("bags", {})
+    window:Open()
+    local frame = window.frame
+    -- Los textos falsos miden 50: cada título, 50 + 8 + 50.
+    assertEquals(Titles(window), { "Equipment 1", "Materials 1", "Junk 1", "Free 1" })
+    assertEquals(Position(window.liveButtons["0:2"], frame), { "TOPLEFT", "TOPLEFT", 10, -88 })
+    assertEquals(Position(window.liveButtons["0:1"], frame), { "TOPLEFT", "TOPLEFT", 130, -88 })
+    assertEquals(Position(window.liveButtons["0:3"], frame), { "TOPLEFT", "TOPLEFT", 250, -88 })
+    assertEquals(Position(window.liveButtons["0:4"], frame), { "TOPLEFT", "TOPLEFT", 10, -150 })
+    local count = window.sectionTitles[2].count.points[1]
+    assertEquals({ count.point, count.relativePoint, count.x, count.y }, { "TOPRIGHT", "TOPLEFT", 238, -73 })
+    assertEquals(frame:GetHeight(), 230)
+    -- Sin compactar, cada apartado en su fila y su recuento a la derecha de la ventana.
+    ns.db.settings.compactSections = false
+    window:Refresh()
+    assertEquals(Position(window.liveButtons["0:1"], frame), { "TOPLEFT", "TOPLEFT", 10, -150 })
+    count = window.sectionTitles[2].count.points[1]
+    assertEquals({ count.point, count.relativePoint, count.x }, { "TOPRIGHT", "TOPLEFT", 406 })
+  end)
+
+  it("cleans up the bags like Blizzard's button, never in combat, and only with the bags of now", function()
+    local ns, world = Load(SAVED_CHARACTERS)
+    local window = ns.BagWindow.New("bags", {})
+    window:Open()
+    assertTrue(window.cleanupButton:IsShown())
+    window.cleanupButton:Click()
+    assertEquals(world.bagActions, { { "sort" } })
+    window.cleanupButton:RunScript("OnEnter")
+    assertEquals(world.tooltipText, ns.L.CLEANUP_TOOLTIP)
+    world.state.inCombat = true
+    window.cleanupButton:Click()
+    assertEquals(world.bagActions, { { "sort" } })
+    assertEquals(world.state.printed[#world.state.printed], "|cff33ff99Arsilus:|r " .. ns.L.CLEANUP_IN_COMBAT)
+    world.state.inCombat = false
+    window:ShowCharacter("Otro-Bah")
+    assertFalse(window.cleanupButton:IsShown())
+    assertNil(ns.BagWindow.New("bank", {}).cleanupButton)
   end)
 
   it("follows the items per row and the item size", function()
@@ -276,7 +415,7 @@ describe("Bags window", function()
     assertEquals(window.savedButtons[2].Count.text, "20")
     assertTrue(window.savedButtons[2]:IsShown())
     assertFalse(window.liveButtons["0:1"]:IsShown())
-    assertFalse(window.freeOverlay:IsShown())
+    assertFalse(window.freeOverlays[1]:IsShown())
     assertEquals(window.footerSlots.text, "2 items (saved)")
     assertEquals(window.footerMoney.text, "999c")
     window.bankButton:Click()

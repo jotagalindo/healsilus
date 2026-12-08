@@ -1,5 +1,6 @@
--- Ventanas de bolsas y de banco: cabecera (título, buscador, personajes, banco y cerrar), los objetos en
--- apartados apilados, el apartado Libres, las monedas que sigues en la mochila (CurrencyRow, solo en la de
+-- Ventanas de bolsas y de banco: cabecera (título, buscador, personajes, banco, Limpiar y cerrar), los objetos en
+-- apartados (apilados, o uno al lado de otro si caben con "Compactar los apartados"), el apartado Libres (las
+-- bolsas normales y, aparte, cada bolsa de profesión), las monedas que sigues en la mochila (CurrencyRow, solo en la de
 -- bolsas) y el pie (huecos de bolsa: BagSlots en la de bolsas y BankSlots en la del banco; huecos libres y
 -- oro). Muestran lo que lleva el personaje
 -- ahora mismo (botones de Blizzard, uno por hueco) o lo guardado (botones de solo lectura): otro
@@ -22,7 +23,12 @@ BagWindow.HEADER_HEIGHT = 68
 BagWindow.SEARCH_TOP = 40
 BagWindow.SECTION_TITLE_HEIGHT = 20
 BagWindow.SECTION_GAP = 6
+-- Entre dos apartados de la misma fila (compactados) y entre el nombre y el recuento de un título.
+BagWindow.BLOCK_GAP = 12
+BagWindow.TITLE_COUNT_GAP = 8
 BagWindow.SPACING = 4
+-- Opacidad del icono de la bolsa de profesión en su casilla de Libres, debajo del número.
+BagWindow.FREE_ICON_ALPHA = 0.45
 -- El pie lleva las bolsas equipadas (BagSlots), los huecos y el oro.
 BagWindow.FOOTER_HEIGHT = 34
 BagWindow.FOOTER_TEXT_BOTTOM = 11
@@ -31,35 +37,105 @@ BagWindow.MESSAGE_HEIGHT = 30
 BagWindow.MIN_WIDTH = 300
 BagWindow.FRAME_NAMES = { bags = "HealsilusBagsFrame", bank = "HealsilusBankFrame" }
 
--- sections: los de Inventory.Sections. freeCount: huecos libres (nil o 0: sin apartado Libres).
--- Devuelve { width, height, titles = { { key, count, x, y } }, cells = { { item, x, y } }, free = { x, y } }
--- con x e y desde la esquina de arriba a la izquierda de la ventana (y hacia abajo, en positivo).
-function BagWindow.ComputeLayout(sections, freeCount, columns, size)
-  local padding, spacing = BagWindow.PADDING, BagWindow.SPACING
-  local step = size + spacing
-  local layout = { width = padding * 2 + columns * size + (columns - 1) * spacing, titles = {}, cells = {} }
-  local y = BagWindow.HEADER_HEIGHT
+-- sections: los de Inventory.Sections. free: el de FreeSection (nil: sin apartado Libres). options: { columns, size,
+-- compact, titleWidth(clave, recuento) }: titleWidth da el ancho del título de un apartado (nombre y recuento) y solo
+-- hace falta al compactar.
+-- Cada apartado es un bloque: el título (el nombre a la izquierda y el recuento a la derecha) y sus casillas en filas
+-- de `columns`. Sin compactar, cada bloque va en su fila con el ancho de la ventana. Compactando, los bloques van uno
+-- detrás de otro en la misma fila mientras quepan, cada uno del ancho de sus casillas o de su título si es más largo.
+-- Devuelve { width, height, titles = { { key, count, x, y, width } }, cells = { { item, x, y } }, free = { { x, y } } }
+-- con x e y desde la esquina de arriba a la izquierda de la ventana (y hacia abajo, en positivo); count es el texto
+-- del recuento y free, una posición por casilla de Libres (las de free.tiles, en su orden).
+function BagWindow.ComputeLayout(sections, free, options)
+  local padding, spacing, columns = BagWindow.PADDING, BagWindow.SPACING, options.columns
+  local step = options.size + spacing
+  local contentWidth = math.max(columns * step - spacing, BagWindow.MIN_WIDTH - padding * 2)
+  local blocks = {}
   for _, section in ipairs(sections) do
-    layout.titles[#layout.titles + 1] = { key = section.key, count = #section.items, x = padding, y = y }
-    y = y + BagWindow.SECTION_TITLE_HEIGHT
-    for position, item in ipairs(section.items) do
+    blocks[#blocks + 1] = { key = section.key, count = tostring(#section.items), items = section.items }
+  end
+  if free then
+    blocks[#blocks + 1] = { key = "free", count = free.text, tiles = #free.tiles }
+  end
+  local layout = { width = contentWidth + padding * 2, titles = {}, cells = {}, free = {} }
+  local x, y, rowHeight = padding, BagWindow.HEADER_HEIGHT, 0
+  for _, block in ipairs(blocks) do
+    local tiles = block.items and #block.items or block.tiles
+    local width = contentWidth
+    if options.compact then
+      local cellsWidth = math.min(tiles, columns) * step - spacing
+      local titleWidth = options.titleWidth and options.titleWidth(block.key, block.count) or 0
+      width = math.min(contentWidth, math.max(cellsWidth, titleWidth))
+    end
+    if x > padding and x + width > padding + contentWidth then
+      x = padding
+      y = y + rowHeight + BagWindow.SECTION_GAP
+      rowHeight = 0
+    end
+    layout.titles[#layout.titles + 1] = { key = block.key, count = block.count, x = x, y = y, width = width }
+    local top = y + BagWindow.SECTION_TITLE_HEIGHT
+    for position = 1, tiles do
       local column = (position - 1) % columns
       local row = math.floor((position - 1) / columns)
-      layout.cells[#layout.cells + 1] = { item = item, x = padding + column * step, y = y + row * step }
+      local cell = { x = x + column * step, y = top + row * step }
+      if block.items then
+        cell.item = block.items[position]
+        layout.cells[#layout.cells + 1] = cell
+      else
+        layout.free[#layout.free + 1] = cell
+      end
     end
-    y = y + math.ceil(#section.items / columns) * step - spacing + BagWindow.SECTION_GAP
+    rowHeight = math.max(rowHeight, BagWindow.SECTION_TITLE_HEIGHT + math.ceil(tiles / columns) * step - spacing)
+    x = x + width + BagWindow.BLOCK_GAP
   end
-  if freeCount and freeCount > 0 then
-    layout.titles[#layout.titles + 1] = { key = "free", count = freeCount, x = padding, y = y }
-    y = y + BagWindow.SECTION_TITLE_HEIGHT
-    layout.free = { x = padding, y = y }
-    y = y + size + BagWindow.SECTION_GAP
-  end
-  if #layout.titles > 0 then
-    y = y - BagWindow.SECTION_GAP
+  if #blocks > 0 then
+    y = y + rowHeight
   end
   layout.height = y + padding + BagWindow.FOOTER_HEIGHT
   return layout
+end
+
+-- Nombre del tipo de una bolsa de profesión ("Hierbas").
+function BagWindow.FamilyName(family)
+  return L["FAMILY_" .. string.upper(ns.Inventory.FamilyKey(family))]
+end
+
+-- Icono de una bolsa equipada (las del banco no tienen hueco de inventario propio en Forever: sin icono).
+function BagWindow.BagIcon(bag)
+  local equipped = false
+  for _, equippedBag in ipairs(ns.Inventory.EquippedBagIDs()) do
+    equipped = equipped or equippedBag == bag
+  end
+  if not equipped then
+    return nil
+  end
+  return GetInventoryItemTexture("player", C_Container.ContainerIDToInventoryID(bag))
+end
+
+-- Apartado Libres de lo de ahora (data: el de ReadData). El recuento dice los huecos libres de las bolsas normales y,
+-- detrás, los de cada bolsa de profesión con su tamaño ("38 · Hierbas 3/12"): en ella solo cabe lo suyo. Una casilla
+-- por sitio con hueco, con su número encima: el primer hueco libre de las normales y el de cada bolsa de profesión
+-- con sitio (special: esa bolsa, para su icono). nil sin ninguna casilla: todo lleno.
+-- Devuelve { text, tiles = { { count, bag, slot, special } } }.
+function BagWindow.FreeSection(data)
+  local parts = { tostring(data.freeCount) }
+  local tiles = {}
+  if data.firstFree then
+    tiles[1] = { count = data.freeCount, bag = data.firstFree.bag, slot = data.firstFree.slot }
+  end
+  for _, special in ipairs(data.special or {}) do
+    parts[#parts + 1] = string.format(L.FREE_SPECIAL, BagWindow.FamilyName(special.family), special.freeCount,
+      special.total)
+    if special.firstFree then
+      tiles[#tiles + 1] = {
+        count = special.freeCount, bag = special.firstFree.bag, slot = special.firstFree.slot, special = special,
+      }
+    end
+  end
+  if #tiles == 0 then
+    return nil
+  end
+  return { text = table.concat(parts, " · "), tiles = tiles }
 end
 
 -- Oro con sus iconos. En Forever está en C_CurrencyInfo (la global GetCoinTextureString de otros
@@ -105,7 +181,8 @@ end
 function BagWindow.New(kind, options)
   local window = setmetatable({
     kind = kind, options = options or {}, characterKey = nil, query = "", holders = {}, liveButtons = {},
-    liveCount = 0, savedButtons = {}, sectionTitles = {}, showingLive = false, dirty = true, moving = false,
+    liveCount = 0, savedButtons = {}, sectionTitles = {}, freeOverlays = {}, showingLive = false, dirty = true,
+    moving = false,
   }, Window)
   window:Build()
   return window
@@ -169,6 +246,7 @@ function Window:Build()
       end
     end)
     self.bankButton:SetPoint("RIGHT", self.charactersButton, "LEFT", -4, 0)
+    self:BuildCleanup()
   end
   self:BuildSearch()
 
@@ -194,14 +272,65 @@ function Window:Build()
     self.currencyRow = ns.CurrencyRow.New(frame, padding, BagWindow.FOOTER_HEIGHT)
   end
 
-  -- Número de huecos libres encima del hueco de Libres; no recoge el ratón, así que soltar un objeto
-  -- ahí lo suelta en el botón de debajo (el primer hueco libre).
-  self.freeOverlay = CreateFrame("Frame", nil, frame)
-  self.freeOverlay:SetFrameLevel(frame:GetFrameLevel() + 20)
-  self.freeLabel = Widgets.Label(self.freeOverlay, "", "GameFontHighlight")
-  self.freeLabel:SetPoint("CENTER", self.freeOverlay, "CENTER", 0, 0)
-  self.freeOverlay:Hide()
+  -- Textos escondidos para medir el ancho de los títulos al compactar los apartados, con las fuentes de los títulos.
+  self.measureName = Widgets.Label(frame, "", "GameFontNormal")
+  self.measureName:Hide()
+  self.measureCount = Widgets.Label(frame, "", "GameFontHighlightSmall")
+  self.measureCount:Hide()
   self:RestorePosition()
+end
+
+-- Limpiar (solo en la de bolsas): como el botón de Blizzard (BagItemAutoSortButton), C_Container.SortBags, que
+-- junta los montones, ordena y mete en cada bolsa de profesión lo que cabe en ella. Fuera de combate.
+function Window:BuildCleanup()
+  local button = ns.Widgets.Button(self.frame, L.CLEANUP_BUTTON, 56, function()
+    BagWindow.Cleanup()
+  end)
+  button:SetPoint("RIGHT", self.bankButton, "LEFT", -4, 0)
+  button:HookScript("OnEnter", function(owner)
+    GameTooltip:SetOwner(owner, "ANCHOR_BOTTOM")
+    GameTooltip:SetText(L.CLEANUP_TOOLTIP, nil, nil, nil, nil, true)
+    GameTooltip:Show()
+  end)
+  button:HookScript("OnLeave", function()
+    GameTooltip:Hide()
+  end)
+  self.cleanupButton = button
+end
+
+function BagWindow.Cleanup()
+  if ns.CombatQueue:InCombat() then
+    ns.Print(L.CLEANUP_IN_COMBAT)
+    return
+  end
+  if SOUNDKIT and SOUNDKIT.UI_BAG_SORTING_01 then
+    PlaySound(SOUNDKIT.UI_BAG_SORTING_01)
+  end
+  C_Container.SortBags()
+end
+
+-- Ancho de un título de apartado: su nombre, el hueco y su recuento.
+function Window:TitleWidth(key, count)
+  self.measureName:SetText(ns.Categories.Label(key))
+  self.measureCount:SetText(count)
+  return math.ceil(self.measureName:GetStringWidth() + BagWindow.TITLE_COUNT_GAP + self.measureCount:GetStringWidth())
+end
+
+-- Número de huecos libres (y el icono de la bolsa de profesión) encima de una casilla de Libres; no recoge el ratón,
+-- así que soltar un objeto ahí lo suelta en el botón de debajo (el primer hueco libre de ese sitio).
+function Window:FreeOverlay(position)
+  local overlay = self.freeOverlays[position]
+  if not overlay then
+    overlay = CreateFrame("Frame", nil, self.frame)
+    overlay:SetFrameLevel(self.frame:GetFrameLevel() + 20)
+    overlay.icon = overlay:CreateTexture(nil, "ARTWORK")
+    overlay.icon:SetAllPoints(overlay)
+    overlay.icon:SetAlpha(BagWindow.FREE_ICON_ALPHA)
+    overlay.label = ns.Widgets.Label(overlay, "", "GameFontHighlight")
+    overlay.label:SetPoint("CENTER", overlay, "CENTER", 0, 0)
+    self.freeOverlays[position] = overlay
+  end
+  return overlay
 end
 
 function Window:BuildSearch()
@@ -365,7 +494,8 @@ end
 
 -- read: lo que ya leyó Inventory.Read de estas bolsas (Bags:Update lo lee una vez para guardar y pintar);
 -- sin él, se leen aquí.
--- Devuelve { live, items, bagIDs, total, freeCount, firstFree, money } de lo de ahora, o
+-- Devuelve { live, items, bagIDs, total, freeCount, firstFree, special, money } de lo de ahora (los de
+-- Inventory.Read), o
 -- { live = false, items, money, key, missing } de lo guardado (missing: ese banco no se ha guardado).
 function Window:ReadData(read)
   if self:IsLive() then
@@ -373,7 +503,7 @@ function Window:ReadData(read)
     read = read or ns.Inventory.Read(bagIDs)
     return {
       live = true, bagIDs = bagIDs, items = read.items, total = read.total, freeCount = read.freeCount,
-      firstFree = read.firstFree, money = GetMoney(),
+      firstFree = read.firstFree, special = read.special, money = GetMoney(),
     }
   end
   local key = self.characterKey or ns.CharacterKey()
@@ -628,8 +758,8 @@ function Window:PlaceTitles(titles)
     labels.name:SetText(ns.Categories.Label(title.key))
     labels.name:Show()
     labels.count:ClearAllPoints()
-    labels.count:SetPoint("TOPRIGHT", self.frame, "TOPRIGHT", -BagWindow.PADDING, -(title.y + 5))
-    labels.count:SetText(tostring(title.count))
+    labels.count:SetPoint("TOPRIGHT", self.frame, "TOPLEFT", title.x + title.width, -(title.y + 5))
+    labels.count:SetText(title.count)
     labels.count:Show()
   end
   for position = #titles + 1, #self.sectionTitles do
@@ -646,12 +776,17 @@ function Window:Layout(data)
     self:EnsureButtons(data.bagIDs)
   end
   local sections = ns.Inventory.Sections(data.items, ns.db.overrides)
-  local freeCount = nil
-  if data.live and data.firstFree then
-    freeCount = data.freeCount
+  local free = nil
+  if data.live then
+    free = BagWindow.FreeSection(data)
   end
-  local layout = BagWindow.ComputeLayout(sections, freeCount, settings.columns, size)
-  local width = math.max(BagWindow.MIN_WIDTH, layout.width)
+  local layout = BagWindow.ComputeLayout(sections, free, {
+    columns = settings.columns, size = size, compact = settings.compactSections,
+    titleWidth = function(key, count)
+      return self:TitleWidth(key, count)
+    end,
+  })
+  local width = layout.width
   local height = layout.height + self:PlaceCurrencies(data.live, width)
   if data.missing then
     height = height + BagWindow.MESSAGE_HEIGHT
@@ -672,17 +807,23 @@ function Window:Layout(data)
     self:Place(button, cell.x, cell.y, size)
     used[button] = true
   end
-  if layout.free then
-    local button = self:LiveButton(data.firstFree.bag, data.firstFree.slot)
+  for position, cell in ipairs(layout.free) do
+    local tile = free.tiles[position]
+    local button = self:LiveButton(tile.bag, tile.slot)
     ns.ItemButton.UpdateLive(button, nil)
-    self:Place(button, layout.free.x, layout.free.y, size)
+    self:Place(button, cell.x, cell.y, size)
     used[button] = true
-    self.freeOverlay:ClearAllPoints()
-    self.freeOverlay:SetAllPoints(button)
-    self.freeLabel:SetText(tostring(data.freeCount))
-    self.freeOverlay:Show()
-  else
-    self.freeOverlay:Hide()
+    local overlay = self:FreeOverlay(position)
+    overlay:ClearAllPoints()
+    overlay:SetAllPoints(button)
+    overlay.label:SetText(tostring(tile.count))
+    local icon = tile.special and BagWindow.BagIcon(tile.bag) or nil
+    overlay.icon:SetTexture(icon)
+    overlay.icon:SetShown(icon ~= nil)
+    overlay:Show()
+  end
+  for position = #layout.free + 1, #self.freeOverlays do
+    self.freeOverlays[position]:Hide()
   end
   for _, button in pairs(self.liveButtons) do
     if not used[button] then
@@ -700,6 +841,9 @@ function Window:Layout(data)
     self.message:SetText(string.format(L.NO_BANK_SAVED, ns.CharacterStore.DisplayName(data.key)))
   end
   self.showingLive = data.live
+  if self.cleanupButton then
+    self.cleanupButton:SetShown(data.live)
+  end
   self:UpdateFooter(data)
   self:ShowBagSlots(data.live)
   self:ApplySearch()

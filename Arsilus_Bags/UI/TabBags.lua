@@ -1,7 +1,7 @@
 -- Pestaña "Bolsas" de la ventana de opciones de Arsilus. Sus opciones son de la cuenta
 -- (ArsilusBagsDB.settings), no del perfil de curación: sustituir las bolsas de Blizzard, objetos por
--- fila, tamaño de los objetos, recuentos en los tooltips y ver el llavero. También abre las bolsas y devuelve
--- las ventanas a su sitio de serie.
+-- fila, tamaño de los objetos, recuentos en los tooltips, ver el llavero y compactar los apartados. También abre
+-- las bolsas y devuelve las ventanas a su sitio de serie.
 local _, ns = ...
 local L = ns.L
 
@@ -41,6 +41,8 @@ function TabBags.Build(panel)
     Getter("itemSize"), Setter("itemSize")), 48)
   controls.tooltips = section:Add(Widgets.Checkbox(frame, L.OPTION_TOOLTIPS, Getter("tooltipCounts"), Setter("tooltipCounts")), 28)
   controls.keyring = section:Add(Widgets.Checkbox(frame, L.OPTION_KEYRING, Getter("showKeyring"), Setter("showKeyring")), 28)
+  controls.compact = section:Add(Widgets.Checkbox(frame, L.OPTION_COMPACT, Getter("compactSections"),
+    Setter("compactSections")), 28)
   local help = Widgets.Label(frame, L.TAB_HELP, "GameFontHighlightSmall")
   help:SetWidth(TabBags.SECTION_WIDTH - 2 * Widgets.SECTION_PADDING)
   help:SetWordWrap(true)

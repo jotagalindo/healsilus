@@ -34,6 +34,23 @@ describe("Bags options tab", function()
     assertEquals(controls.size.slider:GetValue(), 36)
     assertTrue(controls.tooltips:GetChecked())
     assertTrue(controls.keyring:GetChecked())
+    assertTrue(controls.compact:GetChecked())
+  end)
+
+  it("stacks the sections again when Compact sections is unticked", function()
+    local ns, world, controls = Load()
+    world:SetBag(0, 3)
+    world:Put(0, 1, 2589)
+    world:Put(0, 2, 2140)
+    local window = ns.Bags.windows.bags
+    window:Open()
+    local materials = window.liveButtons["0:1"]
+    assertEquals(materials.points[1].x, 130)
+    controls.compact:SetChecked(false)
+    controls.compact:Click()
+    assertFalse(ns.db.settings.compactSections)
+    assertEquals({ materials.points[1].x, materials.points[1].y }, { 10, -150 })
+    assertEquals(world.core.Diagnostics.errors, {})
   end)
 
   it("shows or hides the keyring in the bags and saves what is shown, for your other characters and the tooltips", function()
