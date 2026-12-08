@@ -29,11 +29,13 @@ ns.bankOpen = false
 -- Trabajo de cada evento: full (leer, guardar y recolocar), slot (repintar ese hueco), cooldowns, money,
 -- quests (repintar en su sitio las ventanas abiertas: cambió el diario de misiones) o currencies (las monedas
 -- que sigues en la mochila).
--- BANK_TABS_CHANGED: se compró un hueco de bolsa del banco. Las bolsas de Blizzard repintan sus marcas de
--- misión con QUEST_ACCEPTED y UNIT_QUEST_LOG_CHANGED del jugador; QUEST_REMOVED cubre además abandonar una.
+-- BANK_TABS_CHANGED: se compró un hueco de bolsa del banco. GET_ITEM_INFO_RECEIVED no está: solo cuenta para
+-- un objeto que se leyó sin todo (Inventory.Received), y entonces es "full". Las bolsas de Blizzard repintan
+-- sus marcas de misión con QUEST_ACCEPTED y UNIT_QUEST_LOG_CHANGED del jugador; QUEST_REMOVED cubre además
+-- abandonar una.
 Bags.EVENT_WORK = {
   BAG_UPDATE_DELAYED = "full", BAG_CONTAINER_UPDATE = "full", PLAYERBANKSLOTS_CHANGED = "full",
-  GET_ITEM_INFO_RECEIVED = "full", BANK_TABS_CHANGED = "full", ITEM_LOCK_CHANGED = "slot",
+  BANK_TABS_CHANGED = "full", ITEM_LOCK_CHANGED = "slot",
   BAG_UPDATE_COOLDOWN = "cooldowns", PLAYER_MONEY = "money",
   QUEST_ACCEPTED = "quests", QUEST_REMOVED = "quests", UNIT_QUEST_LOG_CHANGED = "quests",
   CURRENCY_DISPLAY_UPDATE = "currencies",
@@ -387,6 +389,13 @@ function Bags:OnEvent(event, ...)
   elseif event == "UNIT_QUEST_LOG_CHANGED" and not IsPlayerUnit(...) then
     -- Las misiones de los demás no cambian tus marcas.
     return
+  elseif event == "GET_ITEM_INFO_RECEIVED" then
+    -- Llega por cada objeto que el cliente termina de cargar (en la subasta, cientos por búsqueda): solo se rehace
+    -- todo si es uno de los nuestros que se leyó sin todo.
+    local itemID = ...
+    if ns.Inventory.Received(itemID) then
+      self:ScheduleUpdate("full")
+    end
   elseif Bags.EVENT_WORK[event] then
     self:ScheduleUpdate(Bags.EVENT_WORK[event], ...)
   end
@@ -396,6 +405,7 @@ local eventFrame = CreateFrame("Frame")
 Bags.eventFrame = eventFrame
 local events = {
   "ADDON_LOADED", "BANKFRAME_OPENED", "BANKFRAME_CLOSED", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED",
+  "GET_ITEM_INFO_RECEIVED",
 }
 for event in pairs(Bags.EVENT_WORK) do
   events[#events + 1] = event

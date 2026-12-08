@@ -6,6 +6,27 @@ local _, ns = ...
 local Inventory = {}
 ns.Inventory = Inventory
 
+-- Números de objeto leídos sin todo lo que el cliente sabe de ellos (calidad, icono o clase): solo por estos sirve
+-- su GET_ITEM_INFO_RECEIVED, que llega por cada objeto que el cliente termina de cargar (en la subasta, cientos).
+Inventory.waiting = {}
+
+local function NoteWaiting(item)
+  if item.itemID and (item.quality == nil or item.icon == nil or item.classID == nil) then
+    Inventory.waiting[item.itemID] = true
+  end
+  return item
+end
+
+-- itemID: el de GET_ITEM_INFO_RECEIVED. true (y lo deja de esperar) si se esperaba ese objeto; un secreto no se
+-- puede buscar.
+function Inventory.Received(itemID)
+  if ns.IsSecret(itemID) or not Inventory.waiting[itemID] then
+    return false
+  end
+  Inventory.waiting[itemID] = nil
+  return true
+end
+
 -- Tipo de bolsa: 0 normal; cualquier otro (carcaj, bolsa de almas, de hierbas...) no admite de todo.
 local NORMAL_BAG = 0
 
@@ -78,12 +99,12 @@ function Inventory.ReadSlot(bag, slot)
   if itemID then
     classID = select(6, C_Item.GetItemInfoInstant(itemID))
   end
-  return {
+  return NoteWaiting({
     bag = bag, slot = slot, itemID = itemID, link = Readable(info.hyperlink),
     count = Readable(info.stackCount) or 1, quality = Readable(info.quality), icon = Readable(info.iconFileID),
     classID = Readable(classID), locked = Readable(info.isLocked) == true,
     readable = Readable(info.isReadable) == true, questMark = Inventory.QuestMark(bag, slot),
-  }
+  })
 end
 
 -- items: objetos de los huecos ocupados; total y freeCount: huecos; firstFree: el primer hueco libre,
@@ -118,7 +139,8 @@ function Inventory.Read(bagIDs)
 end
 
 -- De más a menos calidad y luego por número de objeto: un orden que no cambia cuando el cliente
--- termina de cargar los nombres. Montones del mismo objeto, el más grande primero.
+-- termina de cargar los nombres. Montones del mismo objeto, en el orden de sus huecos: vender parte de uno en
+-- la subasta, partirlo o gastarlo no los cambia de sitio.
 local function Compare(left, right)
   local leftQuality, rightQuality = left.quality or -1, right.quality or -1
   if leftQuality ~= rightQuality then
@@ -127,9 +149,6 @@ local function Compare(left, right)
   local leftID, rightID = left.itemID or 0, right.itemID or 0
   if leftID ~= rightID then
     return leftID < rightID
-  end
-  if left.count ~= right.count then
-    return left.count > right.count
   end
   if left.bag ~= right.bag then
     return left.bag < right.bag
@@ -173,10 +192,10 @@ function Inventory.FromSaved(entries)
     if C_Item.GetItemQualityByID then
       quality = C_Item.GetItemQualityByID(entry.link)
     end
-    items[#items + 1] = {
+    items[#items + 1] = NoteWaiting({
       slot = position, itemID = itemID, link = entry.link, count = entry.count, quality = quality, icon = icon,
       classID = classID, locked = false, questMark = classID == ns.Categories.QUEST_CLASS and "border" or nil,
-    }
+    })
   end
   return items
 end

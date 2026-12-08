@@ -341,3 +341,8 @@ Con el cliente en inglés, los textos citados salen en inglés ("Module Healing:
 - [ ] Marcar o desmarcar una en la ventana de Monedas, con las bolsas abiertas: la fila se pone al día al momento y la ventana crece o encoge por abajo, sin mover los objetos. Lo mismo al ganar o gastar una moneda, también en combate.
 - [ ] Si no caben en una fila, siguen en otra.
 - [ ] Con las bolsas de otro personaje (botón de personajes) y en la ventana del banco no salen monedas.
+
+## 44. Bolsas con la casa de subastas abierta
+- [ ] Con la subasta y las bolsas abiertas, buscar varias veces (muchos resultados): las bolsas no dan tirones ni parpadean, y ningún objeto cambia de sitio.
+- [ ] Poner a la venta parte de un montón, o partirlo con Mayús + clic: los montones de ese objeto siguen en su sitio; solo se mueve lo que de verdad entra o sale de las bolsas.
+- [ ] Ver las bolsas guardadas de otro personaje justo al entrar: los objetos cuya calidad el juego aún no tenía cogen su borde de color en cuanto la carga, sin abrir y cerrar.

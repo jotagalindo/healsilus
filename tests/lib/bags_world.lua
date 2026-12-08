@@ -93,6 +93,8 @@ function BagsWorld.New(options)
     tooltipLines = {}, bankCloses = 0, altDown = false, cooldowns = {}, quests = {},
     -- Monedas seguidas en la mochila y los cambios de sus casillas (C_CurrencyInfo, abajo).
     currencies = {}, backpackChanges = {},
+    -- Objetos que el cliente aún no ha cargado (sin calidad hasta su GET_ITEM_INFO_RECEIVED).
+    uncached = {},
     -- equipped[hueco de inventario] = { itemID, locked }; cursorItem: lo que lleva el cursor;
     -- bagActions: PutItemInBag y PickupBagFromSlot por orden ({ "put", hueco }).
     equipped = {}, cursorItem = nil, bagActions = {},
@@ -307,9 +309,13 @@ function BagsWorld.New(options)
       end
       return itemID, "Type", "Subtype", "", info.icon, info.classID, 0
     end,
+    -- Como el cliente: nada de un objeto que aún no tiene cargado (world.uncached[itemID]).
     GetItemQualityByID = function(item)
       local itemID = ItemIDFrom(item)
-      local info = itemID and BagsWorld.ITEMS[itemID]
+      if itemID == nil or world.uncached[itemID] then
+        return nil
+      end
+      local info = BagsWorld.ITEMS[itemID]
       return info and info.quality
     end,
     GetItemNameByID = function(itemID)

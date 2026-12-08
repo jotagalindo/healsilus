@@ -773,6 +773,45 @@ describe("Bags quest marks", function()
   end)
 end)
 
+describe("Bags item info loading", function()
+  it("lays out nothing for the hundreds of items the auction house loads, only for a saved item that was waiting", function()
+    local saved = {
+      characters = {
+        ["Otro-Bah"] = { class = "PRIEST", money = 999, bags = { { link = BagsWorld.Link(2140), count = 1 } } },
+      },
+    }
+    local ns, world = Load(saved, function(world)
+      world:Put(0, 1, 2589, 3)
+      world.uncached[2140] = true
+    end)
+    local window = ns.Bags.windows.bags
+    window:Open()
+    local reads = 0
+    local read = ns.Inventory.Read
+    ns.Inventory.Read = function(...)
+      reads = reads + 1
+      return read(...)
+    end
+    -- Lo que carga la subasta (y lo que ya tienes en las bolsas): ni se lee, ni se guarda, ni se recoloca.
+    for _, itemID in ipairs({ 19019, 118, 2589, 6948 }) do
+      world:Fire("GET_ITEM_INFO_RECEIVED", itemID, true)
+    end
+    assertFalse(ns.Bags.updateScheduled)
+    world:RunTimers()
+    assertEquals(reads, 0)
+    -- Las bolsas guardadas de otro personaje, con un objeto que el cliente aún no tenía: sin calidad hasta que llega.
+    window:ShowCharacter("Otro-Bah")
+    local knife = window.savedButtons[1]
+    assertEquals(knife.healsilusItem.quality, nil)
+    world.uncached[2140] = nil
+    world:Fire("GET_ITEM_INFO_RECEIVED", 2140, true)
+    world:RunTimers()
+    assertEquals(knife.healsilusItem.quality, 2)
+    assertEquals(reads, 1)
+    assertEquals(world.core.Diagnostics.errors, {})
+  end)
+end)
+
 describe("Bags watched currencies", function()
   -- Cantidades de las monedas a la vista en la ventana de bolsas, en orden.
   local function Amounts(window)

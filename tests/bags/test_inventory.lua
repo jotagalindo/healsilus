@@ -1,4 +1,5 @@
 local Harness = require("harness")
+local Stubs = require("wow_stubs")
 local BagsWorld = require("bags_world")
 local describe, it = Harness.describe, Harness.it
 local assertEquals, assertNil = Harness.assertEquals, Harness.assertNil
@@ -88,7 +89,7 @@ describe("Bags inventory", function()
     assertEquals(sections[1].key, "other")
   end)
 
-  it("splits items into sections in order and sorts each by quality, item number and stack", function()
+  it("splits items into sections in order and sorts each by quality, item number and slot", function()
     local ns, world = Load()
     world:SetBag(0, 10)
     local contents = { 2589, 19019, 118, 5374, 2725, 2140, 6948, 4306, 2589 }
@@ -103,8 +104,44 @@ describe("Bags inventory", function()
     assertEquals(keys, { "equipment", "consumables", "materials", "quest", "other", "junk" })
     assertEquals(ItemIDs(sections[1].items), { 19019, 2140 })
     assertEquals(ItemIDs(sections[3].items), { 2589, 2589, 4306 })
-    assertEquals(sections[3].items[1].count, 10)
+    assertEquals({ sections[3].items[1].slot, sections[3].items[2].slot }, { 1, 9 })
     assertEquals(sections[3].items[1].category, "materials")
+  end)
+
+  it("keeps the stacks of one item in place when one of them grows or shrinks (selling part of it, splitting it)", function()
+    local ns, world = Load()
+    world:SetBag(0, 4)
+    world:Put(0, 1, 2589, 5)
+    world:Put(0, 2, 4306, 1)
+    world:Put(0, 3, 2589, 20)
+    local function MaterialSlots()
+      local slots = {}
+      for _, item in ipairs(ns.Inventory.Sections(ns.Inventory.Read({ 0 }).items, {})[1].items) do
+        slots[#slots + 1] = item.slot
+      end
+      return slots
+    end
+    assertEquals(MaterialSlots(), { 1, 3, 2 })
+    world:Put(0, 1, 2589, 40)
+    assertEquals(MaterialSlots(), { 1, 3, 2 })
+    world:Put(0, 1, 2589, 1)
+    assertEquals(MaterialSlots(), { 1, 3, 2 })
+  end)
+
+  it("waits only for the items it read without everything the client knows once it loads them", function()
+    local ns, world = Load()
+    local Received = ns.Inventory.Received
+    world:Put(0, 1, 2589, 5)
+    ns.Inventory.Read({ 0 })
+    -- Lo de tus bolsas llega entero: no se espera a nada, tampoco a los cientos que carga la subasta.
+    assertEquals(Received(2589), false)
+    assertEquals(Received(19019), false)
+    -- Lo guardado sin calidad (el cliente no tenía cargado el objeto): se espera a ese, una vez.
+    world.uncached[2140] = true
+    ns.Inventory.FromSaved({ { link = BagsWorld.Link(2140), count = 1 } })
+    assertEquals(Received(2140), true)
+    assertEquals(Received(2140), false)
+    assertEquals(Received(Stubs.MakeSecret()), false)
   end)
 
   it("leaves out empty sections and follows manual changes", function()
