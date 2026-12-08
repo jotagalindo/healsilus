@@ -396,3 +396,7 @@ Con el cliente en inglés, los textos citados salen en inglés ("Module Healing:
 - [ ] Con las bolsas guardadas de otro personaje no sale "Limpiar" (y vuelve al volver a las tuyas).
 - [ ] De serie, "Compactar los apartados" (pestaña Bolsas) está marcada: los apartados pequeños van uno al lado de otro en la misma fila mientras quepan, cada uno con su nombre y su recuento encima sin pisarse; uno con más objetos que una fila va solo en la suya.
 - [ ] Desmarcarla: cada apartado vuelve a su fila, con el recuento a la derecha de la ventana.
+
+## 52. Curación: estilo de serie en todas las situaciones
+- [ ] Perfil nuevo (pestaña Perfiles, crear uno) y pestaña Estilos: "Healsilus" en solitario, en grupo y en las tres bandas (hasta 10, hasta 20 y de 21 a 40). "Compacto banda" sigue en la lista de estilos.
+- [ ] En tus perfiles de siempre las reglas no cambian.

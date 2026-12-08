@@ -53,6 +53,8 @@ describe("Styles selection", function()
     local ns, environment, group, changes = LoadStyles()
     assertEquals(ns.Styles.activeName, "Healsilus")
     assertEquals(changes, { "Healsilus" })
+    -- De serie todas las situaciones usan Healsilus: la de bandas de 40 se cambia aquí para ver el cambio.
+    ns.Profiles.active.styleRules.raid40 = "Compact raid"
     group.raid, group.members = true, 40
     environment.__fireEvent("GROUP_ROSTER_UPDATE")
     assertEquals(ns.Styles.activeName, "Compact raid")
@@ -62,6 +64,7 @@ describe("Styles selection", function()
 
   it("waits for the end of combat before switching after a roster change", function()
     local ns, environment, group = LoadStyles()
+    ns.Profiles.active.styleRules.raid40 = "Compact raid"
     environment.__state.inCombat = true
     group.raid, group.members = true, 40
     environment.__fireEvent("GROUP_ROSTER_UPDATE")

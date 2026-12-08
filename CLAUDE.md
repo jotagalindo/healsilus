@@ -141,9 +141,10 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   traspaso debe seguir igual.
 - Pendiente de probar en el juego: los apartados 42 a 46 de la checklist (traspaso, módulos e interruptor, monedas,
   subasta, llavero y buscador), 47 (a quién se nombra en las placas), 48 (objetos nuevos), 49 (valores de serie del
-  tanque), 50 (perfiles guardados), 51 (bolsas de profesión, Limpiar y apartados compactos) y, de antes, los 33 a 41.
+  tanque), 50 (perfiles guardados), 51 (bolsas de profesión, Limpiar y apartados compactos), 52 (estilo de serie) y, de
+  antes, los 33 a 41.
 - Sin respuesta del usuario: si la segunda especialización debe tener su propio perfil al marcar "Perfil distinto por
-  especialización" (hoy usa el de clase hasta que tenga uno) y qué quería decir con "el estilo de Arsilus en curación".
+  especialización" (hoy usa el de clase hasta que tenga uno).
 - El brillo de los objetos nuevos en las bolsas (hecho en la rama `claude/bags-new-items-9a35e9`) ya está en la del
   PR #12 e instalado en el juego; apartado 48 de la checklist sin probar.
 
@@ -669,3 +670,13 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   a la derecha de su bloque. Sin compactar, como antes. El ancho de la ventana ya sale de `ComputeLayout` (mínimo 300).
 - Pruebas: el mundo falso tiene `C_Container.SortBags` (anota `{ "sort" }` en `world.bagActions`). Las pruebas de
   colocación de siempre apagan la opción; las nuevas la encienden. 878 pruebas OK. Checklist 51.
+
+### 2026-12-08 — Curación: "Healsilus" de serie en todas las situaciones (misma rama, PR #12)
+
+- Petición (con captura de la pestaña Estilos, las cinco reglas en "Healsilus"): que una instalación limpia use el
+  estilo "Healsilus". El usuario **no** quiere que el estilo cambie de nombre (se empezó a preparar un cambio a
+  "Arsilus" y lo paró antes de tocar nada).
+- `Database.DefaultStyleRules`: las cinco situaciones con `L.STYLE_DEFAULT_NAME`; antes las bandas de 20 y 40 usaban
+  "Compacto banda", que sigue instalado. Solo perfiles nuevos: FillDefaults no cambia reglas guardadas, y el paso
+  antiguo de la 6 a la 7 (traspaso de Healsilus) sigue poniendo "Compacto banda" en las bandas de 20 como entonces.
+- Las dos pruebas de cambio de estilo al entrar en banda ponen ellas la regla de 40 en "Compact raid". Checklist 52.

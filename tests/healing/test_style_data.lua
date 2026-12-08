@@ -148,7 +148,7 @@ describe("Database version 2", function()
     assertTrue(db.styles["Healsilus"] ~= nil and db.styles["Compact raid"] ~= nil)
     assertTrue(db.styles["Large party"] ~= nil and db.styles["Classic"] ~= nil)
     assertEquals(ns.Database.DefaultProfile().styleRules, {
-      solo = "Healsilus", party = "Healsilus", raid10 = "Healsilus", raid20 = "Compact raid", raid40 = "Compact raid",
+      solo = "Healsilus", party = "Healsilus", raid10 = "Healsilus", raid20 = "Healsilus", raid40 = "Healsilus",
     })
   end)
 

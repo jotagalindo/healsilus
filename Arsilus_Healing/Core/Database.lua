@@ -112,16 +112,11 @@ local function IsListed(list, value)
 end
 
 -- Qué estilo usa el perfil en cada situación (los nombres son los de los estilos de serie): "Healsilus"
--- (disposición "Sanador") hasta 10 y "Compacto banda" (disposición "Banda compacta") en bandas de 20 y 40.
+-- (disposición "Sanador") en todas, también en las bandas de 20 y 40. "Compacto banda" sigue instalado para quien lo
+-- elija. Solo cuenta para los perfiles nuevos: en los guardados, FillDefaults solo rellena una situación que falte.
 function Database.DefaultStyleRules()
-  local L = ns.L
-  return {
-    solo = L.STYLE_DEFAULT_NAME,
-    party = L.STYLE_DEFAULT_NAME,
-    raid10 = L.STYLE_DEFAULT_NAME,
-    raid20 = L.STYLE_COMPACT_NAME,
-    raid40 = L.STYLE_COMPACT_NAME,
-  }
+  local name = ns.L.STYLE_DEFAULT_NAME
+  return { solo = name, party = name, raid10 = name, raid20 = name, raid40 = name }
 end
 
 function Database.DefaultProfile()
