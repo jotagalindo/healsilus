@@ -791,7 +791,7 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   juego enseñara uno de esos otros, en quien lleva la Marca se vería el aviso (solo en partidas PvP). Prueba nueva
   con diez botones en una tapa. 917 pruebas OK.
 
-### 2026-12-08 — Tu % de amenaza no sale en mazmorra (rama `claude/hot-path-optimizations`, PR #13, sin arreglar)
+### 2026-12-08 — Tu % de amenaza no sale en mazmorra ni en banda (rama `claude/hot-path-optimizations`, PR #13)
 
 - Síntoma (capturas en Cumbre de Roca Negra, el usuario de sanador): ni un % de amenaza en las placas; la vida en % y
   "» Dont" sí salen. El tooltip del mob da "2 % amenaza" y "5 % amenaza".
@@ -806,3 +806,13 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   y por tu objetivo, el 3.er valor de `UnitDetailedThreatSituation`, `UnitThreatSituation("player", …)` y
   `UnitAffectingCombat`, sin comparar secretos. Pedir esa línea en combate, con un mob de objetivo cuyo tooltip dé
   amenaza, antes de tocar nada. Checklist 58. 918 pruebas OK.
+- En banda de 10, con esa línea: último combate 6 placas, tu % secreto en 2 y fuera de su lista en 4; **tu % sin sitio
+  en pantalla en 2** (las dos donde se escribió); recuadro del nivel encontrado en 1 de 1; "Amenaza ahora":
+  `nameplate6: secreto · 0 · no` (estás en su lista, tu % llega secreto y `UnitAffectingCombat` de la placa da falso).
+  En la mazmorra, sin recuadro (sitio aproximado de la barra), el % secreto sí tenía sitio. Causa que encaja: el
+  recuadro del nivel que se encuentra no tiene posición válida y el % pegado encima no se ve.
+- Arreglo: `CheckSpot` (tras cada % escrito): si no tiene sitio y va encima del recuadro del nivel, ese recuadro deja
+  de usarse en la placa (`indicator.levelUnplaced`, hasta que Blizzard le dé otro marco interior) y el % se recoloca
+  en el sitio aproximado de la barra. Prueba nueva (falla con el código anterior). 919 pruebas OK. Checklist 58.
+- Queda: los mobs "fuera de su lista" (no le has hecho nada ni te tiene) siguen sin %: el cliente no da nada y en
+  mazmorra no se sabe si van a por ti; `UnitAffectingCombat` de la placa llega falso aunque peleen.

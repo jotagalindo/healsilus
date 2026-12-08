@@ -442,3 +442,4 @@ Con el cliente en inglés, los textos citados salen en inglés ("Module Healing:
 ## 58. Línea "Amenaza ahora" en /ars diag
 - [ ] En combate en una mazmorra, con placas de enemigo a la vista y un enemigo de objetivo, `/ars diag` tiene la línea "Amenaza ahora (tu % · tu estado · el mob pelea)" con una entrada por placa (como mucho 5) y otra para "target".
 - [ ] Comparar con el tooltip del mob: si el tooltip da tu amenaza y la línea dice "nada" en tu %, el cliente no se la da al addon con esa unidad.
+- [ ] En banda, con tu % "Justo encima del nivel": tu % sale en las placas de los mobs que te tienen en su lista (encima del nivel o, si ese recuadro no tiene sitio, justo encima del borde derecho de la barra).

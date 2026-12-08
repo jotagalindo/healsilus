@@ -1400,6 +1400,38 @@ describe("NamePlateThreat plates", function()
     assertEquals(#ns.Diagnostics.errors, 0)
   end)
 
+  -- En el juego (2026-12-08, banda de 10): tu % se escribía encima del recuadro del nivel y no tenía sitio en ninguna
+  -- placa. Sin sitio, se deja ese recuadro en esa placa y el % va al sitio aproximado de la barra, que sí se ve.
+  it("moves your % next to the bar when the level box it sits on has no spot on screen", function()
+    local ns, environment, world = LoadThreat()
+    environment.UnitLevel = function()
+      return 50
+    end
+    ns.Profiles.active.plates.threat.position, ns.Profiles.active.plates.threat.y = "ABOVE_LEVEL", 0
+    ns.Events:Fire("SETTINGS_CHANGED", "plates")
+    world.threat.nameplate1 = 40
+    local unitFrame, bar, levelBox = UnitFrameWithLevel()
+    levelBox.noSpot = true
+    local indicator = AddPlate(environment, world, "nameplate1", { UnitFrame = unitFrame })
+    local text = indicator.percentText
+    assertEquals(text.points.BOTTOM, { bar, "TOPRIGHT", ns.NamePlateThreat.LEVEL_FALLBACK_X, 6 })
+    assertTrue(text.shown)
+    assertEquals(text.text, "40%")
+    assertTrue(text:GetBottom() ~= nil)
+    assertEquals(select(3, ns.NamePlateThreat:JoinedSummary()), 1)
+    -- El repaso no vuelve a buscar el recuadro en esa placa: el % sigue en la barra.
+    world.threat.nameplate1 = 45
+    ns.NamePlateThreat:UpdateAll(false)
+    assertEquals(text.points.BOTTOM, { bar, "TOPRIGHT", ns.NamePlateThreat.LEVEL_FALLBACK_X, 6 })
+    assertEquals(text.text, "45%")
+    -- Otro marco interior (otro mob) vuelve a probar su recuadro del nivel.
+    local otherFrame, _, otherBox = UnitFrameWithLevel()
+    world.plates.nameplate1.UnitFrame = otherFrame
+    ns.NamePlateThreat:UpdateAll(false)
+    assertEquals(text.points.BOTTOM, { otherBox, "TOP", 0, 6 })
+    assertEquals(#ns.Diagnostics.errors, 0)
+  end)
+
   it("refreshes every 0.3 s in combat", function()
     local ns, environment, world = LoadThreat()
     world.threat.nameplate1 = 20

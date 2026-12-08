@@ -463,7 +463,7 @@ function NamePlateThreat:Layout(indicator)
   if not settings then
     return true
   end
-  if UsesLevel(settings) and not indicator.levelRegion and indicator.unit then
+  if UsesLevel(settings) and not indicator.levelRegion and not indicator.levelUnplaced and indicator.unit then
     indicator.levelSearched = true
     indicator.levelRegion = NamePlateThreat.LevelRegionOf(indicator.plate, indicator.unit, indicator.bar)
   end
@@ -491,6 +491,7 @@ function NamePlateThreat.FollowUnitFrame(indicator)
   indicator.bar = HealthBarOf(indicator.plate)
   indicator.levelRegion = nil
   indicator.levelSearched = nil
+  indicator.levelUnplaced = nil
   return true
 end
 
@@ -550,7 +551,7 @@ function NamePlateThreat:OnPlateAdded(unit)
   -- recuadro del nivel (en otra placa de la misma unidad, o con otro nivel, puede encontrarse).
   local relayout = NamePlateThreat.FollowUnitFrame(indicator)
     or indicator.layoutVersion ~= self.layoutVersion
-    or (not indicator.levelRegion and UsesLevel(Settings()))
+    or (not indicator.levelRegion and not indicator.levelUnplaced and UsesLevel(Settings()))
   if relayout and not self:Layout(indicator) then
     return
   end
@@ -943,12 +944,24 @@ local function HasNoSpot(text)
   return ok and not ns.IsSecret(bottom) and bottom == nil
 end
 
--- Para /ars diag: placas en las que tu % se escribió pero no tenía sitio en pantalla. Una placa ya contada no se
--- vuelve a mirar.
+-- Placas en las que tu % se escribió pero no tenía sitio en pantalla (cuentan para /ars diag). Si iba encima del
+-- recuadro del nivel, ese recuadro no sirve en esta placa (levelUnplaced, hasta que Blizzard le dé otro marco
+-- interior): se recoloca respecto a la barra, en el sitio aproximado, que sí se ve. En el juego (2026-12-08, banda
+-- de 10): tu % llegaba, se escribía encima del recuadro del nivel y no se veía en ninguna placa ("tu % sin sitio en
+-- pantalla en 2" de 2). Una placa ya contada y sin recuadro no se vuelve a mirar.
 function NamePlateThreat:CheckSpot(indicator)
   local text = indicator.percentText
-  if not self.unplaced[indicator.serial] and text:IsShown() and HasNoSpot(text) then
-    self.unplaced[indicator.serial] = true
+  if self.unplaced[indicator.serial] and not indicator.levelRegion then
+    return
+  end
+  if not text:IsShown() or not HasNoSpot(text) then
+    return
+  end
+  self.unplaced[indicator.serial] = true
+  if indicator.levelRegion then
+    indicator.levelRegion = nil
+    indicator.levelUnplaced = true
+    self:Layout(indicator)
   end
 end
 
