@@ -434,3 +434,7 @@ Con el cliente en inglés, los textos citados salen en inglés ("Module Healing:
 - [ ] Estilo con opacidad a vida llena por debajo de 1 (pestaña Estilos): en combate, en mazmorra o banda, la barra de quien recibe un golpe vuelve a opaca al momento, a la vez que baja la vida; nadie con vida perdida (número "-1175") se queda atenuado.
 - [ ] Al curar a alguien hasta arriba, su barra se atenúa a la vez que el número desaparece; no queda un "-0" opaco.
 - [ ] Placas del tanque: el % de vida baja a la vez que la barra de la placa.
+
+## 57. Tapa del buff que falta sin errores de máscaras
+- [ ] Tras varios cambios de grupo, de estilo o de tamaño de los iconos de buffs, `/ars diag` no tiene errores "Containers:InitializeCover: … maximum number of mask textures (3)".
+- [ ] En un campo de batalla (marca nativa), el aviso de la Marca sigue saliendo en quien no la lleva y no se ve en quien la lleva, también después de cambiar de estilo o de tamaño de los iconos.

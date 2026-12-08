@@ -968,6 +968,49 @@ describe("UnitButton native missing-buff mark", function()
     assertFalse(visual.nativeFrame.shown)
     assertFalse(visual.missingMark.shown)
   end)
+
+  -- Cada tapa del contenedor de buffs agujerea un aviso propio (una textura admite 3 máscaras como mucho): el
+  -- nuevo se ve igual que el que sustituye, en su sitio y con su icono, y el viejo no vuelve a verse.
+  it("swaps in a fresh native mark that looks like the one it replaces", function()
+    local ns, environment = LoadUnitButton()
+    -- Texturas que guardan su icono y su tamaño (las del mundo falso aceptan cualquier método sin guardar nada).
+    local baseCreateFrame = environment.CreateFrame
+    environment.CreateFrame = function(...)
+      local frame = baseCreateFrame(...)
+      function frame:CreateTexture()
+        local texture = Region()
+        function texture:SetPoint() end
+        function texture:ClearAllPoints() end
+        function texture:SetSize(width, height)
+          self.size = { width, height }
+        end
+        return texture
+      end
+      return frame
+    end
+    local textFrame = environment.CreateFrame("Frame")
+    local visual = {
+      textFrame = textFrame, healthBar = environment.CreateFrame("Frame"), owner = environment.CreateFrame("Frame"),
+      missingMark = Region(), missingBorder = Region(),
+    }
+    ns.UnitButton.NewNativeMark(visual)
+    local first = visual.nativeFrame
+    assertFalse(first:IsShown())
+    ns.UnitButton.ShowMissing(visual, true, 136041, true)
+    assertTrue(first:IsShown())
+    local mark, border = ns.UnitButton.NewNativeMark(visual)
+    assertTrue(visual.nativeMark == mark and visual.nativeBorder == border)
+    assertTrue(visual.nativeFrame ~= first)
+    assertFalse(first:IsShown())
+    assertTrue(visual.nativeFrame:IsShown())
+    assertEquals(mark.texture, 136041)
+    local size = ns.Styles.active.auras.buffs.iconSize
+    assertEquals(border.size, { size, size })
+    -- Lo que pinta ShowMissing va al aviso nuevo.
+    ns.UnitButton.ShowMissing(visual, false, nil, true)
+    assertFalse(visual.nativeFrame:IsShown())
+    assertFalse(first:IsShown())
+  end)
 end)
 
 describe("UnitButton aggro border blink", function()

@@ -176,26 +176,26 @@ end
 -- Agujero en el aviso de buff que falta (partida PvP, ver MissingBuffs:NativeMode). El juego solo enseña
 -- este botón en quien lleva el buff (la Marca o el Don): su máscara, del tamaño y en el sitio del aviso,
 -- es transparente por dentro y blanca por fuera (CLAMPTOWHITE), así que borra el aviso de la marca nativa
--- (UnitButton: nativeMark y nativeBorder) solo en esas barras. En quien lo lleva no se ve nada.
--- Todo se hace aquí dentro: lo que se crea en un botón de aura queda prohibido para el addon después
--- (repintarlo más tarde llenaba el juego de errores "forbidden object").
+-- (mark y border, el aviso que UnitButton.NewNativeMark estrenó para esta tapa) solo en esas barras. En quien lo
+-- lleva no se ve nada. Todo se hace aquí dentro: lo que se crea en un botón de aura queda prohibido para el addon
+-- después (repintarlo más tarde llenaba el juego de errores "forbidden object"). Cada botón se prepara una vez,
+-- aunque falle: si no, el fallo se repetía cada vez que el juego volvía a usar el botón.
 local COVER_HOLE_TEXTURE = ns.MEDIA_PATH .. "Transparent"
 
-local function MakeCoverInitializer(unitButton, size)
+local function MakeCoverInitializer(size, mark, border)
   return function(auraButton)
     if auraButton.healsilusReady then
       return
     end
+    auraButton.healsilusReady = true
     ns.Protect("Containers:InitializeCover", function()
       auraButton:SetSize(size, size)
       DisableMouse(auraButton)
       local hole = auraButton:CreateMaskTexture()
       hole:SetTexture(COVER_HOLE_TEXTURE, "CLAMPTOWHITE", "CLAMPTOWHITE")
       hole:SetAllPoints(auraButton)
-      local visual = unitButton.healsilus
-      visual.nativeMark:AddMaskTexture(hole)
-      visual.nativeBorder:AddMaskTexture(hole)
-      auraButton.healsilusReady = true
+      mark:AddMaskTexture(hole)
+      border:AddMaskTexture(hole)
     end)
   end
 end
@@ -246,7 +246,12 @@ local function PlaceContainer(container, unitButton, spec)
   container:SetFrameLevel(unitButton:GetFrameLevel() + spec.levelOffset)
 end
 
+-- La tapa del aviso de buff (spec.cover) agujerea un aviso propio, estrenado con ella (MakeCoverInitializer).
 local function BuildContainer(unitButton, spec, signature)
+  local initializer = spec.initializer
+  if spec.cover then
+    initializer = MakeCoverInitializer(spec.size, ns.UnitButton.NewNativeMark(unitButton.healsilus))
+  end
   local container = CreateFrame("AuraContainer", nil, unitButton, "CustomAuraContainerTemplate")
   container:Hide()
   PlaceContainer(container, unitButton, spec)
@@ -254,7 +259,7 @@ local function BuildContainer(unitButton, spec, signature)
   container:SetUnit(unitButton.unit)
   local options = {
     maxFrameCount = spec.maxCount,
-    initializeFrame = spec.initializer,
+    initializeFrame = initializer,
     layout = Layout(spec.size),
     candidateFilters = spec.candidateFilters,
     sortMethod = spec.sortMethod,
@@ -333,7 +338,7 @@ function Containers:Specs(button)
     local size = look.buffs.iconSize
     specs.buffCover = {
       key = "healsilusBuffCover", filter = "HELPFUL", maxCount = 1, size = size,
-      initializer = MakeCoverInitializer(button, size), group = look.buffs, levelOffset = 10,
+      cover = true, group = look.buffs, levelOffset = 10,
       candidateFilters = { includeSpellIDs = cover.spellIDs },
     }
   end

@@ -199,20 +199,7 @@ function UnitButton:BuildVisuals(frame)
   missingMark:Hide()
   visual.missingMark, visual.missingBorder = missingMark, missingBorder
 
-  -- El mismo aviso para la marca nativa (partida PvP, ver MissingBuffs:NativeMode), en un marco propio
-  -- que se enseña o esconde entero. El contenedor de buffs le pone un agujero (una máscara, ver
-  -- Auras/Containers.lua) en quien lleva el buff: ahí no se ve nada. Va aparte para que esa máscara nunca
-  -- toque el aviso normal.
-  local nativeFrame = CreateFrame("Frame", nil, textFrame)
-  nativeFrame:SetAllPoints(textFrame)
-  nativeFrame:Hide()
-  local nativeBorder = nativeFrame:CreateTexture(nil, "OVERLAY", nil, 1)
-  nativeBorder:SetColorTexture(MISSING_COLOR[1], MISSING_COLOR[2], MISSING_COLOR[3], 1)
-  local nativeMark = nativeFrame:CreateTexture(nil, "OVERLAY", nil, 2)
-  nativeMark:SetPoint("TOPLEFT", nativeBorder, "TOPLEFT", 1, -1)
-  nativeMark:SetPoint("BOTTOMRIGHT", nativeBorder, "BOTTOMRIGHT", -1, 1)
-  nativeMark:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-  visual.nativeFrame, visual.nativeMark, visual.nativeBorder = nativeFrame, nativeMark, nativeBorder
+  UnitButton.NewNativeMark(visual)
 
   local roleIcon = textFrame:CreateTexture(nil, "OVERLAY")
   roleIcon:Hide()
@@ -253,15 +240,51 @@ function UnitButton:ApplyStyle(frame)
   UnitButton.PlaceAggroDots(visual, style.aggro)
 end
 
--- Coloca el aviso de buff que falta como un grupo de un icono (ver StyleData.AuraAnchor).
-function UnitButton.PlaceMissingMark(visual, group)
+-- Coloca el marco de un aviso de buff que falta como un grupo de un icono (ver StyleData.AuraAnchor).
+local function PlaceMarkBorder(visual, border, group)
   local anchor = ns.StyleData.AuraAnchor(group)
   local relative = anchor.relativeTo == "BUTTON" and visual.owner or visual.healthBar
-  for _, border in ipairs({ visual.missingBorder, visual.nativeBorder }) do
-    border:ClearAllPoints()
-    border:SetSize(group.iconSize, group.iconSize)
-    border:SetPoint(anchor.point, relative, anchor.relativePoint, anchor.x, anchor.y)
+  border:ClearAllPoints()
+  border:SetSize(group.iconSize, group.iconSize)
+  border:SetPoint(anchor.point, relative, anchor.relativePoint, anchor.x, anchor.y)
+end
+
+function UnitButton.PlaceMissingMark(visual, group)
+  PlaceMarkBorder(visual, visual.missingBorder, group)
+  PlaceMarkBorder(visual, visual.nativeBorder, group)
+end
+
+-- El mismo aviso para la marca nativa (partida PvP, ver MissingBuffs:NativeMode), en un marco propio que se
+-- enseña o esconde entero. La tapa del contenedor de buffs le pone un agujero (una máscara, ver
+-- Auras/Containers.lua) en quien lleva el buff: ahí no se ve nada. Va aparte para que esa máscara nunca toque el
+-- aviso normal. Cada tapa nueva estrena aviso: una textura admite como mucho 3 máscaras y la de una tapa ya no
+-- se puede quitar (es del botón de aura, prohibido para el addon), así que agujerear siempre el mismo daba
+-- "Texture already has the maximum number of mask textures" al rehacerse la tapa por cuarta vez (en el juego,
+-- 2026-12-08). El aviso nuevo se ve como el anterior, que se esconde para siempre. Devuelve el icono y el marco
+-- del aviso nuevo.
+function UnitButton.NewNativeMark(visual)
+  local previous = visual.nativeFrame
+  local nativeFrame = CreateFrame("Frame", nil, visual.textFrame)
+  nativeFrame:SetAllPoints(visual.textFrame)
+  local nativeBorder = nativeFrame:CreateTexture(nil, "OVERLAY", nil, 1)
+  nativeBorder:SetColorTexture(MISSING_COLOR[1], MISSING_COLOR[2], MISSING_COLOR[3], 1)
+  local nativeMark = nativeFrame:CreateTexture(nil, "OVERLAY", nil, 2)
+  nativeMark:SetPoint("TOPLEFT", nativeBorder, "TOPLEFT", 1, -1)
+  nativeMark:SetPoint("BOTTOMRIGHT", nativeBorder, "BOTTOMRIGHT", -1, 1)
+  nativeMark:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  if previous then
+    nativeFrame:SetShown(previous:IsShown())
+    previous:Hide()
+    if visual.nativeIcon then
+      nativeMark:SetTexture(visual.nativeIcon)
+    end
+    PlaceMarkBorder(visual, nativeBorder, Style().auras.buffs)
+  else
+    -- Al construir el botón lo coloca ApplyStyle.
+    nativeFrame:Hide()
   end
+  visual.nativeFrame, visual.nativeMark, visual.nativeBorder = nativeFrame, nativeMark, nativeBorder
+  return nativeMark, nativeBorder
 end
 
 -- icon: textura del buff que falta (o nil: cuadrado naranja). native: el aviso de la marca nativa (el que

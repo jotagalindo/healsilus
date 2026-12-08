@@ -771,3 +771,17 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   vida de las placas del tanque.
 - Arreglo: las tres curvas con `usePredicted = true`. Prueba nueva "fades a secret health with the predicted health
   the bar shows…", que falla con el código anterior. 913 pruebas OK. Checklist 56.
+
+### 2026-12-08 — Errores de máscaras en la tapa del buff que falta (rama `claude/hot-path-optimizations`, PR #13)
+
+- Síntoma (captura de `/ars diag`): decenas de "Containers:InitializeCover: Texture:AddMaskTexture(): Texture already
+  has the maximum number of mask textures (3)", con "Lua Taint: Arsilus_Healing".
+- Causa: cada contenedor nuevo de la tapa (`buffCover`, se crea otro cada vez que cambia su huella: tamaño del icono,
+  hechizos vigilados...) añadía su máscara a las mismas dos texturas del aviso de la marca nativa (`nativeMark`,
+  `nativeBorder`). Una textura admite 3 y la de una tapa vieja no se puede quitar (es del botón de aura, prohibido para
+  el addon). Además, si fallaba, el botón no quedaba marcado como preparado y el fallo se repetía cada vez que el juego
+  volvía a usarlo.
+- Arreglo: `UnitButton.NewNativeMark` estrena un aviso (marco, icono y borde) para cada tapa nueva, con el estado, el
+  icono y el sitio del anterior, que se esconde para siempre; la tapa (`spec.cover`) agujerea solo el suyo
+  (`MakeCoverInitializer(size, mark, border)`). Cada botón de aura se prepara una vez, aunque falle. Tres pruebas
+  nuevas (fallan con el código anterior). 916 pruebas OK. Checklist 57.
