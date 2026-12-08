@@ -91,6 +91,8 @@ function BagsWorld.New(options)
   local world = setmetatable({
     environment = environment, state = state, bags = {}, money = 12345, menus = {}, confirmations = {},
     tooltipLines = {}, bankCloses = 0, altDown = false, cooldowns = {}, quests = {},
+    -- Monedas seguidas en la mochila y los cambios de sus casillas (C_CurrencyInfo, abajo).
+    currencies = {}, backpackChanges = {},
     -- equipped[hueco de inventario] = { itemID, locked }; cursorItem: lo que lleva el cursor;
     -- bagActions: PutItemInBag y PickupBagFromSlot por orden ({ "put", hueco }).
     equipped = {}, cursorItem = nil, bagActions = {},
@@ -118,11 +120,63 @@ function BagsWorld.New(options)
   end
   -- Como en Forever: el oro con iconos solo está en C_CurrencyInfo; la global de antes no existe.
   environment.GetCoinTextureString = nil
+  -- Monedas seguidas en la mochila (world.currencies, en orden): { name, quantity, iconFileID, currencyTypesID }.
+  -- Las casillas "Mostrar en la mochila" quitan o ponen una (backpackChanges las apunta por orden).
+  local function SetBackpack(currencyID, backpack)
+    world.backpackChanges[#world.backpackChanges + 1] = { currencyID, backpack }
+    for index, currency in ipairs(world.currencies) do
+      if currency.currencyTypesID == currencyID then
+        if not backpack then
+          table.remove(world.currencies, index)
+        end
+        return
+      end
+    end
+  end
   environment.C_CurrencyInfo = {
     GetCoinTextureString = function(money)
       return tostring(money) .. "c"
     end,
+    -- Como en Forever (BackpackCurrencyInfo): nada si en ese puesto no hay moneda.
+    GetBackpackCurrencyInfo = function(index)
+      local currency = world.currencies[index]
+      if not currency then
+        return nil
+      end
+      return {
+        name = currency.name, quantity = currency.quantity, iconFileID = currency.iconFileID,
+        currencyTypesID = currency.currencyTypesID,
+      }
+    end,
+    GetCurrencyLink = function(currencyID)
+      return "|Hcurrency:" .. currencyID .. "|h"
+    end,
+    -- index: puesto en la ventana de Monedas; aquí, el ID de la moneda.
+    SetCurrencyBackpack = function(index, backpack)
+      SetBackpack(index, backpack)
+    end,
+    SetCurrencyBackpackByID = function(currencyID, backpack)
+      SetBackpack(currencyID, backpack)
+    end,
   }
+  -- Como los de Forever (LocalizationDocumentation): aceptan secretos y devuelven un secreto.
+  environment.BreakUpLargeNumbers = function(number)
+    if Stubs.IsSecret(number) then
+      return Stubs.MakeSecret()
+    end
+    local text = tostring(math.floor(number))
+    local grouped
+    repeat
+      text, grouped = string.gsub(text, "^(%d+)(%d%d%d)", "%1,%2")
+    until grouped == 0
+    return text
+  end
+  environment.AbbreviateNumbers = function(number)
+    if Stubs.IsSecret(number) then
+      return Stubs.MakeSecret()
+    end
+    return string.format("%.1fK", number / 1000)
+  end
   environment.IsAltKeyDown = function()
     return world.altDown
   end
@@ -317,9 +371,14 @@ function BagsWorld.New(options)
   environment.StaticPopup_Show = function(name, text, _, data)
     world.confirmations[#world.confirmations + 1] = { name = name, text = text, data = data }
   end
-  environment.hooksecurefunc = function(name, hook)
-    local original = environment[name]
-    environment[name] = function(...)
+  -- Como el cliente: hooksecurefunc(nombre, gancho) para un global o hooksecurefunc(tabla, nombre, gancho).
+  environment.hooksecurefunc = function(first, second, third)
+    local target, name, hook = environment, first, second
+    if type(first) == "table" then
+      target, name, hook = first, second, third
+    end
+    local original = target[name]
+    target[name] = function(...)
       original(...)
       hook(...)
     end
@@ -339,6 +398,9 @@ function BagsWorld.New(options)
   environment.GameTooltip.SetBagItem = function(_, bag, slot)
     world.tooltipBagItem = { bag, slot }
     return BankTabBag(bag, slot) ~= nil
+  end
+  environment.GameTooltip.SetBackpackToken = function(_, index)
+    world.tooltipBackpackToken = index
   end
   environment.GameTooltip.SetText = function(_, text)
     world.tooltipText = text

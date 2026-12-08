@@ -773,6 +773,66 @@ describe("Bags quest marks", function()
   end)
 end)
 
+describe("Bags watched currencies", function()
+  -- Cantidades de las monedas a la vista en la ventana de bolsas, en orden.
+  local function Amounts(window)
+    local amounts = {}
+    for _, token in ipairs(window.currencyRow.buttons) do
+      if token:IsShown() then
+        amounts[#amounts + 1] = token.Count.text
+      end
+    end
+    return amounts
+  end
+
+  it("repaints the currencies when they change or one is ticked on or off, without reading or saving the bags", function()
+    local ns, world = Load()
+    local window = ns.Bags.windows.bags
+    window:Open()
+    local honor = { name = "Honor", quantity = 5, iconFileID = 1455894, currencyTypesID = 1901 }
+    local version = ns.CharacterStore.version
+    local reads = 0
+    local read = ns.Inventory.Read
+    ns.Inventory.Read = function(...)
+      reads = reads + 1
+      return read(...)
+    end
+    assertEquals(Amounts(window), {})
+    -- Marcar "Mostrar en la mochila" en la ventana de Monedas de Blizzard.
+    world.currencies[1] = honor
+    world.environment.C_CurrencyInfo.SetCurrencyBackpack(3, true)
+    world:RunTimers()
+    assertEquals(Amounts(window), { "5" })
+    honor.quantity = 120
+    world:Fire("CURRENCY_DISPLAY_UPDATE", 1901, 120, 115)
+    world:RunTimers()
+    assertEquals(Amounts(window), { "120" })
+    -- Mayús + clic en la moneda de las bolsas de Blizzard la quita.
+    world.environment.C_CurrencyInfo.SetCurrencyBackpackByID(1901, false)
+    world:RunTimers()
+    assertEquals(Amounts(window), {})
+    assertEquals(world.backpackChanges, { { 3, true }, { 1901, false } })
+    assertEquals(reads, 0)
+    assertEquals(ns.CharacterStore.version, version)
+    assertEquals(world.core.Diagnostics.errors, {})
+  end)
+
+  it("only marks the closed bags window when a currency changes, never the bank window, and opens it up to date", function()
+    local ns, world = Load()
+    local bags, bank = ns.Bags.windows.bags, ns.Bags.windows.bank
+    -- Como en el juego, el BAG_UPDATE_DELAYED de la entrada llega tras el arranque de las bolsas y deja las ventanas
+    -- cerradas por rehacer: se rehacen para partir de ventanas al día.
+    ns.Bags:RefreshClosed()
+    world.currencies[1] = { name = "Honor", quantity = 7, iconFileID = 1455894, currencyTypesID = 1901 }
+    world:Fire("CURRENCY_DISPLAY_UPDATE")
+    world:RunTimers()
+    assertTrue(bags.dirty)
+    assertFalse(bank.dirty)
+    bags:Open()
+    assertEquals(Amounts(bags), { "7" })
+  end)
+end)
+
 describe("Bags TOC", function()
   it("registers once, on load, its command, its tab in the bags group with an icon that exists, its diag line and its switch", function()
     local world = BagsWorld.New()

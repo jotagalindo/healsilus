@@ -1,6 +1,7 @@
 -- Ventanas de bolsas y de banco: cabecera (título, buscador, personajes, banco y cerrar), los objetos en
--- apartados apilados, el apartado Libres y el pie (huecos de bolsa: BagSlots en la de bolsas y BankSlots
--- en la del banco; huecos libres y oro). Muestran lo que lleva el personaje
+-- apartados apilados, el apartado Libres, las monedas que sigues en la mochila (CurrencyRow, solo en la de
+-- bolsas) y el pie (huecos de bolsa: BagSlots en la de bolsas y BankSlots en la del banco; huecos libres y
+-- oro). Muestran lo que lleva el personaje
 -- ahora mismo (botones de Blizzard, uno por hueco) o lo guardado (botones de solo lectura): otro
 -- personaje, o tu banco lejos del banquero. Cerradas no se rehacen: se marcan (dirty) y se rehacen al
 -- abrirse o justo antes de entrar en combate, para abrirse ya hechas en combate.
@@ -186,6 +187,10 @@ function Window:Build()
     self.bagSlots = ns.BankSlots.New(frame, padding, Focus)
   end
   self:PlaceFooterText(self.bagSlots ~= nil)
+  -- Las monedas, encima del pie: como en las bolsas de Blizzard, solo en la de bolsas.
+  if self.kind == "bags" then
+    self.currencyRow = ns.CurrencyRow.New(frame, padding, BagWindow.FOOTER_HEIGHT)
+  end
 
   -- Número de huecos libres encima del hueco de Libres; no recoge el ratón, así que soltar un objeto
   -- ahí lo suelta en el botón de debajo (el primer hueco libre).
@@ -382,6 +387,7 @@ function Window:Refresh(read)
   if InCombatLockdown() and (data.live or self.showingLive) then
     if data.live then
       self:RepaintInPlace()
+      self:UpdateCurrencies()
     end
     self:UpdateFooter(data)
     -- Al salir de combate se recoloca solo si sigue abierta (se pudo cerrar en combate, también al apagar las
@@ -485,6 +491,37 @@ function Window:FocusBag(bag)
   end
 end
 
+-- Monedas de lo de ahora encima del pie (ninguna con lo guardado). Devuelve el alto que ocupan.
+function Window:PlaceCurrencies(live, width)
+  if not self.currencyRow then
+    return 0
+  end
+  if not live then
+    return self.currencyRow:Clear()
+  end
+  return self.currencyRow:Show(ns.CurrencyRow.Read(), width)
+end
+
+-- Solo las monedas (cambió una o se marcó o desmarcó una): si cambian sus filas, la ventana crece o encoge por
+-- abajo sin mover ningún objeto, así que vale también en combate. Cerrada solo se marca.
+function Window:UpdateCurrencies()
+  if not self.currencyRow then
+    return
+  end
+  if not self:IsOpen() then
+    self.dirty = true
+    return
+  end
+  if not self.showingLive then
+    return
+  end
+  local before = self.currencyRow:Height()
+  local after = self:PlaceCurrencies(true, self.frame:GetWidth())
+  if after ~= before then
+    self.frame:SetHeight(self.frame:GetHeight() + after - before)
+  end
+end
+
 -- Solo el oro del pie.
 function Window:UpdateMoney()
   self.footerMoney:SetText(BagWindow.MoneyText(self:Money()))
@@ -583,11 +620,12 @@ function Window:Layout(data)
     freeCount = data.freeCount
   end
   local layout = BagWindow.ComputeLayout(sections, freeCount, settings.columns, size)
-  local height = layout.height
+  local width = math.max(BagWindow.MIN_WIDTH, layout.width)
+  local height = layout.height + self:PlaceCurrencies(data.live, width)
   if data.missing then
     height = height + BagWindow.MESSAGE_HEIGHT
   end
-  self.frame:SetSize(math.max(BagWindow.MIN_WIDTH, layout.width), height)
+  self.frame:SetSize(width, height)
   self:PlaceTitles(layout.titles)
 
   local used = {}

@@ -333,3 +333,11 @@ Con el cliente en inglés, los textos citados salen en inglés ("Module Healing:
 - [ ] Desactivar Arsilus Tank en la lista de AddOns y entrar: no sale el grupo Tanque, ni su interruptor, ni sus líneas en `/ars diag`; lo demás funciona. Volver a activarlo: vuelve con tus textos.
 - [ ] Lo mismo con Arsilus Bags: sin él, la B abre las bolsas de Blizzard, no sale el grupo Bolsas y `/ars bags` enseña la ayuda. Al volver a activarlo siguen tus apartados a mano y tus otros personajes.
 - [ ] Lo mismo con Arsilus Healing: sin él, los marcos de Blizzard, sin grupo Curación ni "Mover marcos"; `/ars move` enseña la ayuda. Al volver a activarlo, tus bloques y tus clics.
+
+## 43. Bolsas: monedas que sigues en la mochila
+- [ ] Con monedas marcadas en "Mostrar en la mochila" (ventana de Monedas): en la ventana de bolsas sale una fila encima del pie con el icono y la cantidad de cada una, en el mismo orden que en las bolsas de Blizzard. Sin ninguna marcada, la fila no está y la ventana no deja hueco.
+- [ ] Cantidades de cinco cifras o más salen abreviadas, como en Blizzard; las de menos, con su separador de miles.
+- [ ] Ratón encima de una: el tooltip de Blizzard de esa moneda. Mayús + clic la enlaza en el chat.
+- [ ] Marcar o desmarcar una en la ventana de Monedas, con las bolsas abiertas: la fila se pone al día al momento y la ventana crece o encoge por abajo, sin mover los objetos. Lo mismo al ganar o gastar una moneda, también en combate.
+- [ ] Si no caben en una fila, siguen en otra.
+- [ ] Con las bolsas de otro personaje (botón de personajes) y en la ventana del banco no salen monedas.

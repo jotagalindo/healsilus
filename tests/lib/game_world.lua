@@ -57,6 +57,7 @@ GameWorld.FOREVER_EVENTS = {
   BAG_CONTAINER_UPDATE = "ContainerDocumentation.lua", BAG_UPDATE_COOLDOWN = "ContainerDocumentation.lua",
   BAG_UPDATE_DELAYED = "ContainerDocumentation.lua", BANKFRAME_CLOSED = "BankDocumentation.lua",
   BANKFRAME_OPENED = "BankDocumentation.lua", BANK_TABS_CHANGED = "BankDocumentation.lua",
+  CURRENCY_DISPLAY_UPDATE = "CurrencyInfoDocumentation.lua",
   GET_ITEM_INFO_RECEIVED = "ItemDocumentation.lua", GROUP_ROSTER_UPDATE = "PartyInfoDocumentation.lua",
   INCOMING_RESURRECT_CHANGED = "UnitDocumentation.lua", ITEM_LOCK_CHANGED = "ContainerDocumentation.lua",
   NAME_PLATE_UNIT_ADDED = "NamePlateManagerDocumentation.lua",
@@ -291,9 +292,12 @@ function GameWorld.New()
   -- Lo que se engancha con hooksecurefunc lo cambia el cliente, no el addon: se apunta cómo quedó, y solo eso
   -- deja de contar como escrito por el addon.
   local hook = environment.hooksecurefunc
-  environment.hooksecurefunc = function(name, ...)
-    local result = hook(name, ...)
-    game.hooked[name] = rawget(environment, name)
+  environment.hooksecurefunc = function(target, ...)
+    local result = hook(target, ...)
+    -- Lo enganchado dentro de una tabla (hooksecurefunc(C_CurrencyInfo, nombre, gancho)) no es un global.
+    if type(target) == "string" then
+      game.hooked[target] = rawget(environment, target)
+    end
     return result
   end
   game.before = {}

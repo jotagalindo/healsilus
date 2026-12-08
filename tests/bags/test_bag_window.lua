@@ -1,4 +1,5 @@
 local Harness = require("harness")
+local Stubs = require("wow_stubs")
 local BagsWorld = require("bags_world")
 local describe, it = Harness.describe, Harness.it
 local assertEquals, assertTrue, assertFalse, assertNil = Harness.assertEquals, Harness.assertTrue,
@@ -8,7 +9,7 @@ local WINDOW_FILES = {
   "Arsilus_Bags/Core/Init.lua", "Arsilus_Bags/Locales/enUS.lua", "Arsilus_Bags/Core/Categories.lua",
   "Arsilus_Bags/Core/Database.lua", "Arsilus_Bags/Core/Inventory.lua", "Arsilus_Bags/Core/CharacterStore.lua",
   "Arsilus_Bags/Core/Search.lua", "Arsilus_Bags/Frames/ItemButton.lua", "Arsilus_Bags/Frames/BagSlots.lua",
-  "Arsilus_Bags/Frames/BankSlots.lua",
+  "Arsilus_Bags/Frames/BankSlots.lua", "Arsilus_Bags/Frames/CurrencyRow.lua",
   "Arsilus_Bags/Frames/BagWindow.lua",
 }
 
@@ -528,6 +529,148 @@ describe("Bags window", function()
     window:ShowCharacter(nil)
     assertTrue(bagSlot:IsShown())
     assertEquals(bagSlot.icon.desaturated, true)
+  end)
+end)
+
+-- Las monedas 1 a count seguidas en la mochila: moneda 400 + n, icono 1000 + n y n * 10 de cantidad.
+local function Watch(world, count)
+  world.currencies = {}
+  for position = 1, count do
+    world.currencies[position] = {
+      name = "Currency " .. position, quantity = position * 10, iconFileID = 1000 + position,
+      currencyTypesID = 400 + position,
+    }
+  end
+end
+
+-- Botones de moneda a la vista, en orden.
+local function ShownTokens(window)
+  local shown = {}
+  for _, token in ipairs(window.currencyRow.buttons) do
+    if token:IsShown() then
+      shown[#shown + 1] = token
+    end
+  end
+  return shown
+end
+
+-- Ventana de bolsas de serie (10 por fila de 36: 416 de ancho) con la mochila de 8 vacía: 168 de alto sin monedas.
+local EMPTY_HEIGHT = 168
+
+describe("Watched currencies", function()
+  it("shows the currencies watched on the backpack in a row above the footer, with their icon and amount", function()
+    local ns, world = Load()
+    local window = ns.BagWindow.New("bags", {})
+    window:Open()
+    assertEquals(window.frame:GetHeight(), EMPTY_HEIGHT)
+    assertEquals(ShownTokens(window), {})
+    Watch(world, 2)
+    window:Refresh()
+    local frame = window.frame
+    local row = ns.CurrencyRow
+    assertEquals(frame:GetHeight(), EMPTY_HEIGHT + row.ROW_HEIGHT)
+    local tokens = ShownTokens(window)
+    assertEquals(#tokens, 2)
+    assertEquals(Position(tokens[1], frame), { "BOTTOMLEFT", "BOTTOMLEFT", 10, 34 })
+    assertEquals(Position(tokens[2], frame), { "BOTTOMLEFT", "BOTTOMLEFT", 10 + row.TOKEN_WIDTH, 34 })
+    assertEquals(tokens[1].icon.texture, 1001)
+    assertEquals(tokens[2].icon.texture, 1002)
+    assertEquals(tokens[1].Count.text, "10")
+    assertEquals(tokens[2].Count.text, "20")
+    -- El pie sigue en su sitio, debajo.
+    assertEquals(Position(window.footerMoney, frame), { "BOTTOMRIGHT", "BOTTOMRIGHT", -10, 11 })
+  end)
+
+  it("wraps onto more rows when they do not fit the width of the window", function()
+    local ns, world = Load()
+    Watch(world, 8)
+    local window = ns.BagWindow.New("bags", {})
+    window:Open()
+    local frame, width = window.frame, ns.CurrencyRow.TOKEN_WIDTH
+    local height = ns.CurrencyRow.ROW_HEIGHT
+    -- (416 - 2 * 10) / 56: siete por fila.
+    assertEquals(frame:GetHeight(), EMPTY_HEIGHT + 2 * height)
+    local tokens = ShownTokens(window)
+    assertEquals(#tokens, 8)
+    assertEquals(Position(tokens[1], frame), { "BOTTOMLEFT", "BOTTOMLEFT", 10, 34 + height })
+    assertEquals(Position(tokens[7], frame), { "BOTTOMLEFT", "BOTTOMLEFT", 10 + 6 * width, 34 + height })
+    assertEquals(Position(tokens[8], frame), { "BOTTOMLEFT", "BOTTOMLEFT", 10, 34 })
+  end)
+
+  it("writes the amount like Blizzard's bags: grouped up to four digits, shortened from five, a secret as it comes", function()
+    local ns = Load()
+    local QuantityText = ns.CurrencyRow.QuantityText
+    assertEquals(QuantityText(999), "999")
+    assertEquals(QuantityText(9999), "9,999")
+    assertEquals(QuantityText(12500), "12.5K")
+    assertTrue(Stubs.IsSecret(QuantityText(Stubs.MakeSecret())))
+  end)
+
+  it("shows Blizzard's tooltip of each currency and links it in the chat with a modified click", function()
+    local ns, world = Load()
+    Watch(world, 2)
+    local window = ns.BagWindow.New("bags", {})
+    window:Open()
+    local token = ShownTokens(window)[2]
+    token:RunScript("OnEnter")
+    assertEquals(world.tooltipBackpackToken, 2)
+    assertTrue(world.environment.GameTooltip:IsShown())
+    token:RunScript("OnLeave")
+    assertFalse(world.environment.GameTooltip:IsShown())
+    token:Click("LeftButton")
+    assertNil(world.modifiedLink)
+    world.altDown = true
+    token:Click("LeftButton")
+    assertEquals(world.modifiedLink, "|Hcurrency:402|h")
+  end)
+
+  it("repaints the amounts in place and grows or shrinks by its rows without moving any item, also in combat", function()
+    local ns, world = Load()
+    world:Put(0, 1, 2589)
+    local window = ns.BagWindow.New("bags", {})
+    window:Open()
+    local frame, rowHeight = window.frame, ns.CurrencyRow.ROW_HEIGHT
+    local base = frame:GetHeight()
+    local cloth = window.liveButtons["0:1"]
+    local clothPosition = Position(cloth, frame)
+    Watch(world, 1)
+    window:UpdateCurrencies()
+    assertEquals(frame:GetHeight(), base + rowHeight)
+    world.currencies[1].quantity = 77
+    window:UpdateCurrencies()
+    assertEquals(ShownTokens(window)[1].Count.text, "77")
+    world.state.inCombat = true
+    Watch(world, 8)
+    window:UpdateCurrencies()
+    assertEquals(frame:GetHeight(), base + 2 * rowHeight)
+    assertEquals(#ShownTokens(window), 8)
+    assertEquals(world.core.CombatQueue:Count(), 0)
+    world.currencies = {}
+    window:UpdateCurrencies()
+    assertEquals(frame:GetHeight(), base)
+    assertEquals(ShownTokens(window), {})
+    assertEquals(Position(cloth, frame), clothPosition)
+  end)
+
+  it("has none for a saved character, none in the bank window, and only marks itself while closed", function()
+    local ns, world = Load(SAVED_CHARACTERS)
+    Watch(world, 2)
+    local window = ns.BagWindow.New("bags", {})
+    window:Open()
+    assertEquals(#ShownTokens(window), 2)
+    window:ShowCharacter("Otro-Bah")
+    assertEquals(ShownTokens(window), {})
+    local savedHeight = window.frame:GetHeight()
+    window:UpdateCurrencies()
+    assertEquals(ShownTokens(window), {})
+    assertEquals(window.frame:GetHeight(), savedHeight)
+    window:ShowCharacter(nil)
+    assertEquals(#ShownTokens(window), 2)
+    window:Close()
+    window.dirty = false
+    window:UpdateCurrencies()
+    assertTrue(window.dirty)
+    assertNil(ns.BagWindow.New("bank", {}).currencyRow)
   end)
 end)
 

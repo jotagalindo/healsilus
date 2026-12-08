@@ -21,6 +21,7 @@ Frames\TooltipCounts.lua
 Frames\ItemButton.lua
 Frames\BagSlots.lua
 Frames\BankSlots.lua
+Frames\CurrencyRow.lua
 Frames\BagWindow.lua
 Frames\BlizzardBags.lua
 UI\TabBags.lua

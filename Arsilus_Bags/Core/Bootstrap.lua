@@ -3,8 +3,9 @@
 -- interruptor): ventanas, sustitución de las bolsas de Blizzard y tooltips. Guarda lo que lleva el
 -- personaje cada vez que cambia (como mucho una vez por fotograma) y su banco mientras habla con el
 -- banquero, también con las bolsas apagadas. Cada evento hace solo su parte (Bags.EVENT_WORK): un candado
--- repinta su hueco, un enfriamiento los enfriamientos, el oro el pie y un cambio del diario de misiones
--- las marcas de misión; solo los cambios de objetos leen, guardan y recolocan.
+-- repinta su hueco, un enfriamiento los enfriamientos, el oro el pie, un cambio del diario de misiones
+-- las marcas de misión y una moneda (o marcar o desmarcar una para la mochila) las monedas; solo los
+-- cambios de objetos leen, guardan y recolocan.
 -- Las ventanas cerradas se rehacen al abrirse o al entrar en combate (PLAYER_REGEN_DISABLED llega
 -- antes del bloqueo). Ese mismo evento quita el botón seguro de comprar huecos del banco
 -- (BankSlots), que vuelve con PLAYER_REGEN_ENABLED. Tiene su propio marco de eventos y cada manejador
@@ -13,18 +14,21 @@ local _, ns = ...
 local L = ns.L
 
 -- Lo que queda por hacer en el siguiente fotograma: todo (full), el oro, los enfriamientos, las marcas de
--- misión (quests), los huecos ("bolsa:hueco") con el candado cambiado y las bolsas equipadas (una bolsa
--- cogida o soltada).
+-- misión (quests), las monedas (currencies), los huecos ("bolsa:hueco") con el candado cambiado y las bolsas
+-- equipadas (una bolsa cogida o soltada).
 local function NewPending()
-  return { full = false, money = false, cooldowns = false, quests = false, bagSlots = false, slots = {} }
+  return {
+    full = false, money = false, cooldowns = false, quests = false, currencies = false, bagSlots = false, slots = {},
+  }
 end
 
 local Bags = { windows = {}, started = false, updateScheduled = false, pending = NewPending() }
 ns.Bags = Bags
 ns.bankOpen = false
 
--- Trabajo de cada evento: full (leer, guardar y recolocar), slot (repintar ese hueco), cooldowns, money o
--- quests (repintar en su sitio las ventanas abiertas: cambió el diario de misiones).
+-- Trabajo de cada evento: full (leer, guardar y recolocar), slot (repintar ese hueco), cooldowns, money,
+-- quests (repintar en su sitio las ventanas abiertas: cambió el diario de misiones) o currencies (las monedas
+-- que sigues en la mochila).
 -- BANK_TABS_CHANGED: se compró un hueco de bolsa del banco. Las bolsas de Blizzard repintan sus marcas de
 -- misión con QUEST_ACCEPTED y UNIT_QUEST_LOG_CHANGED del jugador; QUEST_REMOVED cubre además abandonar una.
 Bags.EVENT_WORK = {
@@ -32,7 +36,12 @@ Bags.EVENT_WORK = {
   GET_ITEM_INFO_RECEIVED = "full", BANK_TABS_CHANGED = "full", ITEM_LOCK_CHANGED = "slot",
   BAG_UPDATE_COOLDOWN = "cooldowns", PLAYER_MONEY = "money",
   QUEST_ACCEPTED = "quests", QUEST_REMOVED = "quests", UNIT_QUEST_LOG_CHANGED = "quests",
+  CURRENCY_DISPLAY_UPDATE = "currencies",
 }
+
+-- Marcar o desmarcar "Mostrar en la mochila" (ventana de Monedas, o Mayús + clic en las bolsas de Blizzard) no
+-- lanza ningún aviso: Blizzard repinta sus bolsas a mano. Se engancha a las dos funciones de C_CurrencyInfo.
+Bags.BACKPACK_SETTERS = { "SetCurrencyBackpack", "SetCurrencyBackpackByID" }
 
 -- unit: la unidad de un aviso. Un secreto no se puede comparar: no cuenta como el jugador.
 local function IsPlayerUnit(unit)
@@ -116,15 +125,20 @@ function Bags:Update()
   self:RefreshAll(reads)
 end
 
--- Lo que no mueve objetos: oro, enfriamientos, marcas de misión y candados. Las ventanas cerradas solo se
--- marcan. El oro también repinta los huecos de bolsa (el precio de un hueco del banco que se pueda comprar).
--- Las marcas de misión repintan cada hueco a la vista, los del candado incluidos.
+-- Lo que no mueve objetos: oro, enfriamientos, marcas de misión, monedas y candados. Las ventanas cerradas solo
+-- se marcan (con las monedas, solo la que las lleva: Window:UpdateCurrencies). El oro también repinta los huecos
+-- de bolsa (el precio de un hueco del banco que se pueda comprar). Las marcas de misión repintan cada hueco a la
+-- vista, los del candado incluidos.
 function Bags:UpdateLight(pending)
   if pending.money then
     ns.CharacterStore.SaveInfo(ns.db.characters, ns.CharacterKey(), Bags.CharacterInfo())
   end
   local hasSlots = next(pending.slots) ~= nil
+  local others = pending.money or pending.cooldowns or pending.quests or pending.bagSlots or hasSlots
   for _, window in pairs(self.windows) do
+    if pending.currencies then
+      window:UpdateCurrencies()
+    end
     if window:IsOpen() then
       if pending.quests then
         window:RepaintInPlace()
@@ -140,7 +154,7 @@ function Bags:UpdateLight(pending)
       if pending.money then
         window:UpdateMoney()
       end
-    else
+    elseif others then
       window.dirty = true
     end
   end
@@ -338,6 +352,15 @@ function Bags:Start()
     anchor = bags.frame,
   })
   self.windows.bags, self.windows.bank = bags, bank
+  if C_CurrencyInfo then
+    for _, name in ipairs(Bags.BACKPACK_SETTERS) do
+      if C_CurrencyInfo[name] then
+        hooksecurefunc(C_CurrencyInfo, name, function()
+          Bags:ScheduleUpdate("currencies")
+        end)
+      end
+    end
+  end
   ns.TooltipCounts:Initialize()
   ns.BlizzardBags:Initialize(bags)
   self.started = true
