@@ -872,6 +872,139 @@ describe("Bags watched currencies", function()
   end)
 end)
 
+describe("Bags new items", function()
+  -- En 0:1 un cuchillo recién conseguido (poco común: brillo verde) y en 0:2 tela que ya tenías.
+  local function NewKnife(world)
+    world:Put(0, 1, 2140, 1)
+    world:Put(0, 2, 2589, 3)
+    world.newItems["0:1"] = true
+  end
+
+  -- Cuenta las lecturas de las bolsas enteras (las que hacen guardar y recolocar).
+  local function CountReads(ns)
+    local reads = 0
+    local read = ns.Inventory.Read
+    ns.Inventory.Read = function(...)
+      reads = reads + 1
+      return read(...)
+    end
+    return function()
+      return reads
+    end
+  end
+
+  it("glows a new item in its usual section until the mouse goes over it, repainting only the glow", function()
+    local ns, world = Load(nil, NewKnife)
+    local window = ns.Bags.windows.bags
+    window:Open()
+    local knife, cloth = window.liveButtons["0:1"], window.liveButtons["0:2"]
+    assertEquals(window.sectionTitles[1].name.text, "Equipment")
+    assertTrue(knife.healsilusItem.itemID == 2140)
+    assertTrue(knife.NewItemTexture:IsShown())
+    assertEquals(knife.NewItemTexture.atlas, "bags-glow-green")
+    assertTrue(knife.newitemglowAnim:IsPlaying())
+    assertFalse(cloth.NewItemTexture:IsShown())
+    local points = knife.points
+    local version = ns.CharacterStore.version
+    local reads = CountReads(ns)
+
+    -- El OnEnter de la plantilla de Blizzard lo deja de marcar como nuevo, y el cliente avisa.
+    knife:RunScript("OnEnter")
+    assertEquals(world.newItems, {})
+    world:Fire("BAG_NEW_ITEMS_UPDATED")
+    world:RunTimers()
+    assertFalse(knife.NewItemTexture:IsShown())
+    assertFalse(knife.healsilusNew)
+    assertTrue(knife.points == points)
+
+    world.newItems["0:2"] = true
+    world:Fire("BAG_NEW_ITEMS_UPDATED")
+    world:RunTimers()
+    assertTrue(cloth.NewItemTexture:IsShown())
+    assertEquals(cloth.NewItemTexture.atlas, "bags-glow-white")
+    assertEquals(reads(), 0)
+    assertEquals(ns.CharacterStore.version, version)
+    assertEquals(world.core.Diagnostics.errors, {})
+  end)
+
+  it("forgets what was new when the bags close, and opens again without the glow", function()
+    local ns, world = Load(nil, NewKnife)
+    local environment = world.environment
+    local window = ns.Bags.windows.bags
+    local knife = window.liveButtons["0:1"]
+    environment.ToggleAllBags()
+    assertTrue(knife.NewItemTexture:IsShown())
+    environment.ToggleAllBags()
+    assertFalse(window:IsOpen())
+    assertEquals(world.newItems, {})
+    assertFalse(knife.NewItemTexture:IsShown())
+    assertFalse(knife.newitemglowAnim:IsPlaying())
+    environment.ToggleAllBags()
+    assertFalse(knife.NewItemTexture:IsShown())
+
+    -- Cerrar con nuestra X (o Esc) también lo olvida.
+    world.newItems["0:1"] = true
+    world:Fire("BAG_NEW_ITEMS_UPDATED")
+    world:RunTimers()
+    assertTrue(knife.NewItemTexture:IsShown())
+    window:Close()
+    assertEquals(world.newItems, {})
+    assertFalse(knife.NewItemTexture:IsShown())
+  end)
+
+  it("opens with the glow of what became new while it was closed, without laying out again", function()
+    local ns, world = Load(nil, function(world)
+      world:Put(0, 1, 2140, 1)
+    end)
+    local window = ns.Bags.windows.bags
+    -- Como en el juego, el BAG_UPDATE_DELAYED de la entrada llega tras el arranque de las bolsas y deja la ventana
+    -- cerrada por rehacer: se rehace para partir de una ventana al día.
+    ns.Bags:RefreshClosed()
+    world.newItems["0:1"] = true
+    world:Fire("BAG_NEW_ITEMS_UPDATED")
+    world:RunTimers()
+    assertFalse(window.dirty)
+    local reads = CountReads(ns)
+    window:Open()
+    assertTrue(window.liveButtons["0:1"].NewItemTexture:IsShown())
+    assertEquals(reads(), 0)
+  end)
+
+  it("glows a new item that arrives in combat, in its slot without moving anything", function()
+    local ns, world = Load()
+    local window = ns.Bags.windows.bags
+    window:Open()
+    local slot = window.liveButtons["0:1"]
+    local points = slot.points
+    world.state.inCombat = true
+    world:Put(0, 1, 2140, 1)
+    world.newItems["0:1"] = true
+    world:Fire("BAG_UPDATE_DELAYED")
+    world:RunTimers()
+    assertTrue(slot.NewItemTexture:IsShown())
+    assertEquals(slot.NewItemTexture.atlas, "bags-glow-green")
+    assertTrue(slot.points == points)
+    assertEquals(world.core.Diagnostics.errors, {})
+  end)
+
+  it("glows nothing in the saved bags of another character, and keeps new what it did not show", function()
+    local ns, world = Load({
+      characters = { ["Otro-Bah"] = { class = "PRIEST", money = 1, bags = { { link = BagsWorld.Link(2140), count = 1 } } } },
+    }, NewKnife)
+    local window = ns.Bags.windows.bags
+    window:ShowCharacter("Otro-Bah")
+    window:Open()
+    assertFalse(window.liveButtons["0:1"]:IsShown())
+    assertTrue(window.savedButtons[1]:IsShown())
+    -- Los botones de solo lectura no tienen brillo de objeto nuevo.
+    assertEquals(rawget(window.savedButtons[1], "NewItemTexture"), nil)
+    window:Close()
+    assertEquals(world.newItems, { ["0:1"] = true })
+    window:Open()
+    assertTrue(window.liveButtons["0:1"].NewItemTexture:IsShown())
+  end)
+end)
+
 describe("Bags TOC", function()
   it("registers once, on load, its command, its tab in the bags group with an icon that exists, its diag line and its switch", function()
     local world = BagsWorld.New()

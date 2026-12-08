@@ -7,6 +7,8 @@
 -- abrirse o justo antes de entrar en combate, para abrirse ya hechas en combate.
 -- En combate no se crean ni se mueven botones: cada uno se repinta en su sitio con lo que haya en su
 -- hueco y todo se reordena al salir (Core.CombatQueue).
+-- Lo que el cliente marca como nuevo brilla en su sitio (ItemButton.PaintNew) hasta pasar el ratón o cerrar la
+-- ventana.
 -- Cada ventana se mueve arrastrando cualquier parte que no sea un botón, un objeto o el buscador (el
 -- cursor lo avisa), también en combate: la plantilla de los botones de objeto no es protegida.
 local _, ns = ...
@@ -141,7 +143,7 @@ function Window:Build()
     if self.dirty then
       ns.Protect("Bags:Window:Show", self.Refresh, self)
     else
-      ns.Protect("Bags:Window:Show", self.ArrangeBagSlots, self)
+      ns.Protect("Bags:Window:Show", self.Reopen, self)
     end
   end)
   frame:SetScript("OnHide", function()
@@ -291,12 +293,20 @@ function Window:Toggle()
   self:SetOpen(not self:IsOpen())
 end
 
--- Cerrada a mitad de arrastre (Esc), se suelta donde esté. Si mostraba otro personaje, al abrirse
--- vuelve al actual.
+-- Abierta sin nada que rehacer: lo que va encima de los huecos de bolsa y el brillo de lo que se volvió nuevo
+-- mientras estaba cerrada.
+function Window:Reopen()
+  self:ArrangeBagSlots()
+  self:RepaintNewItems()
+end
+
+-- Cerrada a mitad de arrastre (Esc), se suelta donde esté. Lo nuevo que se veía deja de serlo. Si mostraba otro
+-- personaje, al abrirse vuelve al actual.
 function Window:OnClosed()
   if self.moving then
     self:StopMoving()
   end
+  self:ForgetNewItems()
   self:ReleaseBagSlots()
   if self.characterKey ~= nil then
     self.dirty = true
@@ -431,6 +441,27 @@ function Window:RefreshCooldowns()
   for _, button in pairs(self.liveButtons) do
     if button:IsShown() then
       ns.ItemButton.UpdateCooldown(button)
+    end
+  end
+end
+
+-- Solo el brillo de objeto nuevo de los botones a la vista (cambió lo que el cliente marca como nuevo).
+function Window:RepaintNewItems()
+  for _, button in pairs(self.liveButtons) do
+    if button:IsShown() then
+      ns.ItemButton.UpdateNew(button)
+    end
+  end
+end
+
+-- Al cerrarse: lo que brillaba a la vista deja de ser nuevo. Un botón escondido (la ventana enseñaba otro personaje)
+-- solo se apaga: lo suyo no se ha visto y sigue nuevo para cuando vuelva a verse.
+function Window:ForgetNewItems()
+  for _, button in pairs(self.liveButtons) do
+    if button:IsShown() then
+      ns.ItemButton.ForgetNew(button)
+    elseif button.healsilusNew then
+      ns.ItemButton.PaintNew(button, false)
     end
   end
 end

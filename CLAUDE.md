@@ -140,6 +140,8 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   traspaso debe seguir igual.
 - Pendiente de probar en el juego: los apartados 42 a 46 de la checklist (traspaso, módulos e interruptor, monedas,
   subasta, llavero y buscador) y 47 (a quién se nombra en las placas) y, de antes, los apartados 33 a 41.
+- Rama `claude/bags-new-items-9a35e9` (sobre la del PR #12, sin juntar con ella): brillo de los objetos nuevos en las
+  bolsas, instalado en el juego; apartado 48 de la checklist sin probar.
 
 ## Registro
 
@@ -563,3 +565,24 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
 - Pestaña Aggro: fila de tres casillas ("Tanque", "Otros", "Mí") en el recuadro de a quién pega. Para que quepa, la
   placa de ejemplo baja 26 px y el área de contenido de la ventana de opciones pasa de 780 × 480 a 780 × 506.
   Checklist 47.
+
+### 2026-12-08 — Bolsas: los objetos nuevos brillan (rama `claude/bags-new-items-9a35e9`, sobre la del PR #12)
+
+- Queja: una pieza de equipo recién despojada se mezcla con todo el equipo y cuesta encontrarla. Se propusieron un
+  apartado "Nuevos" o solo el brillo; el usuario eligió **solo el brillo**, en el sitio de siempre.
+- Como las bolsas de Blizzard de Forever (`Mainline/ContainerFrame.lua`, `ContainerFrameItemButtonMixin:UpdateNewItem`):
+  `C_NewItems.IsNewItem(bolsa, hueco)` y el `NewItemTexture` de `ContainerFrameItemButtonTemplate` con el atlas de su
+  calidad (`ColorManager.GetAtlasDataForNewItemQuality`; blanco si no se sabe), destello (`flash`/`flashAnim`) y
+  parpadeo (`newitemglowAnim`). Brillo y destello van del tamaño del botón (la plantilla les da el del atlas).
+  `ItemButton.IsNew` / `PaintNew` / `UpdateNew` / `ForgetNew`; `UpdateLive` lo pinta con lo demás (también en
+  combate, en su sitio). Los botones de solo lectura no tienen brillo.
+- Pasar el ratón: lo hace la plantilla (su `OnEnter` llama a `OnUpdate`, que hace `RemoveNewItem` y apaga el
+  brillo). `BAG_NEW_ITEMS_UPDATED` es trabajo ligero `newItems`: repinta solo el brillo de las ventanas abiertas
+  (`Window:RepaintNewItems`), sin leer ni recolocar; las cerradas no se marcan, porque al abrirse sin nada que rehacer
+  se repinta el brillo (`Window:Reopen`).
+- Cerrar la ventana (B, X, Esc o el cierre de Blizzard) olvida lo nuevo a la vista (`Window:ForgetNewItems`, como
+  `UpdateNewItemList` de Blizzard), también con la sustitución de Blizzard quitada. Lo de un botón escondido
+  (enseñaba otro personaje) solo se apaga y sigue nuevo.
+- Pruebas: el mundo falso tiene `C_NewItems`, `ColorManager` y `BAG_NEW_ITEMS_UPDATED` (en `FOREVER_EVENTS`); el botón
+  falso de la plantilla tiene `flash`, las dos animaciones y el `OnEnter` del mixin. 861 pruebas OK. Checklist 48 (si
+  la sesión del tanque añade otro apartado, renumerar al juntar).

@@ -4,8 +4,9 @@
 -- personaje cada vez que cambia (como mucho una vez por fotograma) y su banco mientras habla con el
 -- banquero, también con las bolsas apagadas. Cada evento hace solo su parte (Bags.EVENT_WORK): un candado
 -- repinta su hueco, un enfriamiento los enfriamientos, el oro el pie, un cambio del diario de misiones
--- las marcas de misión y una moneda (o marcar o desmarcar una para la mochila) las monedas; solo los
--- cambios de objetos leen, guardan y recolocan.
+-- las marcas de misión, una moneda (o marcar o desmarcar una para la mochila) las monedas y un cambio de lo
+-- que el cliente marca como nuevo el brillo de los objetos nuevos; solo los cambios de objetos leen, guardan y
+-- recolocan.
 -- Las ventanas cerradas se rehacen al abrirse o al entrar en combate (PLAYER_REGEN_DISABLED llega
 -- antes del bloqueo). Ese mismo evento quita el botón seguro de comprar huecos del banco
 -- (BankSlots), que vuelve con PLAYER_REGEN_ENABLED. Tiene su propio marco de eventos y cada manejador
@@ -14,11 +15,12 @@ local _, ns = ...
 local L = ns.L
 
 -- Lo que queda por hacer en el siguiente fotograma: todo (full), el oro, los enfriamientos, las marcas de
--- misión (quests), las monedas (currencies), los huecos ("bolsa:hueco") con el candado cambiado y las bolsas
--- equipadas (una bolsa cogida o soltada).
+-- misión (quests), las monedas (currencies), el brillo de los objetos nuevos (newItems), los huecos
+-- ("bolsa:hueco") con el candado cambiado y las bolsas equipadas (una bolsa cogida o soltada).
 local function NewPending()
   return {
-    full = false, money = false, cooldowns = false, quests = false, currencies = false, bagSlots = false, slots = {},
+    full = false, money = false, cooldowns = false, quests = false, currencies = false, newItems = false,
+    bagSlots = false, slots = {},
   }
 end
 
@@ -27,8 +29,9 @@ ns.Bags = Bags
 ns.bankOpen = false
 
 -- Trabajo de cada evento: full (leer, guardar y recolocar), slot (repintar ese hueco), cooldowns, money,
--- quests (repintar en su sitio las ventanas abiertas: cambió el diario de misiones) o currencies (las monedas
--- que sigues en la mochila).
+-- quests (repintar en su sitio las ventanas abiertas: cambió el diario de misiones), currencies (las monedas
+-- que sigues en la mochila) o newItems (el brillo de lo que el cliente marca como nuevo: C_NewItems; también
+-- cuando lo deja de marcar al pasar el ratón).
 -- BANK_TABS_CHANGED: se compró un hueco de bolsa del banco. GET_ITEM_INFO_RECEIVED no está: solo cuenta para
 -- un objeto que se leyó sin todo (Inventory.Received), y entonces es "full". Las bolsas de Blizzard repintan
 -- sus marcas de misión con QUEST_ACCEPTED y UNIT_QUEST_LOG_CHANGED del jugador; QUEST_REMOVED cubre además
@@ -38,7 +41,7 @@ Bags.EVENT_WORK = {
   BANK_TABS_CHANGED = "full", ITEM_LOCK_CHANGED = "slot",
   BAG_UPDATE_COOLDOWN = "cooldowns", PLAYER_MONEY = "money",
   QUEST_ACCEPTED = "quests", QUEST_REMOVED = "quests", UNIT_QUEST_LOG_CHANGED = "quests",
-  CURRENCY_DISPLAY_UPDATE = "currencies",
+  CURRENCY_DISPLAY_UPDATE = "currencies", BAG_NEW_ITEMS_UPDATED = "newItems",
 }
 
 -- Marcar o desmarcar "Mostrar en la mochila" (ventana de Monedas, o Mayús + clic en las bolsas de Blizzard) no
@@ -127,10 +130,11 @@ function Bags:Update()
   self:RefreshAll(reads)
 end
 
--- Lo que no mueve objetos: oro, enfriamientos, marcas de misión, monedas y candados. Las ventanas cerradas solo
--- se marcan (con las monedas, solo la que las lleva: Window:UpdateCurrencies). El oro también repinta los huecos
--- de bolsa (el precio de un hueco del banco que se pueda comprar). Las marcas de misión repintan cada hueco a la
--- vista, los del candado incluidos.
+-- Lo que no mueve objetos: oro, enfriamientos, marcas de misión, monedas, objetos nuevos y candados. Las ventanas
+-- cerradas solo se marcan (con las monedas, solo la que las lleva: Window:UpdateCurrencies); el brillo de lo nuevo
+-- no las marca, porque se repinta al abrirse (Window:Reopen). El oro también repinta los huecos de bolsa (el precio
+-- de un hueco del banco que se pueda comprar). Las marcas de misión repintan cada hueco a la vista, los del candado
+-- y el brillo incluidos.
 function Bags:UpdateLight(pending)
   if pending.money then
     ns.CharacterStore.SaveInfo(ns.db.characters, ns.CharacterKey(), Bags.CharacterInfo())
@@ -144,8 +148,13 @@ function Bags:UpdateLight(pending)
     if window:IsOpen() then
       if pending.quests then
         window:RepaintInPlace()
-      elseif hasSlots then
-        window:RepaintSlots(pending.slots)
+      else
+        if hasSlots then
+          window:RepaintSlots(pending.slots)
+        end
+        if pending.newItems then
+          window:RepaintNewItems()
+        end
       end
       if pending.cooldowns then
         window:RefreshCooldowns()

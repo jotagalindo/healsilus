@@ -203,6 +203,23 @@ function Methods:SetTexture(texture)
   self.texture = texture
 end
 
+function Methods:SetAtlas(atlas)
+  self.atlas = atlas
+end
+
+-- Grupos de animación: solo si están en marcha.
+function Methods:Play()
+  self.playing = true
+end
+
+function Methods:Stop()
+  self.playing = false
+end
+
+function Methods:IsPlaying()
+  return self.playing == true
+end
+
 function Methods:SetDesaturated(desaturated)
   self.desaturated = desaturated
 end
@@ -322,7 +339,12 @@ function FakeFrames.New(state, kind, name, parent, template)
     object.IconQuestTexture:SetSize(37, 38)
     object.IconQuestTexture:SetPoint("TOP", object, "TOP", 0, 0)
     object.EmptyBagIcon = FakeFrames.New(state, "Texture", nil, object)
+    -- Brillo de objeto nuevo y su destello, con sus animaciones (newitemglowAnim lo hace parpadear y flashAnim
+    -- enciende el destello una vez), como en ContainerFrame.xml de Forever.
     object.NewItemTexture = FakeFrames.New(state, "Texture", nil, object)
+    object.flash = FakeFrames.New(state, "Texture", nil, object)
+    object.newitemglowAnim = FakeFrames.New(state, "AnimationGroup", nil, object)
+    object.flashAnim = FakeFrames.New(state, "AnimationGroup", nil, object)
     object.BattlepayItemTexture = FakeFrames.New(state, "Texture", nil, object)
     object.IconOverlay = FakeFrames.New(state, "Texture", nil, object)
     object.Stock = FakeFrames.New(state, "FontString", nil, object)
@@ -332,6 +354,20 @@ function FakeFrames.New(state, kind, name, parent, template)
       for _, key in ipairs({ "icon", "IconBorder", "IconOverlay", "Stock", "Count" }) do
         self[key]:SetAlpha(alpha)
       end
+    end
+  end
+  -- Como ContainerFrameItemButtonMixin:OnEnter en Forever (Mainline/ContainerFrame.lua), que llama a su OnUpdate:
+  -- el objeto deja de ser nuevo para el cliente (la bolsa es el ID del padre) y su brillo se apaga.
+  if template == "ContainerFrameItemButtonTemplate" then
+    object.scripts.OnEnter = function(self)
+      local newItems = state and state.environment.C_NewItems
+      if newItems then
+        newItems.RemoveNewItem(self:GetParent():GetID(), self:GetID())
+      end
+      self.NewItemTexture:Hide()
+      self.BattlepayItemTexture:Hide()
+      self.flashAnim:Stop()
+      self.newitemglowAnim:Stop()
     end
   end
   if state then

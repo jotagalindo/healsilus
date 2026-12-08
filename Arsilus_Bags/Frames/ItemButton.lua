@@ -5,7 +5,7 @@
 -- plantilla saca la bolsa del ID del padre; nunca se escribe button.bagID). Se les quitan OnEvent y
 -- OnShow: los repinta el módulo. Estilo de Arsilus: fondo del tema, borde de 1 px del color de la
 -- calidad (dorado en los objetos de misión) y sin el marco ni el borde de calidad de Blizzard; las marcas
--- de misión sí, las de Blizzard.
+-- de misión sí, las de Blizzard. Lo que el cliente marca como nuevo (C_NewItems) brilla como en sus bolsas.
 -- De solo lectura: botones propios para lo guardado (otros personajes, tu banco lejos del banquero):
 -- icono, borde, número, marca de misión y tooltip del enlace. No se usan ni se arrastran.
 -- Nuestros campos en los botones llevan el prefijo healsilus.
@@ -102,6 +102,83 @@ local function FitIcon(button)
   icon:SetTexCoord(ICON_CROP, 1 - ICON_CROP, ICON_CROP, 1 - ICON_CROP)
 end
 
+-- Objetos nuevos, como las bolsas de Blizzard (ContainerFrameItemButtonMixin:UpdateNewItem en
+-- Mainline/ContainerFrame.lua de Forever): el brillo de la plantilla (NewItemTexture) con el atlas de la calidad
+-- (ColorManager; blanco si el cliente aún no la sabe), que parpadea (newitemglowAnim) tras un destello (flash y
+-- flashAnim). Pasar el ratón lo olvida: el OnEnter de la plantilla, que no se quita, llama a
+-- C_NewItems.RemoveNewItem y apaga el brillo. Cerrar la ventana lo olvida también (ForgetNew).
+ItemButton.NEW_ITEM_ATLAS = "bags-glow-white"
+
+function ItemButton.NewItemAtlas(quality)
+  local atlas = quality ~= nil and ColorManager and ColorManager.GetAtlasDataForNewItemQuality(quality)
+  return atlas or ItemButton.NEW_ITEM_ATLAS
+end
+
+-- true si el cliente marca como nuevo el objeto de ese hueco; una respuesta secreta no se puede comparar.
+function ItemButton.IsNew(bag, slot)
+  if not (C_NewItems and C_NewItems.IsNewItem) then
+    return false
+  end
+  local isNew = C_NewItems.IsNewItem(bag, slot)
+  return not ns.IsSecret(isNew) and isNew == true
+end
+
+-- Enciende o apaga el brillo (healsilusNew dice cómo quedó). Solo pinta: vale en combate.
+function ItemButton.PaintNew(button, isNew, quality)
+  local glow = button.NewItemTexture
+  if not glow then
+    return
+  end
+  button.healsilusNew = isNew
+  local flash, pulse = button.flashAnim, button.newitemglowAnim
+  if isNew then
+    glow:SetAtlas(ItemButton.NewItemAtlas(quality))
+    glow:Show()
+    if not flash:IsPlaying() and not pulse:IsPlaying() then
+      flash:Play()
+      pulse:Play()
+    end
+  else
+    glow:Hide()
+    if flash:IsPlaying() or pulse:IsPlaying() then
+      flash:Stop()
+      pulse:Stop()
+    end
+  end
+end
+
+-- El brillo según lo que diga ahora el cliente del objeto del botón (healsilusItem, el que pintó UpdateLive).
+function ItemButton.UpdateNew(button)
+  local item = button.healsilusItem
+  local isNew = item ~= nil and ItemButton.IsNew(button.healsilusBag, button:GetID())
+  ItemButton.PaintNew(button, isNew, item and item.quality)
+end
+
+-- Al cerrar la ventana: lo que brillaba deja de ser nuevo para el cliente (como UpdateNewItemList al cerrar las
+-- bolsas de Blizzard) y se apaga.
+function ItemButton.ForgetNew(button)
+  if not button.healsilusNew then
+    return
+  end
+  if C_NewItems and C_NewItems.RemoveNewItem then
+    C_NewItems.RemoveNewItem(button.healsilusBag, button:GetID())
+  end
+  ItemButton.PaintNew(button, false)
+end
+
+-- El brillo y su destello, del tamaño del botón: la plantilla les da el del atlas (para su botón de 37 px) y el
+-- nuestro cambia de tamaño con la opción. Apagado hasta que haya algo nuevo.
+local function FitNewItemGlow(button)
+  for _, key in ipairs({ "NewItemTexture", "flash" }) do
+    local texture = button[key]
+    if texture then
+      texture:ClearAllPoints()
+      texture:SetAllPoints(button)
+    end
+  end
+  ItemButton.PaintNew(button, false)
+end
+
 -- holder: marco de la bolsa (su ID es el número de la bolsa). Solo fuera de combate.
 function ItemButton.CreateLive(holder, slot, size)
   ItemButton.created = ItemButton.created + 1
@@ -118,9 +195,7 @@ function ItemButton.CreateLive(holder, slot, size)
   if button.IconBorder then
     button.IconBorder:SetAlpha(0)
   end
-  if button.NewItemTexture then
-    button.NewItemTexture:Hide()
-  end
+  FitNewItemGlow(button)
   if button.BattlepayItemTexture then
     button.BattlepayItemTexture:Hide()
   end
@@ -152,7 +227,8 @@ function ItemButton.UpdateCooldown(button)
   CooldownFrame_Set(cooldown, start, duration, enable)
 end
 
--- item: el de Inventory.ReadSlot, o nil si el hueco está vacío. Solo pinta: vale en combate.
+-- item: el de Inventory.ReadSlot, o nil si el hueco está vacío. Solo pinta (también el brillo de objeto nuevo): vale
+-- en combate.
 -- hasItem y readable son los campos que lee la plantilla de Blizzard (como hace Bagnon).
 function ItemButton.UpdateLive(button, item)
   button.healsilusItem = item
@@ -164,6 +240,7 @@ function ItemButton.UpdateLive(button, item)
   ItemButton.UpdateCooldown(button)
   ItemButton.PaintBorder(button, item and item.quality, item and item.questMark)
   ItemButton.PaintQuest(button, item and item.questMark)
+  ItemButton.UpdateNew(button)
 end
 
 -- Los objetos que no coinciden con el buscador se apagan enteros (icono, número, fondo, borde, marca de misión y

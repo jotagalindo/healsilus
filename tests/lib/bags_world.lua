@@ -95,6 +95,8 @@ function BagsWorld.New(options)
   local world = setmetatable({
     environment = environment, state = state, bags = {}, money = 12345, menus = {}, confirmations = {},
     tooltipLines = {}, bankCloses = 0, altDown = false, cooldowns = {}, quests = {},
+    -- Objetos que el cliente marca como nuevos (C_NewItems, abajo): newItems["bolsa:hueco"] = true o un secreto.
+    newItems = {},
     -- Monedas seguidas en la mochila y los cambios de sus casillas (C_CurrencyInfo, abajo).
     currencies = {}, backpackChanges = {},
     -- Objetos que el cliente aún no ha cargado (sin calidad hasta su GET_ITEM_INFO_RECEIVED).
@@ -320,6 +322,32 @@ function BagsWorld.New(options)
         info[quest.secret] = Stubs.MakeSecret()
       end
       return info
+    end,
+  }
+  -- Como en Forever (NewItemsDocumentation): lo recién conseguido es nuevo hasta que se quita.
+  environment.C_NewItems = {
+    IsNewItem = function(bag, slot)
+      local isNew = world.newItems[bag .. ":" .. slot]
+      if Stubs.IsSecret(isNew) then
+        return isNew
+      end
+      return isNew == true
+    end,
+    RemoveNewItem = function(bag, slot)
+      world.newItems[bag .. ":" .. slot] = nil
+    end,
+    ClearAll = function()
+      world.newItems = {}
+    end,
+  }
+  -- El brillo de cada calidad, como NEW_ITEM_ATLAS_BY_QUALITY de Forever (Blizzard_Colors/Mainline/ColorConstants.lua).
+  local NEW_ITEM_ATLASES = {
+    [0] = "bags-glow-white", [1] = "bags-glow-white", [2] = "bags-glow-green", [3] = "bags-glow-blue",
+    [4] = "bags-glow-purple", [5] = "bags-glow-orange", [6] = "bags-glow-artifact", [7] = "bags-glow-heirloom",
+  }
+  environment.ColorManager = {
+    GetAtlasDataForNewItemQuality = function(quality)
+      return NEW_ITEM_ATLASES[quality]
     end,
   }
   environment.C_Item = {
