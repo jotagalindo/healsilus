@@ -324,6 +324,15 @@ function FakeFrames.New(state, kind, name, parent, template)
     object.EmptyBagIcon = FakeFrames.New(state, "Texture", nil, object)
     object.NewItemTexture = FakeFrames.New(state, "Texture", nil, object)
     object.BattlepayItemTexture = FakeFrames.New(state, "Texture", nil, object)
+    object.IconOverlay = FakeFrames.New(state, "Texture", nil, object)
+    object.Stock = FakeFrames.New(state, "FontString", nil, object)
+    -- Como ItemButtonMixin en Forever (Blizzard_ItemButton/Shared/ItemButtonTemplate.lua): el SetAlpha de la
+    -- plantilla tapa el del marco y solo cambia estas cinco partes; el marco entero sigue igual.
+    object.SetAlpha = function(self, alpha)
+      for _, key in ipairs({ "icon", "IconBorder", "IconOverlay", "Stock", "Count" }) do
+        self[key]:SetAlpha(alpha)
+      end
+    end
   end
   if state then
     state.frames[#state.frames + 1] = object

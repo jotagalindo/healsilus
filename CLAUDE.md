@@ -123,7 +123,8 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   `claude/arsiulus-core-rework-4daa8a` (worktree `.claude/worktrees/arsiulus-core-rework-4daa8a`), con la
   pasada de rendimiento que estaba sin commit y las marcas de misión de las bolsas. Plan:
   `docs/superpowers/plans/2026-12-06-arsilus-core-rework.md`. 849 pruebas OK. PR #12 contra `main`, abierta.
-  Encima, el 2026-12-08: monedas de la mochila en las bolsas, bolsas quietas con la subasta abierta y el llavero.
+  Encima, el 2026-12-08: monedas de la mochila en las bolsas, bolsas quietas con la subasta abierta, el llavero y el
+  buscador que apaga la casilla entera.
 - Pendiente del plan: fusionar la PR #12 cuando el usuario lo pida (squash con el título en inglés
   `feat: split Healsilus into the Arsilus core with Healing, Tank and Bags modules (v0.1.0)`), que publica la
   release 0.1.0; después renombrar el repo a `jotagalindo/arsilus` (tarea 19).
@@ -137,8 +138,8 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   `Arsilus_Bags.lua`).
 - El usuario tiene tu % de amenaza en "encima del nivel" con fondo (perfil activo, `plates.threat`): tras el
   traspaso debe seguir igual.
-- Pendiente de probar en el juego: los apartados 42 a 45 de la checklist (traspaso, módulos e interruptor, monedas,
-  subasta y llavero) y, de antes, los apartados 33 a 41.
+- Pendiente de probar en el juego: los apartados 42 a 46 de la checklist (traspaso, módulos e interruptor, monedas,
+  subasta, llavero y buscador) y, de antes, los apartados 33 a 41.
 
 ## Registro
 
@@ -544,5 +545,7 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   tamaño con `GetKeyRingSize()` (no está en la documentación, pero lo usa `Mainline/ContainerFrame.lua`). Sus huecos
   vacíos no cuentan como sitio libre. Apartado nuevo "Llaves" (clase 13) entre Misión y Otros. Al cambiar la opción se
   guarda al momento lo que se ve. Checklist 45.
-- Visto de paso, sin cambiar: en Forever `ItemButtonMixin:SetAlpha` solo atenúa icono, borde y número, así que al
-  buscar, los objetos que no casan no se apagan del todo.
+- Buscador: en Forever `ItemButtonMixin:SetAlpha` (`Blizzard_ItemButton/Shared/ItemButtonTemplate.lua`) tapa el del
+  marco y solo cambia icon, IconBorder, IconOverlay, Stock y Count: al buscar, nuestro fondo, borde y marca de misión
+  seguían encendidos, y el `IconBorder` escondido volvía a tener alfa. `ItemButton.SetMatched` usa el del marco
+  (`UIParent.SetAlpha(botón, alfa)`). El botón falso de las pruebas imita el mixin. Checklist 46.

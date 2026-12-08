@@ -166,9 +166,13 @@ function ItemButton.UpdateLive(button, item)
   ItemButton.PaintQuest(button, item and item.questMark)
 end
 
--- Los objetos que no coinciden con el buscador se apagan; no se mueven.
+-- Los objetos que no coinciden con el buscador se apagan enteros (icono, número, fondo, borde, marca de misión y
+-- enfriamiento, que cuelgan del botón); no se mueven. En Forever, ItemButtonMixin tapa el SetAlpha del marco en los
+-- botones de la plantilla con uno que solo cambia icon, IconBorder, IconOverlay, Stock y Count
+-- (Blizzard_ItemButton/Shared/ItemButtonTemplate.lua): el fondo, el borde y la marca se quedaban encendidos y el
+-- IconBorder que escondemos volvía a tener alfa. Se usa el del marco: el de UIParent, que no lleva ese mixin.
 function ItemButton.SetMatched(button, matched)
-  button:SetAlpha(matched and 1 or ItemButton.DIMMED_ALPHA)
+  UIParent.SetAlpha(button, matched and 1 or ItemButton.DIMMED_ALPHA)
 end
 
 -- onMove(button) con Alt + clic derecho. La plantilla de Blizzard no hace nada con ese clic (va a

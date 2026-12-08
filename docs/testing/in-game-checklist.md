@@ -353,3 +353,7 @@ Con el cliente en inglés, los textos citados salen en inglés ("Module Healing:
 - [ ] El botón del llavero de la barra (si lo tienes) abre esta ventana.
 - [ ] Pestaña Bolsas, desmarcar "Ver el llavero en las bolsas": el apartado Llaves se va al momento (salvo llaves sueltas en las bolsas); marcarla lo devuelve. Con la casilla quitada, tus otros personajes ya no ven tus llaves del llavero ni las cuentan en los tooltips.
 - [ ] Alt + clic derecho en un objeto: el menú de apartados tiene "Llaves".
+
+## 46. Bolsas: buscar apaga la casilla entera
+- [ ] Escribir en el buscador: en los objetos que no coinciden se apaga la casilla entera (icono, número, fondo, borde de color y marca de misión), no solo el icono. Al borrar la búsqueda vuelven del todo, sin el borde de calidad de Blizzard encima del nuestro.
+- [ ] Lo mismo con el ratón encima de una bolsa equipada del pie (solo se encienden los objetos de esa bolsa) y con las bolsas guardadas de otro personaje.
