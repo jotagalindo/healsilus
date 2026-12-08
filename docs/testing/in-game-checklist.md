@@ -379,3 +379,9 @@ Con el cliente en inglés, los textos citados salen en inglés ("Module Healing:
 - [ ] En tu perfil de siempre no cambia nada de lo que ya tenías.
 - [ ] "Restablecer posiciones y tamaños" deja las posiciones de arriba (tu % 3 px sobre el nivel y el nombre 4 px debajo de la barra) sin cambiar qué textos se ven.
 - [ ] Placa de ejemplo: la nota y el botón de restablecer van a la izquierda y la barra a la derecha. Con los valores de serie se ve todo entero; moviendo un texto mucho (desplazamiento grande), lo que se sale del recuadro se corta y nunca pisa la nota ni el botón.
+
+## 50. Perfiles guardados por clase
+- [ ] Pestaña Perfiles: a la derecha, "Perfiles guardados" con el desplegable "Clase" en tu clase. Sale el perfil de clase, y de cada personaje de esa clase su perfil propio y los de cada especialización que tenga guardados; el que usas ahora dice "(en uso)" y no tiene botón.
+- [ ] Elegir otra clase en el desplegable: salen los suyos (solo están las clases con algún perfil guardado y la tuya).
+- [ ] "Copiar" en una fila pide confirmar y pone una copia de ese perfil en el que usas; la lista sigue diciendo cuál está en uso.
+- [ ] Cambiar de especialización o marcar y desmarcar las casillas de arriba: "(en uso)" pasa al perfil que se usa ahora.

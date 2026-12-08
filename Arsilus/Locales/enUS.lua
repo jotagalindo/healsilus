@@ -44,6 +44,11 @@ L.IMPORT_FAILED = "Import failed: %s"
 L.IMPORT_CONFIRM = "Replace the settings this text brings in the active profile? The rest of the profile stays as it is."
 L.PROFILES_NO_SOURCES = "No other profiles yet."
 L.PROFILES_COMBAT_NOTE = "Changes made in combat apply when combat ends."
+L.PROFILES_SAVED = "Saved profiles"
+L.PROFILES_SAVED_CLASS = "Class"
+L.PROFILES_IN_USE = "%s (in use)"
+L.PROFILES_COPY_ROW = "Copy"
+L.PROFILES_SAVED_MORE = "and %d more (all of them are in Copy from...)"
 
 -- Diagnóstico y comandos
 L.DIAG_HEADER = "Arsilus %s · client %s (%s) · Interface %s"

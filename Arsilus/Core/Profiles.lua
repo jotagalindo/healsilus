@@ -193,27 +193,70 @@ local function SourceSortKey(source)
   return source.kind .. ":" .. (source.classToken or source.characterKey or "") .. ":" .. tostring(source.specIndex or 0)
 end
 
--- Todos los perfiles guardados salvo el activo: sirven de origen para "Copiar desde…".
-function Profiles:ListCopySources()
+-- Recorre todos los perfiles guardados: el de cada clase y, de cada personaje, el propio y los de especialización.
+-- visit(entrada, clase): entrada lleva kind ("class", "character" o "spec"), classToken (solo la de clase),
+-- characterKey, specIndex y profile; clase es la del perfil (la de clase o la del personaje; nil si no se sabe).
+local function EachSaved(visit)
   local db = ns.Database.db
-  local sources = {}
   for classToken, profile in pairs(db.classProfiles) do
-    if profile ~= self.active then
-      sources[#sources + 1] = { kind = "class", classToken = classToken, profile = profile }
-    end
+    visit({ kind = "class", classToken = classToken, profile = profile }, classToken)
   end
   for characterKey, character in pairs(db.characters) do
-    if character.own and character.own ~= self.active then
-      sources[#sources + 1] = { kind = "character", characterKey = characterKey, profile = character.own }
+    if character.own then
+      visit({ kind = "character", characterKey = characterKey, profile = character.own }, character.class)
     end
     for specIndex, profile in pairs(character.specs) do
-      if profile ~= self.active then
-        sources[#sources + 1] = { kind = "spec", characterKey = characterKey, specIndex = specIndex, profile = profile }
-      end
+      visit({ kind = "spec", characterKey = characterKey, specIndex = specIndex, profile = profile }, character.class)
     end
   end
+end
+
+-- Todos los perfiles guardados salvo el activo: sirven de origen para "Copiar desde…".
+function Profiles:ListCopySources()
+  local sources = {}
+  EachSaved(function(source)
+    if source.profile ~= self.active then
+      sources[#sources + 1] = source
+    end
+  end)
   table.sort(sources, function(left, right)
     return SourceSortKey(left) < SourceSortKey(right)
   end)
   return sources
+end
+
+-- Clases con algún perfil guardado (de clase, propio o de especialización), por orden de su código.
+function Profiles:SavedClasses()
+  local seen, classes = {}, {}
+  EachSaved(function(_, classToken)
+    if classToken ~= nil and not seen[classToken] then
+      seen[classToken] = true
+      classes[#classes + 1] = classToken
+    end
+  end)
+  table.sort(classes)
+  return classes
+end
+
+-- Orden de la lista de una clase: su perfil de clase y luego, por personaje, el propio y sus especializaciones.
+local function SavedSortKey(entry)
+  if entry.kind == "class" then
+    return ""
+  end
+  return entry.characterKey .. ":" .. string.format("%03d", entry.specIndex or 0)
+end
+
+-- Perfiles guardados de la clase classToken (SavedSortKey); el que se usa ahora lleva active = true.
+function Profiles:ListSaved(classToken)
+  local entries = {}
+  EachSaved(function(entry, entryClass)
+    if entryClass == classToken then
+      entry.active = entry.profile == self.active
+      entries[#entries + 1] = entry
+    end
+  end)
+  table.sort(entries, function(left, right)
+    return SavedSortKey(left) < SavedSortKey(right)
+  end)
+  return entries
 end

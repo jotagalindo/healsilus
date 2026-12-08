@@ -605,3 +605,17 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
 - El usuario retiró la petición de plantillas de placas: los perfiles ya cubren el tanque.
 - Instalado (`AddOns\Arsilus_Tank`), basta `/reload`. Copia anterior:
   `Interface\Arsilus_Tank-backup-2026-12-08-platedefaults`.
+
+### 2026-12-08 — Perfiles guardados por clase (misma rama, PR #12)
+
+- Pregunta del usuario: con dos especializaciones, ¿qué perfil coge? `Profiles.Resolve`: con "Perfil distinto por
+  especialización", el de la especialización activa si existe; si no (o sin la casilla), el propio si "Usar el
+  perfil compartido de la clase" está desmarcada; si no, el de la clase (compartido por todos los personajes de esa
+  clase). Al marcar la casilla solo se crea el de la especialización activa: la otra usa el de clase hasta que tenga
+  uno, y lo que se cambie ahí cambia el de clase. En la cuenta del usuario, "Arsilus-" tiene las dos casillas y solo
+  la especialización 1; el perfil de clase del druida usa "Mi estilo" en las cinco situaciones de curación.
+- Pidió un desplegable de clases para ver los perfiles guardados: recuadro "Perfiles guardados" en la pestaña
+  Perfiles (`TabProfiles.ClassOptions` / `RefreshSaved`, `Profiles:SavedClasses` / `ListSaved`, que con
+  `ListCopySources` recorren los perfiles con `EachSaved`). Cada fila: de qué es, "(en uso)" y "Copiar" (confirma y
+  copia en el activo). 14 filas como mucho y una línea con las que faltan. `Config.ClassName` público. Checklist 50.
+- Instalado (`AddOns\Arsilus`), basta `/reload`. Copia anterior: `Interface\Arsilus-backup-2026-12-08-savedprofiles`.

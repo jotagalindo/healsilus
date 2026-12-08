@@ -29,9 +29,11 @@ Config.SIZE = { width = WIDTH, height = HEIGHT, content = { CONTENT_WIDTH, CONTE
 -- blancos y la barra lateral los tiñe: gris, claro al pasar el ratón y verde la pestaña elegida.
 local LOGO = ns.MEDIA_PATH .. "Logo"
 
-local function ClassName(classToken)
+-- Nombre de la clase en el idioma del cliente; su código si el cliente no lo da.
+function Config.ClassName(classToken)
   return (LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[classToken]) or tostring(classToken)
 end
+local ClassName = Config.ClassName
 
 function Config.DescribeSource()
   local profiles = ns.Profiles

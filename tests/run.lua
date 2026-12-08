@@ -28,6 +28,7 @@ local TEST_FILES = {
   "tests/healing/test_preview.lua",
   "tests/core/test_config.lua",
   "tests/core/test_tab_modules.lua",
+  "tests/core/test_tab_profiles.lua",
   "tests/core/test_widgets.lua",
   "tests/healing/test_tab_clicks.lua",
   "tests/healing/test_tab_frames.lua",
