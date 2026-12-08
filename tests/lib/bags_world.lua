@@ -101,6 +101,9 @@ function BagsWorld.New(options)
     currencies = {}, backpackChanges = {},
     -- Objetos que el cliente aún no ha cargado (sin calidad hasta su GET_ITEM_INFO_RECEIVED).
     uncached = {},
+    -- Objetos de tus bolsas cuyos datos el cliente acaba de olvidar, como se vio con la subasta abierta al pasar el
+    -- ratón: forgotten[itemID] = true (sin calidad ni datos de misión) o "secret" (la calidad llega como secreto).
+    forgotten = {},
     -- Llavero: shown (C_ActionBar.ShouldShowKeyring) y has (HasKey). Sus huecos, con SetBag(BagsWorld.KEYRING, n).
     keyring = { shown = true, has = true },
     -- equipped[hueco de inventario] = { itemID, locked }; cursorItem: lo que lleva el cursor;
@@ -298,9 +301,16 @@ function BagsWorld.New(options)
         return nil
       end
       local item = BagsWorld.ITEMS[entry.itemID]
+      local quality = item.quality
+      local forgotten = world.forgotten[entry.itemID]
+      if forgotten == "secret" then
+        quality = Stubs.MakeSecret()
+      elseif forgotten then
+        quality = nil
+      end
       return {
         itemID = entry.secret and Stubs.MakeSecret() or entry.itemID, hyperlink = BagsWorld.Link(entry.itemID),
-        stackCount = entry.count, quality = item.quality, iconFileID = item.icon, isLocked = entry.locked,
+        stackCount = entry.count, quality = quality, iconFileID = item.icon, isLocked = entry.locked,
         isReadable = false,
       }
     end,
@@ -316,7 +326,12 @@ function BagsWorld.New(options)
     -- world.quests["bolsa:hueco"] = { isQuestItem, questID, isActive, secret }; sin entrada, no es de misión.
     -- secret: el campo que el cliente da como valor secreto ("questID", "isActive" o "isQuestItem").
     GetContainerItemQuestInfo = function(bag, slot)
+      local container = world.bags[bag]
+      local entry = container and container.items[slot]
       local quest = world.quests[bag .. ":" .. slot] or {}
+      if entry and world.forgotten[entry.itemID] == true then
+        quest = {}
+      end
       local info = { isQuestItem = quest.isQuestItem == true, questID = quest.questID, isActive = quest.isActive == true }
       if quest.secret then
         info[quest.secret] = Stubs.MakeSecret()

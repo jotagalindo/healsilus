@@ -810,6 +810,72 @@ describe("Bags item info loading", function()
     assertEquals(reads, 1)
     assertEquals(world.core.Diagnostics.errors, {})
   end)
+
+  it("keeps borders, quest marks and order when, with the auction house open, a read comes without them", function()
+    local ns, world = Load(nil, function(world)
+      world:Put(0, 1, 2140, 1)
+      world:Put(0, 2, 19019, 1)
+      world:Put(0, 3, 2589, 3)
+      world:Put(0, 4, 2725, 1)
+      world.quests["0:4"] = { isQuestItem = true }
+    end)
+    local window = ns.Bags.windows.bags
+    window:Open()
+    world:Fire("AUCTION_HOUSE_SHOW")
+    -- Dónde está cada objeto, el color de su borde y si lleva la marca de misión.
+    local function Look()
+      local look = {}
+      for key, button in pairs(window.liveButtons) do
+        if button.healsilusItem then
+          local anchor = button.points.TOPLEFT
+          look[key] = {
+            anchor and anchor[3], anchor and anchor[4], button.healsilusBorder.borderColor,
+            button.healsilusQuest:IsShown(),
+          }
+        end
+      end
+      return look
+    end
+    local before = Look()
+    assertTrue(before["0:4"][4])
+    -- Al pasar el ratón, el cliente olvida los datos de tus objetos y llega una lectura completa.
+    for _, itemID in ipairs({ 2140, 19019, 2589, 2725 }) do
+      world.forgotten[itemID] = true
+    end
+    world:Fire("BAG_UPDATE_DELAYED")
+    world:RunTimers()
+    assertEquals(Look(), before)
+    -- /ars diag cuenta esa lectura: qué la pidió, con la subasta abierta y cuántos llegaron sin calidad.
+    world.core.Diagnostics:RunProviders()
+    local expected = "by BAG_UPDATE_DELAYED · auction house yes · 4 items: without quality 4 (secret 0), completed "
+      .. "with the last known 4, with a quest mark 1"
+    assertTrue(string.find(Printed(world), expected, 1, true) ~= nil, Printed(world))
+    assertTrue(string.find(Printed(world), "Auction house open now: yes; items waiting for the client: 0", 1, true) ~= nil)
+    world:Fire("AUCTION_HOUSE_CLOSED")
+    assertFalse(ns.Bags.auctionOpen)
+    assertEquals(world.core.Diagnostics.errors, {})
+  end)
+
+  it("keeps in /ars diag the last full reads, newest first, with what asked for each", function()
+    local ns, world = Load(nil, function(world)
+      world:Put(0, 1, 2589, 3)
+    end)
+    local first = ns.Bags.reads
+    world:Fire("BAG_UPDATE_DELAYED")
+    world:Fire("BAG_UPDATE_DELAYED")
+    world:Fire("BAG_CONTAINER_UPDATE")
+    world:RunTimers()
+    assertEquals(ns.Bags.reads, first + 1)
+    assertEquals(ns.Bags.trace[1].reasons, "BAG_CONTAINER_UPDATE, BAG_UPDATE_DELAYED x2")
+    assertFalse(ns.Bags.trace[1].auction)
+    for _ = 1, ns.Bags.TRACE_SIZE + 2 do
+      world:Fire("BAG_UPDATE_DELAYED")
+      world:RunTimers()
+    end
+    assertEquals(#ns.Bags.trace, ns.Bags.TRACE_SIZE)
+    assertEquals(ns.Bags.trace[1].number, ns.Bags.reads)
+    assertEquals(ns.Bags.trace[ns.Bags.TRACE_SIZE].number, ns.Bags.reads - ns.Bags.TRACE_SIZE + 1)
+  end)
 end)
 
 describe("Bags watched currencies", function()

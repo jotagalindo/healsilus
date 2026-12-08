@@ -54,6 +54,7 @@ GameWorld.ABSENT_IN_FOREVER = { GetMinimapShape = true, GetCoinTextureString = t
 GameWorld.FOREVER_EVENTS = {
   ACTIVE_TALENT_GROUP_CHANGED = "SpecializationInfoDocumentation.lua", ADDON_LOADED = "AddOnsDocumentation.lua",
   ADDON_RESTRICTION_STATE_CHANGED = "RestrictedActionsDocumentation.lua",
+  AUCTION_HOUSE_CLOSED = "AuctionHouseDocumentation.lua", AUCTION_HOUSE_SHOW = "AuctionHouseDocumentation.lua",
   BAG_CONTAINER_UPDATE = "ContainerDocumentation.lua", BAG_NEW_ITEMS_UPDATED = "ContainerDocumentation.lua",
   BAG_UPDATE_COOLDOWN = "ContainerDocumentation.lua",
   BAG_UPDATE_DELAYED = "ContainerDocumentation.lua", BANKFRAME_CLOSED = "BankDocumentation.lua",

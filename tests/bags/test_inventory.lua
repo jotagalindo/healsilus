@@ -3,6 +3,7 @@ local Stubs = require("wow_stubs")
 local BagsWorld = require("bags_world")
 local describe, it = Harness.describe, Harness.it
 local assertEquals, assertNil, assertTrue = Harness.assertEquals, Harness.assertNil, Harness.assertTrue
+local assertFalse = Harness.assertFalse
 
 local function Load()
   local world = BagsWorld.New()
@@ -180,6 +181,40 @@ describe("Bags inventory", function()
     assertEquals(Received(2140), true)
     assertEquals(Received(2140), false)
     assertEquals(Received(Stubs.MakeSecret()), false)
+  end)
+
+  it("keeps the last known quality and quest mark of the same item in a slot when a read comes without them", function()
+    local ns, world = Load()
+    world:Put(0, 1, 2140, 1)
+    world:Put(0, 2, 2725, 1)
+    world.quests["0:2"] = { isQuestItem = true }
+    local read = ns.Inventory.Read({ 0 })
+    assertEquals(ns.Inventory.Stats(read.items),
+      { items = 2, unknownQuality = 0, secretQuality = 0, filled = 0, questMarks = 1 })
+    -- El cliente olvida los dos (la subasta): la calidad llega vacía o secreta y la misión, sin datos.
+    world.forgotten[2140], world.forgotten[2725] = "secret", true
+    read = ns.Inventory.Read({ 0 })
+    local knife, page = read.items[1], read.items[2]
+    assertEquals(knife.quality, 2)
+    assertEquals(page.quality, 1)
+    assertEquals(page.questMark, "border")
+    assertEquals(ns.Inventory.Stats(read.items),
+      { items = 2, unknownQuality = 2, secretQuality = 1, filled = 2, questMarks = 1 })
+    -- Completados: no se espera a que el cliente los cargue.
+    assertFalse(ns.Inventory.Received(2140))
+    assertFalse(ns.Inventory.Received(2725))
+    -- Otro objeto en el hueco no hereda nada del de antes, y ese sí se espera.
+    world.forgotten[19019] = true
+    world:Put(0, 1, 19019, 1)
+    local thunderfury = ns.Inventory.ReadSlot(0, 1)
+    assertEquals(thunderfury.quality, nil)
+    assertTrue(thunderfury.unknownQuality)
+    assertEquals(thunderfury.filled, nil)
+    assertTrue(ns.Inventory.Received(19019))
+    -- Con la calidad de vuelta, la misión vale lo que diga el cliente (ya no es de misión).
+    world.forgotten[2725] = nil
+    world.quests["0:2"] = nil
+    assertEquals(ns.Inventory.ReadSlot(0, 2).questMark, nil)
   end)
 
   it("leaves out empty sections and follows manual changes", function()

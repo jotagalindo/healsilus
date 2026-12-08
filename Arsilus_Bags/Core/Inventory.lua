@@ -17,6 +17,37 @@ local function NoteWaiting(item)
   return item
 end
 
+-- Lo último que se supo de cada hueco ("bolsa:hueco"): el objeto (itemID) con su calidad, su icono y su marca de
+-- misión. Con la subasta abierta, al pasar el ratón por las bolsas, una lectura puede llegar sin calidad ni datos
+-- de misión (el cliente acaba de cargar cientos de objetos de la subasta): todo salía con el borde gris, sin la
+-- marca y en otro orden hasta la siguiente lectura buena. Mientras el hueco tenga el mismo objeto, lo que falte
+-- se toma de aquí (la calidad y la misión de un objeto no cambian por releerlo): ni el borde ni el orden cambian.
+Inventory.known = {}
+
+-- Guarda lo que se sabe de un objeto leído entero, o completa con lo último sabido uno leído sin calidad.
+-- Marca el objeto para /ars diag: unknownQuality (llegó sin calidad), secretQuality (llegó como secreto) y
+-- filled (se completó con lo último sabido).
+local function Remember(item, secretQuality)
+  if item.itemID == nil then
+    return item
+  end
+  local key = item.bag .. ":" .. item.slot
+  if item.quality ~= nil then
+    Inventory.known[key] = { itemID = item.itemID, quality = item.quality, icon = item.icon, questMark = item.questMark }
+    return item
+  end
+  item.unknownQuality = true
+  item.secretQuality = secretQuality or nil
+  local known = Inventory.known[key]
+  if known and known.itemID == item.itemID then
+    item.quality = known.quality
+    item.icon = item.icon or known.icon
+    item.questMark = known.questMark
+    item.filled = true
+  end
+  return item
+end
+
 -- itemID: el de GET_ITEM_INFO_RECEIVED. true (y lo deja de esperar) si se esperaba ese objeto; un secreto no se
 -- puede buscar.
 function Inventory.Received(itemID)
@@ -141,12 +172,33 @@ function Inventory.ReadSlot(bag, slot)
   if itemID then
     classID = select(6, C_Item.GetItemInfoInstant(itemID))
   end
-  return NoteWaiting({
+  return NoteWaiting(Remember({
     bag = bag, slot = slot, itemID = itemID, link = Readable(info.hyperlink),
     count = Readable(info.stackCount) or 1, quality = Readable(info.quality), icon = Readable(info.iconFileID),
     classID = Readable(classID), locked = Readable(info.isLocked) == true,
     readable = Readable(info.isReadable) == true, questMark = Inventory.QuestMark(bag, slot),
-  })
+  }, ns.IsSecret(info.quality)))
+end
+
+-- Recuento de una lectura para /ars diag: objetos, cuántos llegaron sin calidad (y cuántos de ellos como
+-- secreto), cuántos se completaron con lo último sabido y cuántos llevan marca de misión.
+function Inventory.Stats(items)
+  local stats = { items = #items, unknownQuality = 0, secretQuality = 0, filled = 0, questMarks = 0 }
+  for _, item in ipairs(items) do
+    if item.unknownQuality then
+      stats.unknownQuality = stats.unknownQuality + 1
+    end
+    if item.secretQuality then
+      stats.secretQuality = stats.secretQuality + 1
+    end
+    if item.filled then
+      stats.filled = stats.filled + 1
+    end
+    if item.questMark then
+      stats.questMarks = stats.questMarks + 1
+    end
+  end
+  return stats
 end
 
 -- items: objetos de los huecos ocupados; total y freeCount: huecos; firstFree: el primer hueco libre,

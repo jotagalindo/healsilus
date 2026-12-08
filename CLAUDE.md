@@ -619,3 +619,25 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   `ListCopySources` recorren los perfiles con `EachSaved`). Cada fila: de qué es, "(en uso)" y "Copiar" (confirma y
   copia en el activo). 14 filas como mucho y una línea con las que faltan. `Config.ClassName` público. Checklist 50.
 - Instalado (`AddOns\Arsilus`), basta `/reload`. Copia anterior: `Interface\Arsilus-backup-2026-12-08-savedprofiles`.
+
+### 2026-12-08 — Bolsas: con la subasta abierta, el ratón les quitaba los bordes (misma rama, PR #12)
+
+- Síntoma (dos capturas): con la casa de subastas abierta, al pasar el ratón por las bolsas, todos los objetos
+  salían con el borde gris, sin el dorado ni la marca de misión y en otro orden (el de sin calidad); luego volvían.
+- Lo que encaja (sin confirmar en el juego): una lectura completa en la que el cliente da los objetos sin calidad
+  (vacía o secreta) y `GetContainerItemQuestInfo` sin datos de misión, a la vez para todos. La documentación de
+  Forever no marca esas funciones como secretas: lo más probable es que el cliente olvide los datos de tus objetos
+  al cargar los cientos de la subasta y la lectura llegue antes de que los vuelva a cargar.
+- Arreglo: `Inventory.known["bolsa:hueco"]` guarda calidad, icono y marca de misión de cada objeto leído entero; una
+  lectura sin calidad del mismo objeto en el mismo hueco toma de ahí lo que falta (`Remember`) y no se queda
+  esperando su `GET_ITEM_INFO_RECEIVED`. Otro objeto en el hueco no hereda nada.
+- Herramienta para el juego (lo pidió el usuario): `/ars diag` lleva "Bolsas, últimas lecturas completas": si la
+  subasta está abierta (`AUCTION_HOUSE_SHOW`/`CLOSED`, en la documentación de Forever), cuántos objetos se esperan y
+  las 6 últimas lecturas (`Bags.trace`): qué avisos las pidieron, si la subasta estaba abierta, y cuántos objetos
+  llegaron sin calidad, como secreto, se completaron y llevan marca de misión (`Inventory.Stats`). Pedirle esas líneas
+  justo después de reproducirlo para confirmar la causa.
+- Pruebas: el mundo falso tiene `world.forgotten[itemID]` (true: sin calidad ni misión; "secret": calidad secreta) y
+  los dos avisos de la subasta en `FOREVER_EVENTS`. Las dos pruebas nuevas fallan sin el arreglo. 869 pruebas OK.
+  Checklist 44 (dos líneas nuevas).
+- Instalado (`AddOns\Arsilus_Bags`), basta `/reload`. Copia anterior:
+  `Interface\Arsilus_Bags-backup-2026-12-08-auctionhover`.

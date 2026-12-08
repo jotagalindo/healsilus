@@ -16,15 +16,22 @@ local L = ns.L
 
 -- Lo que queda por hacer en el siguiente fotograma: todo (full), el oro, los enfriamientos, las marcas de
 -- misión (quests), las monedas (currencies), el brillo de los objetos nuevos (newItems), los huecos
--- ("bolsa:hueco") con el candado cambiado y las bolsas equipadas (una bolsa cogida o soltada).
+-- ("bolsa:hueco") con el candado cambiado y las bolsas equipadas (una bolsa cogida o soltada). reasons: los avisos
+-- que pidieron leerlo todo, con cuántas veces (para /ars diag).
 local function NewPending()
   return {
     full = false, money = false, cooldowns = false, quests = false, currencies = false, newItems = false,
-    bagSlots = false, slots = {},
+    bagSlots = false, slots = {}, reasons = {},
   }
 end
 
-local Bags = { windows = {}, started = false, updateScheduled = false, pending = NewPending() }
+-- trace: las últimas lecturas completas (TRACE_SIZE, la más nueva primero) para /ars diag; reads cuenta todas.
+-- auctionOpen: la casa de subastas abierta (AUCTION_HOUSE_SHOW / AUCTION_HOUSE_CLOSED).
+local Bags = {
+  windows = {}, started = false, updateScheduled = false, pending = NewPending(), trace = {}, reads = 0,
+  auctionOpen = false,
+}
+Bags.TRACE_SIZE = 6
 ns.Bags = Bags
 ns.bankOpen = false
 
@@ -125,9 +132,35 @@ function Bags:CombatEnded()
   end
 end
 
-function Bags:Update()
+-- reasons: los avisos que la pidieron ({ [aviso] = veces }); sin ellos, el arranque o un cambio de opciones.
+function Bags:Update(reasons)
   local reads = { bags = self:SaveBags(), bank = self:SaveBank() }
+  self:NoteRead(reads.bags, reasons)
   self:RefreshAll(reads)
+end
+
+-- Apunta en trace una lectura completa de las bolsas: su número, qué la pidió, si la subasta estaba abierta y el
+-- recuento de Inventory.Stats.
+function Bags:NoteRead(read, reasons)
+  self.reads = self.reads + 1
+  local names = {}
+  for reason, times in pairs(reasons or {}) do
+    names[#names + 1] = times > 1 and string.format("%s x%d", reason, times) or reason
+  end
+  table.sort(names)
+  local entry = ns.Inventory.Stats(read.items)
+  entry.number = self.reads
+  entry.reasons = #names > 0 and table.concat(names, ", ") or L.DIAG_TRACE_NO_EVENT
+  entry.auction = self.auctionOpen
+  table.insert(self.trace, 1, entry)
+  self.trace[Bags.TRACE_SIZE + 1] = nil
+end
+
+-- Lo que pide leerlo todo cuenta su aviso en reasons.
+function Bags:ScheduleFull(reason)
+  local reasons = self.pending.reasons
+  reasons[reason] = (reasons[reason] or 0) + 1
+  self:ScheduleUpdate("full")
 end
 
 -- Lo que no mueve objetos: oro, enfriamientos, marcas de misión, monedas, objetos nuevos y candados. Las ventanas
@@ -175,7 +208,7 @@ function Bags:RunPending()
   local pending = self.pending
   self.pending = NewPending()
   if pending.full then
-    self:Update()
+    self:Update(pending.reasons)
   else
     self:UpdateLight(pending)
   end
@@ -337,7 +370,18 @@ function Bags:DiagnosticLines()
   local buttons = self.windows.bags and self.windows.bags.liveCount or 0
   -- Lo que de verdad está puesto: con un cambio esperando a salir de combate, aún lo de antes.
   local replacing = ns.BlizzardBags.installed and L.YES or L.NO
-  return { string.format(L.DIAG_LINE, replacing, characters, unclassified, buttons, read.total) }
+  local lines = { string.format(L.DIAG_LINE, replacing, characters, unclassified, buttons, read.total) }
+  local waiting = 0
+  for _ in pairs(ns.Inventory.waiting) do
+    waiting = waiting + 1
+  end
+  lines[#lines + 1] = string.format(L.DIAG_TRACE_HEADER, self.auctionOpen and L.YES or L.NO, waiting)
+  for _, entry in ipairs(self.trace) do
+    lines[#lines + 1] = string.format(L.DIAG_TRACE_LINE, entry.number, entry.reasons,
+      entry.auction and L.YES or L.NO, entry.items, entry.unknownQuality, entry.secretQuality, entry.filled,
+      entry.questMarks)
+  end
+  return lines
 end
 
 -- Una sola vez: si READY llegara otra vez, no se crean otras ventanas ni se engancha otra vez a los tooltips.
@@ -400,6 +444,8 @@ function Bags:OnEvent(event, ...)
     self:CombatStarting()
   elseif event == "PLAYER_REGEN_ENABLED" then
     self:CombatEnded()
+  elseif event == "AUCTION_HOUSE_SHOW" or event == "AUCTION_HOUSE_CLOSED" then
+    self.auctionOpen = event == "AUCTION_HOUSE_SHOW"
   elseif event == "UNIT_QUEST_LOG_CHANGED" and not IsPlayerUnit(...) then
     -- Las misiones de los demás no cambian tus marcas.
     return
@@ -408,8 +454,10 @@ function Bags:OnEvent(event, ...)
     -- todo si es uno de los nuestros que se leyó sin todo.
     local itemID = ...
     if ns.Inventory.Received(itemID) then
-      self:ScheduleUpdate("full")
+      self:ScheduleFull(event)
     end
+  elseif Bags.EVENT_WORK[event] == "full" then
+    self:ScheduleFull(event)
   elseif Bags.EVENT_WORK[event] then
     self:ScheduleUpdate(Bags.EVENT_WORK[event], ...)
   end
@@ -419,7 +467,7 @@ local eventFrame = CreateFrame("Frame")
 Bags.eventFrame = eventFrame
 local events = {
   "ADDON_LOADED", "BANKFRAME_OPENED", "BANKFRAME_CLOSED", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED",
-  "GET_ITEM_INFO_RECEIVED",
+  "GET_ITEM_INFO_RECEIVED", "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED",
 }
 for event in pairs(Bags.EVENT_WORK) do
   events[#events + 1] = event

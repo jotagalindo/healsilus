@@ -346,6 +346,8 @@ Con el cliente en inglés, los textos citados salen en inglés ("Module Healing:
 - [ ] Con la subasta y las bolsas abiertas, buscar varias veces (muchos resultados): las bolsas no dan tirones ni parpadean, y ningún objeto cambia de sitio.
 - [ ] Poner a la venta parte de un montón, o partirlo con Mayús + clic: los montones de ese objeto siguen en su sitio; solo se mueve lo que de verdad entra o sale de las bolsas.
 - [ ] Ver las bolsas guardadas de otro personaje justo al entrar: los objetos cuya calidad el juego aún no tenía cogen su borde de color en cuanto la carga, sin abrir y cerrar.
+- [ ] Con la subasta abierta, pasar el ratón por los objetos de las bolsas un rato: los bordes de color, el dorado y las marcas de misión no se van y nada cambia de sitio.
+- [ ] Justo después, `/ars diag`: la línea "Bolsas, últimas lecturas completas" dice "Subasta abierta ahora: sí" y, en cada lectura, qué aviso la pidió y cuántos objetos llegaron sin calidad y se completaron con lo último sabido. Pasar esas líneas para confirmar la causa.
 
 ## 45. Bolsas: el llavero
 - [ ] Con llaves en el llavero: en la ventana de bolsas sale el apartado "Llaves" (entre Misión y Otros) con ellas. Los huecos vacíos del llavero no cuentan en "Libres" ni en el pie.
