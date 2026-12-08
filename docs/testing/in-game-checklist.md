@@ -357,3 +357,11 @@ Con el cliente en inglés, los textos citados salen en inglés ("Module Healing:
 ## 46. Bolsas: buscar apaga la casilla entera
 - [ ] Escribir en el buscador: en los objetos que no coinciden se apaga la casilla entera (icono, número, fondo, borde de color y marca de misión), no solo el icono. Al borrar la búsqueda vuelven del todo, sin el borde de calidad de Blizzard encima del nuestro.
 - [ ] Lo mismo con el ratón encima de una bolsa equipada del pie (solo se encienden los objetos de esa bolsa) y con las bolsas guardadas de otro personaje.
+
+## 47. Tanque: a quién se nombra cuando el mob pega
+- [ ] Pestaña Aggro, recuadro "A quién pega el mob": debajo de "En grupo, en combate, si pega a:" hay una fila con "Tanque", "Otros" y "Mí", y de serie solo "Otros" marcada. La ventana de opciones es algo más alta y la placa de ejemplo no se monta sobre los recuadros.
+- [ ] En grupo con tanque, con solo "Otros": como hasta ahora, "» Nombre" solo cuando el mob va a por alguien que no es el tanque ni tú.
+- [ ] Marcar "Tanque": sale también "» Nombre del tanque" en los mobs que van a por él. Marcar "Mí": sale tu nombre, en el color de tu clase, en los que van a por ti (también si llevas el rol de tanque: ahí cuenta "Mí", no "Tanque").
+- [ ] Desmarcar las tres: no sale ningún nombre, y la placa de ejemplo tampoco lo enseña.
+- [ ] En un grupo sin nadie con rol de tanque, todos los demás cuentan como "Otros".
+- [ ] Cambiar de perfil: cada perfil guarda sus tres casillas.

@@ -1,6 +1,7 @@
 -- Pestaña Aggro: los textos que Arsilus pone en la barra de vida de las placas de nombre (% de vida,
 -- tu % de amenaza y a quién pega el mob). Para cada uno: si se ve, en cuál de los nueve puntos de la
--- barra o en qué lado por fuera va, su desplazamiento y su tamaño. Edita el perfil activo (perfil →
+-- barra o en qué lado por fuera va, su desplazamiento y su tamaño; para el de a quién pega, también a quién se
+-- nombra (al tanque, a los demás y a ti). Edita el perfil activo (perfil →
 -- plates); un ejemplo debajo los coloca con el mismo código que las placas de verdad
 -- (NamePlateThreat.LayoutTexts).
 local _, ns = ...
@@ -28,6 +29,16 @@ TabPlates.POSITION_OPTIONS[#TabPlates.POSITION_OPTIONS + 1] = { value = "ABOVE_L
 local gap = Widgets.PICKER_OUTSIDE_GAP
 TabPlates.PICKER_CELLS = { ABOVE_LEVEL = { 7, 7, "BOTTOMLEFT", "TOPRIGHT", gap, gap } }
 
+-- A quién se nombra en "A quién pega el mob": campo de plates.target, en una fila de tres casillas debajo de la de
+-- verlo (que termina en "si pega a:").
+TabPlates.TARGET_CHOICES = {
+  { key = "onTank", label = L.PLATES_TARGET_TANK },
+  { key = "onOthers", label = L.PLATES_TARGET_OTHERS },
+  { key = "onMe", label = L.PLATES_TARGET_ME },
+}
+-- Ancho de cada casilla de la fila (casilla, hueco y la palabra más larga, "Tanque").
+local CHOICE_WIDTH = 76
+
 -- Deslizadores de cada texto: campo de plates.<texto> y su rango en Database.RANGES.
 TabPlates.SLIDERS = {
   { key = "x", label = L.APPEARANCE_OFFSET_X },
@@ -41,9 +52,9 @@ local SECTION_WIDTH = 240
 local SLIDER_HEIGHT, CHECKBOX_HEIGHT, PICKER_HEIGHT = 46, 26, 96
 -- Ejemplo: una barra de placa (tamaño aproximado al de las placas de Forever) dibujada al doble, con
 -- sitio encima y debajo para los textos de fuera y el recuadro del nivel a la derecha. Llega hasta abajo
--- del panel (los recuadros de los textos miden 320 px). La barra va algo por debajo del título para que
--- un texto "encima del nivel" (6 px sobre el recuadro, al doble) no lo toque.
-local SAMPLE_TOP, SAMPLE_WIDTH, SAMPLE_HEIGHT = -334, 780, 146
+-- del panel (el recuadro más alto, el de a quién pega con su fila de a quién se nombra, mide 346 px). La barra va
+-- algo por debajo del título para que un texto "encima del nivel" (6 px sobre el recuadro, al doble) no lo toque.
+local SAMPLE_TOP, SAMPLE_WIDTH, SAMPLE_HEIGHT = -360, 780, 146
 local SAMPLE_BAR_WIDTH, SAMPLE_BAR_HEIGHT, SAMPLE_SCALE = 130, 12, 2
 local SAMPLE_HOLDER_TOP, SAMPLE_HOLDER_HEIGHT = -36, 80
 local SAMPLE_LEVEL_WIDTH, SAMPLE_LEVEL = 18, 50
@@ -81,6 +92,14 @@ local function BuildTextSection(panel, column, entry)
   local section = column:Next(Widgets.Section(panel, entry.title, SECTION_WIDTH))
   section:Add(Widgets.Checkbox(section.frame, entry.showLabel, TabPlates.Getter("plates", { entry.key, "show" }),
     TabPlates.Setter("plates", { entry.key, "show" })), CHECKBOX_HEIGHT)
+  if entry.key == "target" then
+    -- Las tres en la misma fila: solo la última baja a la siguiente.
+    for position, choice in ipairs(TabPlates.TARGET_CHOICES) do
+      local height = position == #TabPlates.TARGET_CHOICES and CHECKBOX_HEIGHT or 0
+      section:Add(Widgets.Checkbox(section.frame, choice.label, TabPlates.Getter("plates", { "target", choice.key }),
+        TabPlates.Setter("plates", { "target", choice.key })), height, (position - 1) * CHOICE_WIDTH)
+    end
+  end
   section:Add(Widgets.Checkbox(section.frame, L.PLATES_BACKGROUND, TabPlates.Getter("plates", { entry.key, "background" }),
     TabPlates.Setter("plates", { entry.key, "background" })), CHECKBOX_HEIGHT)
   section:Add(Widgets.PointPicker(section.frame, L.APPEARANCE_POINT, TabPlates.POSITION_OPTIONS,
@@ -152,8 +171,8 @@ local function BuildSample(panel)
   TabPlates.sample = { bar = bar, texts = texts, level = level, backgrounds = backgrounds }
 end
 
--- Recoloca el ejemplo con los ajustes del perfil activo y oculta los textos desactivados y los fondos
--- que no se piden.
+-- Recoloca el ejemplo con los ajustes del perfil activo y oculta los textos desactivados (el de a quién pega,
+-- también si no se nombra a nadie) y los fondos que no se piden.
 function TabPlates.PaintSample()
   local sample = TabPlates.sample
   if not sample then
@@ -163,9 +182,13 @@ function TabPlates.PaintSample()
   ns.NamePlateThreat.LayoutTexts(sample.texts, sample.bar, plates,
     { level = sample.level, backgrounds = sample.backgrounds })
   for _, key in ipairs(ns.Database.PLATE_TEXTS) do
-    sample.texts[key]:SetShown(plates[key].show)
+    local shown = plates[key].show
+    if key == "target" then
+      shown = ns.NamePlateThreat.ShowsTarget(plates.target)
+    end
+    sample.texts[key]:SetShown(shown)
     if sample.backgrounds then
-      sample.backgrounds[key]:SetShown(plates[key].show and plates[key].background)
+      sample.backgrounds[key]:SetShown(shown and plates[key].background)
     end
   end
 end

@@ -4,8 +4,8 @@
 -- y en las de los enemigos, solo en combate:
 --   dentro, pegado a la derecha, tu % de amenaza con ese mob (100 % = lo tienes tú), con un color que
 --   avisa de lo cerca que estás de quitárselo al tanque;
---   debajo de la barra, "» Nombre" de a quién pega el mob, en grupo y si no eres tú. Si alguien del
---   grupo tiene rol de tanque, solo cuando no va a por un tanque.
+--   debajo de la barra, "» Nombre" de a quién pega el mob, en grupo y según a quién se elija nombrar
+--   (plates.target: al tanque, a los demás y a ti; de serie, solo a los demás).
 -- Cada texto se puede ocultar, llevar a uno de los nueve puntos de la barra o fuera de ella (encima,
 -- debajo, a la izquierda, a la derecha o justo encima del recuadro del nivel), desplazar, agrandar y
 -- poner sobre un fondo oscuro (perfil → plates, pestaña Aggro).
@@ -618,45 +618,6 @@ for position = 1, 4 do
   PARTY_UNITS[position] = "party" .. position
 end
 
--- ¿Hay alguien en el grupo con rol de tanque o de tanque principal?
-function NamePlateThreat.GroupHasTank()
-  if not (IsInGroup and IsInGroup()) then
-    return false
-  end
-  local count = GetNumGroupMembers and GetNumGroupMembers() or 0
-  if IsInRaid and IsInRaid() then
-    for position = 1, count do
-      if ns.IsTank(RAID_UNITS[position] or ("raid" .. position)) then
-        return true
-      end
-    end
-    return false
-  end
-  if ns.IsTank("player") then
-    return true
-  end
-  for position = 1, count - 1 do
-    if ns.IsTank(PARTY_UNITS[position] or ("party" .. position)) then
-      return true
-    end
-  end
-  return false
-end
-
--- GroupHasTank recorre todo el grupo (hasta 40 en banda): se calcula como mucho una vez por repaso de
--- las placas (UpdateAll lo vuelve a pedir) y la reutilizan los eventos de amenaza y de objetivo de cada
--- mob, que en combate llegan sin parar. Un cambio de grupo o de roles la pide de nuevo al momento.
-function NamePlateThreat:CachedGroupHasTank()
-  if self.groupHasTank == nil then
-    self.groupHasTank = NamePlateThreat.GroupHasTank()
-  end
-  return self.groupHasTank
-end
-
-function NamePlateThreat:ForgetGroupHasTank()
-  self.groupHasTank = nil
-end
-
 -- "nameplate3" → "nameplate3target", montado una vez por placa y no en cada repaso.
 local TARGET_UNITS = setmetatable({}, {
   __index = function(targets, unit)
@@ -704,22 +665,40 @@ function NamePlateThreat.AttackedMember(unit)
   return nil
 end
 
--- Texto y color (rojo, verde, azul) del aviso de a quién pega el mob, o nil si no hay que avisar (o no
--- se puede saber). Si te pega a ti no se avisa: ya lo dice tu % de amenaza. Si el objetivo del mob se
--- puede leer y no es un jugador (no tiene objetivo o va a por una mascota), no se pregunta al grupo.
-function NamePlateThreat.LooseTarget(unit, groupHasTank)
-  local target = TARGET_UNITS[unit]
-  local exists = UnitExists(target)
+-- ¿Se nombra a quién pega el mob? Con el texto a la vista y al menos uno de los tres a los que se nombra.
+-- target: perfil → plates.target.
+function NamePlateThreat.ShowsTarget(target)
+  return target.show and (target.onTank or target.onOthers or target.onMe)
+end
+
+-- ¿Se nombra a member (la unidad del grupo a la que va el mob)? Tú (aunque lleves el rol de tanque) con onMe,
+-- quien tiene el rol de tanque o de tanque principal con onTank y cualquier otro con onOthers. Sin nadie con rol
+-- de tanque en el grupo, todos los demás son "otros". target: perfil → plates.target.
+function NamePlateThreat.NamesMember(member, target)
+  if member == "player" then
+    return target.onMe
+  end
+  if ns.IsTank(member) then
+    return target.onTank
+  end
+  return target.onOthers
+end
+
+-- Texto y color (rojo, verde, azul) del aviso de a quién pega el mob, o nil si no hay que avisar (no se nombra a
+-- esa persona, NamesMember, o no se puede saber). Si el objetivo del mob se puede leer y no es un jugador (no tiene
+-- objetivo o va a por una mascota), no se pregunta al grupo. target: perfil → plates.target.
+function NamePlateThreat.LooseTarget(unit, target)
+  local targetUnit = TARGET_UNITS[unit]
+  local exists = UnitExists(targetUnit)
   if not ns.IsSecret(exists) and not exists then
     return nil
   end
-  local isPlayer = UnitIsPlayer(target)
+  local isPlayer = UnitIsPlayer(targetUnit)
   if not ns.IsSecret(isPlayer) and not isPlayer then
     return nil
   end
   local member = NamePlateThreat.AttackedMember(unit)
-  -- Sin nadie con rol de tanque no se sabe quién debería tenerlo: se dice siempre a quién pega.
-  if member == nil or member == "player" or (groupHasTank and ns.IsTank(member)) then
+  if member == nil or not NamePlateThreat.NamesMember(member, target) then
     return nil
   end
   local name = UnitName(member)
@@ -838,9 +817,10 @@ function NamePlateThreat:UpdatePercent(indicator)
   text:Show()
 end
 
-function NamePlateThreat:UpdateTarget(indicator, groupHasTank)
+-- target: perfil → plates.target.
+function NamePlateThreat:UpdateTarget(indicator, target)
   local text = indicator.targetText
-  local message, red, green, blue = NamePlateThreat.LooseTarget(indicator.unit, groupHasTank)
+  local message, red, green, blue = NamePlateThreat.LooseTarget(indicator.unit, target)
   if not message then
     text:Hide()
     return
@@ -900,7 +880,6 @@ function NamePlateThreat:CheckSpot(indicator)
   end
 end
 
--- Si hay tanque en el grupo solo hace falta para el aviso de a quién pega el mob: se pide entonces.
 function NamePlateThreat:Update(indicator)
   self:Reanchor(indicator)
   self:UpdateHealth(indicator)
@@ -912,8 +891,8 @@ function NamePlateThreat:Update(indicator)
   else
     indicator.percentText:Hide()
   end
-  if active and settings.target.show and IsInGroup and IsInGroup() then
-    self:UpdateTarget(indicator, self:CachedGroupHasTank())
+  if active and NamePlateThreat.ShowsTarget(settings.target) and IsInGroup and IsInGroup() then
+    self:UpdateTarget(indicator, settings.target)
   else
     indicator.targetText:Hide()
   end
@@ -960,7 +939,6 @@ function NamePlateThreat:LevelSummary()
 end
 
 function NamePlateThreat:UpdateAll()
-  self:ForgetGroupHasTank()
   for _, indicator in pairs(self.indicators) do
     self:SafeUpdate(indicator)
   end
@@ -1101,17 +1079,9 @@ ns.Events:Register("COMBAT_STARTED", function()
 end)
 ns.Events:RegisterGameEvent("PLAYER_ENTERING_WORLD", function()
   NamePlateThreat:SetTicking(ShouldTick())
-  NamePlateThreat:ForgetGroupHasTank()
   -- Tras /reload con placas a la vista, por si el cliente no vuelve a avisar de ellas.
   NamePlateThreat:ProtectedResync()
 end)
-
--- Cambios del grupo o de sus roles: se vuelve a mirar si hay tanque.
-local function ForgetGroupHasTank()
-  NamePlateThreat:ForgetGroupHasTank()
-end
-ns.Events:RegisterGameEvent("GROUP_ROSTER_UPDATE", ForgetGroupHasTank)
-ns.Events:RegisterGameEvent("PLAYER_ROLES_ASSIGNED", ForgetGroupHasTank)
 
 -- La entrada en combate se escucha en este marco y no en el bus de eventos (COMBAT_STARTED): allí van
 -- antes otros módulos sin protección y, si uno falla, los siguientes no se enteran. Un fallo aquí se anota.

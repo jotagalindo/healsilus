@@ -95,7 +95,10 @@ describe("TabPlates controls", function()
     assertEquals(ns.TabPlates.Getter("plates", { "target", "x" })(), 5)
     -- Otra posición empieza sin desplazamiento.
     ns.TabPlates.PositionSetter("target")("ABOVE")
-    assertEquals(plates.target, { show = false, position = "ABOVE", x = 0, y = 0, size = 10, background = false })
+    assertEquals(plates.target, {
+      show = false, position = "ABOVE", x = 0, y = 0, size = 10, background = false,
+      onTank = false, onOthers = true, onMe = false,
+    })
     ns.TabPlates.Setter("plates", { "threat", "background" })(true)
     assertTrue(plates.threat.background)
     assertEquals(announced, { "plates", "plates", "plates", "plates", "plates" })
@@ -152,6 +155,36 @@ describe("TabPlates controls", function()
     ns.TabPlates.PaintSample()
     assertEquals(texts.target.points.TOP, { bar, "BOTTOM", 0, -2 })
     assertEquals(texts.target.justify, "CENTER")
+    -- Sin nadie a quien nombrar, el nombre tampoco sale en el ejemplo.
+    plates.target.background = true
+    plates.target.onOthers = false
+    ns.TabPlates.PaintSample()
+    assertFalse(texts.target.shown)
+    assertFalse(backgrounds.target.shown)
+    plates.target.onMe = true
+    ns.TabPlates.PaintSample()
+    assertTrue(texts.target.shown)
+    assertTrue(backgrounds.target.shown)
+  end)
+
+  it("adds to the target section a row with whom to name: the tank, the others and you", function()
+    local ns, environment, announced = LoadTabPlates()
+    environment.CreateFrame = function()
+      return Stubs.NewMock()
+    end
+    ns.TabPlates.Build(Stubs.NewMock())
+    local keys = {}
+    for _, choice in ipairs(ns.TabPlates.TARGET_CHOICES) do
+      keys[#keys + 1] = choice.key
+      assertEquals(type(ns.Database.DefaultPlates().target[choice.key]), "boolean", choice.key)
+    end
+    assertEquals(keys, { "onTank", "onOthers", "onMe" })
+    -- Recuadro de la vida: casilla, fondo, posición y tres deslizadores; el de a quién pega, tres casillas más.
+    assertEquals(#ns.TabPlates.stacks[1].sections[1].controls, 6)
+    assertEquals(#ns.TabPlates.stacks[3].sections[1].controls, 9)
+    ns.TabPlates.Setter("plates", { "target", "onMe" })(true)
+    assertTrue(ns.Profiles.active.plates.target.onMe)
+    assertEquals(announced, { "plates" })
   end)
 
   it("offers the shared positions plus the spot above the level", function()

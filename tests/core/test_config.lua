@@ -159,7 +159,7 @@ describe("Config", function()
     assertEquals(ns.Config.tabs.profiles.button.selected, false)
     ns.Config:SelectTab("profiles")
     assertTrue(ns.Config.tabs.profiles.button.selected)
-    assertEquals(ns.Config.SIZE.content, { 780, 480 })
+    assertEquals(ns.Config.SIZE.content, { 780, 506 })
   end)
 
   it("builds a tab registered after the window already exists", function()

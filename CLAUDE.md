@@ -139,7 +139,7 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
 - El usuario tiene tu % de amenaza en "encima del nivel" con fondo (perfil activo, `plates.threat`): tras el
   traspaso debe seguir igual.
 - Pendiente de probar en el juego: los apartados 42 a 46 de la checklist (traspaso, módulos e interruptor, monedas,
-  subasta, llavero y buscador) y, de antes, los apartados 33 a 41.
+  subasta, llavero y buscador) y 47 (a quién se nombra en las placas) y, de antes, los apartados 33 a 41.
 
 ## Registro
 
@@ -549,3 +549,17 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   marco y solo cambia icon, IconBorder, IconOverlay, Stock y Count: al buscar, nuestro fondo, borde y marca de misión
   seguían encendidos, y el `IconBorder` escondido volvía a tener alfa. `ItemButton.SetMatched` usa el del marco
   (`UIParent.SetAlpha(botón, alfa)`). El botón falso de las pruebas imita el mixin. Checklist 46.
+
+### 2026-12-08 — Tanque: elegir a quién se nombra cuando el mob pega (misma rama, PR #12)
+
+- Petición: en el texto "» Nombre" de las placas, elegir si se ve cuando el mob pega al tanque, a otro o a ti.
+- `plates.target` gana `onTank`, `onOthers` y `onMe` (de serie false, true, false: lo de antes). Los perfiles
+  guardados se rellenan solos (FillDefaults) y los textos importados sin ellas valen (CheckFields solo mira lo que
+  traen). `NamePlateThreat.NamesMember`: tú (aunque lleves rol de tanque) es `onMe`, quien tiene rol de tanque o de
+  tanque principal es `onTank`, cualquier otro `onOthers`. `ShowsTarget`: sin ninguna de las tres no se busca a
+  quién pega.
+- Fuera `GroupHasTank` y su caché (`CachedGroupHasTank`, `ForgetGroupHasTank` y sus avisos de grupo y roles): sin
+  nadie con rol de tanque, `ns.IsTank` del que recibe ya es falso, así que solo recorría el grupo para nada.
+- Pestaña Aggro: fila de tres casillas ("Tanque", "Otros", "Mí") en el recuadro de a quién pega. Para que quepa, la
+  placa de ejemplo baja 26 px y el área de contenido de la ventana de opciones pasa de 780 × 480 a 780 × 506.
+  Checklist 47.

@@ -25,7 +25,10 @@ describe("Database.NormalizeProfile", function()
     assertEquals(ns.Database.DefaultProfile().plates, {
       health = { show = true, position = "CENTER", x = 0, y = 0, size = 10, background = false },
       threat = { show = true, position = "RIGHT", x = 0, y = 0, size = 10, background = false },
-      target = { show = true, position = "BELOW", x = 0, y = 0, size = 10, background = false },
+      target = {
+        show = true, position = "BELOW", x = 0, y = 0, size = 10, background = false,
+        onTank = false, onOthers = true, onMe = false,
+      },
     })
     local fixes = {}
     local profile = ns.Database.NormalizeProfile({
@@ -38,7 +41,10 @@ describe("Database.NormalizeProfile", function()
     assertEquals(profile.plates.health, { show = true, position = "CENTER", x = 60, y = 0, size = 6, background = false })
     assertEquals(profile.plates.threat,
       { show = false, position = "ABOVE_LEVEL", x = 0, y = -9, size = 10, background = true })
-    assertEquals(profile.plates.target, { show = true, position = "BELOW", x = 0, y = 0, size = 10, background = false })
+    assertEquals(profile.plates.target, {
+      show = true, position = "BELOW", x = 0, y = 0, size = 10, background = false,
+      onTank = false, onOthers = true, onMe = false,
+    })
     assertEquals(profile.plates.mana, nil)
     table.sort(fixes)
     assertEquals(fixes, {
@@ -63,7 +69,10 @@ describe("Database.NormalizeProfile", function()
     assertEquals(both.plates.health.position, "LEFT")
     assertEquals(both.plates.health.point, nil)
     assertEquals(profile.plates.threat, { show = false, position = "LEFT", x = 0, y = 0, size = 12, background = false })
-    assertEquals(profile.plates.target, { show = true, position = "BELOW", x = 0, y = 0, size = 11, background = false })
+    assertEquals(profile.plates.target, {
+      show = true, position = "BELOW", x = 0, y = 0, size = 11, background = false,
+      onTank = false, onOthers = true, onMe = false,
+    })
     assertEquals(fixes, {})
     assertTrue(ns.Database.ValidateProfile(profile))
   end)

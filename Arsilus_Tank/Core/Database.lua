@@ -11,7 +11,8 @@ ns.Database = Database
 -- todas; threat, tu % de amenaza en la de cada enemigo; target, a quién pega el mob ("» Nombre"). position es
 -- uno de los nueve puntos de la barra de vida, un lado por fuera (ABOVE, BELOW, OUTSIDE_LEFT, OUTSIDE_RIGHT) o
 -- justo encima del recuadro del nivel (ABOVE_LEVEL); x e y, el desplazamiento desde ahí; size, el tamaño de la
--- letra; background, un fondo oscuro detrás para leerlo mejor.
+-- letra; background, un fondo oscuro detrás para leerlo mejor. target lleva además a quién se nombra: onTank (al
+-- que tiene el rol de tanque), onOthers (a los demás del grupo) y onMe (a ti); de serie, solo a los demás.
 Database.PLATE_TEXTS = { "health", "threat", "target" }
 
 Database.PLATE_POSITIONS = { ABOVE_LEVEL = true }
@@ -35,7 +36,10 @@ function Database.DefaultPlates()
   return {
     health = { show = true, position = "CENTER", x = 0, y = 0, size = 10, background = false },
     threat = { show = true, position = "RIGHT", x = 0, y = 0, size = 10, background = false },
-    target = { show = true, position = "BELOW", x = 0, y = 0, size = 10, background = false },
+    target = {
+      show = true, position = "BELOW", x = 0, y = 0, size = 10, background = false,
+      onTank = false, onOthers = true, onMe = false,
+    },
   }
 end
 

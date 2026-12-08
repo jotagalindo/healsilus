@@ -648,13 +648,71 @@ describe("NamePlateThreat loose mob", function()
     assertFalse(text.shown)
   end)
 
-  it("finds the tank in a raid by role", function()
-    local ns, _, world = LoadThreat()
+  it("names the tank, the others and you as each of the three options says", function()
+    local ns, environment, world = LoadThreat()
+    local target = ns.Profiles.active.plates.target
+    local text = AddPlate(environment, world, "nameplate1").targetText
+    -- Para cada caso: a quién va el mob y qué se ve con { al tanque, a los demás, a ti }.
+    local cases = {
+      { "party1", { false, true, false }, nil }, { "party1", { true, false, false }, "» Gromash" },
+      { "party2", { true, false, true }, nil }, { "party2", { false, true, false }, "» Velenna" },
+      { "player", { true, true, false }, nil }, { "player", { false, false, true }, "» Arsilus" },
+    }
+    for _, case in ipairs(cases) do
+      world.targets.nameplate1 = case[1]
+      target.onTank, target.onOthers, target.onMe = case[2][1], case[2][2], case[2][3]
+      ns.NamePlateThreat:UpdateAll()
+      local label = case[1] .. " " .. tostring(case[3])
+      assertEquals(text.shown, case[3] ~= nil, label)
+      if case[3] then
+        assertEquals(text.text, case[3], label)
+      end
+    end
+    -- Tu nombre, en el color de tu clase.
+    local red, green, blue = ns.Media.ClassColor("DRUID")
+    assertEquals(text.color, { red, green, blue, 1 })
+    -- Con el rol de tanque sigues siendo tú: cuenta la opción de ti.
+    world.roles = { player = "TANK" }
+    target.onTank, target.onMe = true, false
+    ns.NamePlateThreat:UpdateAll()
+    assertFalse(text.shown)
+    assertEquals(#ns.Diagnostics.errors, 0)
+  end)
+
+  it("names the tank of a raid by role, and anyone with no tank in the group as one of the others", function()
+    local ns, environment, world = LoadThreat()
+    local target = ns.Profiles.active.plates.target
+    target.onTank, target.onOthers = true, false
     world.inRaid, world.members = true, 2
     world.roles = { raid2 = "TANK" }
-    assertTrue(ns.NamePlateThreat.GroupHasTank())
+    world.names.raid2, world.classes.raid2 = "Tirande", "PRIEST"
+    world.targets.nameplate1 = "raid2"
+    local text = AddPlate(environment, world, "nameplate1").targetText
+    assertTrue(text.shown)
+    assertEquals(text.text, "» Tirande")
     world.roles = {}
-    assertFalse(ns.NamePlateThreat.GroupHasTank())
+    ns.NamePlateThreat:UpdateAll()
+    assertFalse(text.shown)
+    target.onOthers = true
+    ns.NamePlateThreat:UpdateAll()
+    assertTrue(text.shown)
+  end)
+
+  it("does not even look at who the mob hits when none of the three is chosen", function()
+    local ns, environment, world = LoadThreat()
+    local target = ns.Profiles.active.plates.target
+    target.onTank, target.onOthers, target.onMe = false, false, false
+    local lookups = 0
+    local attacked = ns.NamePlateThreat.AttackedMember
+    ns.NamePlateThreat.AttackedMember = function(...)
+      lookups = lookups + 1
+      return attacked(...)
+    end
+    world.targets.nameplate1 = "party2"
+    local text = AddPlate(environment, world, "nameplate1").targetText
+    environment.__fireEvent("UNIT_TARGET", "nameplate1")
+    assertFalse(text.shown)
+    assertEquals(lookups, 0)
   end)
 end)
 
@@ -1540,33 +1598,19 @@ describe("NamePlateThreat plates", function()
   end)
 end)
 
-describe("NamePlateThreat tank lookup", function()
-  it("looks for the tank once per pass and again when the group or its roles change", function()
-    local ns, environment, world = LoadThreat()
-    -- Cuenta las veces que se recorre el grupo buscando al tanque.
-    local lookups = 0
-    local searchForTank = ns.NamePlateThreat.GroupHasTank
-    ns.NamePlateThreat.GroupHasTank = function()
-      lookups = lookups + 1
-      return searchForTank()
-    end
-    world.targets.nameplate1, world.targets.nameplate2 = "party1", "party1"
+describe("NamePlateThreat tank role", function()
+  it("reads the role of the one the mob hits on each notice, so a role change counts at once", function()
+    local _, environment, world = LoadThreat()
+    world.targets.nameplate1 = "party1"
     local first = AddPlate(environment, world, "nameplate1").targetText
-    AddPlate(environment, world, "nameplate2")
-    environment.__fireEvent("UNIT_TARGET", "nameplate1")
-    environment.__fireEvent("UNIT_THREAT_LIST_UPDATE", "nameplate2")
-    -- party1 tiene el rol de tanque: no se avisa. Y el grupo se recorrió una sola vez.
+    -- party1 tiene el rol de tanque: no se avisa.
     assertFalse(first.shown)
-    assertEquals(lookups, 1)
     world.roles = {}
-    environment.__fireEvent("PLAYER_ROLES_ASSIGNED")
     environment.__fireEvent("UNIT_TARGET", "nameplate1")
     assertTrue(first.shown)
     assertEquals(first.text, "» Gromash")
-    assertEquals(lookups, 2)
     world.roles = { party1 = "TANK" }
-    environment.__fireEvent("GROUP_ROSTER_UPDATE")
-    environment.__fireEvent("UNIT_TARGET", "nameplate1")
+    environment.__fireEvent("UNIT_THREAT_LIST_UPDATE", "nameplate1")
     assertFalse(first.shown)
   end)
 
