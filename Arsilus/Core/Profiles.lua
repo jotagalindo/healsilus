@@ -46,6 +46,28 @@ function Profiles.Resolve(db, characterKey, classToken, specIndex)
   return classProfile, "class"
 end
 
+-- Con "Perfil distinto por especialización", una especialización que aún no tiene perfil estrena uno: copia del de
+-- otra especialización de este personaje (la de número más bajo) o, si no tiene ninguna, del que usaría sin la
+-- casilla (el propio o el de la clase). Así lo que se cambia en ella nunca cambia el perfil de la clase, que
+-- comparten todos los personajes de esa clase. Devuelve true si lo creó.
+function Profiles.EnsureSpecProfile(db, characterKey, classToken, specIndex)
+  local character = db.characters[characterKey]
+  if not character or not character.useSpecProfiles or character.specs[specIndex] then
+    return false
+  end
+  local source, lowest = nil, nil
+  for index, profile in pairs(character.specs) do
+    if lowest == nil or index < lowest then
+      lowest, source = index, profile
+    end
+  end
+  if source == nil then
+    source = Profiles.Resolve(db, characterKey, classToken, specIndex)
+  end
+  character.specs[specIndex] = ns.DeepCopy(source)
+  return true
+end
+
 function Profiles:Initialize()
   local db = ns.Database.db
   self.characterKey = ns.CharacterKey()
@@ -64,12 +86,15 @@ function Profiles:Character()
   return ns.Database.db.characters[self.characterKey]
 end
 
--- Elige el perfil activo y pone al día las vistas siempre (también sin cambio de perfil: así una vista recoge un
+-- Elige el perfil activo (antes da perfil a la especialización activa si le toca, EnsureSpecProfile) y pone al día
+-- las vistas siempre (también sin cambio de perfil: así una vista recoge un
 -- apartado registrado más tarde); PROFILE_CHANGED solo se anuncia si cambió el perfil o se fuerza. El aviso va
 -- protegido: un módulo que falla con el perfil nuevo se anota y no deja sin aviso a los demás ni corta el
 -- arranque.
 function Profiles:Refresh(force)
-  local profile, source = Profiles.Resolve(ns.Database.db, self.characterKey, self.classToken, Profiles.ActiveSpecGroup())
+  local db, group = ns.Database.db, Profiles.ActiveSpecGroup()
+  Profiles.EnsureSpecProfile(db, self.characterKey, self.classToken, group)
+  local profile, source = Profiles.Resolve(db, self.characterKey, self.classToken, group)
   ns.Database.EnsureSections(profile, self.classToken)
   local changed = force or profile ~= self.active or source ~= self.source
   self.active, self.source = profile, source
@@ -177,15 +202,9 @@ function Profiles:SetUseClassProfile(enabled)
   self:Refresh()
 end
 
+-- Al marcarla, la especialización activa estrena perfil si no tiene (EnsureSpecProfile, desde Refresh).
 function Profiles:SetUseSpecProfiles(enabled)
-  local character = self:Character()
-  character.useSpecProfiles = enabled
-  if enabled then
-    local group = Profiles.ActiveSpecGroup()
-    if not character.specs[group] then
-      character.specs[group] = ns.DeepCopy(self.active)
-    end
-  end
+  self:Character().useSpecProfiles = enabled
   self:Refresh()
 end
 

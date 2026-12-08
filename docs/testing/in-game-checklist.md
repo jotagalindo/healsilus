@@ -400,3 +400,8 @@ Con el cliente en inglés, los textos citados salen en inglés ("Module Healing:
 ## 52. Curación: estilo de serie en todas las situaciones
 - [ ] Perfil nuevo (pestaña Perfiles, crear uno) y pestaña Estilos: "Healsilus" en solitario, en grupo y en las tres bandas (hasta 10, hasta 20 y de 21 a 40). "Compacto banda" sigue en la lista de estilos.
 - [ ] En tus perfiles de siempre las reglas no cambian.
+
+## 53. Perfiles: la segunda especialización estrena el suyo
+- [ ] Con "Perfil distinto por especialización" marcada y solo la especialización 1 con perfil, cambiar a la 2: la cabecera de la ventana dice "especialización 2" (no "perfil de clase") y todo se ve como en la 1.
+- [ ] Cambiar algo en la 2 (un clic, un color): al volver a la 1 sigue como estaba, y en Perfiles guardados el perfil de clase del druida tampoco ha cambiado.
+- [ ] Entrar en el juego directamente en la 2: ya usa su propio perfil. Con la casilla desmarcada, la 2 vuelve a usar el de la clase sin crear nada.

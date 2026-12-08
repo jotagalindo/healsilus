@@ -141,10 +141,8 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   traspaso debe seguir igual.
 - Pendiente de probar en el juego: los apartados 42 a 46 de la checklist (traspaso, módulos e interruptor, monedas,
   subasta, llavero y buscador), 47 (a quién se nombra en las placas), 48 (objetos nuevos), 49 (valores de serie del
-  tanque), 50 (perfiles guardados), 51 (bolsas de profesión, Limpiar y apartados compactos), 52 (estilo de serie) y, de
-  antes, los 33 a 41.
-- Sin respuesta del usuario: si la segunda especialización debe tener su propio perfil al marcar "Perfil distinto por
-  especialización" (hoy usa el de clase hasta que tenga uno).
+  tanque), 50 (perfiles guardados), 51 (bolsas de profesión, Limpiar y apartados compactos), 52 (estilo de serie), 53
+  (perfil de la segunda especialización) y, de antes, los 33 a 41.
 - El brillo de los objetos nuevos en las bolsas (hecho en la rama `claude/bags-new-items-9a35e9`) ya está en la del
   PR #12 e instalado en el juego; apartado 48 de la checklist sin probar.
 
@@ -680,3 +678,14 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   "Compacto banda", que sigue instalado. Solo perfiles nuevos: FillDefaults no cambia reglas guardadas, y el paso
   antiguo de la 6 a la 7 (traspaso de Healsilus) sigue poniendo "Compacto banda" en las bandas de 20 como entonces.
 - Las dos pruebas de cambio de estilo al entrar en banda ponen ellas la regla de 40 en "Compact raid". Checklist 52.
+
+### 2026-12-08 — Perfiles: la especialización sin perfil estrena uno copiado (misma rama, PR #12)
+
+- El usuario tenía "Perfil distinto por especialización" con perfil solo en la especialización 1; en la 2 usaba el
+  perfil de clase (compartido por todos sus druidas). Eligió que la 2 estrene el suyo, copiado del de la 1.
+- `Profiles.EnsureSpecProfile` (desde `Profiles:Refresh`, al entrar y al cambiar de especialización): con la casilla
+  marcada, una especialización sin perfil recibe una copia del de otra especialización del personaje (la de número
+  más bajo) o, si no hay ninguna, del que usaría sin la casilla. `SetUseSpecProfiles` solo cambia la casilla y refresca.
+  `Profiles.Resolve` sigue sin crear nada de especialización. 880 pruebas OK. Checklist 53.
+- En su cuenta: al entrar en la especialización 2 se le crea el perfil copiado de la 1; lo que hubiera cambiado en la 2
+  sobre el perfil de clase sigue en el de clase (se puede copiar con "Perfiles guardados").

@@ -113,12 +113,54 @@ describe("Profiles state", function()
     assertEquals(count, 1)
     environment.__state.specGroup = 2
     ns.Profiles:Refresh()
-    assertEquals(count, 2, "spec 2 has no profile yet, so the class profile becomes active")
-    assertEquals(ns.Profiles.source, "class")
+    assertEquals(count, 2, "spec 2 gets its own profile")
+    assertEquals(ns.Profiles.source, "spec")
+    ns.Profiles:Refresh()
+    assertEquals(count, 2)
     db.characters["Arsilus-Bah"].specs[2] = HealingProfile(healing, {})
     ns.Profiles:Refresh()
     assertEquals(count, 3)
+  end)
+
+  it("gives a spec without a profile a copy of the other spec's, never the shared class profile", function()
+    local ns, environment, db = LoadProfiles()
+    ns.Profiles:Initialize()
+    ns.Profiles:SetUseSpecProfiles(true)
+    local character = db.characters["Arsilus-Bah"]
+    ns.Profiles.active.healing.auras.debuffsMax = 5
+    db.classProfiles.DRUID.healing.auras.debuffsMax = 2
+    environment.__state.specGroup = 2
+    ns.Profiles:Refresh()
     assertEquals(ns.Profiles.source, "spec")
+    assertTrue(ns.Profiles.active == character.specs[2])
+    assertEquals(character.specs[2].healing.auras.debuffsMax, 5)
+    assertFalse(character.specs[2] == character.specs[1])
+    -- Lo que se cambia en la 2 no toca la 1 ni el de la clase.
+    ns.Profiles.active.healing.auras.debuffsMax = 7
+    assertEquals(character.specs[1].healing.auras.debuffsMax, 5)
+    assertEquals(db.classProfiles.DRUID.healing.auras.debuffsMax, 2)
+    environment.__state.specGroup = 1
+    ns.Profiles:Refresh()
+    assertTrue(ns.Profiles.active == character.specs[1])
+  end)
+
+  it("gives the spec profile already on login to a character that ticked the box in the other spec", function()
+    local ns, environment, db, healing = LoadProfiles()
+    local first = HealingProfile(healing, { auras = { hotsMax = 6 } })
+    db.characters["Arsilus-Bah"] = {
+      class = "DRUID", useClassProfile = true, useSpecProfiles = true, specs = { [1] = first }, disabledModules = {},
+    }
+    environment.__state.specGroup = 2
+    ns.Profiles:Initialize()
+    local second = db.characters["Arsilus-Bah"].specs[2]
+    assertTrue(ns.Profiles.active == second)
+    assertEquals(second.healing.auras.hotsMax, 6)
+    -- Sin la casilla, una especialización sin perfil sigue usando el de la clase y no se crea nada.
+    db.characters["Arsilus-Bah"].useSpecProfiles = false
+    db.characters["Arsilus-Bah"].specs[2] = nil
+    ns.Profiles:Refresh()
+    assertEquals(ns.Profiles.source, "class")
+    assertEquals(db.characters["Arsilus-Bah"].specs[2], nil)
   end)
 
   it("copies the class profile when switching to a character profile", function()
