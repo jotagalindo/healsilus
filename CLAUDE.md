@@ -790,3 +790,19 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   Ahora solo los primeros `Containers.COVER_MAX_HOLES` (3) de cada tapa agujerean; los demás solo se preparan. Si el
   juego enseñara uno de esos otros, en quien lleva la Marca se vería el aviso (solo en partidas PvP). Prueba nueva
   con diez botones en una tapa. 917 pruebas OK.
+
+### 2026-12-08 — Tu % de amenaza no sale en mazmorra (rama `claude/hot-path-optimizations`, PR #13, sin arreglar)
+
+- Síntoma (capturas en Cumbre de Roca Negra, el usuario de sanador): ni un % de amenaza en las placas; la vida en % y
+  "» Dont" sí salen. El tooltip del mob da "2 % amenaza" y "5 % amenaza".
+- `/ars diag` tras el combate: 36 placas de enemigo, tu % legible en 0, secreto en 1, **fuera de su lista en 35**;
+  34 aparecieron a mitad del combate, todas fuera de su lista; recuadro del nivel encontrado en 0 de 5; sin errores.
+  O sea: `UnitDetailedThreatSituation("player", placa)` no devuelve nada en casi todas, y `OffListPercent` tampoco
+  sabe (el objetivo del mob es secreto en mazmorra y, por lo visto, `UnitAffectingCombat` de la placa no da cierto).
+  El código que lee el % es el mismo que antes del rework (comparado con 9d4eae5) y la documentación de Forever
+  no ha cambiado desde noviembre: la pasada de rendimiento no lo explica.
+- Herramienta: línea nueva de `/ars diag`, "Amenaza ahora (tu % · tu estado · el mob pelea)"
+  (`NamePlateThreat:ThreatNow`, `TankDiagnostics.ThreatNowLine`): por cada placa de enemigo a la vista (5 como mucho)
+  y por tu objetivo, el 3.er valor de `UnitDetailedThreatSituation`, `UnitThreatSituation("player", …)` y
+  `UnitAffectingCombat`, sin comparar secretos. Pedir esa línea en combate, con un mob de objetivo cuyo tooltip dé
+  amenaza, antes de tocar nada. Checklist 58. 918 pruebas OK.

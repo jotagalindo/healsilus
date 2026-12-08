@@ -438,3 +438,7 @@ Con el cliente en inglés, los textos citados salen en inglés ("Module Healing:
 ## 57. Tapa del buff que falta sin errores de máscaras
 - [ ] Tras varios cambios de grupo, de estilo o de tamaño de los iconos de buffs, `/ars diag` no tiene errores "Containers:InitializeCover: … maximum number of mask textures (3)".
 - [ ] En un campo de batalla (marca nativa), el aviso de la Marca sigue saliendo en quien no la lleva y no se ve en quien la lleva, también después de cambiar de estilo o de tamaño de los iconos.
+
+## 58. Línea "Amenaza ahora" en /ars diag
+- [ ] En combate en una mazmorra, con placas de enemigo a la vista y un enemigo de objetivo, `/ars diag` tiene la línea "Amenaza ahora (tu % · tu estado · el mob pelea)" con una entrada por placa (como mucho 5) y otra para "target".
+- [ ] Comparar con el tooltip del mob: si el tooltip da tu amenaza y la línea dice "nada" en tu %, el cliente no se la da al addon con esa unidad.

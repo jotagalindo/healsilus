@@ -29,6 +29,10 @@ L.PLATES_RESET_CONFIRM = "¿Devolver los tres textos de las placas a su sitio y 
 -- Diagnóstico de las placas (/ars diag)
 L.DIAG_PLATE_LEVEL = "Placas: recuadro del nivel encontrado en %d de %d (si no, \"Justo encima del nivel\" usa un sitio aproximado)"
 L.DIAG_PLATES = "Placas de nombre: %s · placas de enemigo a la vista: %d · último combate: %d placas de enemigo, tu %% legible en %d, secreto en %d, fuera de su lista en %d, sin repasar en %d"
+L.DIAG_THREAT_NOW = "Amenaza ahora (tu %% · tu estado · el mob pelea): %s"
+L.DIAG_THREAT_NOW_ENTRY = "%s: %s · %s · %s"
+L.DIAG_VALUE_SECRET = "secreto"
+L.DIAG_VALUE_NOTHING = "nada"
 L.DIAG_PLATES_JOINED = "Placas que aparecieron a mitad del último combate: %d, tu %% legible en %d, secreto en %d, fuera de su lista en %d, sin repasar en %d · placas recogidas sin aviso: %d · tu %% sin sitio en pantalla en %d"
 
 -- Nombre del módulo (pestaña Módulos, menú del minimapa y grupo de la ventana).

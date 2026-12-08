@@ -1041,6 +1041,45 @@ function NamePlateThreat:Count()
 end
 
 -- Para /ars diag: placas de enemigo a la vista ahora.
+-- Para /ars diag: qué responde ahora el cliente sobre tu amenaza con cada placa de enemigo a la vista (como mucho
+-- NOW_LIMIT, por orden de token) y con tu objetivo si es enemigo: tu % (3.er valor de UnitDetailedThreatSituation),
+-- tu estado (UnitThreatSituation) y si el mob pelea (UnitAffectingCombat). Los valores van tal cual, también
+-- secretos o nil: TankDiagnostics los describe sin compararlos. En el juego (2026-12-08, mazmorra) casi todas las
+-- placas salían "fuera de su lista" aunque el tooltip del mob diera tu amenaza: esta línea dice cuál de las
+-- preguntas falla, y si falla igual con tu objetivo que con su placa.
+NamePlateThreat.NOW_LIMIT = 5
+
+local function ThreatNowOf(unit)
+  local _, _, percent = UnitDetailedThreatSituation("player", unit)
+  local fighting = nil
+  if UnitAffectingCombat then
+    fighting = UnitAffectingCombat(unit)
+  end
+  return { unit = unit, percent = percent, status = UnitThreatSituation("player", unit), fighting = fighting }
+end
+
+function NamePlateThreat:ThreatNow()
+  local entries = {}
+  if not UnitDetailedThreatSituation or not UnitThreatSituation then
+    return entries
+  end
+  local units = {}
+  for unit, indicator in pairs(self.indicators) do
+    if indicator.unit == unit and IsEnemy(unit) then
+      units[#units + 1] = unit
+    end
+  end
+  table.sort(units)
+  for position = 1, math.min(#units, NamePlateThreat.NOW_LIMIT) do
+    entries[#entries + 1] = ThreatNowOf(units[position])
+  end
+  local targetExists = UnitExists("target")
+  if not ns.IsSecret(targetExists) and targetExists and IsEnemy("target") then
+    entries[#entries + 1] = ThreatNowOf("target")
+  end
+  return entries
+end
+
 function NamePlateThreat:EnemyCount()
   local count = 0
   for _, indicator in pairs(self.indicators) do

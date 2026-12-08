@@ -84,6 +84,9 @@ describe("Tank diagnostics", function()
       JoinedSummary = function()
         return { readable = 0, secret = 0, none = 0, unread = 0 }, 0, 0
       end,
+      ThreatNow = function()
+        return {}
+      end,
     }
     assertEquals(#ns.TankDiagnostics.Lines(), 2)
     searched = 3

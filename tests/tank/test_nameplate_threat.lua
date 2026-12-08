@@ -1006,6 +1006,44 @@ describe("NamePlateThreat plates", function()
     assertEquals(ns.Diagnostics.errors[1].context, "NamePlateThreat:Build")
   end)
 
+  -- En el juego (2026-12-08, mazmorra): casi todas las placas "fuera de su lista" aunque el tooltip del mob diera tu
+  -- amenaza. La línea dice qué responde cada pregunta ahora, por placa y con tu objetivo, sin comparar secretos.
+  it("tells /ars diag what each threat question answers right now for the plates in sight and your target", function()
+    local ns, environment, world = LoadThreat()
+    world.threat.nameplate2 = 34.6
+    world.targets.nameplate1 = "party1"
+    AddPlate(environment, world, "nameplate2")
+    AddPlate(environment, world, "nameplate1")
+    -- Sin objetivo (en este mundo falso "target" existe siempre).
+    local hasTarget = false
+    local baseExists = environment.UnitExists
+    environment.UnitExists = function(unit)
+      if unit == "target" then
+        return hasTarget
+      end
+      return baseExists(unit)
+    end
+    environment.UnitAffectingCombat = function(unit)
+      if unit == "target" then
+        return Stubs.MakeSecret()
+      end
+      return unit == "nameplate1"
+    end
+    assertEquals(ns.TankDiagnostics.ThreatNowLine(), "Threat now (your % · your status · the mob fights):"
+      .. " nameplate1: nothing · 0 · yes; nameplate2: 35 · nothing · no")
+    -- Con un enemigo de objetivo también sale, después de las placas; los secretos se dicen sin leerlos.
+    hasTarget = true
+    world.threat.target = Stubs.MakeSecret()
+    assertEquals(ns.TankDiagnostics.ThreatNowLine(), "Threat now (your % · your status · the mob fights):"
+      .. " nameplate1: nothing · 0 · yes; nameplate2: 35 · nothing · no; target: secret · nothing · secret")
+    assertEquals(ns.TankDiagnostics.Lines()[4], ns.TankDiagnostics.ThreatNowLine())
+    -- Sin placas ni objetivo, no hay línea.
+    hasTarget = false
+    environment.__fireEvent("NAME_PLATE_UNIT_REMOVED", "nameplate1")
+    environment.__fireEvent("NAME_PLATE_UNIT_REMOVED", "nameplate2")
+    assertEquals(ns.TankDiagnostics.ThreatNowLine(), nil)
+  end)
+
   it("shows your % on every enemy plate of a pull and still counts them in /ars diag after they die", function()
     local ns, environment, world = LoadThreat()
     world.threat.nameplate1, world.threat.nameplate2, world.threat.nameplate3 = 100, 35, 60
