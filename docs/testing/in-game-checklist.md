@@ -373,3 +373,9 @@ Con el cliente en inglés, los textos citados salen en inglés ("Module Healing:
 - [ ] En combate: lo que se despoja con las bolsas abiertas brilla en el hueco donde cae, sin que se mueva nada; al salir de combate se coloca en su apartado y sigue brillando hasta pasar el ratón o cerrar.
 - [ ] Con las bolsas guardadas de otro personaje no brilla nada; al volver a las tuyas, lo tuyo nuevo sigue brillando.
 - [ ] Con "Usar estas bolsas en vez de las de Blizzard" desmarcada (pestaña Bolsas), abrir nuestra ventana con `/ars bags`: lo nuevo brilla igual y al cerrarla se olvida.
+
+## 49. Tanque: valores de serie de las placas
+- [ ] Perfil nuevo (pestaña Perfiles, crear uno) y pestaña Aggro: % de vida en todas las placas, en el centro y sin fondo; tu % en cada enemigo, justo encima del nivel con fondo y desplazamiento vertical 3; a quién pega el mob en grupo, solo "Otros" marcado, debajo de la barra, con fondo y desplazamiento vertical -4. Todos con tamaño 10.
+- [ ] En tu perfil de siempre no cambia nada de lo que ya tenías.
+- [ ] "Restablecer posiciones y tamaños" deja las posiciones de arriba (tu % 3 px sobre el nivel y el nombre 4 px debajo de la barra) sin cambiar qué textos se ven.
+- [ ] Placa de ejemplo: la nota y el botón de restablecer van a la izquierda y la barra a la derecha. Con los valores de serie se ve todo entero; moviendo un texto mucho (desplazamiento grande), lo que se sale del recuadro se corta y nunca pisa la nota ni el botón.

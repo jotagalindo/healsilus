@@ -592,3 +592,16 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   OVERLAY 2, del tamaño del botón): nunca baja de ese mínimo y en lo más alto brilla el doble. El `OnEnter` de la
   plantilla solo apaga su brillo; un gancho de `OnEnter` (`UpdateNew`) apaga la capa fija al momento. Instalado (solo
   `AddOns\Arsilus_Bags`), basta `/reload`. Copia anterior: `Interface\Arsilus_Bags-backup-2026-12-08-brightglow`.
+
+### 2026-12-08 — Tanque: valores de serie de las placas y placa de ejemplo (misma rama, PR #12)
+
+- Petición, con captura de la pestaña Aggro: que lo de serie sea lo que tiene el usuario. `DefaultPlates`: vida en el
+  centro sin fondo; tu % `ABOVE_LEVEL`, y 3, con fondo; el nombre `BELOW`, y −4, con fondo, solo "Otros". Solo
+  cambia los perfiles nuevos y lo que restablece "Restablecer posiciones y tamaños" (FillDefaults solo rellena lo que
+  falta). Pruebas que miraban otras posiciones ponen ahora la suya con y = 0. Checklist 49.
+- Placa de ejemplo: con desplazamiento, el nombre se montaba sobre la nota de abajo. La nota y el botón de restablecer
+  van en una columna a la izquierda (230 px) y la barra en un marco a la derecha, de arriba abajo del recuadro, que
+  recorta lo que se sale (`SetClipsChildren`, existe en Forever): un desplazamiento llega a 60 px (120 al doble).
+- El usuario retiró la petición de plantillas de placas: los perfiles ya cubren el tanque.
+- Instalado (`AddOns\Arsilus_Tank`), basta `/reload`. Copia anterior:
+  `Interface\Arsilus_Tank-backup-2026-12-08-platedefaults`.

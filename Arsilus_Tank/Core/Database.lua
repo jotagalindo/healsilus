@@ -13,6 +13,8 @@ ns.Database = Database
 -- justo encima del recuadro del nivel (ABOVE_LEVEL); x e y, el desplazamiento desde ahí; size, el tamaño de la
 -- letra; background, un fondo oscuro detrás para leerlo mejor. target lleva además a quién se nombra: onTank (al
 -- que tiene el rol de tanque), onOthers (a los demás del grupo) y onMe (a ti); de serie, solo a los demás.
+-- De serie, como lo tiene el usuario: la vida en el centro sin fondo, tu % justo encima del nivel (3 px más arriba)
+-- y el nombre debajo de la barra (4 px más abajo), los dos con fondo.
 Database.PLATE_TEXTS = { "health", "threat", "target" }
 
 Database.PLATE_POSITIONS = { ABOVE_LEVEL = true }
@@ -35,9 +37,9 @@ Database.RULES = {
 function Database.DefaultPlates()
   return {
     health = { show = true, position = "CENTER", x = 0, y = 0, size = 10, background = false },
-    threat = { show = true, position = "RIGHT", x = 0, y = 0, size = 10, background = false },
+    threat = { show = true, position = "ABOVE_LEVEL", x = 0, y = 3, size = 10, background = true },
     target = {
-      show = true, position = "BELOW", x = 0, y = 0, size = 10, background = false,
+      show = true, position = "BELOW", x = 0, y = -4, size = 10, background = true,
       onTank = false, onOthers = true, onMe = false,
     },
   }

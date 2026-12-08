@@ -52,11 +52,14 @@ local SECTION_WIDTH = 240
 local SLIDER_HEIGHT, CHECKBOX_HEIGHT, PICKER_HEIGHT = 46, 26, 96
 -- Ejemplo: una barra de placa (tamaño aproximado al de las placas de Forever) dibujada al doble, con
 -- sitio encima y debajo para los textos de fuera y el recuadro del nivel a la derecha. Llega hasta abajo
--- del panel (el recuadro más alto, el de a quién pega con su fila de a quién se nombra, mide 346 px). La barra va
--- algo por debajo del título para que un texto "encima del nivel" (6 px sobre el recuadro, al doble) no lo toque.
+-- del panel (el recuadro más alto, el de a quién pega con su fila de a quién se nombra, mide 346 px).
+-- A la izquierda, una columna con el título, la nota y el botón de restablecer; a la derecha, el marco de la barra,
+-- de arriba abajo del recuadro, que recorta lo que se sale (un desplazamiento llega a 60 px, 120 al doble): un texto
+-- movido nunca pisa la nota ni el botón. Con los valores de serie (tu % 3 px sobre el nivel y el nombre 4 px debajo
+-- de la barra, con fondo) todo cabe sin recortar.
 local SAMPLE_TOP, SAMPLE_WIDTH, SAMPLE_HEIGHT = -360, 780, 146
 local SAMPLE_BAR_WIDTH, SAMPLE_BAR_HEIGHT, SAMPLE_SCALE = 130, 12, 2
-local SAMPLE_HOLDER_TOP, SAMPLE_HOLDER_HEIGHT = -36, 80
+local SAMPLE_SIDE_WIDTH, SAMPLE_HOLDER_INSET = 230, 6
 local SAMPLE_LEVEL_WIDTH, SAMPLE_LEVEL = 18, 50
 local SAMPLE_HEALTH, SAMPLE_THREAT, SAMPLE_NAME = 56, 85, "Velenna"
 
@@ -114,14 +117,16 @@ local function BuildTextSection(panel, column, entry)
 end
 
 -- Barra de ejemplo: fondo oscuro, vida roja al 56 %, el recuadro del nivel a la derecha y los textos con
--- valores de muestra, cada uno con su fondo. El botón de restablecer va en su esquina.
+-- valores de muestra, cada uno con su fondo. La nota y el botón de restablecer van en la columna de la izquierda.
 local function BuildSample(panel)
   local section = Widgets.Section(panel, L.PLATES_SAMPLE, SAMPLE_WIDTH)
   section.frame:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, SAMPLE_TOP)
   section.frame:SetHeight(SAMPLE_HEIGHT)
   local holder = CreateFrame("Frame", nil, section.frame)
-  holder:SetPoint("TOPLEFT", section.frame, "TOPLEFT", Widgets.SECTION_PADDING, SAMPLE_HOLDER_TOP)
-  holder:SetSize(SAMPLE_WIDTH - 2 * Widgets.SECTION_PADDING, SAMPLE_HOLDER_HEIGHT)
+  local holderLeft = Widgets.SECTION_PADDING + SAMPLE_SIDE_WIDTH + Widgets.SECTION_PADDING
+  holder:SetPoint("TOPLEFT", section.frame, "TOPLEFT", holderLeft, -SAMPLE_HOLDER_INSET)
+  holder:SetSize(SAMPLE_WIDTH - holderLeft - Widgets.SECTION_PADDING, SAMPLE_HEIGHT - 2 * SAMPLE_HOLDER_INSET)
+  holder:SetClipsChildren(true)
   local bar = CreateFrame("Frame", nil, holder)
   bar:SetScale(SAMPLE_SCALE)
   bar:SetSize(SAMPLE_BAR_WIDTH, SAMPLE_BAR_HEIGHT)
@@ -161,13 +166,13 @@ local function BuildSample(panel)
   texts.target:SetText(ns.NamePlateThreat.TARGET_PREFIX .. SAMPLE_NAME)
   texts.target:SetTextColor(1, 1, 1, 1)
   local note = Widgets.Label(section.frame, L.PLATES_NOTE, "GameFontDisableSmall")
-  note:SetPoint("BOTTOMLEFT", section.frame, "BOTTOMLEFT", Widgets.SECTION_PADDING, 10)
-  note:SetPoint("RIGHT", section.frame, "RIGHT", -Widgets.SECTION_PADDING, 0)
+  note:SetPoint("TOPLEFT", section.heading, "BOTTOMLEFT", 0, -8)
+  note:SetWidth(SAMPLE_SIDE_WIDTH)
   note:SetWordWrap(true)
-  local reset = Widgets.Button(section.frame, L.PLATES_RESET, 220, function()
+  local reset = Widgets.Button(section.frame, L.PLATES_RESET, SAMPLE_SIDE_WIDTH, function()
     Widgets.Confirm(L.PLATES_RESET_CONFIRM, TabPlates.ResetPositions)
   end)
-  reset:SetPoint("TOPRIGHT", section.frame, "TOPRIGHT", -Widgets.SECTION_PADDING, -6)
+  reset:SetPoint("BOTTOMLEFT", section.frame, "BOTTOMLEFT", Widgets.SECTION_PADDING, Widgets.SECTION_PADDING)
   TabPlates.sample = { bar = bar, texts = texts, level = level, backgrounds = backgrounds }
 end
 

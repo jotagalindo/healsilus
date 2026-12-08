@@ -20,13 +20,13 @@ local function StartTank(saved)
 end
 
 describe("Database.NormalizeProfile", function()
-  it("shows the three nameplate texts by default, the name below the bar, and repairs them", function()
+  it("shows the three nameplate texts by default, your % above the level and the name below the bar", function()
     local ns = LoadDatabase()
     assertEquals(ns.Database.DefaultProfile().plates, {
       health = { show = true, position = "CENTER", x = 0, y = 0, size = 10, background = false },
-      threat = { show = true, position = "RIGHT", x = 0, y = 0, size = 10, background = false },
+      threat = { show = true, position = "ABOVE_LEVEL", x = 0, y = 3, size = 10, background = true },
       target = {
-        show = true, position = "BELOW", x = 0, y = 0, size = 10, background = false,
+        show = true, position = "BELOW", x = 0, y = -4, size = 10, background = true,
         onTank = false, onOthers = true, onMe = false,
       },
     })
@@ -42,7 +42,7 @@ describe("Database.NormalizeProfile", function()
     assertEquals(profile.plates.threat,
       { show = false, position = "ABOVE_LEVEL", x = 0, y = -9, size = 10, background = true })
     assertEquals(profile.plates.target, {
-      show = true, position = "BELOW", x = 0, y = 0, size = 10, background = false,
+      show = true, position = "BELOW", x = 0, y = -4, size = 10, background = true,
       onTank = false, onOthers = true, onMe = false,
     })
     assertEquals(profile.plates.mana, nil)
@@ -68,9 +68,10 @@ describe("Database.NormalizeProfile", function()
     local both = ns.Database.NormalizeProfile({ plates = { health = { point = "TOP", position = "LEFT" } } }, {})
     assertEquals(both.plates.health.position, "LEFT")
     assertEquals(both.plates.health.point, nil)
-    assertEquals(profile.plates.threat, { show = false, position = "LEFT", x = 0, y = 0, size = 12, background = false })
+    -- Sin fondo guardado, el de serie: con fondo tu % y el nombre, sin él la vida.
+    assertEquals(profile.plates.threat, { show = false, position = "LEFT", x = 0, y = 0, size = 12, background = true })
     assertEquals(profile.plates.target, {
-      show = true, position = "BELOW", x = 0, y = 0, size = 11, background = false,
+      show = true, position = "BELOW", x = 0, y = 0, size = 11, background = true,
       onTank = false, onOthers = true, onMe = false,
     })
     assertEquals(fixes, {})

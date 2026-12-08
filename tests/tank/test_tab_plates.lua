@@ -96,11 +96,11 @@ describe("TabPlates controls", function()
     -- Otra posición empieza sin desplazamiento.
     ns.TabPlates.PositionSetter("target")("ABOVE")
     assertEquals(plates.target, {
-      show = false, position = "ABOVE", x = 0, y = 0, size = 10, background = false,
+      show = false, position = "ABOVE", x = 0, y = 0, size = 10, background = true,
       onTank = false, onOthers = true, onMe = false,
     })
-    ns.TabPlates.Setter("plates", { "threat", "background" })(true)
-    assertTrue(plates.threat.background)
+    ns.TabPlates.Setter("plates", { "threat", "background" })(false)
+    assertFalse(plates.threat.background)
     assertEquals(announced, { "plates", "plates", "plates", "plates", "plates" })
   end)
 
@@ -132,8 +132,8 @@ describe("TabPlates controls", function()
     ns.TabPlates.sample = { bar = bar, texts = texts, level = level, backgrounds = backgrounds }
     local plates = ns.Profiles.active.plates
     plates.threat.show = false
-    plates.health.background, plates.threat.background = true, true
-    plates.target.position, plates.target.size = "TOPLEFT", 12
+    plates.health.background, plates.threat.background, plates.target.background = true, true, false
+    plates.target.position, plates.target.y, plates.target.size = "TOPLEFT", 0, 12
     ns.TabPlates.PaintSample()
     assertEquals(texts.health.points.CENTER, { bar, "CENTER", 0, 0 })
     assertEquals(texts.target.points.TOPLEFT, { bar, "TOPLEFT", 4, 0 })
@@ -215,6 +215,31 @@ describe("TabPlates controls", function()
     end
     local gap = ns.Widgets.PICKER_OUTSIDE_GAP
     assertEquals(ns.TabPlates.PICKER_CELLS, { ABOVE_LEVEL = { 7, 7, "BOTTOMLEFT", "TOPRIGHT", gap, gap } })
+  end)
+
+  it("keeps the sample to the right of the note and the reset button and clips the texts moved out of it", function()
+    local ns, environment = LoadTabPlates()
+    environment.CreateFrame = function(_, _, parent)
+      local frame = Stubs.NewMock()
+      frame.parentFrame = parent
+      function frame:SetClipsChildren(clips)
+        self.clips = clips
+      end
+      function frame:SetPoint(point, relativeTo, relativePoint, x, y)
+        self.anchor = { point, relativeTo, relativePoint, x, y }
+      end
+      function frame:SetSize(width, height)
+        self.size = { width, height }
+      end
+      return frame
+    end
+    ns.TabPlates.Build(Stubs.NewMock())
+    local holder = ns.TabPlates.sample.bar.parentFrame
+    local section = holder.parentFrame
+    assertTrue(holder.clips)
+    -- Columna de 230 px (nota y botón) entre dos márgenes de 10; de arriba abajo del recuadro de 146, a 6 px.
+    assertEquals(holder.anchor, { "TOPLEFT", section, "TOPLEFT", 250, -6 })
+    assertEquals(holder.size, { 520, 134 })
   end)
 
   it("puts its tab in the tank group with its own icon", function()

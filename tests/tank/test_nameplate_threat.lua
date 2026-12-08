@@ -222,6 +222,8 @@ end
 describe("NamePlateThreat percent", function()
   it("shows your threat % inside the health bar on the right, colored by how close you are to pulling", function()
     local ns, environment, world = LoadThreat()
+    -- De serie va encima del nivel; aquí, dentro de la barra a la derecha y sin desplazamiento.
+    ns.Profiles.active.plates.threat.position, ns.Profiles.active.plates.threat.y = "RIGHT", 0
     world.threat.nameplate1 = 34
     local indicator = AddPlate(environment, world, "nameplate1")
     local text = indicator.percentText
@@ -518,10 +520,10 @@ describe("NamePlateThreat health", function()
     assertEquals(text.points.CENTER, { world.plates.nameplate1.UnitFrame.healthBar, "CENTER", 0, 0 })
     assertEquals(text.color, { 1, 1, 1, 1 })
     -- Tu % va solo anclado a la barra, sin ancho máximo (puede ser secreto y el cliente no lo mide);
-    -- el nombre de a quién pega va debajo de la barra.
+    -- el nombre de a quién pega va debajo de la barra (de serie, 4 px más abajo que el margen de 2).
     assertEquals(indicator.percentText.points.LEFT, nil)
     assertFalse(indicator.percentText.wordWrap)
-    assertEquals(indicator.targetText.points.TOP, { world.plates.nameplate1.UnitFrame.healthBar, "BOTTOM", 0, -2 })
+    assertEquals(indicator.targetText.points.TOP, { world.plates.nameplate1.UnitFrame.healthBar, "BOTTOM", 0, -6 })
     world.health = 12.6
     environment.__fireEvent("UNIT_HEALTH", "nameplate1")
     assertEquals(text.text, "13%")
@@ -570,7 +572,7 @@ describe("NamePlateThreat loose mob", function()
     assertTrue(text.shown)
     assertEquals(text.text, "» Velenna")
     assertEquals(text.color, { 1, 1, 1, 1 })
-    assertEquals(text.points.TOP, { world.plates.nameplate1.UnitFrame.healthBar, "BOTTOM", 0, -2 })
+    assertEquals(text.points.TOP, { world.plates.nameplate1.UnitFrame.healthBar, "BOTTOM", 0, -6 })
     assertEquals(text.justify, "CENTER")
     world.targets.nameplate1 = "party1"
     environment.__fireEvent("UNIT_TARGET", "nameplate1")
@@ -750,6 +752,7 @@ describe("NamePlateThreat layout", function()
     local indicator = AddPlate(environment, world, "nameplate1")
     local bar = world.plates.nameplate1.UnitFrame.healthBar
     local plates = ns.Profiles.active.plates
+    plates.threat.position, plates.threat.y = "RIGHT", 0
     plates.target.position, plates.target.y = "LEFT", 1
     ns.Events:Fire("SETTINGS_CHANGED", "plates")
     local name = indicator.targetText
@@ -784,7 +787,7 @@ describe("NamePlateThreat layout", function()
     local plates = ns.Profiles.active.plates
     plates.health.position, plates.health.x = "ABOVE", 3
     plates.threat.position, plates.threat.y = "OUTSIDE_RIGHT", 1
-    plates.target.position = "OUTSIDE_LEFT"
+    plates.target.position, plates.target.y = "OUTSIDE_LEFT", 0
     ns.Events:Fire("SETTINGS_CHANGED", "plates")
     assertEquals(indicator.healthText.points.BOTTOM, { bar, "TOP", 3, 2 })
     assertEquals(indicator.healthText.justify, "CENTER")
@@ -839,11 +842,17 @@ describe("NamePlateThreat backgrounds and level box", function()
     world.targets.nameplate1 = "party2"
     local indicator = AddPlate(environment, world, "nameplate1")
     local backgrounds = indicator.backgrounds
-    -- Desactivado de serie.
-    assertFalse(backgrounds.threat.shown)
+    -- De serie, detrás de tu % y del nombre, no del % de vida.
+    assertTrue(backgrounds.threat.shown)
+    assertTrue(backgrounds.target.shown)
     assertFalse(backgrounds.health.shown)
     assertEquals(backgrounds.threat.color, { 0, 0, 0, 0.6 })
     local plates = ns.Profiles.active.plates
+    plates.threat.background, plates.target.background = false, false
+    ns.Events:Fire("SETTINGS_CHANGED", "plates")
+    assertFalse(backgrounds.threat.shown)
+    assertFalse(backgrounds.target.shown)
+    plates.threat.position = "RIGHT"
     plates.health.background, plates.threat.background, plates.target.background = true, true, true
     ns.Events:Fire("SETTINGS_CHANGED", "plates")
     assertTrue(backgrounds.health.shown)
@@ -921,7 +930,7 @@ describe("NamePlateThreat backgrounds and level box", function()
         return levelText
       end }
     end
-    ns.Profiles.active.plates.threat.position = "ABOVE_LEVEL"
+    ns.Profiles.active.plates.threat.position, ns.Profiles.active.plates.threat.y = "ABOVE_LEVEL", 0
     ns.Events:Fire("SETTINGS_CHANGED", "plates")
     local indicator = AddPlate(environment, world, "nameplate1", plate)
     assertEquals(indicator.percentText.points.BOTTOM, { levelBox, "TOP", 0, 6 })
@@ -1287,7 +1296,7 @@ describe("NamePlateThreat plates", function()
     environment.UnitLevel = function()
       return 50
     end
-    ns.Profiles.active.plates.threat.position = "ABOVE_LEVEL"
+    ns.Profiles.active.plates.threat.position, ns.Profiles.active.plates.threat.y = "ABOVE_LEVEL", 0
     ns.Events:Fire("SETTINGS_CHANGED", "plates")
     world.threat.nameplate1, world.threat.nameplate2, world.threat.nameplate3 = 100, 100, 100
     local plate = {}
@@ -1330,7 +1339,7 @@ describe("NamePlateThreat plates", function()
     environment.UnitLevel = function()
       return 50
     end
-    ns.Profiles.active.plates.threat.position = "ABOVE_LEVEL"
+    ns.Profiles.active.plates.threat.position, ns.Profiles.active.plates.threat.y = "ABOVE_LEVEL", 0
     ns.Events:Fire("SETTINGS_CHANGED", "plates")
     world.threat.nameplate1 = 40
     -- El recuadro del nivel de esta placa no tiene sitio en pantalla: tu % encima de él no se vería.
@@ -1340,7 +1349,7 @@ describe("NamePlateThreat plates", function()
     assertEquals(select(3, ns.NamePlateThreat:JoinedSummary()), 1)
     -- Combate nuevo y el usuario pasa tu % a la barra: se coloca y luego se escribe, ya con sitio.
     environment.__fireEvent("PLAYER_REGEN_DISABLED")
-    ns.Profiles.active.plates.threat.position = "RIGHT"
+    ns.Profiles.active.plates.threat.position, ns.Profiles.active.plates.threat.y = "RIGHT", 0
     ns.Events:Fire("SETTINGS_CHANGED", "plates")
     assertEquals(indicator.percentText.points.RIGHT, { bar, "RIGHT", -4, 0 })
     assertTrue(indicator.percentText.shown)
@@ -1444,6 +1453,7 @@ describe("NamePlateThreat plates", function()
   it("starts its clock when turned on mid-fight and shows your % at once on the plates in sight", function()
     local ns, environment, world = LoadThreat()
     local switch, plate = WithSwitch(ns, environment, world, false)
+    ns.Profiles.active.plates.threat.position, ns.Profiles.active.plates.threat.y = "RIGHT", 0
     world.threat.nameplate1 = 40
     environment.__fireEvent("PLAYER_REGEN_DISABLED")
     environment.__fireEvent("NAME_PLATE_UNIT_ADDED", "nameplate1")
