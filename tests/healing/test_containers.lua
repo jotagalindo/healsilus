@@ -479,6 +479,26 @@ describe("Containers cover for the missing-buff mark", function()
     assertTrue(button.healsilus.nativeMark == marks[6])
   end)
 
+  -- En el juego (2026-12-08), sin rehacer ninguna tapa: el juego prepara varios botones por contenedor aunque
+  -- solo enseñe uno, y el cuarto ya no cabía en el aviso.
+  it("lets only the first aura buttons of a cover cut holes, as many as a texture can hold", function()
+    local ns = LoadContainers()
+    WithCover(ns)
+    local button = FakeButton("party1")
+    ns.Containers:Attach(button)
+    local options = GroupCall(button.healsilusAuras.buffCover)[4]
+    local auraButtons = {}
+    for position = 1, 10 do
+      auraButtons[position] = MaskingAuraButton()
+      options.initializeFrame(auraButtons[position])
+    end
+    assertEquals(ns.Diagnostics.errors, {})
+    assertEquals(#button.healsilus.nativeMark.masks, ns.Containers.COVER_MAX_HOLES)
+    assertEquals(#button.healsilus.nativeBorder.masks, ns.Containers.COVER_MAX_HOLES)
+    assertEquals(#auraButtons[3].masks, 1)
+    assertEquals(#auraButtons[4].masks, 0)
+  end)
+
   it("tries each aura button of a cover once even when the client refuses its mask", function()
     local ns = LoadContainers()
     WithCover(ns)

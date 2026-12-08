@@ -785,3 +785,8 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   icono y el sitio del anterior, que se esconde para siempre; la tapa (`spec.cover`) agujerea solo el suyo
   (`MakeCoverInitializer(size, mark, border)`). Cada botón de aura se prepara una vez, aunque falle. Tres pruebas
   nuevas (fallan con el código anterior). 916 pruebas OK. Checklist 57.
+- Instalado, los errores seguían tras `/reload` (84 en una mazmorra, sin rehacer ninguna tapa): el juego prepara varios
+  botones por contenedor aunque solo enseñe uno (`maxFrameCount` 1), y cada uno añadía su máscara al mismo aviso.
+  Ahora solo los primeros `Containers.COVER_MAX_HOLES` (3) de cada tapa agujerean; los demás solo se preparan. Si el
+  juego enseñara uno de esos otros, en quien lleva la Marca se vería el aviso (solo en partidas PvP). Prueba nueva
+  con diez botones en una tapa. 917 pruebas OK.

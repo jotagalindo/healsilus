@@ -180,9 +180,14 @@ end
 -- lleva no se ve nada. Todo se hace aquí dentro: lo que se crea en un botón de aura queda prohibido para el addon
 -- después (repintarlo más tarde llenaba el juego de errores "forbidden object"). Cada botón se prepara una vez,
 -- aunque falle: si no, el fallo se repetía cada vez que el juego volvía a usar el botón.
+-- Una textura admite como mucho COVER_MAX_HOLES máscaras, y el juego prepara varios botones por contenedor aunque
+-- solo enseñe uno (maxFrameCount 1): solo los primeros agujerean el aviso. Antes, el cuarto daba "Texture already has
+-- the maximum number of mask textures (3)" (en el juego, 2026-12-08, decenas en una mazmorra).
 local COVER_HOLE_TEXTURE = ns.MEDIA_PATH .. "Transparent"
+Containers.COVER_MAX_HOLES = 3
 
 local function MakeCoverInitializer(size, mark, border)
+  local holes = 0
   return function(auraButton)
     if auraButton.healsilusReady then
       return
@@ -191,6 +196,10 @@ local function MakeCoverInitializer(size, mark, border)
     ns.Protect("Containers:InitializeCover", function()
       auraButton:SetSize(size, size)
       DisableMouse(auraButton)
+      if holes >= Containers.COVER_MAX_HOLES then
+        return
+      end
+      holes = holes + 1
       local hole = auraButton:CreateMaskTexture()
       hole:SetTexture(COVER_HOLE_TEXTURE, "CLAMPTOWHITE", "CLAMPTOWHITE")
       hole:SetAllPoints(auraButton)
