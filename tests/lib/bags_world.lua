@@ -8,7 +8,7 @@ local FakeFrames = require("fake_frames")
 
 local BagsWorld = {}
 
--- Objetos conocidos: clase 0 consumible, 2 arma, 7 comerciable, 12 misión, 15 miscelánea.
+-- Objetos conocidos: clase 0 consumible, 2 arma, 7 comerciable, 12 misión, 13 llave, 15 miscelánea.
 BagsWorld.ITEMS = {
   [118] = { name = "Minor Healing Potion", classID = 0, quality = 1, icon = 134830 },
   [2140] = { name = "Carving Knife", classID = 2, quality = 2, icon = 135641 },
@@ -20,7 +20,11 @@ BagsWorld.ITEMS = {
   [19019] = { name = "Thunderfury", classID = 2, quality = 5, icon = 135349 },
   [4245] = { name = "Small Silk Pack", classID = 1, quality = 1, icon = 133652 },
   [14046] = { name = "Runecloth Bag", classID = 1, quality = 1, icon = 133654 },
+  [7146] = { name = "The Scarlet Key", classID = 13, quality = 1, icon = 134235 },
 }
+
+-- Llavero de Forever: la bolsa Enum.BagIndex.Keyring.
+BagsWorld.KEYRING = -1
 
 -- Hueco de inventario de cada bolsa equipada (como CharacterBag0Slot = 20 para la bolsa 1).
 BagsWorld.FIRST_BAG_INVENTORY_SLOT = 20
@@ -95,6 +99,8 @@ function BagsWorld.New(options)
     currencies = {}, backpackChanges = {},
     -- Objetos que el cliente aún no ha cargado (sin calidad hasta su GET_ITEM_INFO_RECEIVED).
     uncached = {},
+    -- Llavero: shown (C_ActionBar.ShouldShowKeyring) y has (HasKey). Sus huecos, con SetBag(BagsWorld.KEYRING, n).
+    keyring = { shown = true, has = true },
     -- equipped[hueco de inventario] = { itemID, locked }; cursorItem: lo que lleva el cursor;
     -- bagActions: PutItemInBag y PickupBagFromSlot por orden ({ "put", hueco }).
     equipped = {}, cursorItem = nil, bagActions = {},
@@ -114,6 +120,22 @@ function BagsWorld.New(options)
     DRUID = { r = 1, g = 0.49, b = 0.04 }, PRIEST = { r = 1, g = 1, b = 1 }, MAGE = { r = 0.25, g = 0.78, b = 0.92 },
   }
   environment.BACKPACK_CONTAINER = 0
+  -- El llavero, como en Forever (Blizzard_FrameXMLBase/Constants.lua, ActionBarFrameDocumentation y
+  -- PlayerScriptDocumentation). GetKeyRingSize no está en la documentación, pero las bolsas de Blizzard de Forever
+  -- la usan para su tamaño (Mainline/ContainerFrame.lua).
+  environment.KEYRING_CONTAINER = BagsWorld.KEYRING
+  environment.C_ActionBar = {
+    ShouldShowKeyring = function()
+      return world.keyring.shown
+    end,
+  }
+  environment.HasKey = function()
+    return world.keyring.has
+  end
+  environment.GetKeyRingSize = function()
+    local keyring = world.bags[BagsWorld.KEYRING]
+    return keyring and keyring.size or 0
+  end
   environment.NUM_BAG_SLOTS = 4
   environment.NUM_BANKBAGSLOTS = 2
   environment.NUM_CONTAINER_FRAMES = 2

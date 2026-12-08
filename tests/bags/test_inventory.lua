@@ -2,7 +2,7 @@ local Harness = require("harness")
 local Stubs = require("wow_stubs")
 local BagsWorld = require("bags_world")
 local describe, it = Harness.describe, Harness.it
-local assertEquals, assertNil = Harness.assertEquals, Harness.assertNil
+local assertEquals, assertNil, assertTrue = Harness.assertEquals, Harness.assertNil, Harness.assertTrue
 
 local function Load()
   local world = BagsWorld.New()
@@ -27,6 +27,44 @@ describe("Bags inventory", function()
     assertEquals(ns.Inventory.BagIDs(), { 0, 1, 2, 3, 4 })
     world.environment.NUM_TOTAL_EQUIPPED_BAG_SLOTS = 5
     assertEquals(ns.Inventory.BagIDs(), { 0, 1, 2, 3, 4, 5 })
+  end)
+
+  it("adds the keyring after the bags with the option on and a keyring the game shows and the character has", function()
+    local ns, world = Load()
+    ns.db = { settings = { showKeyring = true } }
+    assertEquals(ns.Inventory.BagIDs(), { 0, 1, 2, 3, 4, BagsWorld.KEYRING })
+    assertEquals(ns.Inventory.EquippedBagIDs(), { 1, 2, 3, 4 })
+    world.keyring.has = false
+    assertEquals(ns.Inventory.BagIDs(), { 0, 1, 2, 3, 4 })
+    world.keyring.has, world.keyring.shown = true, false
+    assertEquals(ns.Inventory.BagIDs(), { 0, 1, 2, 3, 4 })
+    world.keyring.shown = true
+    ns.db.settings.showKeyring = false
+    assertEquals(ns.Inventory.BagIDs(), { 0, 1, 2, 3, 4 })
+    -- Un cliente sin llavero.
+    ns.db.settings.showKeyring = true
+    world.environment.KEYRING_CONTAINER = nil
+    assertEquals(ns.Inventory.BagIDs(), { 0, 1, 2, 3, 4 })
+  end)
+
+  it("reads the keys of the keyring with its own size and counts none of its slots as bag space", function()
+    local ns, world = Load()
+    world:SetBag(0, 2)
+    world:Put(0, 1, 2589)
+    world:SetBag(BagsWorld.KEYRING, 4)
+    world:Put(BagsWorld.KEYRING, 3, 7146)
+    -- Como las bolsas de Blizzard en Forever: el tamaño del llavero es GetKeyRingSize.
+    local numSlots = world.environment.C_Container.GetContainerNumSlots
+    world.environment.C_Container.GetContainerNumSlots = function(bag)
+      assertTrue(bag ~= BagsWorld.KEYRING, "the keyring size comes from GetKeyRingSize")
+      return numSlots(bag)
+    end
+    assertEquals(ns.Inventory.NumSlots(BagsWorld.KEYRING), 4)
+    local read = ns.Inventory.Read({ 0, BagsWorld.KEYRING })
+    assertEquals(ItemIDs(read.items), { 2589, 7146 })
+    assertEquals({ read.items[2].bag, read.items[2].slot, read.items[2].classID }, { BagsWorld.KEYRING, 3, 13 })
+    assertEquals({ read.total, read.freeCount }, { 2, 1 })
+    assertEquals(read.firstFree, { bag = 0, slot = 2 })
   end)
 
   it("lists the bank like Bagnon does in Forever", function()

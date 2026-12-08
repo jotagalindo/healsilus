@@ -34,11 +34,53 @@ local function EquippedBagCount()
   return NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS or 4
 end
 
--- Mochila (0) y bolsas equipadas.
-function Inventory.BagIDs()
+-- Bolsas equipadas (sin la mochila): las que se pueden cambiar.
+function Inventory.EquippedBagIDs()
   local ids = {}
-  for bag = BACKPACK_CONTAINER or 0, EquippedBagCount() do
+  for bag = (BACKPACK_CONTAINER or 0) + 1, EquippedBagCount() do
     ids[#ids + 1] = bag
+  end
+  return ids
+end
+
+-- El llavero de Forever (KEYRING_CONTAINER, Enum.BagIndex.Keyring), como las bolsas de Blizzard
+-- (Mainline/ContainerFrame.lua): si el juego lo enseña (C_ActionBar.ShouldShowKeyring) y el personaje lo tiene
+-- (HasKey, como Bagnon). Su tamaño es GetKeyRingSize, no C_Container.GetContainerNumSlots.
+function Inventory.HasKeyring()
+  if KEYRING_CONTAINER == nil or GetKeyRingSize == nil then
+    return false
+  end
+  if C_ActionBar and C_ActionBar.ShouldShowKeyring and not C_ActionBar.ShouldShowKeyring() then
+    return false
+  end
+  return HasKey == nil or HasKey() == true
+end
+
+-- Se lee el llavero con las bolsas: con la opción "Ver el llavero" y si el personaje lo tiene.
+function Inventory.ShowsKeyring()
+  return ns.db ~= nil and ns.db.settings.showKeyring == true and Inventory.HasKeyring()
+end
+
+function Inventory.IsKeyring(bag)
+  return KEYRING_CONTAINER ~= nil and bag == KEYRING_CONTAINER
+end
+
+-- Huecos de una bolsa (0 si no hay).
+function Inventory.NumSlots(bag)
+  if Inventory.IsKeyring(bag) then
+    return GetKeyRingSize() or 0
+  end
+  return C_Container.GetContainerNumSlots(bag) or 0
+end
+
+-- Mochila (0), bolsas equipadas y, al final, el llavero si se ve (ShowsKeyring).
+function Inventory.BagIDs()
+  local ids = { BACKPACK_CONTAINER or 0 }
+  for _, bag in ipairs(Inventory.EquippedBagIDs()) do
+    ids[#ids + 1] = bag
+  end
+  if Inventory.ShowsKeyring() then
+    ids[#ids + 1] = KEYRING_CONTAINER
   end
   return ids
 end
@@ -108,23 +150,27 @@ function Inventory.ReadSlot(bag, slot)
 end
 
 -- items: objetos de los huecos ocupados; total y freeCount: huecos; firstFree: el primer hueco libre,
--- en una bolsa normal si hay alguno; nil si todo está lleno.
+-- en una bolsa normal si hay alguno; nil si todo está lleno. El llavero solo aporta sus llaves: sus huecos
+-- no son sitio para otros objetos y no cuentan.
 function Inventory.Read(bagIDs)
   local result = { items = {}, total = 0, freeCount = 0, firstFree = nil }
   local firstSpecialFree = nil
   for _, bag in ipairs(bagIDs) do
-    local slots = C_Container.GetContainerNumSlots(bag) or 0
+    local slots = Inventory.NumSlots(bag)
+    local keyring = Inventory.IsKeyring(bag)
     local family = NORMAL_BAG
-    if slots > 0 then
+    if slots > 0 and not keyring then
       local _, bagFamily = C_Container.GetContainerNumFreeSlots(bag)
       family = Readable(bagFamily) or NORMAL_BAG
     end
     for slot = 1, slots do
-      result.total = result.total + 1
       local item = Inventory.ReadSlot(bag, slot)
+      if not keyring then
+        result.total = result.total + 1
+      end
       if item then
         result.items[#result.items + 1] = item
-      else
+      elseif not keyring then
         result.freeCount = result.freeCount + 1
         if family == NORMAL_BAG then
           result.firstFree = result.firstFree or { bag = bag, slot = slot }

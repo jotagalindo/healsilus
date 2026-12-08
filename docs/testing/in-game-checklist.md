@@ -346,3 +346,10 @@ Con el cliente en inglés, los textos citados salen en inglés ("Module Healing:
 - [ ] Con la subasta y las bolsas abiertas, buscar varias veces (muchos resultados): las bolsas no dan tirones ni parpadean, y ningún objeto cambia de sitio.
 - [ ] Poner a la venta parte de un montón, o partirlo con Mayús + clic: los montones de ese objeto siguen en su sitio; solo se mueve lo que de verdad entra o sale de las bolsas.
 - [ ] Ver las bolsas guardadas de otro personaje justo al entrar: los objetos cuya calidad el juego aún no tenía cogen su borde de color en cuanto la carga, sin abrir y cerrar.
+
+## 45. Bolsas: el llavero
+- [ ] Con llaves en el llavero: en la ventana de bolsas sale el apartado "Llaves" (entre Misión y Otros) con ellas. Los huecos vacíos del llavero no cuentan en "Libres" ni en el pie.
+- [ ] Ratón encima de una llave: su tooltip. Cogerla y soltarla en otro hueco del llavero, o arrastrar una llave de las bolsas al llavero, funciona como en las bolsas de Blizzard; también abrir una puerta con ella.
+- [ ] El botón del llavero de la barra (si lo tienes) abre esta ventana.
+- [ ] Pestaña Bolsas, desmarcar "Ver el llavero en las bolsas": el apartado Llaves se va al momento (salvo llaves sueltas en las bolsas); marcarla lo devuelve. Con la casilla quitada, tus otros personajes ya no ven tus llaves del llavero ni las cuentan en los tooltips.
+- [ ] Alt + clic derecho en un objeto: el menú de apartados tiene "Llaves".

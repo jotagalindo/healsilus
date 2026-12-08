@@ -28,17 +28,6 @@ local function Theme()
   return ns.Widgets.THEME
 end
 
--- Bolsas que se pueden cambiar: las equipadas; la mochila no.
-function BagSlots.BagIDs()
-  local ids = {}
-  for _, bag in ipairs(ns.Inventory.BagIDs()) do
-    if bag ~= (BACKPACK_CONTAINER or 0) then
-      ids[#ids + 1] = bag
-    end
-  end
-  return ids
-end
-
 -- Borde de color con el ratón encima o si el hueco se puede comprar.
 local function Paint(button)
   local control, border = Theme().control, Theme().border
@@ -71,7 +60,10 @@ end
 local Equipped = {}
 BagSlots.EQUIPPED = Equipped
 
-Equipped.IDs = BagSlots.BagIDs
+-- Bolsas que se pueden cambiar: las equipadas; ni la mochila ni el llavero.
+function Equipped.IDs()
+  return ns.Inventory.EquippedBagIDs()
+end
 
 function Equipped.Setup(button, bag)
   button.healsilusBag = bag

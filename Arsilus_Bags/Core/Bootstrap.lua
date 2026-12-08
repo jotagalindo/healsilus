@@ -274,6 +274,11 @@ function Bags:SettingChanged(key)
   end
   if key == "replaceBlizzard" then
     ns.BlizzardBags:Apply()
+  elseif key == "showKeyring" then
+    -- Las llaves entran o salen de lo leído: lo guardado (tus otros personajes, los recuentos de los tooltips)
+    -- sigue a lo que se ve, sin esperar al siguiente cambio de las bolsas.
+    self:RefreshAll({ bags = self:SaveBags() })
+    return
   end
   self:RefreshAll()
 end

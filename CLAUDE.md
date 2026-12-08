@@ -122,7 +122,8 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
 - Rework a Arsilus (núcleo + Healing, Tank, Bags + Healsilus de transición), versión 0.1.0, en la rama
   `claude/arsiulus-core-rework-4daa8a` (worktree `.claude/worktrees/arsiulus-core-rework-4daa8a`), con la
   pasada de rendimiento que estaba sin commit y las marcas de misión de las bolsas. Plan:
-  `docs/superpowers/plans/2026-12-06-arsilus-core-rework.md`. 834 pruebas OK. PR #12 contra `main`, abierta.
+  `docs/superpowers/plans/2026-12-06-arsilus-core-rework.md`. 849 pruebas OK. PR #12 contra `main`, abierta.
+  Encima, el 2026-12-08: monedas de la mochila en las bolsas, bolsas quietas con la subasta abierta y el llavero.
 - Pendiente del plan: fusionar la PR #12 cuando el usuario lo pida (squash con el título en inglés
   `feat: split Healsilus into the Arsilus core with Healing, Tank and Bags modules (v0.1.0)`), que publica la
   release 0.1.0; después renombrar el repo a `jotagalindo/arsilus` (tarea 19).
@@ -136,8 +137,8 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   `Arsilus_Bags.lua`).
 - El usuario tiene tu % de amenaza en "encima del nivel" con fondo (perfil activo, `plates.threat`): tras el
   traspaso debe seguir igual.
-- Pendiente de probar en el juego: el apartado 42 de la checklist (traspaso, módulos e interruptor) y, de antes,
-  los apartados 33 a 41.
+- Pendiente de probar en el juego: los apartados 42 a 45 de la checklist (traspaso, módulos e interruptor, monedas,
+  subasta y llavero) y, de antes, los apartados 33 a 41.
 
 ## Registro
 
@@ -524,3 +525,24 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   falla (el minimapa guarda sus valores solo en la sesión y un interruptor de módulo dice que no se puede guardar),
   las líneas de APIs de la curación van en su propio proveedor de `/ars diag` y un color de barra importado que no
   vale se nombra otra vez `buffs.barColor`. 834 pruebas OK.
+
+### 2026-12-08 — Monedas, subasta y llavero en las bolsas (misma rama, PR #12)
+
+- Monedas (commit 884f388): las marcadas en "Mostrar en la mochila" salen en una fila encima del pie de la ventana de
+  bolsas (`Frames/CurrencyRow.lua`, `C_CurrencyInfo.GetBackpackCurrencyInfo`), con su tooltip
+  (`GameTooltip:SetBackpackToken`) y Mayús + clic para enlazar. Se repintan con `CURRENCY_DISPLAY_UPDATE` y al marcar o
+  desmarcar una, que no lanza aviso: `hooksecurefunc(C_CurrencyInfo, "SetCurrencyBackpack"/"…ByID")`. Checklist 43.
+- Subasta abierta (commit c76f2a0): las bolsas daban tirones y los objetos cambiaban de sitio.
+  - `GET_ITEM_INFO_RECEIVED` llega por cada objeto que carga el cliente (cientos por búsqueda) y cada uno leía,
+    guardaba y recolocaba todo. Ahora solo cuenta para un objeto nuestro que se leyó sin calidad, icono o clase
+    (`Inventory.waiting` / `Inventory.Received`).
+  - Los montones de un objeto se ordenaban por cantidad: vender o partir uno los cambiaba de sitio. Ahora van por
+    calidad, número de objeto y hueco.
+  - Checklist 44.
+- Llavero: opción `showKeyring` (de serie, encendida; "Ver el llavero en las bolsas" en la pestaña Bolsas). Como las
+  bolsas de Blizzard de Forever: `KEYRING_CONTAINER` (-1), solo si `C_ActionBar.ShouldShowKeyring()` y `HasKey()`, y su
+  tamaño con `GetKeyRingSize()` (no está en la documentación, pero lo usa `Mainline/ContainerFrame.lua`). Sus huecos
+  vacíos no cuentan como sitio libre. Apartado nuevo "Llaves" (clase 13) entre Misión y Otros. Al cambiar la opción se
+  guarda al momento lo que se ve. Checklist 45.
+- Visto de paso, sin cambiar: en Forever `ItemButtonMixin:SetAlpha` solo atenúa icono, borde y número, así que al
+  buscar, los objetos que no casan no se apagan del todo.

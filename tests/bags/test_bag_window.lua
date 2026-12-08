@@ -125,6 +125,28 @@ describe("Bags window", function()
     assertTrue(world.environment.UISpecialFrames[1] == "HealsilusBagsFrame")
   end)
 
+  it("shows the keys of the keyring in their own section with buttons the game knows as the keyring's", function()
+    local ns, world = Load()
+    world:SetBag(0, 2)
+    world:Put(0, 1, 2589)
+    world:SetBag(BagsWorld.KEYRING, 4)
+    world:Put(BagsWorld.KEYRING, 3, 7146)
+    local window = ns.BagWindow.New("bags", {})
+    window:Open()
+    assertEquals(Titles(window), { "Materials 1", "Keys 1", "Free 1" })
+    local key = window.liveButtons[BagsWorld.KEYRING .. ":3"]
+    assertTrue(key:IsShown())
+    assertEquals({ key:GetParent():GetID(), key:GetID() }, { BagsWorld.KEYRING, 3 })
+    -- Los huecos vacíos del llavero no son sitio libre de las bolsas.
+    assertFalse(window.liveButtons[BagsWorld.KEYRING .. ":1"]:IsShown())
+    assertEquals(window.footerSlots.text, "1/2 free")
+    -- Sin la opción, el llavero no se lee.
+    ns.db.settings.showKeyring = false
+    window:Refresh()
+    assertEquals(Titles(window), { "Materials 1", "Free 1" })
+    assertFalse(key:IsShown())
+  end)
+
   it("follows the items per row and the item size", function()
     local ns, world = Load({ settings = { columns = 6, itemSize = 30 } })
     world:Put(0, 1, 2589)

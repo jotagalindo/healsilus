@@ -17,7 +17,7 @@ describe("Bags database", function()
     local ns = Load()
     assertEquals(ns.Database.Normalize(nil), {
       version = 1,
-      settings = { replaceBlizzard = true, columns = 10, itemSize = 36, tooltipCounts = true },
+      settings = { replaceBlizzard = true, columns = 10, itemSize = 36, tooltipCounts = true, showKeyring = true },
       overrides = {}, characters = {}, positions = {},
     })
   end)
@@ -25,11 +25,17 @@ describe("Bags database", function()
   it("keeps valid settings and clamps the numbers to their limits", function()
     local ns = Load()
     local data = ns.Database.Normalize({
-      settings = { replaceBlizzard = false, columns = 50, itemSize = 10, tooltipCounts = false },
+      settings = { replaceBlizzard = false, columns = 50, itemSize = 10, tooltipCounts = false, showKeyring = false },
     })
-    assertEquals(data.settings, { replaceBlizzard = false, columns = 20, itemSize = 28, tooltipCounts = false })
-    data = ns.Database.Normalize({ settings = { replaceBlizzard = "yes", columns = "ten", itemSize = 40.4 } })
-    assertEquals(data.settings, { replaceBlizzard = true, columns = 10, itemSize = 40, tooltipCounts = true })
+    assertEquals(data.settings, {
+      replaceBlizzard = false, columns = 20, itemSize = 28, tooltipCounts = false, showKeyring = false,
+    })
+    data = ns.Database.Normalize({
+      settings = { replaceBlizzard = "yes", columns = "ten", itemSize = 40.4, showKeyring = "no" },
+    })
+    assertEquals(data.settings, {
+      replaceBlizzard = true, columns = 10, itemSize = 40, tooltipCounts = true, showKeyring = true,
+    })
   end)
 
   it("drops manual changes to unknown sections or without an item number", function()

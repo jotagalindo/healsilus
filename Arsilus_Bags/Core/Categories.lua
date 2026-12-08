@@ -6,7 +6,7 @@ local Categories = {}
 ns.Categories = Categories
 
 -- Orden de los apartados en la ventana. "free" (Libres) va siempre al final y no guarda objetos.
-Categories.ORDER = { "equipment", "consumables", "materials", "quest", "other", "junk" }
+Categories.ORDER = { "equipment", "consumables", "materials", "quest", "keys", "other", "junk" }
 Categories.VALID = {}
 for _, category in ipairs(Categories.ORDER) do
   Categories.VALID[category] = true
@@ -15,10 +15,11 @@ end
 -- Clase de objeto "Misión" (Enum.ItemClass.Questitem).
 Categories.QUEST_CLASS = 12
 
--- Clases de objeto: 0 consumible, 2 arma, 4 armadura, 5 componente, 7 comerciable, 9 receta, 12 misión.
+-- Clases de objeto: 0 consumible, 2 arma, 4 armadura, 5 componente, 7 comerciable, 9 receta, 12 misión, 13 llave
+-- (Enum.ItemClass.Key: las del llavero y las que van sueltas en las bolsas).
 Categories.CLASS_CATEGORY = {
   [0] = "consumables", [2] = "equipment", [4] = "equipment", [5] = "materials", [7] = "materials",
-  [9] = "materials", [Categories.QUEST_CLASS] = "quest",
+  [9] = "materials", [Categories.QUEST_CLASS] = "quest", [13] = "keys",
 }
 
 Categories.AUTOMATIC = "automatic"

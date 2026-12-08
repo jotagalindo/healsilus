@@ -21,6 +21,7 @@ describe("Bags categories", function()
     assertEquals(Categories.For(1, 5, 1, {}), "materials")
     assertEquals(Categories.For(1, 9, 1, {}), "materials")
     assertEquals(Categories.For(2725, 12, 1, {}), "quest")
+    assertEquals(Categories.For(7146, 13, 1, {}), "keys")
     assertEquals(Categories.For(6948, 15, 1, {}), "other")
   end)
 
@@ -58,7 +59,7 @@ describe("Bags categories", function()
 
   it("keeps the sections in the window order", function()
     local Categories = Load().Categories
-    assertEquals(Categories.ORDER, { "equipment", "consumables", "materials", "quest", "other", "junk" })
+    assertEquals(Categories.ORDER, { "equipment", "consumables", "materials", "quest", "keys", "other", "junk" })
   end)
 
   it("names every section in English and Spanish", function()
@@ -69,6 +70,8 @@ describe("Bags categories", function()
     local spanish = Load("esES").Categories
     assertEquals(spanish.Label("materials"), "Materiales")
     assertEquals(spanish.Label("quest"), "Misión")
+    assertEquals(english.Label("keys"), "Keys")
+    assertEquals(spanish.Label("keys"), "Llaves")
     assertEquals(spanish.Label("free"), "Libres")
   end)
 end)

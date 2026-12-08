@@ -8,7 +8,9 @@ local _, ns = ...
 local Database = { VERSION = 1 }
 ns.Database = Database
 
-Database.DEFAULT_SETTINGS = { replaceBlizzard = true, columns = 10, itemSize = 36, tooltipCounts = true }
+Database.DEFAULT_SETTINGS = {
+  replaceBlizzard = true, columns = 10, itemSize = 36, tooltipCounts = true, showKeyring = true,
+}
 Database.LIMITS = { columns = { 6, 20 }, itemSize = { 28, 44 } }
 
 -- Claves de ArsilusBagsDB; cualquier otra se descarta.
@@ -109,6 +111,7 @@ function Database.Normalize(saved, fixes)
       columns = Number(settings.columns, Database.LIMITS.columns, defaults.columns),
       itemSize = Number(settings.itemSize, Database.LIMITS.itemSize, defaults.itemSize),
       tooltipCounts = Boolean(settings.tooltipCounts, defaults.tooltipCounts),
+      showKeyring = Boolean(settings.showKeyring, defaults.showKeyring),
     },
     overrides = {}, characters = {}, positions = {},
   }

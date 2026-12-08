@@ -557,7 +557,7 @@ end
 -- Un botón para cada hueco de esas bolsas. Solo fuera de combate.
 function Window:EnsureButtons(bagIDs)
   for _, bag in ipairs(bagIDs) do
-    for slot = 1, C_Container.GetContainerNumSlots(bag) or 0 do
+    for slot = 1, ns.Inventory.NumSlots(bag) do
       self:LiveButton(bag, slot)
     end
   end
