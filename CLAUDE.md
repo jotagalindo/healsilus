@@ -139,9 +139,9 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
 - El usuario tiene tu % de amenaza en "encima del nivel" con fondo (perfil activo, `plates.threat`): tras el
   traspaso debe seguir igual.
 - Pendiente de probar en el juego: los apartados 42 a 46 de la checklist (traspaso, módulos e interruptor, monedas,
-  subasta, llavero y buscador) y 47 (a quién se nombra en las placas) y, de antes, los apartados 33 a 41.
-- Rama `claude/bags-new-items-9a35e9` (sobre la del PR #12, sin juntar con ella): brillo de los objetos nuevos en las
-  bolsas, instalado en el juego; apartado 48 de la checklist sin probar.
+  subasta, llavero y buscador), 47 (a quién se nombra en las placas) y 48 (objetos nuevos) y, de antes, los 33 a 41.
+- El brillo de los objetos nuevos en las bolsas (hecho en la rama `claude/bags-new-items-9a35e9`) ya está en la del
+  PR #12 e instalado en el juego; apartado 48 de la checklist sin probar.
 
 ## Registro
 
@@ -566,7 +566,7 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   placa de ejemplo baja 26 px y el área de contenido de la ventana de opciones pasa de 780 × 480 a 780 × 506.
   Checklist 47.
 
-### 2026-12-08 — Bolsas: los objetos nuevos brillan (rama `claude/bags-new-items-9a35e9`, sobre la del PR #12)
+### 2026-12-08 — Bolsas: los objetos nuevos brillan (hecho en `claude/bags-new-items-9a35e9`, ya en el PR #12)
 
 - Queja: una pieza de equipo recién despojada se mezcla con todo el equipo y cuesta encontrarla. Se propusieron un
   apartado "Nuevos" o solo el brillo; el usuario eligió **solo el brillo**, en el sitio de siempre.
@@ -584,7 +584,6 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   `UpdateNewItemList` de Blizzard), también con la sustitución de Blizzard quitada. Lo de un botón escondido
   (enseñaba otro personaje) solo se apaga y sigue nuevo.
 - Pruebas: el mundo falso tiene `C_NewItems`, `ColorManager` y `BAG_NEW_ITEMS_UPDATED` (en `FOREVER_EVENTS`); el botón
-  falso de la plantilla tiene `flash`, las dos animaciones y el `OnEnter` del mixin. 861 pruebas OK. Checklist 48 (si
-  la sesión del tanque añade otro apartado, renumerar al juntar).
+  falso de la plantilla tiene `flash`, las dos animaciones y el `OnEnter` del mixin. 861 pruebas OK. Checklist 48.
 - Instalado (solo `AddOns\Arsilus_Bags`, sin ficheros nuevos en el TOC: basta `/reload`). Copia anterior:
   `Interface\Arsilus_Bags-backup-2026-12-08-newitems`. Sin probar en el juego.
