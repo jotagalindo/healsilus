@@ -586,3 +586,5 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
 - Pruebas: el mundo falso tiene `C_NewItems`, `ColorManager` y `BAG_NEW_ITEMS_UPDATED` (en `FOREVER_EVENTS`); el botón
   falso de la plantilla tiene `flash`, las dos animaciones y el `OnEnter` del mixin. 861 pruebas OK. Checklist 48 (si
   la sesión del tanque añade otro apartado, renumerar al juntar).
+- Instalado (solo `AddOns\Arsilus_Bags`, sin ficheros nuevos en el TOC: basta `/reload`). Copia anterior:
+  `Interface\Arsilus_Bags-backup-2026-12-08-newitems`. Sin probar en el juego.
