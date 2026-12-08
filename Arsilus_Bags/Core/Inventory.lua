@@ -33,7 +33,13 @@ local function Remember(item, secretQuality)
   end
   local key = item.bag .. ":" .. item.slot
   if item.quality ~= nil then
-    Inventory.known[key] = { itemID = item.itemID, quality = item.quality, icon = item.icon, questMark = item.questMark }
+    -- En su sitio: una lectura completa pasa por aquí con cada objeto.
+    local known = Inventory.known[key]
+    if known then
+      known.itemID, known.quality, known.icon, known.questMark = item.itemID, item.quality, item.icon, item.questMark
+    else
+      Inventory.known[key] = { itemID = item.itemID, quality = item.quality, icon = item.icon, questMark = item.questMark }
+    end
     return item
   end
   item.unknownQuality = true
@@ -159,6 +165,16 @@ function Inventory.QuestMark(bag, slot)
     return "border"
   end
   return nil
+end
+
+-- Cambia la marca de misión de un objeto ya leído (cambió el diario de misiones) y la de lo último sabido de su hueco,
+-- para que una lectura sin datos no vuelva a poner la vieja.
+function Inventory.SetQuestMark(item, mark)
+  item.questMark = mark
+  local known = item.itemID and Inventory.known[item.bag .. ":" .. item.slot]
+  if known and known.itemID == item.itemID then
+    known.questMark = mark
+  end
 end
 
 -- nil si el hueco está vacío. questMark: la de QuestMark.

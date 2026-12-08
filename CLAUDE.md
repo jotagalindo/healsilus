@@ -127,6 +127,9 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   de profesión aparte, botón Limpiar, apartados compactos, estilo "Healsilus" de serie, perfil propio para la otra
   especialización, nombre de la rama de talentos en cada especialización y editar otro perfil sin dejar el activo.
 - Pendiente del plan: renombrar el repo a `jotagalindo/arsilus` (tarea 19), cuando el usuario lo pida.
+- Pasada de rendimiento (2026-12-08, rama `claude/hot-path-optimizations`, PR contra `main`): bolsas, placas del tanque
+  y marcos de curación hacen menos trabajo en lo que se repite sin parar. Instalada en el juego; checklist 55 sin
+  probar.
 - En el juego, desde el 2026-12-07, la 0.1.0 de la rama (zip de `tools/package.ps1`): las cinco carpetas, sin
   `AddOns\Healsilus_Bags`, y `WTF\...\SavedVariables\Arsilus_Bags.lua` (`ArsilusBagsDB`) hecho a mano desde
   `Healsilus_Bags.lua`, que se borró (el cliente lo escribe con un salto de línea delante de `HealsilusBagsDB = {`).
@@ -710,3 +713,48 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   "(editando)", y tus especializaciones sin perfil "(aún sin perfil)". Al pasar a ser el activo (o desmarcar los
   perfiles por especialización) se deja de editar.
 - 894 pruebas OK. Checklist 54. Notas de la 0.1.0 al día.
+
+### 2026-12-08 — Pasada de rendimiento de los caminos calientes (rama `claude/hot-path-optimizations`)
+
+- Petición: "haz las optimizaciones" tras repasar lo que más se repite en bolsas, placas y marcos de curación. Nada
+  cambia a la vista; cada cambio tiene su prueba, que falla con el código anterior. 912 pruebas OK. Checklist 55.
+- Bolsas:
+  - una ventana cerrada ya no se rehace por enfriamientos, oro, candados, misiones o monedas: lo apunta
+    (`Window:MarkStale`, `window.stale`) y lo pinta al abrirse (`ApplyStale`); `dirty` es solo para objetos que se
+    movieron;
+  - rehacer la ventana no vuelve a anclar botones que no se movieron (`Place`) ni repinta objetos iguales
+    (`ItemButton.SamePaint`). Por eso, si en el mismo fotograma llega `BAG_UPDATE_COOLDOWN`, `Bags:Update` pone los
+    enfriamientos aparte;
+  - en combate se repinta con la lectura ya hecha (`RepaintInPlace(items)`), sin leer cada hueco otra vez;
+  - un cambio de las bolsas no rehace la ventana del banco guardado (`Bags.Affects`);
+  - `GET_ITEM_INFO_RECEIVED` sin objetos esperados no entra al módulo;
+  - el diario de misiones solo repinta marcas (`RepaintQuestMarks`);
+  - el buscador guarda el nombre de cada objeto (`searchName`) y no hace nada si el texto no cambia.
+- Tooltips: las líneas se reutilizan mientras no cambia nada guardado (`TooltipCounts.Lines`, `CharacterStore.version`,
+  que ahora también sube si cambia la clase). Los recuentos van por lista de huecos guardada (`countsBySlots`), sin
+  índice global. `Save` compara antes de construir.
+- Placas:
+  - vida, amenaza y objetivo llegan al marco de cada placa solo para su unidad (`RegisterUnitEvent`,
+    `PLATE_EVENTS`), no por el bus para cada miembro de la banda;
+  - el repaso de 0,3 s no rehace la vida (tiene su aviso), no reescribe un % legible igual (`percentValue`) ni el mismo
+    nombre;
+  - `AttackedMember` pregunta primero a quien tenía el mob (`lastAttacked`) y nunca por la placa de un jugador;
+  - `Tick` solo mira el combate al tocar repaso;
+  - `Settings()` se lee una vez por repaso;
+  - una placa ya contada como sin sitio no se vuelve a mirar;
+  - el recuadro del nivel se busca sin crear tablas.
+- Curación:
+  - la cabecera dando la misma unidad no vuelve a apuntar avisos (`SetUnit`); `RefreshRoster` (`GROUP_ROSTER_UPDATE`,
+    `PLAYER_ENTERING_WORLD`) rehace a quien hay detrás de cada token;
+  - `UNIT_HEALTH` solo repinta el color con colorMode `HEALTH` o un cambio de estado;
+  - `UNIT_FLAGS`/`UNIT_CONNECTION` sin cambio de estado no hacen nada;
+  - `UNIT_NAME_UPDATE` repinta el color de clase;
+  - `UNIT_AURA` en combate no hace nada;
+  - maná y energía solo se escuchan en barras que enseñan su barra de recurso (`SetPowerEvents`);
+  - sin atenuar a vida llena, `UpdateFade` no pasa por `Protect`;
+  - el texto de vida solo recupera su color si el déficit lo tiñó (`healthTextTinted`);
+  - en una partida PvP, los buffs nunca secretos se preguntan una vez por lista y por cambio de restricciones
+    (`MissingBuffs:NeverSecretWatched`).
+- Núcleo: `Media.ClassColor` guarda el color de cada clase.
+- Pruebas: el mundo falso entrega los avisos de `RegisterUnitEvent` solo a su unidad (`wow_stubs`, `fake_frames`). Las
+  placas de mobs no son jugadores en `UnitIsPlayer`.

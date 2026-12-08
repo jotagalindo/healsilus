@@ -55,6 +55,7 @@ function MissingBuffs:Resolve()
     end
   end
   self.resolved = resolved
+  self.neverSecret = nil
   self.cover = self:CoverInfo()
   return resolved
 end
@@ -124,6 +125,22 @@ function MissingBuffs:AlwaysReadable()
   return list
 end
 
+-- Los vigilados cuyas versiones son todas nunca secretas, o false si ninguno. Se pregunta al cliente una vez por
+-- cada lista de vigilados (Resolve la olvida) y por cada cambio de restricciones (una partida PvP que empieza o
+-- acaba): en una partida, fuera de combate, ReadableWatched se mira con cada aviso de aura de cada barra.
+function MissingBuffs:NeverSecretWatched()
+  if self.neverSecret == nil then
+    local readable = {}
+    for _, entry in ipairs(self.resolved) do
+      if EntryNeverSecret(entry) then
+        readable[#readable + 1] = entry
+      end
+    end
+    self.neverSecret = #readable > 0 and readable or false
+  end
+  return self.neverSecret or nil
+end
+
 -- Los buffs vigilados que se pueden leer ahora: todos si las auras se leen; con las auras secretas fuera
 -- de combate (partida PvP), solo los nunca secretos; nil si no se puede leer ninguno (en combate, nunca).
 function MissingBuffs:ReadableWatched()
@@ -133,16 +150,7 @@ function MissingBuffs:ReadableWatched()
   if not C_UnitAuras or not C_UnitAuras.GetAuraDataBySpellName or InCombatLockdown() then
     return nil
   end
-  local readable = {}
-  for _, entry in ipairs(self.resolved) do
-    if EntryNeverSecret(entry) then
-      readable[#readable + 1] = entry
-    end
-  end
-  if #readable == 0 then
-    return nil
-  end
-  return readable
+  return self:NeverSecretWatched()
 end
 
 -- Modo nativo (partida PvP con la Marca secreta): fuera de combate y con las auras secretas, la marca sale
@@ -459,5 +467,9 @@ local function RefreshSoon()
 end
 ns.Events:RegisterGameEvent("GROUP_ROSTER_UPDATE", RefreshSoon)
 ns.Events:RegisterGameEvent("PLAYER_ENTERING_WORLD", RefreshSoon)
--- Empieza o acaba una partida PvP (o un encuentro): cambia qué se puede leer y si va la marca nativa.
-ns.Events:RegisterGameEvent("ADDON_RESTRICTION_STATE_CHANGED", RefreshSoon)
+-- Empieza o acaba una partida PvP (o un encuentro): cambia qué se puede leer y si va la marca nativa; lo que el
+-- cliente dijo de cada buff (NeverSecretWatched) se vuelve a preguntar.
+ns.Events:RegisterGameEvent("ADDON_RESTRICTION_STATE_CHANGED", function()
+  MissingBuffs.neverSecret = nil
+  RefreshSoon()
+end)

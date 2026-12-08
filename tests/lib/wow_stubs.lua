@@ -338,9 +338,22 @@ function Stubs.NewEnvironment(options)
     end,
   }
   environment.__state = state
+  -- Como el cliente: un evento apuntado con RegisterUnitEvent solo llega para esas unidades (primer argumento).
+  local function Wants(registration, unit)
+    if registration == true then
+      return true
+    end
+    for _, wanted in ipairs(registration) do
+      if wanted == unit then
+        return true
+      end
+    end
+    return false
+  end
   environment.__fireEvent = function(event, ...)
     for _, frame in ipairs(state.frames) do
-      if frame.events[event] and frame.scripts.OnEvent then
+      local registration = frame.events[event]
+      if registration and frame.scripts.OnEvent and Wants(registration, (...)) then
         frame.scripts.OnEvent(frame, event, ...)
       end
     end

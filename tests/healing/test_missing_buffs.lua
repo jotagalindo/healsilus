@@ -675,6 +675,30 @@ describe("MissingBuffs during a PvP match", function()
     assertEquals(#environment.__state.timers, 1)
   end)
 
+  it("asks the game whether each buff can be hidden once, and again after the restrictions change", function()
+    local ns, environment = LoadPvPMatch({ ["Marca de lo Salvaje"] = true, ["Don de lo Salvaje"] = true })
+    local asked = 0
+    local check = environment.C_Secrets.ShouldSpellAuraBeSecret
+    environment.C_Secrets.ShouldSpellAuraBeSecret = function(name)
+      asked = asked + 1
+      return check(name)
+    end
+    local tank, damager = FakeButton("party1"), FakeButton("party2")
+    ns.MissingBuffs:Evaluate(tank)
+    local once = asked
+    assertTrue(once > 0)
+    ns.MissingBuffs:Evaluate(damager)
+    ns.MissingBuffs:MarkDirty(tank)
+    assertEquals(asked, once)
+    assertEquals(damager.healsilusMissing, {})
+    environment.__fireEvent("ADDON_RESTRICTION_STATE_CHANGED")
+    ns.MissingBuffs:Evaluate(tank)
+    assertEquals(asked, 2 * once)
+    ns.MissingBuffs:Resolve()
+    ns.MissingBuffs:Evaluate(tank)
+    assertEquals(asked, 3 * once)
+  end)
+
   it("lists which watched buffs can be read while auras are secret", function()
     local ns = LoadPvPMatch({ ["Marca de lo Salvaje"] = true, ["Don de lo Salvaje"] = true })
     assertEquals(ns.MissingBuffs:AlwaysReadable(), {

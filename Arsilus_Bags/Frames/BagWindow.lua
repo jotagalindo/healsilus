@@ -182,7 +182,7 @@ function BagWindow.New(kind, options)
   local window = setmetatable({
     kind = kind, options = options or {}, characterKey = nil, query = "", holders = {}, liveButtons = {},
     liveCount = 0, savedButtons = {}, sectionTitles = {}, freeOverlays = {}, showingLive = false, dirty = true,
-    moving = false,
+    stale = {}, moving = false,
   }, Window)
   window:Build()
   return window
@@ -425,8 +425,52 @@ end
 -- Abierta sin nada que rehacer: lo que va encima de los huecos de bolsa y el brillo de lo que se volvió nuevo
 -- mientras estaba cerrada.
 function Window:Reopen()
+  self:ApplyStale()
   self:ArrangeBagSlots()
   self:RepaintNewItems()
+end
+
+-- Cerrada, apunta lo que pidió pending (NewPending de Bootstrap) sin repintar nada: cooldowns, money, bagSlots,
+-- quests, slots (algún candado) y currencies. Lo repinta ApplyStale al abrirse; si antes hay que rehacerla entera
+-- (dirty), Refresh repinta todo lo que cambió salvo los enfriamientos, que también aplica.
+function Window:MarkStale(pending, hasSlots)
+  local stale = self.stale
+  stale.cooldowns = stale.cooldowns or pending.cooldowns or nil
+  stale.money = stale.money or pending.money or nil
+  stale.bagSlots = stale.bagSlots or pending.bagSlots or pending.money or nil
+  stale.quests = stale.quests or pending.quests or nil
+  stale.slots = stale.slots or hasSlots or nil
+  -- Solo la ventana que lleva monedas (la de las bolsas).
+  stale.currencies = stale.currencies or (self.currencyRow ~= nil and pending.currencies) or nil
+end
+
+-- Repinta lo apuntado con MarkStale (la ventana ya se ve): solo lo de ahora tiene objetos, monedas y enfriamientos
+-- que se queden viejos; el oro y los huecos de bolsa, también lo guardado.
+function Window:ApplyStale()
+  local stale = self.stale
+  if next(stale) == nil then
+    return
+  end
+  self.stale = {}
+  if self.showingLive then
+    if stale.slots then
+      self:RepaintInPlace()
+    elseif stale.quests then
+      self:RepaintQuestMarks()
+    end
+    if stale.cooldowns then
+      self:RefreshCooldowns()
+    end
+    if stale.currencies then
+      self:UpdateCurrencies()
+    end
+  end
+  if stale.bagSlots then
+    self:UpdateBagSlots()
+  end
+  if stale.money then
+    self:UpdateMoney()
+  end
 end
 
 -- Cerrada a mitad de arrastre (Esc), se suelta donde esté. Lo nuevo que se veía deja de serlo. Si mostraba otro
@@ -517,17 +561,24 @@ function Window:ReadData(read)
 end
 
 -- read: opcional, el de ReadData.
+-- Rehacerla repinta cada botón cuyo objeto cambió (ItemButton.UpdateLive), no los enfriamientos de los que siguen
+-- igual: si alguno se quedó viejo con la ventana cerrada (MarkStale), se pone al día aquí.
 function Window:Refresh(read)
   if not ns.db then
     return
   end
   self.dirty = false
+  local staleCooldowns = self.stale.cooldowns
+  self.stale = {}
   local data = self:ReadData(read)
   self.title:SetText(self:TitleText())
   if InCombatLockdown() and (data.live or self.showingLive) then
     if data.live then
-      self:RepaintInPlace()
+      self:RepaintInPlace(data.items)
       self:UpdateCurrencies()
+      if staleCooldowns then
+        self:RefreshCooldowns()
+      end
     end
     self:UpdateFooter(data)
     -- Al salir de combate se recoloca solo si sigue abierta (se pudo cerrar en combate, también al apagar las
@@ -542,17 +593,56 @@ function Window:Refresh(read)
     return
   end
   self:Layout(data)
+  if staleCooldowns and data.live then
+    self:RefreshCooldowns()
+  end
 end
 
--- En combate: cada botón a la vista se repinta con lo que haya ahora en su hueco, sin moverse.
-function Window:RepaintInPlace()
+-- Cada botón a la vista se repinta con lo que haya ahora en su hueco, sin moverse (en combate, o un candado con la
+-- ventana cerrada). items: lo que ya se leyó de estas bolsas (Inventory.Read), para no volver a leer cada hueco; un
+-- hueco que no está en items está vacío. Sin items, se lee cada hueco.
+function Window:RepaintInPlace(items)
+  local bySlot = nil
+  if items then
+    bySlot = {}
+    for _, item in ipairs(items) do
+      local slots = bySlot[item.bag]
+      if not slots then
+        slots = {}
+        bySlot[item.bag] = slots
+      end
+      slots[item.slot] = item
+    end
+  end
   for _, button in pairs(self.liveButtons) do
     if button:IsShown() then
-      ns.ItemButton.UpdateLive(button, ns.Inventory.ReadSlot(button.healsilusBag, button:GetID()))
+      local bag, slot = button.healsilusBag, button:GetID()
+      local item
+      if bySlot then
+        item = bySlot[bag] and bySlot[bag][slot]
+      else
+        item = ns.Inventory.ReadSlot(bag, slot)
+      end
+      ns.ItemButton.UpdateLive(button, item)
     end
   end
   self:UpdateBagSlots()
   self:ApplySearch()
+end
+
+-- Cambió el diario de misiones: solo la marca de misión (y el borde que va con ella) de cada objeto a la vista.
+function Window:RepaintQuestMarks()
+  for _, button in pairs(self.liveButtons) do
+    local item = button.healsilusItem
+    if item and button:IsShown() then
+      local mark = ns.Inventory.QuestMark(button.healsilusBag, button:GetID())
+      if mark ~= item.questMark then
+        ns.Inventory.SetQuestMark(item, mark)
+        ns.ItemButton.PaintBorder(button, item.quality, mark)
+        ns.ItemButton.PaintQuest(button, mark)
+      end
+    end
+  end
 end
 
 -- Solo esos huecos (claves "bolsa:hueco"), sin mover nada: un objeto cogido o soltado (candado).
@@ -664,13 +754,13 @@ function Window:PlaceCurrencies(live, width)
 end
 
 -- Solo las monedas (cambió una o se marcó o desmarcó una): si cambian sus filas, la ventana crece o encoge por
--- abajo sin mover ningún objeto, así que vale también en combate. Cerrada solo se marca.
+-- abajo sin mover ningún objeto, así que vale también en combate. Cerrada solo se apunta (MarkStale).
 function Window:UpdateCurrencies()
   if not self.currencyRow then
     return
   end
   if not self:IsOpen() then
-    self.dirty = true
+    self.stale.currencies = true
     return
   end
   if not self.showingLive then
@@ -735,10 +825,15 @@ function Window:SavedButton(position)
   return button
 end
 
+-- Solo se ancla de nuevo si cambia de sitio o de tamaño: rehacer la ventana sin que nada se mueva (vender, apilar,
+-- gastar munición) no recoloca los botones ni sus capas.
 function Window:Place(button, x, y, size)
-  button:SetSize(size, size)
-  button:ClearAllPoints()
-  button:SetPoint("TOPLEFT", self.frame, "TOPLEFT", x, -y)
+  if button.healsilusX ~= x or button.healsilusY ~= y or button.healsilusSize ~= size then
+    button.healsilusX, button.healsilusY, button.healsilusSize = x, y, size
+    button:SetSize(size, size)
+    button:ClearAllPoints()
+    button:SetPoint("TOPLEFT", self.frame, "TOPLEFT", x, -y)
+  end
   button:Show()
 end
 
@@ -859,11 +954,17 @@ function Window:UpdateFooter(data)
 end
 
 function Window:SetSearch(text)
-  self.query = ns.Search.Normalize(text)
+  local query = ns.Search.Normalize(text)
+  if query == self.query then
+    return
+  end
+  self.query = query
   self:ApplySearch()
 end
 
--- Sin búsqueda todo coincide (sin sacar ningún nombre); con búsqueda, un hueco vacío (Libres) no.
+-- Sin búsqueda todo coincide (sin sacar ningún nombre); con búsqueda, un hueco vacío (Libres) no. El nombre se guarda
+-- en el objeto (searchName): cada tecla no lo vuelve a sacar del enlace. Un nombre que el cliente aún no tiene no se
+-- guarda y se vuelve a pedir; cada lectura trae objetos nuevos, sin él.
 function Window:Matches(item)
   if self.query == "" then
     return true
@@ -871,7 +972,14 @@ function Window:Matches(item)
   if item == nil then
     return false
   end
-  return ns.Search.Matches(self.query, ns.Search.ItemName(item))
+  local name = item.searchName
+  if name == nil then
+    name = ns.Search.ItemName(item)
+    if type(name) == "string" then
+      item.searchName = name
+    end
+  end
+  return ns.Search.Matches(self.query, name)
 end
 
 function Window:ApplySearch()

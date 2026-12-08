@@ -55,6 +55,24 @@ describe("Bags tooltip counts", function()
     assertEquals(#world.core.Diagnostics.errors, 0)
   end)
 
+  it("makes the lines once while the saved bags stay the same, and again after they change", function()
+    local ns, world = Load()
+    local builds = 0
+    local build = ns.TooltipCounts.BuildLines
+    ns.TooltipCounts.BuildLines = function(...)
+      builds = builds + 1
+      return build(...)
+    end
+    world.tooltipCallback(world.environment.GameTooltip, { id = 2589 })
+    world.tooltipCallback(world.environment.GameTooltip, { id = 2589 })
+    assertEquals(builds, 1)
+    ns.CharacterStore.Save(ns.db.characters, "Otro-Bah", { class = "PRIEST" }, "bags", { { link = LINEN, count = 7 } })
+    world.tooltipLines = {}
+    world.tooltipCallback(world.environment.GameTooltip, { id = 2589 })
+    assertEquals(builds, 2)
+    assertEquals(world.tooltipLines[2], { left = "Otro:", right = "7 (bags 7, bank 0)", color = { 1, 1, 1 } })
+  end)
+
   it("only writes on the game tooltip and the chat link tooltip", function()
     local _, world = Load()
     local comparison = world.environment.CreateFrame("GameTooltip", "ShoppingTooltip1")

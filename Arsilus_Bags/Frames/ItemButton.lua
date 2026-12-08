@@ -247,19 +247,35 @@ function ItemButton.UpdateCooldown(button)
   CooldownFrame_Set(cooldown, start, duration, enable)
 end
 
+-- ¿Pintan lo mismo dos lecturas de un hueco? Los campos de Inventory.ReadSlot nunca son secretos (Readable), así que
+-- se pueden comparar. Dos huecos vacíos pintan lo mismo.
+function ItemButton.SamePaint(before, after)
+  if before == nil or after == nil then
+    return before == after
+  end
+  return before.itemID == after.itemID and before.count == after.count and before.locked == after.locked
+    and before.quality == after.quality and before.questMark == after.questMark and before.icon == after.icon
+    and before.readable == after.readable
+end
+
 -- item: el de Inventory.ReadSlot, o nil si el hueco está vacío. Solo pinta (también el brillo de objeto nuevo): vale
--- en combate.
+-- en combate. Si pinta lo mismo que ya tiene (SamePaint) no repinta icono, número, gris, borde, marca ni
+-- enfriamiento: los enfriamientos se ponen al día con su aviso (RefreshCooldowns). El brillo se mira siempre.
 -- hasItem y readable son los campos que lee la plantilla de Blizzard (como hace Bagnon).
 function ItemButton.UpdateLive(button, item)
+  local unchanged = button.healsilusPainted and ItemButton.SamePaint(button.healsilusItem, item)
   button.healsilusItem = item
   button.hasItem = item ~= nil or nil
   button.readable = item ~= nil and item.readable == true or nil
-  SetItemButtonTexture(button, item and item.icon or nil)
-  SetItemButtonCount(button, item and item.count or 0)
-  SetItemButtonDesaturated(button, item ~= nil and item.locked == true)
-  ItemButton.UpdateCooldown(button)
-  ItemButton.PaintBorder(button, item and item.quality, item and item.questMark)
-  ItemButton.PaintQuest(button, item and item.questMark)
+  if not unchanged then
+    button.healsilusPainted = true
+    SetItemButtonTexture(button, item and item.icon or nil)
+    SetItemButtonCount(button, item and item.count or 0)
+    SetItemButtonDesaturated(button, item ~= nil and item.locked == true)
+    ItemButton.UpdateCooldown(button)
+    ItemButton.PaintBorder(button, item and item.quality, item and item.questMark)
+    ItemButton.PaintQuest(button, item and item.questMark)
+  end
   ItemButton.UpdateNew(button)
 end
 
@@ -268,7 +284,12 @@ end
 -- botones de la plantilla con uno que solo cambia icon, IconBorder, IconOverlay, Stock y Count
 -- (Blizzard_ItemButton/Shared/ItemButtonTemplate.lua): el fondo, el borde y la marca se quedaban encendidos y el
 -- IconBorder que escondemos volvía a tener alfa. Se usa el del marco: el de UIParent, que no lleva ese mixin.
+-- Solo cambia el alfa si cambia la respuesta (healsilusMatched).
 function ItemButton.SetMatched(button, matched)
+  if button.healsilusMatched == matched then
+    return
+  end
+  button.healsilusMatched = matched
   UIParent.SetAlpha(button, matched and 1 or ItemButton.DIMMED_ALPHA)
 end
 
