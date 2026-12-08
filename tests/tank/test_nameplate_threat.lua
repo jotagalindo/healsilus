@@ -551,7 +551,7 @@ describe("NamePlateThreat health", function()
     environment.__fireEvent("UNIT_HEALTH", "nameplate1")
     assertTrue(text.shown)
     assertTrue(Stubs.IsSecret(text.text))
-    assertEquals(asked, { "nameplate1", false, true })
+    assertEquals(asked, { "nameplate1", true, true })
   end)
 
   it("notes once when the client refuses the secret and then only shows readable health", function()

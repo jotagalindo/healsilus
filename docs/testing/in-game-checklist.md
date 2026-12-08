@@ -429,3 +429,8 @@ Con el cliente en inglés, los textos citados salen en inglés ("Module Healing:
 - [ ] Barra de maná "solo sanadores": la de los sanadores sube y baja con el maná; si alguien pasa a sanador (rol), su barra aparece y se mueve.
 - [ ] Tras un combate, las marcas de buffs que faltan y el clic de dispel/buff vuelven en menos de un segundo; en un campo de batalla, igual que antes.
 - [ ] Cambios de grupo en banda (alguien entra o sale): cada barra enseña a la persona correcta, con su color y sus buffs.
+
+## 56. Opacidad a vida llena con la vida predicha
+- [ ] Estilo con opacidad a vida llena por debajo de 1 (pestaña Estilos): en combate, en mazmorra o banda, la barra de quien recibe un golpe vuelve a opaca al momento, a la vez que baja la vida; nadie con vida perdida (número "-1175") se queda atenuado.
+- [ ] Al curar a alguien hasta arriba, su barra se atenúa a la vez que el número desaparece; no queda un "-0" opaco.
+- [ ] Placas del tanque: el % de vida baja a la vez que la barra de la placa.

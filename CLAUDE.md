@@ -758,3 +758,16 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
 - Núcleo: `Media.ClassColor` guarda el color de cada clase.
 - Pruebas: el mundo falso entrega los avisos de `RegisterUnitEvent` solo a su unidad (`wow_stubs`, `fake_frames`). Las
   placas de mobs no son jugadores en `UnitIsPlayer`.
+
+### 2026-12-08 — Opacidad a vida llena irregular en combate (rama `claude/hot-path-optimizations`, PR #13)
+
+- Síntoma (captura en mazmorra, todos a la vista): barras atenuadas como si estuvieran a tope con la vida perdida
+  ("-1175") y otras opacas con "-0".
+- Causa: con la vida secreta, la curva de la opacidad (`UnitButton.FullHealthFade`) y la que esconde el "-0"
+  (`PaintDeficitFade`) pedían `UnitHealthPercent(unidad, false, curva)`, la vida real; la barra, el número y
+  `UNIT_HEALTH` van con la predicha (en Forever `usePredicted` es true de serie en `UnitHealth`, `UnitHealthMissing` y
+  `UnitHealthPercent`). El aviso llega con el cambio predicho y la real se pone al día después sin aviso: la curva se
+  evaluaba con un valor viejo. Viene de 1ee4859a (2026-11-27), no de la pasada de rendimiento. Lo mismo en el % de
+  vida de las placas del tanque.
+- Arreglo: las tres curvas con `usePredicted = true`. Prueba nueva "fades a secret health with the predicted health
+  the bar shows…", que falla con el código anterior. 913 pruebas OK. Checklist 56.

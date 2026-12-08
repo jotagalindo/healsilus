@@ -405,7 +405,10 @@ function UnitButton.PaintFade(visual, alpha)
 end
 
 -- Alfa de "vida llena" de una unidad: fullHealthAlpha si está a tope y 1 si no. Con la vida legible se
--- compara; si es secreta, lo decide el cliente con una curva (ver Curves:FullHealthFade).
+-- compara; si es secreta, lo decide el cliente con una curva (ver Curves:FullHealthFade). La curva va
+-- con la vida predicha, la de UnitHealth y la barra: con la real (usePredicted false) llega tarde, porque
+-- UNIT_HEALTH avisa del cambio predicho y la real se pone al día después sin aviso, así que la barra se
+-- quedaba atenuada con la vida bajando o opaca a tope.
 function UnitButton.FullHealthFade(unit, style)
   local fullAlpha = style.bar.fullHealthAlpha
   if fullAlpha >= 1 then
@@ -418,7 +421,7 @@ function UnitButton.FullHealthFade(unit, style)
   if not ns.Curves.IsSupported() then
     return 1
   end
-  local color = UnitHealthPercent(unit, false, ns.Curves:FullHealthFade(fullAlpha))
+  local color = UnitHealthPercent(unit, true, ns.Curves:FullHealthFade(fullAlpha))
   local _, _, _, alpha = color:GetRGBA()
   return alpha
 end
@@ -740,10 +743,11 @@ function UnitButton:UpdateHealthText(button)
 end
 
 -- Con la vida secreta no se sabe si falta algo: el color del texto sale de una curva que el cliente
--- evalúa con la vida (sin curación entrante) y lo deja transparente cuando la unidad está a tope.
+-- evalúa con la vida predicha (la misma de la barra, del número y de UNIT_HEALTH) y lo deja transparente
+-- cuando la unidad está a tope.
 -- Si el cliente no lo permite, se anota una vez en /ars diag y se deja de intentar.
 local function PaintDeficitFade(button)
-  local color = UnitHealthPercent(button.unit, false, ns.Curves:DeficitVisibility())
+  local color = UnitHealthPercent(button.unit, true, ns.Curves:DeficitVisibility())
   local visual = button.healsilus
   visual.healthText:SetTextColor(color:GetRGBA())
   visual.healthTextTinted = true

@@ -362,7 +362,7 @@ describe("UnitButton health text", function()
     -- La curva de visibilidad devuelve un color con el alfa que tocaría a esa vida (aquí, llena).
     environment.UnitHealthPercent = function(_, usePredicted, curve)
       if curve == ns.Curves.deficitVisibility then
-        assertEquals(usePredicted, false)
+        assertEquals(usePredicted, true)
         return { GetRGBA = function()
           return 1, 1, 1, 0
         end }
@@ -880,7 +880,7 @@ describe("UnitButton opacity at full health", function()
       return {}
     end
     environment.UnitHealthPercent = function(_, predicted, curve)
-      assertFalse(predicted)
+      assertTrue(predicted)
       assertTrue(curve ~= nil)
       return { GetRGBA = function()
         return 1, 1, 1, secretAlpha
@@ -899,6 +899,31 @@ describe("UnitButton opacity at full health", function()
     ns.UnitButton:UpdateFade(button)
     assertTrue(ns.UnitButton.fadeFailed)
     assertEquals(button.healsilus.background.vertex, { 1, 1, 1, 1 })
+  end)
+
+  it("fades a secret health with the predicted health the bar shows, not the actual one that lags behind", function()
+    local ns, environment = LoadFade(Stubs.MakeSecret, Stubs.MakeSecret)
+    ns.Styles.active.bar.fullHealthAlpha = 0.3
+    Stubs.InstallCurveApi(environment, { withColor = true })
+    -- UNIT_HEALTH avisa del cambio predicho; la vida real se pone al día después, sin aviso.
+    local predictedFull, actualFull = false, true
+    environment.UnitHealthPercent = function(_, usePredicted)
+      local full
+      if usePredicted == false then
+        full = actualFull
+      else
+        full = predictedFull
+      end
+      return { GetRGBA = function()
+        return 1, 1, 1, full and 0.3 or 1
+      end }
+    end
+    local button = FadeButton("party1")
+    ns.UnitButton:UpdateFade(button)
+    assertEquals(button.healsilus.background.vertex, { 1, 1, 1, 1 })
+    predictedFull, actualFull = true, false
+    ns.UnitButton:UpdateFade(button)
+    assertEquals(button.healsilus.background.vertex, { 1, 1, 1, 0.3 })
   end)
 end)
 

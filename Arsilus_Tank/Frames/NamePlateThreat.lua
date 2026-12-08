@@ -902,7 +902,7 @@ function NamePlateThreat:UpdateTarget(indicator, target)
 end
 
 local function WriteHealthPercent(text, unit)
-  text:SetText(string.format("%.0f%%", UnitHealthPercent(unit, false, ns.Curves:Percent())))
+  text:SetText(string.format("%.0f%%", UnitHealthPercent(unit, true, ns.Curves:Percent())))
 end
 
 -- % de vida de la unidad de la placa. Con curvas, el cliente lo escribe aunque la vida sea secreta;
