@@ -64,6 +64,7 @@ GameWorld.FOREVER_EVENTS = {
   CURRENCY_DISPLAY_UPDATE = "CurrencyInfoDocumentation.lua",
   GET_ITEM_INFO_RECEIVED = "ItemDocumentation.lua", GROUP_ROSTER_UPDATE = "PartyInfoDocumentation.lua",
   INCOMING_RESURRECT_CHANGED = "UnitDocumentation.lua", ITEM_LOCK_CHANGED = "ContainerDocumentation.lua",
+  MERCHANT_CLOSED = "MerchantFrameDocumentation.lua", MERCHANT_SHOW = "MerchantFrameDocumentation.lua",
   NAME_PLATE_UNIT_ADDED = "NamePlateManagerDocumentation.lua",
   NAME_PLATE_UNIT_REMOVED = "NamePlateManagerDocumentation.lua", PLAYERBANKSLOTS_CHANGED = "BankDocumentation.lua",
   PLAYER_ENTERING_WORLD = "SystemDocumentation.lua", PLAYER_FOCUS_CHANGED = "UnitDocumentation.lua",
