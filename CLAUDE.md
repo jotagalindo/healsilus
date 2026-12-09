@@ -136,7 +136,8 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   `claude/offlist-threat-group`), fusionada en `main` con squash el 2026-12-09 porque el usuario lo pidió; sin versión
   nueva (sale en la próxima release). Instalada en el juego; checklist 59 sin probar.
 - Bolsas: lo nuevo brilla hasta pasar el ratón (aunque se cierren las bolsas o se haga `/reload`) y objetos marcados
-  para vender, que se venden solos al abrir un mercader: rama `claude/bags-junk-and-new`. Checklist 61 sin probar.
+  para vender, que se venden solos al abrir un mercader: PR #16 (rama `claude/bags-junk-and-new`), sin fusionar.
+  Instalada (`AddOns\Arsilus_Bags`, fichero nuevo en el TOC: hay que reiniciar el juego). Checklist 61 sin probar.
 - En el juego, desde el 2026-12-07, la 0.1.0 de la rama (zip de `tools/package.ps1`): las cinco carpetas, sin
   `AddOns\Healsilus_Bags`, y `WTF\...\SavedVariables\Arsilus_Bags.lua` (`ArsilusBagsDB`) hecho a mano desde
   `Healsilus_Bags.lua`, que se borró (el cliente lo escribe con un salto de línea delante de `HealsilusBagsDB = {`).
@@ -864,3 +865,5 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   queda los clics y reenvía el tooltip. La moneda de la plantilla (`JunkIcon`) sale en lo que se venderá, solo en la
   ventana de bolsas. Se apaga al cerrar.
 - 932 pruebas OK (`tests/bags/test_junk.lua` nuevo; MERCHANT_SHOW/CLOSED en `FOREVER_EVENTS`). Checklist 61.
+- PR #16. Instalada (`AddOns\Arsilus_Bags`); `Core\Junk.lua` es nuevo en el TOC: hay que cerrar y abrir el juego.
+  Copia anterior: `Interface\Arsilus_Bags-backup-2026-12-09-junk`.
