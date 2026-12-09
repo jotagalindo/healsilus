@@ -415,3 +415,31 @@ Con el cliente en inglés, los textos citados salen en inglés ("Module Healing:
 - [ ] En las pestañas Marcos y Estilos se ve el estilo que ese perfil usa en la situación de ahora; cambiar ese estilo sí se nota al momento si lo usas tú también (los estilos son de la cuenta).
 - [ ] "Volver al que usas" (o "Editar" en la fila "(en uso)") devuelve las pestañas a tu perfil. Desmarcar "Perfil distinto por especialización" también.
 - [ ] Los perfiles de otra clase (desplegable de clases) solo se pueden copiar, no editar.
+
+## 55. Menos trabajo en bolsas, placas y marcos de curación (sin cambios a la vista)
+- [ ] Bolsas: con la ventana cerrada, gastar una poción (enfriamiento), coger y soltar un objeto y ganar oro; al abrirla, el enfriamiento sale en **todos** los montones de esa poción, el candado ya no está y el oro del pie es el de ahora. Abre sin tirones.
+- [ ] Bolsas abiertas: vender o apilar algo no hace parpadear ni mover los demás objetos; si a la vez se gasta una poción, su enfriamiento sale en todos sus montones.
+- [ ] Banco guardado abierto lejos del banquero: coger cosas en las bolsas no lo rehace (no parpadea) y sigue enseñando lo guardado.
+- [ ] Buscador: escribir letra a letra va fluido y encuentra lo mismo que antes (también con mayúsculas y espacios delante o detrás).
+- [ ] Tooltip de un objeto de las bolsas con el ratón quieto encima: las líneas de cada personaje salen igual; al mover el objeto o guardar otro personaje, los números cambian.
+- [ ] Placas en combate: tu %, el % de vida y "» Nombre" se ven igual que antes; la vida baja al momento con cada golpe; al cambiar el mob de objetivo, el nombre cambia en menos de medio segundo.
+- [ ] En una banda o un campo de batalla, las placas de jugadores enemigos no nombran a nadie (como antes) y la placa de un mob reciclada para otro sigue mostrando lo de su mob.
+- [ ] Marcos de curación: la vida baja y sube al momento; el color de clase sale bien también en quien acaba de entrar al grupo; al morir alguien su barra se pone gris y al revivir vuelve a su color.
+- [ ] Con colorMode "según la vida" (pestaña Estilos), el color sigue a la vida en cada golpe.
+- [ ] Barra de maná "solo sanadores": la de los sanadores sube y baja con el maná; si alguien pasa a sanador (rol), su barra aparece y se mueve.
+- [ ] Tras un combate, las marcas de buffs que faltan y el clic de dispel/buff vuelven en menos de un segundo; en un campo de batalla, igual que antes.
+- [ ] Cambios de grupo en banda (alguien entra o sale): cada barra enseña a la persona correcta, con su color y sus buffs.
+
+## 56. Opacidad a vida llena con la vida predicha
+- [ ] Estilo con opacidad a vida llena por debajo de 1 (pestaña Estilos): en combate, en mazmorra o banda, la barra de quien recibe un golpe vuelve a opaca al momento, a la vez que baja la vida; nadie con vida perdida (número "-1175") se queda atenuado.
+- [ ] Al curar a alguien hasta arriba, su barra se atenúa a la vez que el número desaparece; no queda un "-0" opaco.
+- [ ] Placas del tanque: el % de vida baja a la vez que la barra de la placa.
+
+## 57. Tapa del buff que falta sin errores de máscaras
+- [ ] Tras varios cambios de grupo, de estilo o de tamaño de los iconos de buffs, `/ars diag` no tiene errores "Containers:InitializeCover: … maximum number of mask textures (3)".
+- [ ] En un campo de batalla (marca nativa), el aviso de la Marca sigue saliendo en quien no la lleva y no se ve en quien la lleva, también después de cambiar de estilo o de tamaño de los iconos.
+
+## 58. Línea "Amenaza ahora" en /ars diag
+- [ ] En combate en una mazmorra, con placas de enemigo a la vista y un enemigo de objetivo, `/ars diag` tiene la línea "Amenaza ahora (tu % · tu estado · el mob pelea)" con una entrada por placa (como mucho 5) y otra para "target".
+- [ ] Comparar con el tooltip del mob: si el tooltip da tu amenaza y la línea dice "nada" en tu %, el cliente no se la da al addon con esa unidad.
+- [ ] En banda, con tu % "Justo encima del nivel": tu % sale en las placas de los mobs que te tienen en su lista (encima del nivel o, si ese recuadro no tiene sitio, justo encima del borde derecho de la barra).

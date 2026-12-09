@@ -328,28 +328,38 @@ end
 
 -- Busca, dentro de frame y sus hijos hasta depth niveles, el texto que dice levelText. Los textos
 -- secretos no se comparan.
-local function FindLevelText(frame, levelText, depth)
+local FindLevelText
+
+-- Las regiones y los hijos se recorren tal como los da el cliente (varios valores), sin meterlos en una tabla.
+local function FindInRegions(levelText, region, ...)
+  if region == nil then
+    return nil
+  end
+  if region.GetObjectType and region:GetObjectType() == "FontString" then
+    local text = region:GetText()
+    if not ns.IsSecret(text) and text == levelText then
+      return region
+    end
+  end
+  return FindInRegions(levelText, ...)
+end
+
+local function FindInChildren(levelText, depth, child, ...)
+  if child == nil then
+    return nil
+  end
+  return FindLevelText(child, levelText, depth) or FindInChildren(levelText, depth, ...)
+end
+
+FindLevelText = function(frame, levelText, depth)
   if not frame.GetRegions then
     return nil
   end
-  for _, region in ipairs({ frame:GetRegions() }) do
-    if region.GetObjectType and region:GetObjectType() == "FontString" then
-      local text = region:GetText()
-      if not ns.IsSecret(text) and text == levelText then
-        return region
-      end
-    end
+  local found = FindInRegions(levelText, frame:GetRegions())
+  if found or depth <= 0 or not frame.GetChildren then
+    return found
   end
-  if depth <= 0 or not frame.GetChildren then
-    return nil
-  end
-  for _, child in ipairs({ frame:GetChildren() }) do
-    local found = FindLevelText(child, levelText, depth - 1)
-    if found then
-      return found
-    end
-  end
-  return nil
+  return FindInChildren(levelText, depth - 1, frame:GetChildren())
 end
 
 -- ¿Es frame un recuadro pequeño (menos de la mitad de ancho que la barra)? Así no se toma por recuadro
@@ -388,6 +398,29 @@ function NamePlateThreat.LevelRegionOf(plate, unit, bar)
   return text
 end
 
+-- Avisos de cada placa: los recibe el marco de su indicador solo para su unidad (RegisterUnitEvent), así el
+-- cliente no llama al addon con la vida o el objetivo de cada miembro de la banda.
+NamePlateThreat.PLATE_EVENTS = { "UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_THREAT_LIST_UPDATE", "UNIT_TARGET" }
+local HEALTH_EVENTS = { UNIT_HEALTH = true, UNIT_MAXHEALTH = true }
+
+-- Un aviso de la unidad de una placa. Con el tanque apagado (Settings) no hace nada: sus textos ya están escondidos
+-- (ApplyEnabled). La vida solo rehace el % de vida; la amenaza y el objetivo, la placa entera salvo la vida.
+local function OnIndicatorEvent(frame, event, unit)
+  local indicator = frame.healsilusIndicator
+  if indicator.unit ~= unit or NamePlateThreat.indicators[unit] ~= indicator then
+    return
+  end
+  local settings = Settings()
+  if not settings then
+    return
+  end
+  if HEALTH_EVENTS[event] then
+    ns.ProtectOnce("NamePlateThreat:HealthEvent", NamePlateThreat.UpdateUnitHealth, NamePlateThreat, indicator, settings)
+  else
+    NamePlateThreat:SafeUpdate(indicator, settings, false)
+  end
+end
+
 -- Un indicador por marco de placa: el cliente recicla las placas entre unidades, así que se guarda en
 -- la placa y se reutiliza. Los textos se colocan en Layout.
 function NamePlateThreat:Build(plate)
@@ -398,7 +431,7 @@ function NamePlateThreat:Build(plate)
     frame:SetFrameLevel(base:GetFrameLevel() + 10)
   end
   local indicator = {
-    frame = frame, plate = plate, unitFrame = plate.UnitFrame, bar = HealthBarOf(plate), backgrounds = {},
+    frame = frame, plate = plate, unitFrame = plate.UnitFrame, bar = HealthBarOf(plate), backgrounds = {}, texts = {},
   }
   local defaults = ns.Database.DefaultPlates()
   local color = NamePlateThreat.BACKGROUND_COLOR
@@ -408,6 +441,7 @@ function NamePlateThreat:Build(plate)
     text:SetFont(ns.Media.DEFAULT_FONT, defaults[key].size, "OUTLINE")
     text:Hide()
     indicator[NamePlateThreat.TEXT_FIELDS[key]] = text
+    indicator.texts[key] = text
     local background = frame:CreateTexture(nil, "BACKGROUND")
     background:SetColorTexture(color[1], color[2], color[3], color[4])
     background:Hide()
@@ -415,6 +449,8 @@ function NamePlateThreat:Build(plate)
     indicator.backgrounds[key] = background
   end
   indicator.healthText:SetTextColor(1, 1, 1, 1)
+  frame.healsilusIndicator = indicator
+  frame:SetScript("OnEvent", OnIndicatorEvent)
   plate.healsilusThreat = indicator
   return indicator
 end
@@ -427,16 +463,13 @@ function NamePlateThreat:Layout(indicator)
   if not settings then
     return true
   end
-  if UsesLevel(settings) and not indicator.levelRegion and indicator.unit then
+  if UsesLevel(settings) and not indicator.levelRegion and not indicator.levelUnplaced and indicator.unit then
     indicator.levelSearched = true
     indicator.levelRegion = NamePlateThreat.LevelRegionOf(indicator.plate, indicator.unit, indicator.bar)
   end
-  local texts = {}
-  for key, field in pairs(NamePlateThreat.TEXT_FIELDS) do
-    texts[key] = indicator[field]
-  end
   local extras = { level = indicator.levelRegion, backgrounds = indicator.backgrounds }
-  if not ns.Protect("NamePlateThreat:Layout", NamePlateThreat.LayoutTexts, texts, indicator.bar, settings, extras) then
+  if not ns.Protect("NamePlateThreat:Layout", NamePlateThreat.LayoutTexts, indicator.texts, indicator.bar, settings,
+    extras) then
     return false
   end
   indicator.layoutVersion = self.layoutVersion
@@ -458,6 +491,7 @@ function NamePlateThreat.FollowUnitFrame(indicator)
   indicator.bar = HealthBarOf(indicator.plate)
   indicator.levelRegion = nil
   indicator.levelSearched = nil
+  indicator.levelUnplaced = nil
   return true
 end
 
@@ -503,23 +537,27 @@ function NamePlateThreat:OnPlateAdded(unit)
     if previous and self.indicators[previous] == indicator then
       self.indicators[previous] = nil
     end
-    -- Otro mob en esta placa: cuenta aparte en /ars diag.
+    -- Otro mob en esta placa: cuenta aparte en /ars diag. Sus avisos, solo los de la unidad nueva.
     self.serial = self.serial + 1
     indicator.serial = self.serial
     indicator.lastRead = nil
+    indicator.lastAttacked = nil
+    for _, event in ipairs(NamePlateThreat.PLATE_EVENTS) do
+      indicator.frame:RegisterUnitEvent(event, unit)
+    end
   end
   indicator.unit = unit
   -- Recolocar si Blizzard le dio otro marco interior, si cambiaron los ajustes o si hay que buscar el
   -- recuadro del nivel (en otra placa de la misma unidad, o con otro nivel, puede encontrarse).
   local relayout = NamePlateThreat.FollowUnitFrame(indicator)
     or indicator.layoutVersion ~= self.layoutVersion
-    or (not indicator.levelRegion and UsesLevel(Settings()))
+    or (not indicator.levelRegion and not indicator.levelUnplaced and UsesLevel(Settings()))
   if relayout and not self:Layout(indicator) then
     return
   end
   self.indicators[unit] = indicator
   self:MarkSeen(indicator, previous ~= unit)
-  self:SafeUpdate(indicator)
+  self:SafeUpdate(indicator, Settings(), true)
 end
 
 function NamePlateThreat:OnPlateRemoved(unit)
@@ -532,6 +570,7 @@ function NamePlateThreat:OnPlateRemoved(unit)
   if indicator.unit ~= unit then
     return
   end
+  indicator.frame:UnregisterAllEvents()
   indicator.percentText:Hide()
   indicator.targetText:Hide()
   indicator.healthText:Hide()
@@ -640,26 +679,35 @@ end
 -- secreto, y su nombre también (C_Secrets, SecretWhenUnitComparisonRestricted y
 -- SecretWhenUnitIdentityRestricted). En cambio la amenaza de alguien del grupo con una placa no lo es. Antes
 -- se comparaba el objetivo y en mazmorra el nombre no salía nunca (en el juego, 2026-12-03).
-function NamePlateThreat.AttackedMember(unit)
+-- last (opcional): a quién iba la vez anterior. Se mira primero: un mob cambia poco de objetivo y en una banda
+-- así no se pregunta a los cuarenta en cada repaso. Solo un miembro puede tenerlo (estado 2 o 3), así que el orden no
+-- cambia la respuesta, y la respuesta siempre sale de la amenaza de ahora (aunque el token sea otra persona tras un
+-- cambio de banda).
+function NamePlateThreat.AttackedMember(unit, last)
   if not UnitThreatSituation then
     return nil
   end
-  if IsAttacking("player", unit) then
+  if last and IsAttacking(last, unit) then
+    return last
+  end
+  if last ~= "player" and IsAttacking("player", unit) then
     return "player"
   end
   local count = GetNumGroupMembers and GetNumGroupMembers() or 0
   if IsInRaid and IsInRaid() then
     -- Tú también estás entre las unidades de la banda: ya se miró arriba.
     for position = 1, math.min(count, #RAID_UNITS) do
-      if IsAttacking(RAID_UNITS[position], unit) then
-        return RAID_UNITS[position]
+      local member = RAID_UNITS[position]
+      if member ~= last and IsAttacking(member, unit) then
+        return member
       end
     end
     return nil
   end
   for position = 1, math.min(count - 1, #PARTY_UNITS) do
-    if IsAttacking(PARTY_UNITS[position], unit) then
-      return PARTY_UNITS[position]
+    local member = PARTY_UNITS[position]
+    if member ~= last and IsAttacking(member, unit) then
+      return member
     end
   end
   return nil
@@ -686,8 +734,14 @@ end
 
 -- Texto y color (rojo, verde, azul) del aviso de a quién pega el mob, o nil si no hay que avisar (no se nombra a
 -- esa persona, NamesMember, o no se puede saber). Si el objetivo del mob se puede leer y no es un jugador (no tiene
--- objetivo o va a por una mascota), no se pregunta al grupo. target: perfil → plates.target.
-function NamePlateThreat.LooseTarget(unit, target)
+-- objetivo o va a por una mascota), no se pregunta al grupo; tampoco si la placa es de un jugador (en un campo de
+-- batalla): un jugador no tiene lista de amenaza y nadie del grupo saldría. target: perfil → plates.target. last:
+-- el de AttackedMember. Quinto valor: a quién va el mob (aunque no se le nombre), para el last de la vez siguiente.
+function NamePlateThreat.LooseTarget(unit, target, last)
+  local plateIsPlayer = UnitIsPlayer(unit)
+  if not ns.IsSecret(plateIsPlayer) and plateIsPlayer then
+    return nil
+  end
   local targetUnit = TARGET_UNITS[unit]
   local exists = UnitExists(targetUnit)
   if not ns.IsSecret(exists) and not exists then
@@ -697,20 +751,20 @@ function NamePlateThreat.LooseTarget(unit, target)
   if not ns.IsSecret(isPlayer) and not isPlayer then
     return nil
   end
-  local member = NamePlateThreat.AttackedMember(unit)
+  local member = NamePlateThreat.AttackedMember(unit, last)
   if member == nil or not NamePlateThreat.NamesMember(member, target) then
-    return nil
+    return nil, nil, nil, nil, member
   end
   local name = UnitName(member)
   if ns.IsSecret(name) or not name then
-    return nil
+    return nil, nil, nil, nil, member
   end
   local _, classToken = UnitClass(member)
   if ns.IsSecret(classToken) then
     classToken = nil
   end
   local red, green, blue = ns.Media.ClassColor(classToken)
-  return NamePlateThreat.TARGET_PREFIX .. name, red, green, blue
+  return NamePlateThreat.TARGET_PREFIX .. name, red, green, blue, member
 end
 
 -- Escribe un % secreto sin leerlo. Primero string.format, como el % de vida (el cliente devuelve un
@@ -776,7 +830,7 @@ end
 -- es 0. Antes no salía nada, y en el juego (2026-12-02) de nueve mobs iguales peleando con el grupo solo
 -- llevaban % los que te tenían en su lista. nil si el mob no pelea o no se puede saber (secreto).
 function NamePlateThreat.OffListPercent(unit)
-  local targetsYou = UnitIsUnit(unit .. "target", "player")
+  local targetsYou = UnitIsUnit(TARGET_UNITS[unit], "player")
   if not ns.IsSecret(targetsYou) and targetsYou == true then
     return 100
   end
@@ -785,6 +839,20 @@ function NamePlateThreat.OffListPercent(unit)
     return 0
   end
   return nil
+end
+
+-- Un % legible: si es el mismo que ya se ve (percentValue), no se escribe otra vez (en combate se repasa cada 0,3 s
+-- y casi siempre sigue igual en los mobs que no golpeas). El texto y el color salen solo del número.
+local function ShowReadablePercent(indicator, percent)
+  local text = indicator.percentText
+  if indicator.percentValue == percent and text:IsShown() then
+    return
+  end
+  indicator.percentValue = percent
+  local color = NamePlateThreat.StepColor(percent)
+  text:SetText(string.format("%.0f%%", percent))
+  text:SetTextColor(color[1], color[2], color[3], color[4])
+  text:Show()
 end
 
 function NamePlateThreat:UpdatePercent(indicator)
@@ -797,6 +865,8 @@ function NamePlateThreat:UpdatePercent(indicator)
   local isTanking, status, percent = UnitDetailedThreatSituation("player", indicator.unit)
   if ns.IsSecret(percent) then
     self:RecordRead(indicator, "secret")
+    -- Lo que escriba ya no es un número legible que se pueda comparar.
+    indicator.percentValue = nil
     self:ShowSecretPercent(text, percent, isTanking, status)
     return
   end
@@ -811,34 +881,36 @@ function NamePlateThreat:UpdatePercent(indicator)
   else
     self:RecordRead(indicator, "readable")
   end
-  local color = NamePlateThreat.StepColor(percent)
-  text:SetText(string.format("%.0f%%", percent))
-  text:SetTextColor(color[1], color[2], color[3], color[4])
-  text:Show()
+  ShowReadablePercent(indicator, percent)
 end
 
--- target: perfil → plates.target.
+-- target: perfil → plates.target. El texto solo se escribe si cambia (targetMessage, con su color).
 function NamePlateThreat:UpdateTarget(indicator, target)
   local text = indicator.targetText
-  local message, red, green, blue = NamePlateThreat.LooseTarget(indicator.unit, target)
+  local message, red, green, blue, member = NamePlateThreat.LooseTarget(indicator.unit, target, indicator.lastAttacked)
+  indicator.lastAttacked = member
   if not message then
     text:Hide()
     return
   end
-  text:SetText(message)
-  text:SetTextColor(red, green, blue, 1)
-  text:Show()
+  if indicator.targetMessage ~= message or indicator.targetRed ~= red or indicator.targetGreen ~= green
+    or indicator.targetBlue ~= blue or not text:IsShown() then
+    indicator.targetMessage, indicator.targetRed, indicator.targetGreen, indicator.targetBlue = message, red, green, blue
+    text:SetText(message)
+    text:SetTextColor(red, green, blue, 1)
+    text:Show()
+  end
 end
 
 local function WriteHealthPercent(text, unit)
-  text:SetText(string.format("%.0f%%", UnitHealthPercent(unit, false, ns.Curves:Percent())))
+  text:SetText(string.format("%.0f%%", UnitHealthPercent(unit, true, ns.Curves:Percent())))
 end
 
 -- % de vida de la unidad de la placa. Con curvas, el cliente lo escribe aunque la vida sea secreta;
 -- sin ellas, solo si la vida es legible. Si el cliente rechaza el secreto, se anota una vez y se oculta.
-function NamePlateThreat:UpdateHealth(indicator)
+-- settings: los de Settings() (nil: se oculta).
+function NamePlateThreat:UpdateHealth(indicator, settings)
   local text = indicator.healthText
-  local settings = Settings()
   if not settings or not settings.health.show then
     text:Hide()
     return
@@ -872,18 +944,34 @@ local function HasNoSpot(text)
   return ok and not ns.IsSecret(bottom) and bottom == nil
 end
 
--- Para /ars diag: placas en las que tu % se escribió pero no tenía sitio en pantalla.
+-- Placas en las que tu % se escribió pero no tenía sitio en pantalla (cuentan para /ars diag). Si iba encima del
+-- recuadro del nivel, ese recuadro no sirve en esta placa (levelUnplaced, hasta que Blizzard le dé otro marco
+-- interior): se recoloca respecto a la barra, en el sitio aproximado, que sí se ve. En el juego (2026-12-08, banda
+-- de 10): tu % llegaba, se escribía encima del recuadro del nivel y no se veía en ninguna placa ("tu % sin sitio en
+-- pantalla en 2" de 2). Una placa ya contada y sin recuadro no se vuelve a mirar.
 function NamePlateThreat:CheckSpot(indicator)
   local text = indicator.percentText
-  if text:IsShown() and HasNoSpot(text) then
-    self.unplaced[indicator.serial] = true
+  if self.unplaced[indicator.serial] and not indicator.levelRegion then
+    return
+  end
+  if not text:IsShown() or not HasNoSpot(text) then
+    return
+  end
+  self.unplaced[indicator.serial] = true
+  if indicator.levelRegion then
+    indicator.levelRegion = nil
+    indicator.levelUnplaced = true
+    self:Layout(indicator)
   end
 end
 
-function NamePlateThreat:Update(indicator)
+-- settings: los de Settings() (nil: todo se esconde). withHealth: rehacer también el % de vida; el repaso de 0,3 s y
+-- los avisos de amenaza y de objetivo no lo hacen, porque la vida tiene sus propios avisos (UNIT_HEALTH).
+function NamePlateThreat:Update(indicator, settings, withHealth)
   self:Reanchor(indicator)
-  self:UpdateHealth(indicator)
-  local settings = Settings()
+  if withHealth then
+    self:UpdateHealth(indicator, settings)
+  end
   local active = settings ~= nil and InCombat() and IsEnemy(indicator.unit)
   if active and settings.threat.show then
     self:UpdatePercent(indicator)
@@ -896,7 +984,7 @@ function NamePlateThreat:Update(indicator)
   else
     indicator.targetText:Hide()
   end
-  self:SyncBackgrounds(indicator)
+  self:SyncBackgrounds(indicator, settings)
 end
 
 -- Muestra u oculta un fondo solo si cambia (healsilusShown: cómo se dejó la última vez). Se repasa en
@@ -911,17 +999,27 @@ end
 -- Update protegido: un fallo en una placa no deja sin repasar las demás. Antes un error cortaba el bucle
 -- de UpdateAll en la misma placa cada 0,3 s, y las que venían detrás no se repasaban nunca; el cliente no
 -- enseña los errores de Lua de serie y /ars diag no los veía. Cada fallo distinto se anota una vez (ProtectOnce).
-function NamePlateThreat:SafeUpdate(indicator)
-  return (ns.ProtectOnce("NamePlateThreat:Update", self.Update, self, indicator))
+function NamePlateThreat:SafeUpdate(indicator, settings, withHealth)
+  return (ns.ProtectOnce("NamePlateThreat:Update", self.Update, self, indicator, settings, withHealth))
 end
 
--- Cada fondo se ve si su texto se ve y tiene el fondo activado.
-function NamePlateThreat:SyncBackgrounds(indicator)
-  local settings = Settings()
-  for key, field in pairs(NamePlateThreat.TEXT_FIELDS) do
-    local wanted = settings ~= nil and settings[key].background == true and indicator[field]:IsShown() == true
-    SetBackgroundShown(indicator.backgrounds[key], wanted)
+-- El fondo de un texto (key: health, threat o target) se ve si su texto se ve y tiene el fondo activado.
+local function SyncBackground(indicator, settings, key)
+  local wanted = settings ~= nil and settings[key].background == true and indicator.texts[key]:IsShown() == true
+  SetBackgroundShown(indicator.backgrounds[key], wanted)
+end
+
+function NamePlateThreat:SyncBackgrounds(indicator, settings)
+  for key in pairs(NamePlateThreat.TEXT_FIELDS) do
+    SyncBackground(indicator, settings, key)
   end
+end
+
+-- La vida cambia también fuera de combate: solo se rehace el % de vida de esa placa y su fondo.
+function NamePlateThreat:UpdateUnitHealth(indicator, settings)
+  self:Reanchor(indicator)
+  self:UpdateHealth(indicator, settings)
+  SyncBackground(indicator, settings, "health")
 end
 
 -- Para /ars diag: en cuántas de las placas visibles se buscó el recuadro del nivel y en cuántas se encontró.
@@ -938,9 +1036,11 @@ function NamePlateThreat:LevelSummary()
   return found, searched
 end
 
-function NamePlateThreat:UpdateAll()
+-- withHealth: como en Update (el repaso de 0,3 s no rehace la vida; otro perfil u otros ajustes, sí).
+function NamePlateThreat:UpdateAll(withHealth)
+  local settings = Settings()
   for _, indicator in pairs(self.indicators) do
-    self:SafeUpdate(indicator)
+    self:SafeUpdate(indicator, settings, withHealth)
   end
 end
 
@@ -954,6 +1054,45 @@ function NamePlateThreat:Count()
 end
 
 -- Para /ars diag: placas de enemigo a la vista ahora.
+-- Para /ars diag: qué responde ahora el cliente sobre tu amenaza con cada placa de enemigo a la vista (como mucho
+-- NOW_LIMIT, por orden de token) y con tu objetivo si es enemigo: tu % (3.er valor de UnitDetailedThreatSituation),
+-- tu estado (UnitThreatSituation) y si el mob pelea (UnitAffectingCombat). Los valores van tal cual, también
+-- secretos o nil: TankDiagnostics los describe sin compararlos. En el juego (2026-12-08, mazmorra) casi todas las
+-- placas salían "fuera de su lista" aunque el tooltip del mob diera tu amenaza: esta línea dice cuál de las
+-- preguntas falla, y si falla igual con tu objetivo que con su placa.
+NamePlateThreat.NOW_LIMIT = 5
+
+local function ThreatNowOf(unit)
+  local _, _, percent = UnitDetailedThreatSituation("player", unit)
+  local fighting = nil
+  if UnitAffectingCombat then
+    fighting = UnitAffectingCombat(unit)
+  end
+  return { unit = unit, percent = percent, status = UnitThreatSituation("player", unit), fighting = fighting }
+end
+
+function NamePlateThreat:ThreatNow()
+  local entries = {}
+  if not UnitDetailedThreatSituation or not UnitThreatSituation then
+    return entries
+  end
+  local units = {}
+  for unit, indicator in pairs(self.indicators) do
+    if indicator.unit == unit and IsEnemy(unit) then
+      units[#units + 1] = unit
+    end
+  end
+  table.sort(units)
+  for position = 1, math.min(#units, NamePlateThreat.NOW_LIMIT) do
+    entries[#entries + 1] = ThreatNowOf(units[position])
+  end
+  local targetExists = UnitExists("target")
+  if not ns.IsSecret(targetExists) and targetExists and IsEnemy("target") then
+    entries[#entries + 1] = ThreatNowOf("target")
+  end
+  return entries
+end
+
 function NamePlateThreat:EnemyCount()
   local count = 0
   for _, indicator in pairs(self.indicators) do
@@ -1031,21 +1170,18 @@ end
 -- placa, y si ese aviso se perdía o llegaba desordenado se quedaba sin % hasta el siguiente combate. Por
 -- eso el reloj corre también sin placas vigiladas. Con el tanque apagado el reloj está parado
 -- (ApplyEnabled); por si acaso, tampoco se repasa nada, y se mira solo cada UPDATE_SECONDS, no en cada fotograma.
+-- En cada fotograma solo se suma el tiempo: si está en combate se mira al tocar repaso.
 function NamePlateThreat:Tick(elapsed)
-  if not InCombat() then
-    self.elapsed = 0
-    return
-  end
   self.elapsed = self.elapsed + elapsed
   if self.elapsed < NamePlateThreat.UPDATE_SECONDS then
     return
   end
   self.elapsed = 0
-  if not Settings() then
+  if not InCombat() or not Settings() then
     return
   end
   self.recovered = self.recovered + self:ProtectedResync()
-  self:UpdateAll()
+  self:UpdateAll(false)
 end
 
 local ticker = CreateFrame("Frame")
@@ -1090,45 +1226,19 @@ ticker:SetScript("OnEvent", function()
   ns.Protect("NamePlateThreat:CombatStart", NamePlateThreat.OnCombatStarted, NamePlateThreat)
 end)
 
--- Con el tanque apagado los avisos de cada placa no hacen nada: sus textos ya están escondidos (ApplyEnabled).
-local function UpdateUnit(_, unit)
-  local indicator = unit and NamePlateThreat.indicators[unit]
-  if indicator and Settings() then
-    NamePlateThreat:SafeUpdate(indicator)
-  end
-end
-
+-- La vida, la amenaza y el objetivo de cada placa llegan a su propio marco (PLATE_EVENTS, OnIndicatorEvent).
 ns.Events:RegisterGameEvent("NAME_PLATE_UNIT_ADDED", function(_, unit)
   NamePlateThreat:OnPlateAdded(unit)
 end)
 ns.Events:RegisterGameEvent("NAME_PLATE_UNIT_REMOVED", function(_, unit)
   NamePlateThreat:OnPlateRemoved(unit)
 end)
-ns.Events:RegisterGameEvent("UNIT_THREAT_LIST_UPDATE", UpdateUnit)
-ns.Events:RegisterGameEvent("UNIT_TARGET", UpdateUnit)
 
--- La vida cambia también fuera de combate: solo se rehace el % de vida de esa placa.
-local function UpdateUnitHealth(_, unit)
-  local indicator = unit and NamePlateThreat.indicators[unit]
-  if indicator and Settings() then
-    NamePlateThreat:Reanchor(indicator)
-    NamePlateThreat:UpdateHealth(indicator)
-    NamePlateThreat:SyncBackgrounds(indicator)
-  end
-end
-
-ns.Events:RegisterGameEvent("UNIT_HEALTH", UpdateUnitHealth)
-ns.Events:RegisterGameEvent("UNIT_MAXHEALTH", UpdateUnitHealth)
-
-local function UpdateAll()
-  NamePlateThreat:UpdateAll()
-end
-
--- Otro perfil, otros ajustes de las placas o el tanque encendido o apagado: se recolocan los textos y se rehacen
--- (sin ajustes, todos se esconden).
+-- Otro perfil, otros ajustes de las placas o el tanque encendido o apagado: se recolocan los textos y se rehacen,
+-- también la vida (sin ajustes, todos se esconden).
 function NamePlateThreat:Refresh()
   self:LayoutAll()
-  self:UpdateAll()
+  self:UpdateAll(true)
 end
 
 -- Interruptor del tanque (Modules.Register en Core/Bootstrap.lua), al momento también en combate: las placas no
@@ -1149,7 +1259,7 @@ end
 
 ns.Events:Register("COMBAT_ENDED", function()
   NamePlateThreat:SetTicking(false)
-  UpdateAll()
+  NamePlateThreat:UpdateAll(false)
 end)
 ns.Events:Register("PROFILE_CHANGED", function()
   NamePlateThreat:Refresh()

@@ -353,12 +353,48 @@ local function LastCall(container, first, second)
 end
 
 describe("Containers cover for the missing-buff mark", function()
+  -- Textura falsa que guarda sus máscaras y, como en el juego, no admite más de 3.
+  local function Masked()
+    local texture = { masks = {} }
+    function texture:AddMaskTexture(mask)
+      if #self.masks >= 3 then
+        error("Texture already has the maximum number of mask textures (3)")
+      end
+      self.masks[#self.masks + 1] = mask
+    end
+    return texture
+  end
+
+  -- La tapa estrena el aviso de la marca nativa con UnitButton.NewNativeMark (Frames/UnitButton.lua, no cargado
+  -- aquí): el falso lo cambia en el botón como el de verdad.
   local function WithCover(ns)
     ns.MissingBuffs = {
       CoverInfo = function()
         return { label = "Marca de lo Salvaje", spellIDs = { [1126] = true, [21849] = true } }
       end,
     }
+    ns.UnitButton.NewNativeMark = function(visual)
+      visual.nativeMark, visual.nativeBorder = Masked(), Masked()
+      return visual.nativeMark, visual.nativeBorder
+    end
+  end
+
+  -- Botón de aura falso que guarda las máscaras que crea.
+  local function MaskingAuraButton()
+    local auraButton = FakeAuraButton()
+    auraButton.textures, auraButton.masks = {}, {}
+    function auraButton:CreateMaskTexture()
+      local mask = {}
+      function mask:SetTexture(file, horizontalWrap, verticalWrap)
+        self.file, self.wrap = file, { horizontalWrap, verticalWrap }
+      end
+      function mask:SetAllPoints(relative)
+        self.allPoints = relative
+      end
+      self.masks[#self.masks + 1] = mask
+      return mask
+    end
+    return auraButton
   end
 
   it("builds a one-icon container of the watched Mark over the mark, hidden until asked", function()
@@ -397,29 +433,9 @@ describe("Containers cover for the missing-buff mark", function()
     local ns, _, containers = LoadContainers()
     WithCover(ns)
     local button = FakeButton("party1")
-    local function Masked()
-      local texture = { masks = {} }
-      function texture:AddMaskTexture(mask)
-        self.masks[#self.masks + 1] = mask
-      end
-      return texture
-    end
-    button.healsilus.nativeMark, button.healsilus.nativeBorder = Masked(), Masked()
     ns.Containers:Attach(button)
     local options = GroupCall(button.healsilusAuras.buffCover)[4]
-    local auraButton = FakeAuraButton()
-    auraButton.textures, auraButton.masks = {}, {}
-    function auraButton:CreateMaskTexture()
-      local mask = {}
-      function mask:SetTexture(file, horizontalWrap, verticalWrap)
-        self.file, self.wrap = file, { horizontalWrap, verticalWrap }
-      end
-      function mask:SetAllPoints(relative)
-        self.allPoints = relative
-      end
-      self.masks[#self.masks + 1] = mask
-      return mask
-    end
+    local auraButton = MaskingAuraButton()
     options.initializeFrame(auraButton)
     assertEquals(ns.Diagnostics.errors, {})
     assertEquals(#auraButton.textures, 0)
@@ -434,6 +450,70 @@ describe("Containers cover for the missing-buff mark", function()
     options.initializeFrame(auraButton)
     assertEquals(#auraButton.masks, 1)
     assertTrue(#containers > 0)
+  end)
+
+  -- En el juego (2026-12-08): la cuarta tapa de una barra daba "Texture already has the maximum number of mask
+  -- textures (3)" en cada botón que el juego volvía a usar. Cada tapa agujerea un aviso propio y una sola vez.
+  it("gives each rebuilt cover its own native mark, so no texture ever holds more than one mask", function()
+    local ns = LoadContainers()
+    WithCover(ns)
+    local button = FakeButton("party1")
+    local marks = {}
+    for size = 10, 15 do
+      -- Otro tamaño del icono cambia la huella: el contenedor de la tapa se crea de nuevo.
+      ns.Styles.active.auras.buffs.iconSize = size
+      ns.Containers:Attach(button)
+      local options = GroupCall(button.healsilusAuras.buffCover)[4]
+      local auraButton = MaskingAuraButton()
+      options.initializeFrame(auraButton)
+      options.initializeFrame(auraButton)
+      marks[#marks + 1] = button.healsilus.nativeMark
+      assertEquals(#button.healsilus.nativeMark.masks, 1)
+      assertEquals(#button.healsilus.nativeBorder.masks, 1)
+      assertTrue(button.healsilus.nativeMark.masks[1] == auraButton.masks[1])
+    end
+    assertEquals(ns.Diagnostics.errors, {})
+    assertTrue(marks[1] ~= marks[6])
+    -- La misma huella reutiliza la tapa y su aviso: no se estrena otro.
+    ns.Containers:Attach(button)
+    assertTrue(button.healsilus.nativeMark == marks[6])
+  end)
+
+  -- En el juego (2026-12-08), sin rehacer ninguna tapa: el juego prepara varios botones por contenedor aunque
+  -- solo enseñe uno, y el cuarto ya no cabía en el aviso.
+  it("lets only the first aura buttons of a cover cut holes, as many as a texture can hold", function()
+    local ns = LoadContainers()
+    WithCover(ns)
+    local button = FakeButton("party1")
+    ns.Containers:Attach(button)
+    local options = GroupCall(button.healsilusAuras.buffCover)[4]
+    local auraButtons = {}
+    for position = 1, 10 do
+      auraButtons[position] = MaskingAuraButton()
+      options.initializeFrame(auraButtons[position])
+    end
+    assertEquals(ns.Diagnostics.errors, {})
+    assertEquals(#button.healsilus.nativeMark.masks, ns.Containers.COVER_MAX_HOLES)
+    assertEquals(#button.healsilus.nativeBorder.masks, ns.Containers.COVER_MAX_HOLES)
+    assertEquals(#auraButtons[3].masks, 1)
+    assertEquals(#auraButtons[4].masks, 0)
+  end)
+
+  it("tries each aura button of a cover once even when the client refuses its mask", function()
+    local ns = LoadContainers()
+    WithCover(ns)
+    local button = FakeButton("party1")
+    ns.Containers:Attach(button)
+    local options = GroupCall(button.healsilusAuras.buffCover)[4]
+    button.healsilus.nativeMark.AddMaskTexture = function()
+      error("mask refused")
+    end
+    local auraButton = MaskingAuraButton()
+    options.initializeFrame(auraButton)
+    options.initializeFrame(auraButton)
+    assertEquals(#ns.Diagnostics.errors, 1)
+    assertEquals(ns.Diagnostics.errors[1].context, "Containers:InitializeCover")
+    assertEquals(#auraButton.masks, 1)
   end)
 
   it("builds no cover when no buff is watched on everyone", function()

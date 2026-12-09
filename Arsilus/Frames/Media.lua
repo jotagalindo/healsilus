@@ -74,17 +74,32 @@ function Media.FontOptions()
   return Options(Media.FONT_ORDER, { FRIZQT = L.FONT_FRIZQT, ARIALN = L.FONT_ARIALN, MORPHEUS = L.FONT_MORPHEUS, SKURRI = L.FONT_SKURRI }, "font")
 end
 
+-- Color de cada clase ya encontrado ({ r, g, b } por clase): no cambia en toda la sesión y C_ClassColor.GetClassColor
+-- da un color nuevo en cada llamada (las placas lo piden en cada repaso). El de reserva no se guarda.
+local classColors = {}
+
+local function FindClassColor(classToken)
+  if C_ClassColor and C_ClassColor.GetClassColor then
+    local color = C_ClassColor.GetClassColor(classToken)
+    if color then
+      return color
+    end
+  end
+  return RAID_CLASS_COLORS and RAID_CLASS_COLORS[classToken]
+end
+
 function Media.ClassColor(classToken)
   if classToken then
-    if C_ClassColor and C_ClassColor.GetClassColor then
-      local color = C_ClassColor.GetClassColor(classToken)
+    local known = classColors[classToken]
+    if not known then
+      local color = FindClassColor(classToken)
       if color then
-        return color.r, color.g, color.b
+        known = { color.r, color.g, color.b }
+        classColors[classToken] = known
       end
     end
-    local color = RAID_CLASS_COLORS and RAID_CLASS_COLORS[classToken]
-    if color then
-      return color.r, color.g, color.b
+    if known then
+      return known[1], known[2], known[3]
     end
   end
   local fallback = Media.FALLBACK_COLOR

@@ -24,6 +24,8 @@ describe("Media", function()
     local ns, environment = LoadMedia()
     environment.RAID_CLASS_COLORS = { DRUID = { r = 1, g = 0.49, b = 0.04 } }
     assertEquals({ ns.Media.ClassColor("DRUID") }, { 1, 0.49, 0.04 })
+    ns, environment = LoadMedia()
+    environment.RAID_CLASS_COLORS = { DRUID = { r = 1, g = 0.49, b = 0.04 } }
     environment.C_ClassColor = {
       GetClassColor = function()
         return { r = 0.5, g = 0.5, b = 0.5 }
@@ -32,6 +34,29 @@ describe("Media", function()
     assertEquals({ ns.Media.ClassColor("DRUID") }, { 0.5, 0.5, 0.5 })
     environment.C_ClassColor = nil
     assertEquals({ ns.Media.ClassColor(nil) }, { 0.3, 0.7, 0.3 })
+    assertEquals({ ns.Media.ClassColor("MAGE") }, { 0.3, 0.7, 0.3 })
+  end)
+
+  it("asks the client for each class color once", function()
+    local ns, environment = LoadMedia()
+    local asked = 0
+    environment.C_ClassColor = {
+      GetClassColor = function(classToken)
+        asked = asked + 1
+        if classToken == "DRUID" then
+          return { r = 1, g = 0.49, b = 0.04 }
+        end
+        return nil
+      end,
+    }
+    for _ = 1, 3 do
+      assertEquals({ ns.Media.ClassColor("DRUID") }, { 1, 0.49, 0.04 })
+    end
+    assertEquals(asked, 1)
+    -- Una clase sin color no se guarda: se vuelve a preguntar.
+    ns.Media.ClassColor("UNKNOWN")
+    ns.Media.ClassColor("UNKNOWN")
+    assertEquals(asked, 3)
   end)
 end)
 

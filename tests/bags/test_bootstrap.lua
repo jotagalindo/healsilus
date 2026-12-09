@@ -701,7 +701,7 @@ describe("Bags quest marks", function()
     assertEquals(world.core.Diagnostics.errors, {})
   end)
 
-  it("repaints every slot once when a lock and the quest log change in the same frame", function()
+  it("repaints the locked slot and only the quest mark of the others when both change in the same frame", function()
     -- Aceptar una misión con otro objeto en el cursor (0:2 con el candado): el hueco de la misión también cambia.
     local ns, world = Load(nil, function(world)
       QuestStarter(world)
@@ -723,7 +723,8 @@ describe("Bags quest marks", function()
     world:RunTimers()
     assertEquals(quested.IconQuestTexture.texture, BORDER)
     assertEquals(locked.desaturated, true)
-    assertEquals(paints[quested], 1)
+    -- El diario de misiones solo cambia marcas: el hueco de la misión no se vuelve a leer ni a pintar entero.
+    assertEquals(paints[quested], nil)
     assertEquals(paints[locked], 1)
   end)
 
@@ -739,7 +740,7 @@ describe("Bags quest marks", function()
     assertTrue(ns.Bags.pending.quests)
   end)
 
-  it("only marks a closed window when the quest log changes, and it opens with the new mark", function()
+  it("only notes in a closed window that the quest log changed, without rebuilding it, and it opens with the new mark", function()
     local ns, world = Load(nil, QuestStarter)
     local window = ns.Bags.windows.bags
     local quest = window.liveButtons["0:1"].IconQuestTexture
@@ -750,13 +751,15 @@ describe("Bags quest marks", function()
     world.quests["0:1"].isActive = true
     world:Fire("QUEST_ACCEPTED", 1001)
     world:RunTimers()
-    assertTrue(window.dirty)
+    assertFalse(window.dirty)
+    assertTrue(window.stale.quests)
     assertEquals(quest.texture, BANG)
     window:Open()
     assertEquals(quest.texture, BORDER)
+    assertEquals(window.stale, {})
   end)
 
-  it("repaints no quest mark while off, and shows the right one once switched on", function()
+  it("repaints no quest mark while off, and shows the right one when opened once switched on", function()
     local ns, world = Load(nil, QuestStarter)
     local window = ns.Bags.windows.bags
     window:Open()
@@ -767,8 +770,9 @@ describe("Bags quest marks", function()
     world:Fire("QUEST_ACCEPTED", 1001)
     world:RunTimers()
     assertEquals(quest.texture, BANG)
-    assertTrue(window.dirty)
+    assertTrue(window.stale.quests)
     world.core.Modules.SetEnabled("bags", true)
+    window:Open()
     assertEquals(quest.texture, BORDER)
   end)
 end)
@@ -922,7 +926,7 @@ describe("Bags watched currencies", function()
     assertEquals(world.core.Diagnostics.errors, {})
   end)
 
-  it("only marks the closed bags window when a currency changes, never the bank window, and opens it up to date", function()
+  it("only notes a currency change in the closed bags window, never the bank window, and opens it up to date", function()
     local ns, world = Load()
     local bags, bank = ns.Bags.windows.bags, ns.Bags.windows.bank
     -- Como en el juego, el BAG_UPDATE_DELAYED de la entrada llega tras el arranque de las bolsas y deja las ventanas
@@ -931,8 +935,10 @@ describe("Bags watched currencies", function()
     world.currencies[1] = { name = "Honor", quantity = 7, iconFileID = 1455894, currencyTypesID = 1901 }
     world:Fire("CURRENCY_DISPLAY_UPDATE")
     world:RunTimers()
-    assertTrue(bags.dirty)
+    assertFalse(bags.dirty)
+    assertTrue(bags.stale.currencies)
     assertFalse(bank.dirty)
+    assertEquals(bank.stale, {})
     bags:Open()
     assertEquals(Amounts(bags), { "7" })
   end)
@@ -1073,6 +1079,113 @@ describe("Bags new items", function()
     assertEquals(world.newItems, { ["0:1"] = true })
     window:Open()
     assertTrue(window.liveButtons["0:1"].NewItemTexture:IsShown())
+  end)
+end)
+
+describe("Bags work saved", function()
+  -- Ventana de las bolsas abierta con un paño en 0:1 y otro montón en 0:2, ya pintada.
+  local function Painted()
+    local ns, world = Load()
+    local window = ns.Bags.windows.bags
+    window:Open()
+    world:Put(0, 1, 2589, 3)
+    world:Put(0, 2, 2589, 5)
+    world:Fire("BAG_UPDATE_DELAYED")
+    world:RunTimers()
+    return ns, world, window
+  end
+
+  local function CountCalls(owner, name)
+    local counter = { calls = 0 }
+    local original = owner[name]
+    owner[name] = function(...)
+      counter.calls = counter.calls + 1
+      return original(...)
+    end
+    return counter
+  end
+
+  it("notes on a closed window the cooldowns, the money and the locks without reading, and paints them on opening", function()
+    local ns, world, window = Painted()
+    window:Close()
+    local reads = CountCalls(ns.Inventory, "Read")
+    world:Put(0, 1, 2589, 3, { locked = true })
+    world.cooldowns["0:1"] = { 10, 30, 1 }
+    world.cooldowns["0:2"] = { 10, 30, 1 }
+    world.money = 500
+    world:Fire("ITEM_LOCK_CHANGED", 0, 1)
+    world:Fire("BAG_UPDATE_COOLDOWN")
+    world:Fire("PLAYER_MONEY")
+    world:RunTimers()
+    local cloth = window.liveButtons["0:1"]
+    assertFalse(window.dirty)
+    assertTrue(cloth.desaturated ~= true)
+    assertTrue(cloth.Cooldown.cooldownSet == nil or cloth.Cooldown.cooldownSet[1] ~= 10)
+    assertTrue(window.footerMoney.text ~= "500c")
+    window:Open()
+    assertEquals(cloth.desaturated, true)
+    assertEquals(cloth.Cooldown.cooldownSet, { 10, 30, 1 })
+    assertEquals(window.liveButtons["0:2"].Cooldown.cooldownSet, { 10, 30, 1 })
+    assertEquals(window.footerMoney.text, "500c")
+    assertEquals(reads.calls, 0)
+    assertEquals(window.stale, {})
+  end)
+
+  it("lays out again without moving or repainting what did not change, and still sets every cooldown", function()
+    local ns, world, window = Painted()
+    local cloth = window.liveButtons["0:1"]
+    local anchors = CountCalls(cloth, "SetPoint")
+    local textures = CountCalls(world.environment, "SetItemButtonTexture")
+    world:Put(0, 2, 2589, 4)
+    world.cooldowns["0:1"] = { 20, 60, 1 }
+    world.cooldowns["0:2"] = { 20, 60, 1 }
+    world:Fire("BAG_UPDATE_DELAYED")
+    world:Fire("BAG_UPDATE_COOLDOWN")
+    world:RunTimers()
+    assertEquals(anchors.calls, 0)
+    assertEquals(textures.calls, 1)
+    assertEquals(window.liveButtons["0:2"].shownCount, 4)
+    assertEquals(cloth.Cooldown.cooldownSet, { 20, 60, 1 })
+    assertEquals(window.liveButtons["0:2"].Cooldown.cooldownSet, { 20, 60, 1 })
+  end)
+
+  it("repaints in combat from the read it already made, without reading each slot again", function()
+    local ns, world, window = Painted()
+    world.state.inCombat = true
+    local slots = CountCalls(ns.Inventory, "ReadSlot")
+    world:Put(0, 3, 4306, 2)
+    world:Fire("BAG_UPDATE_DELAYED")
+    world:RunTimers()
+    -- Una sola lectura de las bolsas: un ReadSlot por hueco (8 en el mundo de las pruebas).
+    assertEquals(slots.calls, 8)
+    assertEquals(window.liveButtons["0:3"].healsilusItem.itemID, 4306)
+  end)
+
+  it("does not lay out the bank window that shows the saved bank when the bags change", function()
+    local ns, world = Load()
+    local bank = ns.Bags.windows.bank
+    bank:Open()
+    local layouts = CountCalls(bank, "Layout")
+    world:Put(0, 1, 2589, 3)
+    world:Fire("BAG_UPDATE_DELAYED")
+    world:RunTimers()
+    assertEquals(layouts.calls, 0)
+    assertFalse(bank.dirty)
+  end)
+
+  it("takes each item's name once while typing a search, and does nothing for the same text", function()
+    local ns, world, window = Painted()
+    local names = CountCalls(ns.Search, "ItemName")
+    local applied = CountCalls(window, "ApplySearch")
+    window:SetSearch("lin")
+    window:SetSearch("line")
+    window:SetSearch(" LINE ")
+    assertEquals(applied.calls, 2)
+    assertEquals(names.calls, 2)
+    assertEquals(window.liveButtons["0:1"].healsilusMatched, true)
+    window:SetSearch("silk")
+    assertEquals(window.liveButtons["0:1"].healsilusMatched, false)
+    assertEquals(names.calls, 2)
   end)
 end)
 

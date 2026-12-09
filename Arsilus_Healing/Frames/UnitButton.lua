@@ -13,20 +13,26 @@ local UNIT_EVENTS = {
   "INCOMING_RESURRECT_CHANGED",
 }
 
--- Los de UNIT_EVENTS que conoce este cliente: se comprueba una vez y no en cada cambio de unidad de
--- cada barra (en una banda, decenas de barras cambian de unidad a la vez).
-local validUnitEvents
+-- Los de maná/energía: llegan con cada tic de cada barra y solo se escuchan en las barras que enseñan su barra de
+-- recurso (UpdatePower, SetPowerEvents). Con "solo sanadores", en una banda casi ninguna.
+local POWER_EVENTS = { UNIT_POWER_UPDATE = true, UNIT_MAXPOWER = true }
+
+-- Los de UNIT_EVENTS que conoce este cliente, sin los de POWER_EVENTS, y los de POWER_EVENTS que conoce: se
+-- comprueba una vez y no en cada cambio de unidad de cada barra (en una banda, decenas de barras cambian de unidad
+-- a la vez).
+local validUnitEvents, validPowerEvents
 
 local function ValidUnitEvents()
   if not validUnitEvents then
-    validUnitEvents = {}
+    validUnitEvents, validPowerEvents = {}, {}
     for _, event in ipairs(UNIT_EVENTS) do
       if ns.IsEventValid(event) then
-        validUnitEvents[#validUnitEvents + 1] = event
+        local list = POWER_EVENTS[event] and validPowerEvents or validUnitEvents
+        list[#list + 1] = event
       end
     end
   end
-  return validUnitEvents
+  return validUnitEvents, validPowerEvents
 end
 
 -- Margen de las barras dentro del botón y hueco entre la barra de vida y la de maná/energía. El anillo
@@ -193,20 +199,7 @@ function UnitButton:BuildVisuals(frame)
   missingMark:Hide()
   visual.missingMark, visual.missingBorder = missingMark, missingBorder
 
-  -- El mismo aviso para la marca nativa (partida PvP, ver MissingBuffs:NativeMode), en un marco propio
-  -- que se enseña o esconde entero. El contenedor de buffs le pone un agujero (una máscara, ver
-  -- Auras/Containers.lua) en quien lleva el buff: ahí no se ve nada. Va aparte para que esa máscara nunca
-  -- toque el aviso normal.
-  local nativeFrame = CreateFrame("Frame", nil, textFrame)
-  nativeFrame:SetAllPoints(textFrame)
-  nativeFrame:Hide()
-  local nativeBorder = nativeFrame:CreateTexture(nil, "OVERLAY", nil, 1)
-  nativeBorder:SetColorTexture(MISSING_COLOR[1], MISSING_COLOR[2], MISSING_COLOR[3], 1)
-  local nativeMark = nativeFrame:CreateTexture(nil, "OVERLAY", nil, 2)
-  nativeMark:SetPoint("TOPLEFT", nativeBorder, "TOPLEFT", 1, -1)
-  nativeMark:SetPoint("BOTTOMRIGHT", nativeBorder, "BOTTOMRIGHT", -1, 1)
-  nativeMark:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-  visual.nativeFrame, visual.nativeMark, visual.nativeBorder = nativeFrame, nativeMark, nativeBorder
+  UnitButton.NewNativeMark(visual)
 
   local roleIcon = textFrame:CreateTexture(nil, "OVERLAY")
   roleIcon:Hide()
@@ -247,15 +240,51 @@ function UnitButton:ApplyStyle(frame)
   UnitButton.PlaceAggroDots(visual, style.aggro)
 end
 
--- Coloca el aviso de buff que falta como un grupo de un icono (ver StyleData.AuraAnchor).
-function UnitButton.PlaceMissingMark(visual, group)
+-- Coloca el marco de un aviso de buff que falta como un grupo de un icono (ver StyleData.AuraAnchor).
+local function PlaceMarkBorder(visual, border, group)
   local anchor = ns.StyleData.AuraAnchor(group)
   local relative = anchor.relativeTo == "BUTTON" and visual.owner or visual.healthBar
-  for _, border in ipairs({ visual.missingBorder, visual.nativeBorder }) do
-    border:ClearAllPoints()
-    border:SetSize(group.iconSize, group.iconSize)
-    border:SetPoint(anchor.point, relative, anchor.relativePoint, anchor.x, anchor.y)
+  border:ClearAllPoints()
+  border:SetSize(group.iconSize, group.iconSize)
+  border:SetPoint(anchor.point, relative, anchor.relativePoint, anchor.x, anchor.y)
+end
+
+function UnitButton.PlaceMissingMark(visual, group)
+  PlaceMarkBorder(visual, visual.missingBorder, group)
+  PlaceMarkBorder(visual, visual.nativeBorder, group)
+end
+
+-- El mismo aviso para la marca nativa (partida PvP, ver MissingBuffs:NativeMode), en un marco propio que se
+-- enseña o esconde entero. La tapa del contenedor de buffs le pone un agujero (una máscara, ver
+-- Auras/Containers.lua) en quien lleva el buff: ahí no se ve nada. Va aparte para que esa máscara nunca toque el
+-- aviso normal. Cada tapa nueva estrena aviso: una textura admite como mucho 3 máscaras y la de una tapa ya no
+-- se puede quitar (es del botón de aura, prohibido para el addon), así que agujerear siempre el mismo daba
+-- "Texture already has the maximum number of mask textures" al rehacerse la tapa por cuarta vez (en el juego,
+-- 2026-12-08). El aviso nuevo se ve como el anterior, que se esconde para siempre. Devuelve el icono y el marco
+-- del aviso nuevo.
+function UnitButton.NewNativeMark(visual)
+  local previous = visual.nativeFrame
+  local nativeFrame = CreateFrame("Frame", nil, visual.textFrame)
+  nativeFrame:SetAllPoints(visual.textFrame)
+  local nativeBorder = nativeFrame:CreateTexture(nil, "OVERLAY", nil, 1)
+  nativeBorder:SetColorTexture(MISSING_COLOR[1], MISSING_COLOR[2], MISSING_COLOR[3], 1)
+  local nativeMark = nativeFrame:CreateTexture(nil, "OVERLAY", nil, 2)
+  nativeMark:SetPoint("TOPLEFT", nativeBorder, "TOPLEFT", 1, -1)
+  nativeMark:SetPoint("BOTTOMRIGHT", nativeBorder, "BOTTOMRIGHT", -1, 1)
+  nativeMark:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  if previous then
+    nativeFrame:SetShown(previous:IsShown())
+    previous:Hide()
+    if visual.nativeIcon then
+      nativeMark:SetTexture(visual.nativeIcon)
+    end
+    PlaceMarkBorder(visual, nativeBorder, Style().auras.buffs)
+  else
+    -- Al construir el botón lo coloca ApplyStyle.
+    nativeFrame:Hide()
   end
+  visual.nativeFrame, visual.nativeMark, visual.nativeBorder = nativeFrame, nativeMark, nativeBorder
+  return nativeMark, nativeBorder
 end
 
 -- icon: textura del buff que falta (o nil: cuadrado naranja). native: el aviso de la marca nativa (el que
@@ -386,6 +415,7 @@ function UnitButton.PaintFade(visual, alpha)
   visual.background:SetVertexColor(1, 1, 1, alpha)
   UnitButton.PaintName(visual)
   visual.healthText:SetTextColor(1, 1, 1, alpha)
+  visual.healthTextTinted = nil
   local fill = visual.fillColor
   if fill then
     visual.healthBar:GetStatusBarTexture():SetVertexColor(fill[1], fill[2], fill[3], alpha)
@@ -398,7 +428,10 @@ function UnitButton.PaintFade(visual, alpha)
 end
 
 -- Alfa de "vida llena" de una unidad: fullHealthAlpha si está a tope y 1 si no. Con la vida legible se
--- compara; si es secreta, lo decide el cliente con una curva (ver Curves:FullHealthFade).
+-- compara; si es secreta, lo decide el cliente con una curva (ver Curves:FullHealthFade). La curva va
+-- con la vida predicha, la de UnitHealth y la barra: con la real (usePredicted false) llega tarde, porque
+-- UNIT_HEALTH avisa del cambio predicho y la real se pone al día después sin aviso, así que la barra se
+-- quedaba atenuada con la vida bajando o opaca a tope.
 function UnitButton.FullHealthFade(unit, style)
   local fullAlpha = style.bar.fullHealthAlpha
   if fullAlpha >= 1 then
@@ -411,7 +444,7 @@ function UnitButton.FullHealthFade(unit, style)
   if not ns.Curves.IsSupported() then
     return 1
   end
-  local color = UnitHealthPercent(unit, false, ns.Curves:FullHealthFade(fullAlpha))
+  local color = UnitHealthPercent(unit, true, ns.Curves:FullHealthFade(fullAlpha))
   local _, _, _, alpha = color:GetRGBA()
   return alpha
 end
@@ -494,22 +527,55 @@ function UnitButton:Init(button, kind)
   self:SetUnit(button, button:GetAttribute("unit"))
 end
 
+-- La cabecera vuelve a dar a cada barra su unidad con cada cambio de grupo (OnAttributeChanged llega aunque sea la
+-- misma): con el mismo token y sus avisos ya apuntados no se rehace nada aquí. Quién hay detrás de ese token lo
+-- repasa RefreshRoster con GROUP_ROSTER_UPDATE.
 function UnitButton:SetUnit(button, unit)
+  local same = unit == button.unit and button.healsilusEventsUnit == unit
   button.unit = unit
   if unit and button.healsilusStyleStale then
     button.healsilusStyleStale = nil
     self:ApplyStyle(button)
   end
+  if same then
+    return
+  end
+  button.healsilusEventsUnit = unit
   local eventFrame = button.healsilusEvents
   eventFrame:UnregisterAllEvents()
+  button.healsilusPowerEvents = false
   if unit then
-    for _, event in ipairs(ValidUnitEvents()) do
+    for _, event in ipairs((ValidUnitEvents())) do
       eventFrame:RegisterUnitEvent(event, unit)
     end
   end
-  ns.Containers:SetUnit(button, unit)
+  self:RefreshUnit(button)
+end
+
+-- Lo que hay que rehacer cuando el token de una barra pasa a ser otra persona (otra unidad, o la misma tras un
+-- cambio de grupo): sus auras nativas, el override de clics y todo lo que se pinta.
+function UnitButton:RefreshUnit(button)
+  ns.Containers:SetUnit(button, button.unit)
   ns.DispelOverride:MarkDirty(button)
   self:UpdateAll(button)
+end
+
+-- Escucha o deja de escuchar el maná/energía de la barra (POWER_EVENTS) según si enseña su barra de recurso.
+local function SetPowerEvents(button, wanted)
+  local eventFrame = button.healsilusEvents
+  wanted = wanted == true and button.healsilusEventsUnit ~= nil
+  if eventFrame == nil or (button.healsilusPowerEvents == true) == wanted then
+    return
+  end
+  button.healsilusPowerEvents = wanted
+  local _, powerEvents = ValidUnitEvents()
+  for _, event in ipairs(powerEvents) do
+    if wanted then
+      eventFrame:RegisterUnitEvent(event, button.healsilusEventsUnit)
+    else
+      eventFrame:UnregisterEvent(event)
+    end
+  end
 end
 
 function UnitButton:UpdateAll(button)
@@ -610,13 +676,15 @@ end
 
 -- Muertos y desconectados no están "llenos": siempre opacos. Si el cliente rechaza el alfa secreto, se
 -- anota una vez en /ars diag y la opción deja de aplicarse (barras opacas).
+-- Sin atenuar a vida llena (fullHealthAlpha 1, lo de serie) no se pregunta nada: opaca.
 function UnitButton:UpdateFade(button)
   local visual = button.healsilus
-  if self.fadeFailed or button.healsilusState then
+  local style = Style()
+  if self.fadeFailed or button.healsilusState or style.bar.fullHealthAlpha >= 1 then
     PaintReadableFade(visual, 1)
     return
   end
-  if not ns.Protect("UnitButton:FullHealthFade", PaintFullHealthFade, visual, button.unit, Style()) then
+  if not ns.Protect("UnitButton:FullHealthFade", PaintFullHealthFade, visual, button.unit, style) then
     self.fadeFailed = true
     UnitButton.PaintFade(visual, 1)
     visual.fadeKnown = 1
@@ -655,8 +723,13 @@ function UnitButton:UpdateHealthText(button)
     text:SetText("")
     return
   end
-  -- El déficit secreto se vuelve transparente a vida llena; el resto de textos siguen la opacidad de la barra.
-  text:SetTextColor(1, 1, 1, button.healsilus.fadeAlpha or 1)
+  -- El déficit secreto se vuelve transparente a vida llena (FadeDeficitWhenFull lo tiñe); el resto de textos siguen
+  -- la opacidad de la barra, que pinta PaintFade: solo hay que devolverle ese color si se tiñó.
+  local visual = button.healsilus
+  if visual.healthTextTinted then
+    visual.healthTextTinted = nil
+    text:SetTextColor(1, 1, 1, visual.fadeAlpha or 1)
+  end
   local unit = button.unit
   local percentText
   if mode == "PERCENT" or mode == "CURRENT_PERCENT" then
@@ -693,17 +766,21 @@ function UnitButton:UpdateHealthText(button)
 end
 
 -- Con la vida secreta no se sabe si falta algo: el color del texto sale de una curva que el cliente
--- evalúa con la vida (sin curación entrante) y lo deja transparente cuando la unidad está a tope.
+-- evalúa con la vida predicha (la misma de la barra, del número y de UNIT_HEALTH) y lo deja transparente
+-- cuando la unidad está a tope.
 -- Si el cliente no lo permite, se anota una vez en /ars diag y se deja de intentar.
+local function PaintDeficitFade(button)
+  local color = UnitHealthPercent(button.unit, true, ns.Curves:DeficitVisibility())
+  local visual = button.healsilus
+  visual.healthText:SetTextColor(color:GetRGBA())
+  visual.healthTextTinted = true
+end
+
 function UnitButton:FadeDeficitWhenFull(button)
   if self.deficitFadeFailed or not ns.Curves.IsSupported() then
     return
   end
-  local ok = ns.Protect("UnitButton:DeficitFade", function()
-    local color = UnitHealthPercent(button.unit, false, ns.Curves:DeficitVisibility())
-    button.healsilus.healthText:SetTextColor(color:GetRGBA())
-  end)
-  if not ok then
+  if not ns.Protect("UnitButton:DeficitFade", PaintDeficitFade, button) then
     self.deficitFadeFailed = true
   end
 end
@@ -720,14 +797,17 @@ function UnitButton.HealthNumberText(mode, unit, percentText)
   return current
 end
 
--- Al morir o revivir cambian los iconos visibles y el override de clics (resucitar con un clic).
+-- Al morir o revivir cambian los iconos visibles y el override de clics (resucitar con un clic). Devuelve true si
+-- cambió el estado (muerta, desconectada o ninguno).
 function UnitButton:UpdateStatus(button)
   local previous = button.healsilusState
   self:ReadStatus(button)
-  if previous ~= button.healsilusState then
-    ns.Containers:UpdateVisibility(button)
-    ns.DispelOverride:MarkDirty(button)
+  if previous == button.healsilusState then
+    return false
   end
+  ns.Containers:UpdateVisibility(button)
+  ns.DispelOverride:MarkDirty(button)
+  return true
 end
 
 -- Se mira en cada cambio de vida: el texto solo se escribe cuando cambia.
@@ -950,6 +1030,7 @@ function UnitButton:UpdatePower(button)
     wanted = UnitButton.WantsPowerType(style, token)
   end
   UnitButton.ShowPowerBar(visual, wanted, style.power.thickness)
+  SetPowerEvents(button, wanted)
   if not wanted then
     return
   end
@@ -1006,16 +1087,24 @@ function UnitButton:ShowTooltip(button)
   GameTooltip:Show()
 end
 
+-- El color de la barra solo depende de la vida con colorMode HEALTH; si no, de la clase, del estado y de los buffs que
+-- faltan, que se repintan por su lado (UpdateStatus devuelve si cambió; MissingBuffs:Render; RecolorAll).
 local function UpdateHealthEvent(button)
-  UnitButton:UpdateStatus(button)
+  local stateChanged = UnitButton:UpdateStatus(button)
   UnitButton:UpdateFade(button)
   UnitButton:UpdateHealth(button)
-  UnitButton:UpdateColor(button)
+  if stateChanged or Style().bar.colorMode == "HEALTH" then
+    UnitButton:UpdateColor(button)
+  end
   ns.Prediction:Update(button)
 end
 
+-- Conexión y banderas (UNIT_FLAGS llega a menudo, también al entrar o salir de combate cada uno): solo cambia algo
+-- si cambia el estado.
 local function UpdateStatusEvent(button)
-  UnitButton:UpdateStatus(button)
+  if not UnitButton:UpdateStatus(button) then
+    return
+  end
   UnitButton:UpdateFade(button)
   UnitButton:UpdateHealthText(button)
   UnitButton:UpdateColor(button)
@@ -1024,8 +1113,10 @@ end
 local HANDLERS = {
   UNIT_HEALTH = UpdateHealthEvent,
   UNIT_MAXHEALTH = UpdateHealthEvent,
+  -- El nombre y la clase de quien acaba de entrar pueden llegar después de su unidad: también el color de clase.
   UNIT_NAME_UPDATE = function(button)
     UnitButton:UpdateName(button)
+    UnitButton:UpdateColor(button)
   end,
   UNIT_CONNECTION = UpdateStatusEvent,
   UNIT_FLAGS = UpdateStatusEvent,
@@ -1047,7 +1138,12 @@ local HANDLERS = {
   UNIT_ABSORB_AMOUNT_CHANGED = function(button)
     ns.Prediction:Update(button)
   end,
+  -- En combate no se leen auras (ni buffs que faltan ni override de clics) y al salir los dos lo repasan todo: el
+  -- aviso más frecuente de una banda en combate no hace nada.
   UNIT_AURA = function(button)
+    if ns.CombatQueue:InCombat() then
+      return
+    end
     ns.MissingBuffs:MarkDirty(button)
     ns.DispelOverride:MarkDirty(button)
   end,
@@ -1138,13 +1234,22 @@ function UnitButton:ApplyClickRegistrationAll()
   end
 end
 
+-- Cambio de grupo o de zona: detrás de cada token puede haber otra persona (raid3 es otro tras un GROUP_ROSTER_UPDATE).
+function UnitButton:RefreshRoster()
+  for button in pairs(self.buttons) do
+    if button.unit then
+      self:RefreshUnit(button)
+    end
+  end
+end
+
 function UnitButton:Initialize()
   self:ProbeAlphaFromBoolean()
   ns.Events:RegisterGameEvent("GROUP_ROSTER_UPDATE", function()
-    UnitButton:UpdateAllButtons()
+    UnitButton:RefreshRoster()
   end)
   ns.Events:RegisterGameEvent("PLAYER_ENTERING_WORLD", function()
-    UnitButton:UpdateAllButtons()
+    UnitButton:RefreshRoster()
   end)
   ns.Events:RegisterGameEvent("PLAYER_TARGET_CHANGED", function()
     UnitButton:UpdateUnitToken("target")

@@ -39,9 +39,11 @@ GameWorld.FOREVER_GLOBALS = {
   GetBuildInfo = API_DOCS .. "BuildDocumentation.lua",
   PartyFrame = "Blizzard_UnitFrame/Shared/PartyFrame.xml",
   RegisterStateDriver = "Blizzard_RestrictedAddOnEnvironment/SecureStateDriver.lua",
+  UnitDetailedThreatSituation = API_DOCS .. "UnitDocumentation.lua",
   UnitGetDetailedHealPrediction = API_DOCS .. "UnitDocumentation.lua",
   UnitHealthMissing = API_DOCS .. "UnitDocumentation.lua",
   UnitHealthPercent = API_DOCS .. "UnitDocumentation.lua",
+  UnitThreatSituation = API_DOCS .. "UnitDocumentation.lua",
 }
 
 -- Globales que el código mira por si existen y que en Forever no están: nil, como en el juego.

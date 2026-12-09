@@ -188,6 +188,15 @@ function Methods:UnregisterEvent(event)
   self.events[event] = nil
 end
 
+-- Como en wow_stubs: el evento solo llega para esas unidades.
+function Methods:RegisterUnitEvent(event, ...)
+  self.events[event] = { ... }
+end
+
+function Methods:UnregisterAllEvents()
+  self.events = {}
+end
+
 function Methods:SetText(text)
   self.text = text
   if self.kind == "EditBox" then

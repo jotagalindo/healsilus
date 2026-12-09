@@ -156,8 +156,13 @@ local function LoadThreat()
   environment.UnitExists = function(unit)
     return Resolve(unit) ~= nil
   end
+  -- Las unidades del grupo son jugadores salvo players[unidad] = false; las placas (mobs), solo con
+  -- players[placa] = true (un jugador enemigo en un campo de batalla).
   environment.UnitIsPlayer = function(unit)
     local resolved = Resolve(unit)
+    if resolved ~= nil and string.match(resolved, "^nameplate%d+$") then
+      return world.players[resolved] == true
+    end
     return resolved ~= nil and world.players[resolved] ~= false
   end
   -- Como en mazmorras y bandas (secretIdentity): comparar el objetivo de un mob ("nameplate1target") da
@@ -217,6 +222,20 @@ local function AddPlate(environment, world, unit, plate)
   world.plates[unit] = plate or Plate()
   environment.__fireEvent("NAME_PLATE_UNIT_ADDED", unit)
   return world.plates[unit].healsilusThreat
+end
+
+-- string.format falso que, como el cliente, devuelve un secreto si le pasan uno.
+local function SecretFormat(environment)
+  environment.string = setmetatable({
+    format = function(pattern, ...)
+      for position = 1, select("#", ...) do
+        if Stubs.IsSecret((select(position, ...))) then
+          return Stubs.MakeSecret()
+        end
+      end
+      return string.format(pattern, ...)
+    end,
+  }, { __index = string })
 end
 
 describe("NamePlateThreat percent", function()
@@ -313,20 +332,6 @@ describe("NamePlateThreat percent", function()
     assertEquals(ns.NamePlateThreat:ReadSummary(), { readable = 1, secret = 0, none = 2, unread = 0 })
     assertEquals(#ns.Diagnostics.errors, 0)
   end)
-
-  -- string.format falso que, como el cliente, devuelve un secreto si le pasan uno.
-  local function SecretFormat(environment)
-    environment.string = setmetatable({
-      format = function(pattern, ...)
-        for position = 1, select("#", ...) do
-          if Stubs.IsSecret((select(position, ...))) then
-            return Stubs.MakeSecret()
-          end
-        end
-        return string.format(pattern, ...)
-      end,
-    }, { __index = string })
-  end
 
   it("writes a secret % and colors it by the readable threat status, never through a curve", function()
     local ns, environment, world = LoadThreat()
@@ -546,7 +551,7 @@ describe("NamePlateThreat health", function()
     environment.__fireEvent("UNIT_HEALTH", "nameplate1")
     assertTrue(text.shown)
     assertTrue(Stubs.IsSecret(text.text))
-    assertEquals(asked, { "nameplate1", false, true })
+    assertEquals(asked, { "nameplate1", true, true })
   end)
 
   it("notes once when the client refuses the secret and then only shows readable health", function()
@@ -1001,6 +1006,44 @@ describe("NamePlateThreat plates", function()
     assertEquals(ns.Diagnostics.errors[1].context, "NamePlateThreat:Build")
   end)
 
+  -- En el juego (2026-12-08, mazmorra): casi todas las placas "fuera de su lista" aunque el tooltip del mob diera tu
+  -- amenaza. La línea dice qué responde cada pregunta ahora, por placa y con tu objetivo, sin comparar secretos.
+  it("tells /ars diag what each threat question answers right now for the plates in sight and your target", function()
+    local ns, environment, world = LoadThreat()
+    world.threat.nameplate2 = 34.6
+    world.targets.nameplate1 = "party1"
+    AddPlate(environment, world, "nameplate2")
+    AddPlate(environment, world, "nameplate1")
+    -- Sin objetivo (en este mundo falso "target" existe siempre).
+    local hasTarget = false
+    local baseExists = environment.UnitExists
+    environment.UnitExists = function(unit)
+      if unit == "target" then
+        return hasTarget
+      end
+      return baseExists(unit)
+    end
+    environment.UnitAffectingCombat = function(unit)
+      if unit == "target" then
+        return Stubs.MakeSecret()
+      end
+      return unit == "nameplate1"
+    end
+    assertEquals(ns.TankDiagnostics.ThreatNowLine(), "Threat now (your % · your status · the mob fights):"
+      .. " nameplate1: nothing · 0 · yes; nameplate2: 35 · nothing · no")
+    -- Con un enemigo de objetivo también sale, después de las placas; los secretos se dicen sin leerlos.
+    hasTarget = true
+    world.threat.target = Stubs.MakeSecret()
+    assertEquals(ns.TankDiagnostics.ThreatNowLine(), "Threat now (your % · your status · the mob fights):"
+      .. " nameplate1: nothing · 0 · yes; nameplate2: 35 · nothing · no; target: secret · nothing · secret")
+    assertEquals(ns.TankDiagnostics.Lines()[4], ns.TankDiagnostics.ThreatNowLine())
+    -- Sin placas ni objetivo, no hay línea.
+    hasTarget = false
+    environment.__fireEvent("NAME_PLATE_UNIT_REMOVED", "nameplate1")
+    environment.__fireEvent("NAME_PLATE_UNIT_REMOVED", "nameplate2")
+    assertEquals(ns.TankDiagnostics.ThreatNowLine(), nil)
+  end)
+
   it("shows your % on every enemy plate of a pull and still counts them in /ars diag after they die", function()
     local ns, environment, world = LoadThreat()
     world.threat.nameplate1, world.threat.nameplate2, world.threat.nameplate3 = 100, 35, 60
@@ -1357,6 +1400,38 @@ describe("NamePlateThreat plates", function()
     assertEquals(#ns.Diagnostics.errors, 0)
   end)
 
+  -- En el juego (2026-12-08, banda de 10): tu % se escribía encima del recuadro del nivel y no tenía sitio en ninguna
+  -- placa. Sin sitio, se deja ese recuadro en esa placa y el % va al sitio aproximado de la barra, que sí se ve.
+  it("moves your % next to the bar when the level box it sits on has no spot on screen", function()
+    local ns, environment, world = LoadThreat()
+    environment.UnitLevel = function()
+      return 50
+    end
+    ns.Profiles.active.plates.threat.position, ns.Profiles.active.plates.threat.y = "ABOVE_LEVEL", 0
+    ns.Events:Fire("SETTINGS_CHANGED", "plates")
+    world.threat.nameplate1 = 40
+    local unitFrame, bar, levelBox = UnitFrameWithLevel()
+    levelBox.noSpot = true
+    local indicator = AddPlate(environment, world, "nameplate1", { UnitFrame = unitFrame })
+    local text = indicator.percentText
+    assertEquals(text.points.BOTTOM, { bar, "TOPRIGHT", ns.NamePlateThreat.LEVEL_FALLBACK_X, 6 })
+    assertTrue(text.shown)
+    assertEquals(text.text, "40%")
+    assertTrue(text:GetBottom() ~= nil)
+    assertEquals(select(3, ns.NamePlateThreat:JoinedSummary()), 1)
+    -- El repaso no vuelve a buscar el recuadro en esa placa: el % sigue en la barra.
+    world.threat.nameplate1 = 45
+    ns.NamePlateThreat:UpdateAll(false)
+    assertEquals(text.points.BOTTOM, { bar, "TOPRIGHT", ns.NamePlateThreat.LEVEL_FALLBACK_X, 6 })
+    assertEquals(text.text, "45%")
+    -- Otro marco interior (otro mob) vuelve a probar su recuadro del nivel.
+    local otherFrame, _, otherBox = UnitFrameWithLevel()
+    world.plates.nameplate1.UnitFrame = otherFrame
+    ns.NamePlateThreat:UpdateAll(false)
+    assertEquals(text.points.BOTTOM, { otherBox, "TOP", 0, 6 })
+    assertEquals(#ns.Diagnostics.errors, 0)
+  end)
+
   it("refreshes every 0.3 s in combat", function()
     local ns, environment, world = LoadThreat()
     world.threat.nameplate1 = 20
@@ -1635,5 +1710,131 @@ describe("NamePlateThreat tank role", function()
     world.roles = { party1 = "TANK" }
     ns.NamePlateThreat:UpdateAll()
     assertFalse(first.shown)
+  end)
+end)
+
+describe("NamePlateThreat work saved", function()
+  -- Cuenta las llamadas a un método de un objeto (texto falso o entorno).
+  local function CountCalls(owner, name)
+    local counter = { calls = 0 }
+    local original = owner[name]
+    owner[name] = function(...)
+      counter.calls = counter.calls + 1
+      return original(...)
+    end
+    return counter
+  end
+
+  it("hears each plate's notices only for its own unit, and none once the plate is gone", function()
+    local ns, environment, world = LoadThreat()
+    local indicator = AddPlate(environment, world, "nameplate1")
+    for _, event in ipairs(ns.NamePlateThreat.PLATE_EVENTS) do
+      assertEquals(indicator.frame.events[event], { "nameplate1" }, event)
+    end
+    local health = CountCalls(ns.NamePlateThreat, "UpdateHealth")
+    environment.__fireEvent("UNIT_HEALTH", "raid3")
+    environment.__fireEvent("UNIT_HEALTH", "party1")
+    assertEquals(health.calls, 0)
+    world.health = 20
+    environment.__fireEvent("UNIT_HEALTH", "nameplate1")
+    assertEquals(health.calls, 1)
+    assertEquals(indicator.healthText.text, "20%")
+    environment.__fireEvent("NAME_PLATE_UNIT_REMOVED", "nameplate1")
+    assertEquals(indicator.frame.events, {})
+    -- La misma placa, reciclada para otro mob: solo los de ese.
+    world.plates.nameplate2 = world.plates.nameplate1
+    environment.__fireEvent("NAME_PLATE_UNIT_ADDED", "nameplate2")
+    assertEquals(indicator.frame.events.UNIT_TARGET, { "nameplate2" })
+    assertEquals(#ns.Diagnostics.errors, 0)
+  end)
+
+  it("rewrites nothing on a pass where nothing changed, and leaves the health to its own notices", function()
+    local ns, environment, world = LoadThreat()
+    SecretFormat(environment)
+    world.threat.nameplate1 = 40
+    world.targets.nameplate1 = "party2"
+    local indicator = AddPlate(environment, world, "nameplate1")
+    assertEquals(indicator.percentText.text, "40%")
+    assertEquals(indicator.targetText.text, "» Velenna")
+    local writes = {
+      health = CountCalls(indicator.healthText, "SetText"),
+      threat = CountCalls(indicator.percentText, "SetText"),
+      target = CountCalls(indicator.targetText, "SetText"),
+    }
+    ns.NamePlateThreat:UpdateAll()
+    ns.NamePlateThreat:UpdateAll()
+    assertEquals({ writes.health.calls, writes.threat.calls, writes.target.calls }, { 0, 0, 0 })
+    world.threat.nameplate1 = 55
+    world.targets.nameplate1 = "player"
+    ns.Profiles.active.plates.target.onMe = true
+    ns.NamePlateThreat:UpdateAll()
+    assertEquals(indicator.percentText.text, "55%")
+    assertEquals(indicator.targetText.text, "» Arsilus")
+    assertEquals({ writes.health.calls, writes.threat.calls, writes.target.calls }, { 0, 1, 1 })
+    -- Un % secreto no se compara: el siguiente legible, aunque sea el mismo número, se vuelve a escribir.
+    world.threat.nameplate1 = Stubs.MakeSecret()
+    ns.NamePlateThreat:UpdateAll()
+    world.threat.nameplate1 = 55
+    ns.NamePlateThreat:UpdateAll()
+    assertEquals(indicator.percentText.text, "55%")
+    -- Otro perfil u otros ajustes sí rehacen la vida.
+    ns.Events:Fire("PROFILE_CHANGED")
+    assertEquals(writes.health.calls, 1)
+    assertEquals(#ns.Diagnostics.errors, 0)
+  end)
+
+  it("asks first whoever the mob went for last time, so a raid is not asked again on every pass", function()
+    local ns, environment, world = LoadThreat()
+    ns.Profiles.active.plates.target.onTank = true
+    world.inRaid, world.members = true, 40
+    world.names.raid30, world.classes.raid30 = "Tirande", "PRIEST"
+    world.names.raid5, world.classes.raid5 = "Melkor", "WARRIOR"
+    world.targets.nameplate1 = "raid30"
+    local text = AddPlate(environment, world, "nameplate1").targetText
+    assertEquals(text.text, "» Tirande")
+    local asked = CountCalls(environment, "UnitThreatSituation")
+    ns.NamePlateThreat:UpdateAll()
+    assertEquals(asked.calls, 1)
+    world.targets.nameplate1 = "raid5"
+    ns.NamePlateThreat:UpdateAll()
+    assertEquals(text.text, "» Melkor")
+    -- El mob ya no va a nadie del grupo: se pregunta a todos y no se nombra a nadie.
+    world.targets.nameplate1 = "pet"
+    ns.NamePlateThreat:UpdateAll()
+    assertFalse(text.shown)
+    assertEquals(#ns.Diagnostics.errors, 0)
+  end)
+
+  it("does not ask the group who an enemy player hits: a player has no threat list", function()
+    local ns, environment, world = LoadThreat()
+    world.players.nameplate1 = true
+    world.targets.nameplate1 = "party2"
+    local asked = CountCalls(environment, "UnitThreatSituation")
+    local text = AddPlate(environment, world, "nameplate1").targetText
+    assertFalse(text.shown)
+    assertEquals(asked.calls, 0)
+    -- Si el cliente no deja saber si es un jugador, se pregunta como a un mob.
+    world.players.nameplate1 = nil
+    environment.UnitIsPlayer = function(unit)
+      if unit == "nameplate1" then
+        return Stubs.MakeSecret()
+      end
+      return true
+    end
+    ns.NamePlateThreat:UpdateAll()
+    assertTrue(text.shown)
+    assertEquals(text.text, "» Velenna")
+  end)
+
+  it("only asks whether you are in combat when a pass is due, not on every frame", function()
+    local ns, environment = LoadThreat()
+    local looks = CountCalls(environment, "InCombatLockdown")
+    ns.NamePlateThreat.elapsed = 0
+    ns.NamePlateThreat:Tick(0.1)
+    ns.NamePlateThreat:Tick(0.1)
+    assertEquals(looks.calls, 0)
+    ns.NamePlateThreat:Tick(0.1)
+    assertTrue(looks.calls > 0)
+    assertEquals(ns.NamePlateThreat.elapsed, 0)
   end)
 end)

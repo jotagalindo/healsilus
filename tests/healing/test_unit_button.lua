@@ -362,7 +362,7 @@ describe("UnitButton health text", function()
     -- La curva de visibilidad devuelve un color con el alfa que tocaría a esa vida (aquí, llena).
     environment.UnitHealthPercent = function(_, usePredicted, curve)
       if curve == ns.Curves.deficitVisibility then
-        assertEquals(usePredicted, false)
+        assertEquals(usePredicted, true)
         return { GetRGBA = function()
           return 1, 1, 1, 0
         end }
@@ -390,6 +390,8 @@ describe("UnitButton health text", function()
     end
     world.missing = Stubs.MakeSecret()
     local party = FakeButton("party1")
+    -- Como en UpdateAll: la opacidad de la barra (PaintFade) pinta el texto antes que el texto de vida.
+    party.healsilus.healthText:SetTextColor(1, 1, 1, 1)
     ns.UnitButton:UpdateHealthText(party)
     ns.UnitButton:UpdateHealthText(party)
     assertEquals(party.healsilus.healthText.textColor, { 1, 1, 1, 1 })
@@ -731,6 +733,30 @@ describe("UnitButton power bar", function()
     assertEquals(party.healsilus.powerBar.height, 8)
     assertEquals(party.healsilus.healthBar.points.BOTTOMRIGHT, { -2, 11 })
   end)
+
+  it("listens to mana and energy only on the bars that show their power bar", function()
+    local ns, _, world = LoadPower()
+    local party = PowerButton("party1")
+    local events = {}
+    party.healsilusEventsUnit = "party1"
+    party.healsilusEvents = {
+      RegisterUnitEvent = function(_, event, unit)
+        events[event] = unit
+      end,
+      UnregisterEvent = function(_, event)
+        events[event] = nil
+      end,
+    }
+    ns.Styles.active.power.healersOnly = true
+    ns.UnitButton:UpdatePower(party)
+    assertEquals(events, {})
+    world.role = "HEALER"
+    ns.UnitButton:UpdatePower(party)
+    assertEquals(events, { UNIT_POWER_UPDATE = "party1", UNIT_MAXPOWER = "party1" })
+    world.role = "DAMAGER"
+    ns.UnitButton:UpdatePower(party)
+    assertEquals(events, {})
+  end)
 end)
 
 describe("UnitButton opacity at full health", function()
@@ -854,7 +880,7 @@ describe("UnitButton opacity at full health", function()
       return {}
     end
     environment.UnitHealthPercent = function(_, predicted, curve)
-      assertFalse(predicted)
+      assertTrue(predicted)
       assertTrue(curve ~= nil)
       return { GetRGBA = function()
         return 1, 1, 1, secretAlpha
@@ -873,6 +899,31 @@ describe("UnitButton opacity at full health", function()
     ns.UnitButton:UpdateFade(button)
     assertTrue(ns.UnitButton.fadeFailed)
     assertEquals(button.healsilus.background.vertex, { 1, 1, 1, 1 })
+  end)
+
+  it("fades a secret health with the predicted health the bar shows, not the actual one that lags behind", function()
+    local ns, environment = LoadFade(Stubs.MakeSecret, Stubs.MakeSecret)
+    ns.Styles.active.bar.fullHealthAlpha = 0.3
+    Stubs.InstallCurveApi(environment, { withColor = true })
+    -- UNIT_HEALTH avisa del cambio predicho; la vida real se pone al día después, sin aviso.
+    local predictedFull, actualFull = false, true
+    environment.UnitHealthPercent = function(_, usePredicted)
+      local full
+      if usePredicted == false then
+        full = actualFull
+      else
+        full = predictedFull
+      end
+      return { GetRGBA = function()
+        return 1, 1, 1, full and 0.3 or 1
+      end }
+    end
+    local button = FadeButton("party1")
+    ns.UnitButton:UpdateFade(button)
+    assertEquals(button.healsilus.background.vertex, { 1, 1, 1, 1 })
+    predictedFull, actualFull = true, false
+    ns.UnitButton:UpdateFade(button)
+    assertEquals(button.healsilus.background.vertex, { 1, 1, 1, 0.3 })
   end)
 end)
 
@@ -916,6 +967,49 @@ describe("UnitButton native missing-buff mark", function()
     ns.UnitButton.ShowMissing(visual, false, nil, true)
     assertFalse(visual.nativeFrame.shown)
     assertFalse(visual.missingMark.shown)
+  end)
+
+  -- Cada tapa del contenedor de buffs agujerea un aviso propio (una textura admite 3 máscaras como mucho): el
+  -- nuevo se ve igual que el que sustituye, en su sitio y con su icono, y el viejo no vuelve a verse.
+  it("swaps in a fresh native mark that looks like the one it replaces", function()
+    local ns, environment = LoadUnitButton()
+    -- Texturas que guardan su icono y su tamaño (las del mundo falso aceptan cualquier método sin guardar nada).
+    local baseCreateFrame = environment.CreateFrame
+    environment.CreateFrame = function(...)
+      local frame = baseCreateFrame(...)
+      function frame:CreateTexture()
+        local texture = Region()
+        function texture:SetPoint() end
+        function texture:ClearAllPoints() end
+        function texture:SetSize(width, height)
+          self.size = { width, height }
+        end
+        return texture
+      end
+      return frame
+    end
+    local textFrame = environment.CreateFrame("Frame")
+    local visual = {
+      textFrame = textFrame, healthBar = environment.CreateFrame("Frame"), owner = environment.CreateFrame("Frame"),
+      missingMark = Region(), missingBorder = Region(),
+    }
+    ns.UnitButton.NewNativeMark(visual)
+    local first = visual.nativeFrame
+    assertFalse(first:IsShown())
+    ns.UnitButton.ShowMissing(visual, true, 136041, true)
+    assertTrue(first:IsShown())
+    local mark, border = ns.UnitButton.NewNativeMark(visual)
+    assertTrue(visual.nativeMark == mark and visual.nativeBorder == border)
+    assertTrue(visual.nativeFrame ~= first)
+    assertFalse(first:IsShown())
+    assertTrue(visual.nativeFrame:IsShown())
+    assertEquals(mark.texture, 136041)
+    local size = ns.Styles.active.auras.buffs.iconSize
+    assertEquals(border.size, { size, size })
+    -- Lo que pinta ShowMissing va al aviso nuevo.
+    ns.UnitButton.ShowMissing(visual, false, nil, true)
+    assertFalse(visual.nativeFrame:IsShown())
+    assertFalse(first:IsShown())
   end)
 end)
 
@@ -1114,5 +1208,120 @@ describe("UnitButton style changes", function()
     ns.UnitButton.buttons = { [{ unit = "party1" }] = true }
     ns.Events:Fire("SETTINGS_CHANGED", "frames")
     assertEquals(log, { "clicks:party1" })
+  end)
+end)
+
+describe("UnitButton work saved", function()
+  -- Marco de avisos falso: lo que tiene apuntado (evento → unidad) y cuántas veces se vació.
+  local function EventFrame()
+    local frame = { events = {}, clears = 0 }
+    function frame:RegisterUnitEvent(event, unit)
+      self.events[event] = unit
+    end
+    function frame:UnregisterEvent(event)
+      self.events[event] = nil
+    end
+    function frame:UnregisterAllEvents()
+      self.events = {}
+      self.clears = self.clears + 1
+    end
+    return frame
+  end
+
+  local function CountCalls(owner, name, replacement)
+    local counter = { calls = 0 }
+    local original = owner[name]
+    owner[name] = function(...)
+      counter.calls = counter.calls + 1
+      if replacement then
+        return replacement(...)
+      end
+      return original(...)
+    end
+    return counter
+  end
+
+  it("does nothing when the header hands a bar the same unit, and the roster change refreshes who is behind it", function()
+    local ns, environment = LoadUnitButton()
+    local containers = { calls = 0 }
+    ns.Containers = {
+      SetUnit = function()
+        containers.calls = containers.calls + 1
+      end,
+    }
+    local updates = CountCalls(ns.UnitButton, "UpdateAll", function() end)
+    local button = { healsilusEvents = EventFrame() }
+    ns.UnitButton.buttons = { [button] = true }
+    ns.UnitButton:SetUnit(button, "raid3")
+    assertEquals(button.healsilusEvents.events.UNIT_HEALTH, "raid3")
+    -- Maná y energía, solo si la barra enseña su barra de recurso (UpdatePower).
+    assertNil(button.healsilusEvents.events.UNIT_POWER_UPDATE)
+    assertEquals({ updates.calls, containers.calls, button.healsilusEvents.clears }, { 1, 1, 1 })
+    ns.UnitButton:SetUnit(button, "raid3")
+    assertEquals({ updates.calls, containers.calls, button.healsilusEvents.clears }, { 1, 1, 1 })
+    ns.UnitButton:Initialize()
+    environment.__fireEvent("GROUP_ROSTER_UPDATE")
+    assertEquals({ updates.calls, containers.calls, button.healsilusEvents.clears }, { 2, 2, 1 })
+    assertEquals(#ns.DispelOverride.marked, 2)
+    ns.UnitButton:SetUnit(button, "raid4")
+    assertEquals(button.healsilusEvents.events.UNIT_HEALTH, "raid4")
+    assertEquals({ updates.calls, button.healsilusEvents.clears }, { 3, 2 })
+  end)
+
+  it("repaints the bar color on a health change only when it follows the health or the state changed", function()
+    local ns, _, world = LoadUnitButton()
+    ns.Prediction = { Update = function() end }
+    CountCalls(ns.UnitButton, "UpdateHealth", function() end)
+    local fades = CountCalls(ns.UnitButton, "UpdateFade", function() end)
+    local colors = CountCalls(ns.UnitButton, "UpdateColor", function() end)
+    local party = FakeButton("party1")
+    ns.UnitButton:OnUnitEvent(party, "UNIT_HEALTH")
+    ns.UnitButton:OnUnitEvent(party, "UNIT_HEALTH")
+    assertEquals(colors.calls, 0)
+    world.dead = true
+    ns.UnitButton:OnUnitEvent(party, "UNIT_HEALTH")
+    assertEquals(colors.calls, 1)
+    ns.Styles.active.bar.colorMode = "HEALTH"
+    ns.UnitButton:OnUnitEvent(party, "UNIT_MAXHEALTH")
+    assertEquals(colors.calls, 2)
+    -- Banderas sin cambio de estado: nada; al revivir, opacidad, texto y color.
+    fades.calls = 0
+    ns.UnitButton:OnUnitEvent(party, "UNIT_FLAGS")
+    assertEquals({ fades.calls, colors.calls }, { 0, 2 })
+    world.dead = false
+    ns.UnitButton:OnUnitEvent(party, "UNIT_FLAGS")
+    assertEquals({ fades.calls, colors.calls }, { 1, 3 })
+    -- El nombre y la clase de quien acaba de entrar pueden llegar tarde: con el nombre, también el color.
+    ns.UnitButton:OnUnitEvent(party, "UNIT_NAME_UPDATE")
+    assertEquals(colors.calls, 4)
+  end)
+
+  it("leaves aura changes alone in combat", function()
+    local ns = LoadUnitButton()
+    local marked = 0
+    ns.MissingBuffs = {
+      MarkDirty = function()
+        marked = marked + 1
+      end,
+    }
+    local party = FakeButton("party1")
+    ns.CombatQueue.inCombat = true
+    ns.UnitButton:OnUnitEvent(party, "UNIT_AURA")
+    assertEquals({ marked, #ns.DispelOverride.marked }, { 0, 0 })
+    ns.CombatQueue.inCombat = false
+    ns.UnitButton:OnUnitEvent(party, "UNIT_AURA")
+    assertEquals({ marked, #ns.DispelOverride.marked }, { 1, 1 })
+  end)
+
+  it("asks nothing about full health while bars are never faded", function()
+    local ns, environment = LoadUnitButton()
+    local health = CountCalls(environment, "UnitHealth", function()
+      return 50
+    end)
+    local protected = CountCalls(ns, "Protect")
+    local party = FakeButton("party1")
+    party.healsilus.fadeKnown = 1
+    ns.UnitButton:UpdateFade(party)
+    assertEquals({ health.calls, protected.calls }, { 0, 0 })
   end)
 end)

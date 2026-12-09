@@ -114,7 +114,7 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   junctions; se niega mientras alguna de las cinco sea una carpeta de verdad y avisa si queda
   `AddOns\Healsilus_Bags`).
 
-## Estado actual (2026-12-08)
+## Estado actual (2026-12-09)
 
 - Rework a Arsilus (núcleo + Healing, Tank, Bags + Healsilus de transición), versión 0.1.0: PR #12 (rama
   `claude/arsiulus-core-rework-4daa8a`, worktree `.claude/worktrees/arsiulus-core-rework-4daa8a`), fusionada en
@@ -127,6 +127,11 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   de profesión aparte, botón Limpiar, apartados compactos, estilo "Healsilus" de serie, perfil propio para la otra
   especialización, nombre de la rama de talentos en cada especialización y editar otro perfil sin dejar el activo.
 - Pendiente del plan: renombrar el repo a `jotagalindo/arsilus` (tarea 19), cuando el usuario lo pida.
+- Versión 0.1.1 (beta): PR #13 (rama `claude/hot-path-optimizations`), fusionada en `main` con squash el 2026-12-09
+  porque el usuario lo pidió; `release.yml` publica `Arsilus-0.1.1.zip` con las notas de `docs/releases/v0.1.1.md`.
+  Lleva la pasada de rendimiento (bolsas, placas y marcos de curación), la opacidad a vida llena con la vida predicha,
+  los errores de máscaras de la tapa del buff, la línea "Amenaza ahora" de `/ars diag` y tu % de amenaza junto a la
+  barra cuando el recuadro del nivel no tiene sitio. Instalada en el juego; checklist 55 a 58 sin probar.
 - En el juego, desde el 2026-12-07, la 0.1.0 de la rama (zip de `tools/package.ps1`): las cinco carpetas, sin
   `AddOns\Healsilus_Bags`, y `WTF\...\SavedVariables\Arsilus_Bags.lua` (`ArsilusBagsDB`) hecho a mano desde
   `Healsilus_Bags.lua`, que se borró (el cliente lo escribe con un salto de línea delante de `HealsilusBagsDB = {`).
@@ -710,3 +715,106 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   "(editando)", y tus especializaciones sin perfil "(aún sin perfil)". Al pasar a ser el activo (o desmarcar los
   perfiles por especialización) se deja de editar.
 - 894 pruebas OK. Checklist 54. Notas de la 0.1.0 al día.
+
+### 2026-12-08 — Pasada de rendimiento de los caminos calientes (rama `claude/hot-path-optimizations`)
+
+- Petición: "haz las optimizaciones" tras repasar lo que más se repite en bolsas, placas y marcos de curación. Nada
+  cambia a la vista; cada cambio tiene su prueba, que falla con el código anterior. 912 pruebas OK. Checklist 55.
+- Bolsas:
+  - una ventana cerrada ya no se rehace por enfriamientos, oro, candados, misiones o monedas: lo apunta
+    (`Window:MarkStale`, `window.stale`) y lo pinta al abrirse (`ApplyStale`); `dirty` es solo para objetos que se
+    movieron;
+  - rehacer la ventana no vuelve a anclar botones que no se movieron (`Place`) ni repinta objetos iguales
+    (`ItemButton.SamePaint`). Por eso, si en el mismo fotograma llega `BAG_UPDATE_COOLDOWN`, `Bags:Update` pone los
+    enfriamientos aparte;
+  - en combate se repinta con la lectura ya hecha (`RepaintInPlace(items)`), sin leer cada hueco otra vez;
+  - un cambio de las bolsas no rehace la ventana del banco guardado (`Bags.Affects`);
+  - `GET_ITEM_INFO_RECEIVED` sin objetos esperados no entra al módulo;
+  - el diario de misiones solo repinta marcas (`RepaintQuestMarks`);
+  - el buscador guarda el nombre de cada objeto (`searchName`) y no hace nada si el texto no cambia.
+- Tooltips: las líneas se reutilizan mientras no cambia nada guardado (`TooltipCounts.Lines`, `CharacterStore.version`,
+  que ahora también sube si cambia la clase). Los recuentos van por lista de huecos guardada (`countsBySlots`), sin
+  índice global. `Save` compara antes de construir.
+- Placas:
+  - vida, amenaza y objetivo llegan al marco de cada placa solo para su unidad (`RegisterUnitEvent`,
+    `PLATE_EVENTS`), no por el bus para cada miembro de la banda;
+  - el repaso de 0,3 s no rehace la vida (tiene su aviso), no reescribe un % legible igual (`percentValue`) ni el mismo
+    nombre;
+  - `AttackedMember` pregunta primero a quien tenía el mob (`lastAttacked`) y nunca por la placa de un jugador;
+  - `Tick` solo mira el combate al tocar repaso;
+  - `Settings()` se lee una vez por repaso;
+  - una placa ya contada como sin sitio no se vuelve a mirar;
+  - el recuadro del nivel se busca sin crear tablas.
+- Curación:
+  - la cabecera dando la misma unidad no vuelve a apuntar avisos (`SetUnit`); `RefreshRoster` (`GROUP_ROSTER_UPDATE`,
+    `PLAYER_ENTERING_WORLD`) rehace a quien hay detrás de cada token;
+  - `UNIT_HEALTH` solo repinta el color con colorMode `HEALTH` o un cambio de estado;
+  - `UNIT_FLAGS`/`UNIT_CONNECTION` sin cambio de estado no hacen nada;
+  - `UNIT_NAME_UPDATE` repinta el color de clase;
+  - `UNIT_AURA` en combate no hace nada;
+  - maná y energía solo se escuchan en barras que enseñan su barra de recurso (`SetPowerEvents`);
+  - sin atenuar a vida llena, `UpdateFade` no pasa por `Protect`;
+  - el texto de vida solo recupera su color si el déficit lo tiñó (`healthTextTinted`);
+  - en una partida PvP, los buffs nunca secretos se preguntan una vez por lista y por cambio de restricciones
+    (`MissingBuffs:NeverSecretWatched`).
+- Núcleo: `Media.ClassColor` guarda el color de cada clase.
+- Pruebas: el mundo falso entrega los avisos de `RegisterUnitEvent` solo a su unidad (`wow_stubs`, `fake_frames`). Las
+  placas de mobs no son jugadores en `UnitIsPlayer`.
+
+### 2026-12-08 — Opacidad a vida llena irregular en combate (rama `claude/hot-path-optimizations`, PR #13)
+
+- Síntoma (captura en mazmorra, todos a la vista): barras atenuadas como si estuvieran a tope con la vida perdida
+  ("-1175") y otras opacas con "-0".
+- Causa: con la vida secreta, la curva de la opacidad (`UnitButton.FullHealthFade`) y la que esconde el "-0"
+  (`PaintDeficitFade`) pedían `UnitHealthPercent(unidad, false, curva)`, la vida real; la barra, el número y
+  `UNIT_HEALTH` van con la predicha (en Forever `usePredicted` es true de serie en `UnitHealth`, `UnitHealthMissing` y
+  `UnitHealthPercent`). El aviso llega con el cambio predicho y la real se pone al día después sin aviso: la curva se
+  evaluaba con un valor viejo. Viene de 1ee4859a (2026-11-27), no de la pasada de rendimiento. Lo mismo en el % de
+  vida de las placas del tanque.
+- Arreglo: las tres curvas con `usePredicted = true`. Prueba nueva "fades a secret health with the predicted health
+  the bar shows…", que falla con el código anterior. 913 pruebas OK. Checklist 56.
+
+### 2026-12-08 — Errores de máscaras en la tapa del buff que falta (rama `claude/hot-path-optimizations`, PR #13)
+
+- Síntoma (captura de `/ars diag`): decenas de "Containers:InitializeCover: Texture:AddMaskTexture(): Texture already
+  has the maximum number of mask textures (3)", con "Lua Taint: Arsilus_Healing".
+- Causa: cada contenedor nuevo de la tapa (`buffCover`, se crea otro cada vez que cambia su huella: tamaño del icono,
+  hechizos vigilados...) añadía su máscara a las mismas dos texturas del aviso de la marca nativa (`nativeMark`,
+  `nativeBorder`). Una textura admite 3 y la de una tapa vieja no se puede quitar (es del botón de aura, prohibido para
+  el addon). Además, si fallaba, el botón no quedaba marcado como preparado y el fallo se repetía cada vez que el juego
+  volvía a usarlo.
+- Arreglo: `UnitButton.NewNativeMark` estrena un aviso (marco, icono y borde) para cada tapa nueva, con el estado, el
+  icono y el sitio del anterior, que se esconde para siempre; la tapa (`spec.cover`) agujerea solo el suyo
+  (`MakeCoverInitializer(size, mark, border)`). Cada botón de aura se prepara una vez, aunque falle. Tres pruebas
+  nuevas (fallan con el código anterior). 916 pruebas OK. Checklist 57.
+- Instalado, los errores seguían tras `/reload` (84 en una mazmorra, sin rehacer ninguna tapa): el juego prepara varios
+  botones por contenedor aunque solo enseñe uno (`maxFrameCount` 1), y cada uno añadía su máscara al mismo aviso.
+  Ahora solo los primeros `Containers.COVER_MAX_HOLES` (3) de cada tapa agujerean; los demás solo se preparan. Si el
+  juego enseñara uno de esos otros, en quien lleva la Marca se vería el aviso (solo en partidas PvP). Prueba nueva
+  con diez botones en una tapa. 917 pruebas OK.
+
+### 2026-12-08 — Tu % de amenaza no sale en mazmorra ni en banda (rama `claude/hot-path-optimizations`, PR #13)
+
+- Síntoma (capturas en Cumbre de Roca Negra, el usuario de sanador): ni un % de amenaza en las placas; la vida en % y
+  "» Dont" sí salen. El tooltip del mob da "2 % amenaza" y "5 % amenaza".
+- `/ars diag` tras el combate: 36 placas de enemigo, tu % legible en 0, secreto en 1, **fuera de su lista en 35**;
+  34 aparecieron a mitad del combate, todas fuera de su lista; recuadro del nivel encontrado en 0 de 5; sin errores.
+  O sea: `UnitDetailedThreatSituation("player", placa)` no devuelve nada en casi todas, y `OffListPercent` tampoco
+  sabe (el objetivo del mob es secreto en mazmorra y, por lo visto, `UnitAffectingCombat` de la placa no da cierto).
+  El código que lee el % es el mismo que antes del rework (comparado con 9d4eae5) y la documentación de Forever
+  no ha cambiado desde noviembre: la pasada de rendimiento no lo explica.
+- Herramienta: línea nueva de `/ars diag`, "Amenaza ahora (tu % · tu estado · el mob pelea)"
+  (`NamePlateThreat:ThreatNow`, `TankDiagnostics.ThreatNowLine`): por cada placa de enemigo a la vista (5 como mucho)
+  y por tu objetivo, el 3.er valor de `UnitDetailedThreatSituation`, `UnitThreatSituation("player", …)` y
+  `UnitAffectingCombat`, sin comparar secretos. Pedir esa línea en combate, con un mob de objetivo cuyo tooltip dé
+  amenaza, antes de tocar nada. Checklist 58. 918 pruebas OK.
+- En banda de 10, con esa línea: último combate 6 placas, tu % secreto en 2 y fuera de su lista en 4; **tu % sin sitio
+  en pantalla en 2** (las dos donde se escribió); recuadro del nivel encontrado en 1 de 1; "Amenaza ahora":
+  `nameplate6: secreto · 0 · no` (estás en su lista, tu % llega secreto y `UnitAffectingCombat` de la placa da falso).
+  En la mazmorra, sin recuadro (sitio aproximado de la barra), el % secreto sí tenía sitio. Causa que encaja: el
+  recuadro del nivel que se encuentra no tiene posición válida y el % pegado encima no se ve.
+- Arreglo: `CheckSpot` (tras cada % escrito): si no tiene sitio y va encima del recuadro del nivel, ese recuadro deja
+  de usarse en la placa (`indicator.levelUnplaced`, hasta que Blizzard le dé otro marco interior) y el % se recoloca
+  en el sitio aproximado de la barra. Prueba nueva (falla con el código anterior). 919 pruebas OK. Checklist 58.
+- Queda: los mobs "fuera de su lista" (no le has hecho nada ni te tiene) siguen sin %: el cliente no da nada y en
+  mazmorra no se sabe si van a por ti; `UnitAffectingCombat` de la placa llega falso aunque peleen.

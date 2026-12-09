@@ -8,8 +8,23 @@ local L = ns.L
 local TooltipCounts = {}
 ns.TooltipCounts = TooltipCounts
 
+-- Las últimas líneas hechas: el cliente rehace el tooltip de un objeto de las bolsas cada 0,2 s mientras el ratón
+-- sigue encima (UpdateTooltip de la plantilla), siempre con el mismo objeto. Valen mientras no cambie nada guardado
+-- (CharacterStore.version).
+local last = { itemID = nil, characters = nil, version = nil, lines = nil }
+
 -- Líneas para un objeto: { { left, right, r, g, b } }. Vacío si nadie lo tiene.
 function TooltipCounts.Lines(characters, itemID)
+  local version = ns.CharacterStore.version
+  if last.itemID == itemID and last.characters == characters and last.version == version then
+    return last.lines
+  end
+  local lines = TooltipCounts.BuildLines(characters, itemID)
+  last.itemID, last.characters, last.version, last.lines = itemID, characters, version, lines
+  return lines
+end
+
+function TooltipCounts.BuildLines(characters, itemID)
   local counts = ns.CharacterStore.Count(characters, itemID)
   local lines = {}
   local total = 0

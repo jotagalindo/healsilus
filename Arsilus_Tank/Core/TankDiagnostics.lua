@@ -1,5 +1,6 @@
 -- Líneas del tanque en /ars diag: si los textos de las placas están activados, cómo llegó tu % de amenaza en el
--- último combate, las placas de mobs que se sumaron a la pelea y el recuadro del nivel.
+-- último combate, las placas de mobs que se sumaron a la pelea, el recuadro del nivel y qué responde ahora el
+-- cliente sobre tu amenaza con las placas a la vista y tu objetivo.
 local _, ns = ...
 local L = ns.L
 
@@ -40,11 +41,44 @@ function TankDiagnostics.PlateLevelLine()
   return string.format(L.DIAG_PLATE_LEVEL, found, searched)
 end
 
+-- Un valor del cliente tal como llega: número redondeado, sí o no, secreto o nada (nil). Un secreto no se compara.
+local function DescribeValue(value)
+  if ns.IsSecret(value) then
+    return L.DIAG_VALUE_SECRET
+  end
+  if value == nil then
+    return L.DIAG_VALUE_NOTHING
+  end
+  if type(value) == "number" then
+    return string.format("%.0f", value)
+  end
+  return value and L.DIAG_YES or L.DIAG_NO
+end
+
+-- Qué responde ahora el cliente sobre tu amenaza con las placas de enemigo a la vista y con tu objetivo
+-- (NamePlateThreat:ThreatNow). nil si no hay ninguna.
+function TankDiagnostics.ThreatNowLine()
+  local entries = ns.NamePlateThreat:ThreatNow()
+  if #entries == 0 then
+    return nil
+  end
+  local parts = {}
+  for _, entry in ipairs(entries) do
+    parts[#parts + 1] = string.format(L.DIAG_THREAT_NOW_ENTRY, entry.unit, DescribeValue(entry.percent),
+      DescribeValue(entry.status), DescribeValue(entry.fighting))
+  end
+  return string.format(L.DIAG_THREAT_NOW, table.concat(parts, "; "))
+end
+
 function TankDiagnostics.Lines()
   local lines = { TankDiagnostics.PlatesLine(), TankDiagnostics.PlateJoinLine() }
   local levelLine = TankDiagnostics.PlateLevelLine()
   if levelLine then
     lines[#lines + 1] = levelLine
+  end
+  local threatLine = TankDiagnostics.ThreatNowLine()
+  if threatLine then
+    lines[#lines + 1] = threatLine
   end
   return lines
 end

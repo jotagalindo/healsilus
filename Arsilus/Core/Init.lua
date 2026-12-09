@@ -5,7 +5,7 @@ local addonName, ns = ...
 
 ns.name = addonName
 -- Debe coincidir con "## Version" de las cinco TOC (tests/core/test_init.lua y tools/check.lua).
-ns.version = "0.1.0"
+ns.version = "0.1.1"
 -- Carpeta de las texturas propias (logo e iconos de la ventana), con el nombre real de la carpeta.
 ns.MEDIA_PATH = "Interface\\AddOns\\" .. tostring(addonName) .. "\\Media\\"
 

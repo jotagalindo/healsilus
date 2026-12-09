@@ -7,8 +7,9 @@
 -- las marcas de misión, una moneda (o marcar o desmarcar una para la mochila) las monedas y un cambio de lo
 -- que el cliente marca como nuevo el brillo de los objetos nuevos; solo los cambios de objetos leen, guardan y
 -- recolocan.
--- Las ventanas cerradas se rehacen al abrirse o al entrar en combate (PLAYER_REGEN_DISABLED llega
--- antes del bloqueo). Ese mismo evento quita el botón seguro de comprar huecos del banco
+-- Las ventanas cerradas solo se rehacen (al abrirse o al entrar en combate: PLAYER_REGEN_DISABLED llega antes del
+-- bloqueo) si se movió algún objeto; lo demás (oro, enfriamientos, marcas, candados, monedas) lo apuntan
+-- (Window:MarkStale) y lo repintan al abrirse. Ese mismo evento quita el botón seguro de comprar huecos del banco
 -- (BankSlots), que vuelve con PLAYER_REGEN_ENABLED. Tiene su propio marco de eventos y cada manejador
 -- va protegido (ns.Protect).
 local _, ns = ...
@@ -90,13 +91,26 @@ function Bags:SaveBank()
   return read
 end
 
--- reads: { bags, bank } de SaveBags y SaveBank, opcional. Las ventanas cerradas solo se marcan.
-function Bags:RefreshAll(reads)
+-- ¿Esta lectura cambia lo que enseña window? Con avisos de objetos (reasons), solo las ventanas de lo de ahora que se
+-- leyeron: las de lo guardado (otro personaje, el banco lejos del banquero) siguen igual. GET_ITEM_INFO_RECEIVED sí
+-- les cambia algo (el nombre o la calidad de lo guardado) y sin avisos (arranque, opciones) cambian todas.
+function Bags.Affects(window, reads, reasons)
+  if reads == nil or reasons == nil or next(reasons) == nil or reasons.GET_ITEM_INFO_RECEIVED then
+    return true
+  end
+  return reads[window.kind] ~= nil and window:IsLive()
+end
+
+-- reads: { bags, bank } de SaveBags y SaveBank, opcional; reasons: los avisos que pidieron leer. Las ventanas
+-- cerradas solo se marcan.
+function Bags:RefreshAll(reads, reasons)
   for _, window in pairs(self.windows) do
-    if window:IsOpen() then
-      window:Refresh(reads and reads[window.kind])
-    else
-      window.dirty = true
+    if Bags.Affects(window, reads, reasons) then
+      if window:IsOpen() then
+        window:Refresh(reads and reads[window.kind])
+      else
+        window.dirty = true
+      end
     end
   end
 end
@@ -133,10 +147,21 @@ function Bags:CombatEnded()
 end
 
 -- reasons: los avisos que la pidieron ({ [aviso] = veces }); sin ellos, el arranque o un cambio de opciones.
-function Bags:Update(reasons)
+-- light: lo que pidieron a la vez los avisos que no mueven objetos (NewPending). Recolocar repinta cada botón cuyo
+-- objeto cambió, pero no los enfriamientos de los que siguen igual: esos se ponen al día aparte.
+function Bags:Update(reasons, light)
   local reads = { bags = self:SaveBags(), bank = self:SaveBank() }
   self:NoteRead(reads.bags, reasons)
-  self:RefreshAll(reads)
+  self:RefreshAll(reads, reasons)
+  if light and light.cooldowns then
+    for _, window in pairs(self.windows) do
+      if window:IsOpen() then
+        window:RefreshCooldowns()
+      else
+        window:MarkStale(light, false)
+      end
+    end
+  end
 end
 
 -- Apunta en trace una lectura completa de las bolsas: su número, qué la pidió, si la subasta estaba abierta y el
@@ -163,31 +188,28 @@ function Bags:ScheduleFull(reason)
   self:ScheduleUpdate("full")
 end
 
--- Lo que no mueve objetos: oro, enfriamientos, marcas de misión, monedas, objetos nuevos y candados. Las ventanas
--- cerradas solo se marcan (con las monedas, solo la que las lleva: Window:UpdateCurrencies); el brillo de lo nuevo
--- no las marca, porque se repinta al abrirse (Window:Reopen). El oro también repinta los huecos de bolsa (el precio
--- de un hueco del banco que se pueda comprar). Las marcas de misión repintan cada hueco a la vista, los del candado
--- y el brillo incluidos.
+-- Lo que no mueve objetos: oro, enfriamientos, marcas de misión, monedas, objetos nuevos y candados. Cada cosa
+-- repinta solo lo suyo en las ventanas abiertas; las cerradas lo apuntan y lo repintan al abrirse (Window:MarkStale,
+-- Window:Reopen), sin volver a colocar nada. El oro también repinta los huecos de bolsa (el precio de un hueco del
+-- banco que se pueda comprar).
 function Bags:UpdateLight(pending)
   if pending.money then
     ns.CharacterStore.SaveInfo(ns.db.characters, ns.CharacterKey(), Bags.CharacterInfo())
   end
   local hasSlots = next(pending.slots) ~= nil
-  local others = pending.money or pending.cooldowns or pending.quests or pending.bagSlots or hasSlots
   for _, window in pairs(self.windows) do
-    if pending.currencies then
-      window:UpdateCurrencies()
-    end
     if window:IsOpen() then
+      if pending.currencies then
+        window:UpdateCurrencies()
+      end
       if pending.quests then
-        window:RepaintInPlace()
-      else
-        if hasSlots then
-          window:RepaintSlots(pending.slots)
-        end
-        if pending.newItems then
-          window:RepaintNewItems()
-        end
+        window:RepaintQuestMarks()
+      end
+      if hasSlots then
+        window:RepaintSlots(pending.slots)
+      end
+      if pending.newItems then
+        window:RepaintNewItems()
       end
       if pending.cooldowns then
         window:RefreshCooldowns()
@@ -198,8 +220,8 @@ function Bags:UpdateLight(pending)
       if pending.money then
         window:UpdateMoney()
       end
-    elseif others then
-      window.dirty = true
+    else
+      window:MarkStale(pending, hasSlots)
     end
   end
 end
@@ -208,7 +230,7 @@ function Bags:RunPending()
   local pending = self.pending
   self.pending = NewPending()
   if pending.full then
-    self:Update(pending.reasons)
+    self:Update(pending.reasons, pending)
   else
     self:UpdateLight(pending)
   end
@@ -477,8 +499,17 @@ for _, event in ipairs(events) do
     eventFrame:RegisterEvent(event)
   end
 end
+-- El contexto de cada aviso para /ars diag, hecho una vez. GET_ITEM_INFO_RECEIVED llega por cada objeto que carga el
+-- cliente (en la subasta, cientos por búsqueda): sin ningún objeto nuestro esperando, ni se entra.
+local CONTEXTS = {}
+for _, event in ipairs(events) do
+  CONTEXTS[event] = "Bags:Event:" .. event
+end
 eventFrame:SetScript("OnEvent", function(_, event, ...)
-  ns.Protect("Bags:Event:" .. event, Bags.OnEvent, Bags, event, ...)
+  if event == "GET_ITEM_INFO_RECEIVED" and next(ns.Inventory.waiting) == nil then
+    return
+  end
+  ns.Protect(CONTEXTS[event], Bags.OnEvent, Bags, event, ...)
 end)
 
 ns.Modules.Register("bags", {
