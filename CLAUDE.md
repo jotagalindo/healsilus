@@ -135,6 +135,8 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
 - Tu % en los mobs que pegan a otro del grupo (0 %, o 100 % si van a por ti): PR #14 (rama
   `claude/offlist-threat-group`), fusionada en `main` con squash el 2026-12-09 porque el usuario lo pidió; sin versión
   nueva (sale en la próxima release). Instalada en el juego; checklist 59 sin probar.
+- Buffs de otro jugador que salían como que faltaban al quedarles poco (Espinas de rango más alto de otro druida):
+  rama `claude/other-caster-buffs`, PR sin fusionar. Instalado en el juego; checklist 60 sin probar.
 - En el juego, desde el 2026-12-07, la 0.1.0 de la rama (zip de `tools/package.ps1`): las cinco carpetas, sin
   `AddOns\Healsilus_Bags`, y `WTF\...\SavedVariables\Arsilus_Bags.lua` (`ArsilusBagsDB`) hecho a mano desde
   `Healsilus_Bags.lua`, que se borró (el cliente lo escribe con un salto de línea delante de `HealsilusBagsDB = {`).
@@ -837,3 +839,21 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   anterior. 920 pruebas OK. Checklist 59.
 - PR #14, fusionada en `main` con squash el 2026-12-09 porque el usuario lo pidió. Instalada (`AddOns\Arsilus_Tank`),
   basta `/reload`. Copia anterior: `Interface\Arsilus_Tank-backup-2026-12-09-offlist`.
+
+### 2026-12-09 — Buffs de otro jugador que salían como que faltaban (rama `claude/other-caster-buffs`)
+
+- Síntoma, en una mazmorra: el druida no podía ponerle Espinas a un tanque ("ya tiene un hechizo más poderoso": otro
+  druida le había puesto un rango más alto) y Arsilus seguía avisando de que le faltaba Espinas.
+- Cómo decide `MissingBuffs` si alguien lo lleva: `C_UnitAuras.GetAuraDataBySpellName(unidad, nombre, "HELPFUL")`
+  con el nombre del buff y el de su versión de grupo. Todos los rangos se llaman igual, así que ya valía cualquier
+  rango de cualquiera. Lo que fallaba era "Avisar también si quedan menos de estos minutos" (`refreshBelow`, en el
+  perfil del usuario 1 y 2 minutos): con poco tiempo, el buff de otro druida contaba como que faltaba, aunque fuera
+  de un rango que el tuyo no puede sustituir.
+- Arreglo: `MissingBuffs.IsOwnAura` (`aura.isFromPlayerOrPlayerPet`, campo de `AuraData` que usa `AuraUtil.lua` de
+  la rama `forever`; secreto = de otro). El tiempo que queda solo cuenta para lo que pusiste tú; lo de otro no falta
+  mientras lo lleve. Es lo que hace HealBot en vanilla (`HealBot_Aura_CheckUnitGeneralBuff`: el temporizador solo con
+  `sourceUnitIsPlayer`). HealBot no conoce otro efecto incompatible con Espinas; el de la Marca es el Don, que ya
+  contaba. La marca nativa (partidas PvP) no pasa por aquí. Texto del deslizador: "Avisar si al tuyo le quedan menos
+  de estos minutos". Dos pruebas nuevas (fallan con el código anterior). 922 pruebas OK. Checklist 60.
+- Instalado (`AddOns\Arsilus_Healing`), basta `/reload`. Copia anterior:
+  `Interface\Arsilus_Healing-backup-2026-12-09-otherbuffs`.
