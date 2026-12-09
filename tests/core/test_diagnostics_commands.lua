@@ -67,7 +67,7 @@ describe("Diagnostics", function()
     environment.__state.printed = {}
     ns.Diagnostics:Run()
     local printed = environment.__state.printed
-    assertTrue(string.find(printed[1], "Arsilus 0.1.0", 1, true) ~= nil, printed[1])
+    assertTrue(string.find(printed[1], "Arsilus " .. ns.version, 1, true) ~= nil, printed[1])
     assertTrue(string.find(printed[1], "Interface 16001", 1, true) ~= nil, printed[1])
     assertTrue(Printed(environment, "Module Healing: on"))
     assertTrue(Printed(environment, "Module Tank: off"))

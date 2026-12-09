@@ -4,7 +4,7 @@
 ## Notes-esES: Tu % de amenaza, el % de vida y a quién pega cada enemigo, en las placas de los enemigos.
 ## Notes-esMX: Tu % de amenaza, el % de vida y a quién pega cada enemigo, en las placas de los enemigos.
 ## Author: jotagalindo
-## Version: 0.1.0
+## Version: 0.1.1
 ## Dependencies: Arsilus
 ## IconTexture: Interface\AddOns\Arsilus\Media\Logo
 

@@ -114,7 +114,7 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   junctions; se niega mientras alguna de las cinco sea una carpeta de verdad y avisa si queda
   `AddOns\Healsilus_Bags`).
 
-## Estado actual (2026-12-08)
+## Estado actual (2026-12-09)
 
 - Rework a Arsilus (núcleo + Healing, Tank, Bags + Healsilus de transición), versión 0.1.0: PR #12 (rama
   `claude/arsiulus-core-rework-4daa8a`, worktree `.claude/worktrees/arsiulus-core-rework-4daa8a`), fusionada en
@@ -127,9 +127,11 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   de profesión aparte, botón Limpiar, apartados compactos, estilo "Healsilus" de serie, perfil propio para la otra
   especialización, nombre de la rama de talentos en cada especialización y editar otro perfil sin dejar el activo.
 - Pendiente del plan: renombrar el repo a `jotagalindo/arsilus` (tarea 19), cuando el usuario lo pida.
-- Pasada de rendimiento (2026-12-08, rama `claude/hot-path-optimizations`, PR contra `main`): bolsas, placas del tanque
-  y marcos de curación hacen menos trabajo en lo que se repite sin parar. Instalada en el juego; checklist 55 sin
-  probar.
+- Versión 0.1.1 (beta): PR #13 (rama `claude/hot-path-optimizations`), fusionada en `main` con squash el 2026-12-09
+  porque el usuario lo pidió; `release.yml` publica `Arsilus-0.1.1.zip` con las notas de `docs/releases/v0.1.1.md`.
+  Lleva la pasada de rendimiento (bolsas, placas y marcos de curación), la opacidad a vida llena con la vida predicha,
+  los errores de máscaras de la tapa del buff, la línea "Amenaza ahora" de `/ars diag` y tu % de amenaza junto a la
+  barra cuando el recuadro del nivel no tiene sitio. Instalada en el juego; checklist 55 a 58 sin probar.
 - En el juego, desde el 2026-12-07, la 0.1.0 de la rama (zip de `tools/package.ps1`): las cinco carpetas, sin
   `AddOns\Healsilus_Bags`, y `WTF\...\SavedVariables\Arsilus_Bags.lua` (`ArsilusBagsDB`) hecho a mano desde
   `Healsilus_Bags.lua`, que se borró (el cliente lo escribe con un salto de línea delante de `HealsilusBagsDB = {`).
