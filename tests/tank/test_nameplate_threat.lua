@@ -224,6 +224,17 @@ local function AddPlate(environment, world, unit, plate)
   return world.plates[unit].healsilusThreat
 end
 
+-- Cuenta las llamadas a owner[name] (una función del mundo falso o del módulo) sin cambiar lo que hace.
+local function CountCalls(owner, name)
+  local counter = { calls = 0 }
+  local original = owner[name]
+  owner[name] = function(...)
+    counter.calls = counter.calls + 1
+    return original(...)
+  end
+  return counter
+end
+
 -- string.format falso que, como el cliente, devuelve un secreto si le pasan uno.
 local function SecretFormat(environment)
   environment.string = setmetatable({
@@ -319,17 +330,58 @@ describe("NamePlateThreat percent", function()
     world.threat.nameplate1 = 12
     ns.NamePlateThreat:UpdateAll()
     assertEquals(first.text, "12%")
-    -- Lo que llega secreto no se da por hecho: sin saber si pelea, nada; sin saber a quién va pero
-    -- peleando, 0 %.
+    -- Lo que llega secreto no se da por hecho: un mob que no va a nadie del grupo y del que no se sabe si
+    -- pelea, nada; uno que pelea sin saber a quién va, 0 %.
     world.threat.nameplate1 = nil
+    world.targets.nameplate1 = "pet"
     fighting.nameplate1 = Stubs.MakeSecret()
     world.secretIdentity = true
+    world.targets.nameplate2 = "nobody"
     ns.NamePlateThreat:UpdateAll()
     assertFalse(first.shown)
     assertTrue(second.shown)
     assertEquals(second.text, "0%")
     -- /ars diag sigue contando esas placas como fuera de su lista.
     assertEquals(ns.NamePlateThreat:ReadSummary(), { readable = 1, secret = 0, none = 2, unread = 0 })
+    assertEquals(#ns.Diagnostics.errors, 0)
+  end)
+
+  -- En el juego (2026-12-09): en una mazmorra, 35 de 36 placas sin tu %; en una banda, "nameplate6: secreto · 0 · no".
+  -- El objetivo del mob comparado contigo es secreto y UnitAffectingCombat de la placa da falso aunque pelee: lo único
+  -- que se sabe es a quién del grupo va (la amenaza de cada uno con el mob), lo mismo que pone el "» Nombre".
+  it("shows 0% in a dungeon on a mob that hits someone else of the group, and 100% on one that hits you", function()
+    local ns, environment, world = LoadThreat()
+    environment.UnitAffectingCombat = function(unit)
+      return unit == "player"
+    end
+    world.secretIdentity = true
+    world.targets.nameplate1 = "party2"
+    world.targets.nameplate2 = "player"
+    local first = AddPlate(environment, world, "nameplate1")
+    local second = AddPlate(environment, world, "nameplate2").percentText
+    assertEquals(first.percentText.text, "0%")
+    assertTrue(first.percentText.shown)
+    assertEquals(first.targetText.text, "» Velenna")
+    assertEquals(second.text, "100%")
+    assertTrue(second.shown)
+    -- El nombre ya buscó a quién va el mob en este repaso: tu % no vuelve a preguntar al grupo.
+    local asked = CountCalls(environment, "UnitThreatSituation")
+    ns.NamePlateThreat:UpdateAll()
+    assertEquals(asked.calls, 2)
+    -- Sin el nombre a la vista, tu % pregunta él solo, primero a quien tenía el mob.
+    ns.Profiles.active.plates.target.show = false
+    ns.Events:Fire("SETTINGS_CHANGED", "plates")
+    asked.calls = 0
+    ns.NamePlateThreat:UpdateAll()
+    assertEquals(asked.calls, 2)
+    assertEquals(first.percentText.text, "0%")
+    assertFalse(first.targetText.shown)
+    -- El mob deja de ir a por nadie del grupo: tu % se va.
+    world.targets.nameplate1 = nil
+    ns.NamePlateThreat:UpdateAll()
+    assertFalse(first.percentText.shown)
+    -- Sigue contando como fuera de su lista en /ars diag.
+    assertEquals(ns.NamePlateThreat:ReadSummary(), { readable = 0, secret = 0, none = 2, unread = 0 })
     assertEquals(#ns.Diagnostics.errors, 0)
   end)
 
@@ -715,6 +767,8 @@ describe("NamePlateThreat loose mob", function()
       lookups = lookups + 1
       return attacked(...)
     end
+    -- Con tu % legible: sin él, tu % sí busca a quién va el mob (OffListPercent).
+    world.threat.nameplate1 = 40
     world.targets.nameplate1 = "party2"
     local text = AddPlate(environment, world, "nameplate1").targetText
     environment.__fireEvent("UNIT_TARGET", "nameplate1")
@@ -875,8 +929,9 @@ describe("NamePlateThreat backgrounds and level box", function()
     ns.Events:Fire("SETTINGS_CHANGED", "plates")
     assertEquals(backgrounds.threat.points.TOPLEFT, { indicator.percentText, "TOPLEFT", -2, 2 })
     assertEquals(backgrounds.threat.size, { 43, 18 })
-    -- Sin texto no hay fondo.
+    -- Sin texto no hay fondo (sin dato del cliente y sin pegar a nadie del grupo, tu % no sale).
     world.threat.nameplate1 = nil
+    world.targets.nameplate1 = nil
     ns.NamePlateThreat:UpdateAll()
     assertFalse(indicator.percentText.shown)
     assertFalse(backgrounds.threat.shown)
@@ -1715,16 +1770,6 @@ end)
 
 describe("NamePlateThreat work saved", function()
   -- Cuenta las llamadas a un método de un objeto (texto falso o entorno).
-  local function CountCalls(owner, name)
-    local counter = { calls = 0 }
-    local original = owner[name]
-    owner[name] = function(...)
-      counter.calls = counter.calls + 1
-      return original(...)
-    end
-    return counter
-  end
-
   it("hears each plate's notices only for its own unit, and none once the plate is gone", function()
     local ns, environment, world = LoadThreat()
     local indicator = AddPlate(environment, world, "nameplate1")

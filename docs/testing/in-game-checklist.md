@@ -443,3 +443,9 @@ Con el cliente en inglés, los textos citados salen en inglés ("Module Healing:
 - [ ] En combate en una mazmorra, con placas de enemigo a la vista y un enemigo de objetivo, `/ars diag` tiene la línea "Amenaza ahora (tu % · tu estado · el mob pelea)" con una entrada por placa (como mucho 5) y otra para "target".
 - [ ] Comparar con el tooltip del mob: si el tooltip da tu amenaza y la línea dice "nada" en tu %, el cliente no se la da al addon con esa unidad.
 - [ ] En banda, con tu % "Justo encima del nivel": tu % sale en las placas de los mobs que te tienen en su lista (encima del nivel o, si ese recuadro no tiene sitio, justo encima del borde derecho de la barra).
+
+## 59. Tu % en mobs que pegan a otro del grupo (mazmorra y banda)
+- [ ] En mazmorra, de sanador: los mobs que pegan a otro del grupo (con "» Nombre" debajo) llevan "0%" aunque no les hayas hecho nada; al curar o pegarles, pasa a tu % de verdad.
+- [ ] Un mob que va a por ti lleva "100%" aunque aún no te tenga en su lista.
+- [ ] Con el nombre apagado (pestaña Aggro), sigue saliendo el "0%" en esos mobs.
+- [ ] Un mob que no pelea con nadie del grupo no lleva nada.

@@ -732,12 +732,11 @@ function NamePlateThreat.NamesMember(member, target)
   return target.onOthers
 end
 
--- Texto y color (rojo, verde, azul) del aviso de a quién pega el mob, o nil si no hay que avisar (no se nombra a
--- esa persona, NamesMember, o no se puede saber). Si el objetivo del mob se puede leer y no es un jugador (no tiene
--- objetivo o va a por una mascota), no se pregunta al grupo; tampoco si la placa es de un jugador (en un campo de
--- batalla): un jugador no tiene lista de amenaza y nadie del grupo saldría. target: perfil → plates.target. last:
--- el de AttackedMember. Quinto valor: a quién va el mob (aunque no se le nombre), para el last de la vez siguiente.
-function NamePlateThreat.LooseTarget(unit, target, last)
+-- A quién del grupo va el mob de la placa (AttackedMember), sin preguntar al grupo cuando ya se sabe que no es
+-- nadie: si el objetivo del mob se puede leer y no es un jugador (no tiene objetivo o va a por una mascota) o si la
+-- placa es de un jugador (en un campo de batalla): un jugador no tiene lista de amenaza y nadie del grupo saldría.
+-- last: el de la vez anterior. Lo usan el nombre (LooseTarget) y tu % cuando el cliente no lo da (UpdatePercent).
+function NamePlateThreat.PlateAttacks(unit, last)
   local plateIsPlayer = UnitIsPlayer(unit)
   if not ns.IsSecret(plateIsPlayer) and plateIsPlayer then
     return nil
@@ -751,7 +750,14 @@ function NamePlateThreat.LooseTarget(unit, target, last)
   if not ns.IsSecret(isPlayer) and not isPlayer then
     return nil
   end
-  local member = NamePlateThreat.AttackedMember(unit, last)
+  return NamePlateThreat.AttackedMember(unit, last)
+end
+
+-- Texto y color (rojo, verde, azul) del aviso de a quién pega el mob, o nil si no hay que avisar (no se nombra a
+-- esa persona, NamesMember, o no se puede saber). target: perfil → plates.target. last: el de PlateAttacks. Quinto
+-- valor: a quién va el mob (aunque no se le nombre), para el last de la vez siguiente y para tu %.
+function NamePlateThreat.LooseTarget(unit, target, last)
+  local member = NamePlateThreat.PlateAttacks(unit, last)
   if member == nil or not NamePlateThreat.NamesMember(member, target) then
     return nil, nil, nil, nil, member
   end
@@ -829,10 +835,19 @@ end
 -- a ti: 100 % (el cliente puede tardar en listarte). Si pelea sin tenerte en su lista, tu amenaza con él
 -- es 0. Antes no salía nada, y en el juego (2026-12-02) de nueve mobs iguales peleando con el grupo solo
 -- llevaban % los que te tenían en su lista. nil si el mob no pelea o no se puede saber (secreto).
-function NamePlateThreat.OffListPercent(unit)
+-- attacked: a quién del grupo va el mob (PlateAttacks), o nil. En mazmorras y bandas es lo único que se sabe: el
+-- objetivo del mob comparado contigo llega secreto y UnitAffectingCombat de la placa da falso aunque pelee (en el
+-- juego, 2026-12-09: 35 de 36 placas sin % en una mazmorra y "nameplate6: secreto · 0 · no" en una banda).
+function NamePlateThreat.OffListPercent(unit, attacked)
+  if attacked == "player" then
+    return 100
+  end
   local targetsYou = UnitIsUnit(TARGET_UNITS[unit], "player")
   if not ns.IsSecret(targetsYou) and targetsYou == true then
     return 100
+  end
+  if attacked ~= nil then
+    return 0
   end
   local fighting = UnitAffectingCombat and UnitAffectingCombat(unit)
   if not ns.IsSecret(fighting) and fighting == true then
@@ -855,7 +870,9 @@ local function ShowReadablePercent(indicator, percent)
   text:Show()
 end
 
-function NamePlateThreat:UpdatePercent(indicator)
+-- attackedKnown: este repaso ya buscó a quién va el mob (UpdateTarget, en indicator.lastAttacked); si no, se busca
+-- aquí solo cuando el cliente no da tu %.
+function NamePlateThreat:UpdatePercent(indicator, attackedKnown)
   local text = indicator.percentText
   if not UnitDetailedThreatSituation then
     self:RecordRead(indicator, "none")
@@ -873,7 +890,10 @@ function NamePlateThreat:UpdatePercent(indicator)
   if percent == nil then
     -- /ars diag la sigue contando como fuera de su lista, aunque se enseñe 0 % o 100 %.
     self:RecordRead(indicator, "none")
-    percent = NamePlateThreat.OffListPercent(indicator.unit)
+    if not attackedKnown then
+      indicator.lastAttacked = NamePlateThreat.PlateAttacks(indicator.unit, indicator.lastAttacked)
+    end
+    percent = NamePlateThreat.OffListPercent(indicator.unit, indicator.lastAttacked)
     if percent == nil then
       text:Hide()
       return
@@ -973,16 +993,18 @@ function NamePlateThreat:Update(indicator, settings, withHealth)
     self:UpdateHealth(indicator, settings)
   end
   local active = settings ~= nil and InCombat() and IsEnemy(indicator.unit)
-  if active and settings.threat.show then
-    self:UpdatePercent(indicator)
-    self:CheckSpot(indicator)
-  else
-    indicator.percentText:Hide()
-  end
-  if active and NamePlateThreat.ShowsTarget(settings.target) and IsInGroup and IsInGroup() then
+  -- El nombre va antes que tu %: lo que averigua de a quién va el mob le sirve a tu % sin preguntar otra vez al grupo.
+  local named = active and NamePlateThreat.ShowsTarget(settings.target) and IsInGroup and IsInGroup()
+  if named then
     self:UpdateTarget(indicator, settings.target)
   else
     indicator.targetText:Hide()
+  end
+  if active and settings.threat.show then
+    self:UpdatePercent(indicator, named)
+    self:CheckSpot(indicator)
+  else
+    indicator.percentText:Hide()
   end
   self:SyncBackgrounds(indicator, settings)
 end
