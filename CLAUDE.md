@@ -817,4 +817,18 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   de usarse en la placa (`indicator.levelUnplaced`, hasta que Blizzard le dé otro marco interior) y el % se recoloca
   en el sitio aproximado de la barra. Prueba nueva (falla con el código anterior). 919 pruebas OK. Checklist 58.
 - Queda: los mobs "fuera de su lista" (no le has hecho nada ni te tiene) siguen sin %: el cliente no da nada y en
-  mazmorra no se sabe si van a por ti; `UnitAffectingCombat` de la placa llega falso aunque peleen.
+  mazmorra no se sabe si van a por ti; `UnitAffectingCombat` de la placa llega falso aunque peleen. Arreglado el
+  2026-12-09 (ver la entrada siguiente).
+
+### 2026-12-09 — Tu % en mobs que pegan a otro del grupo (rama `claude/offlist-threat-group`)
+
+- Petición: "resuélvelo" (los mobs fuera de tu lista, sin % en mazmorra). Con los diags de antes: en mazmorra y banda
+  `UnitIsUnit("nameplateNtarget", "player")` llega secreto y `UnitAffectingCombat(placa)` da falso aunque el mob pelee
+  ("nameplate6: secreto · 0 · no"), así que `OffListPercent` nunca daba nada. Lo único legible es la amenaza de cada uno
+  del grupo con el mob (`UnitThreatSituation`), lo mismo que pone el "» Nombre".
+- Arreglo: `NamePlateThreat.PlateAttacks(unit, last)` (las salidas baratas de antes de `LooseTarget` + `AttackedMember`)
+  y `OffListPercent(unit, attacked)`: 100 % si el mob va a por ti, 0 % si va a otro del grupo; si no, lo de antes.
+  `Update` pone el nombre antes que tu %: si el nombre ya buscó a quién va el mob en ese repaso
+  (`indicator.lastAttacked`), tu % no pregunta otra vez al grupo; si el nombre está apagado, pregunta tu % (primero a
+  quien tenía el mob). `CountCalls` de las pruebas pasa a nivel de fichero. Prueba nueva, que falla con el código
+  anterior. 920 pruebas OK. Checklist 59.
