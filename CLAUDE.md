@@ -132,6 +132,9 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   Lleva la pasada de rendimiento (bolsas, placas y marcos de curación), la opacidad a vida llena con la vida predicha,
   los errores de máscaras de la tapa del buff, la línea "Amenaza ahora" de `/ars diag` y tu % de amenaza junto a la
   barra cuando el recuadro del nivel no tiene sitio. Instalada en el juego; checklist 55 a 58 sin probar.
+- Tu % en los mobs que pegan a otro del grupo (0 %, o 100 % si van a por ti): PR #14 (rama
+  `claude/offlist-threat-group`), fusionada en `main` con squash el 2026-12-09 porque el usuario lo pidió; sin versión
+  nueva (sale en la próxima release). Instalada en el juego; checklist 59 sin probar.
 - En el juego, desde el 2026-12-07, la 0.1.0 de la rama (zip de `tools/package.ps1`): las cinco carpetas, sin
   `AddOns\Healsilus_Bags`, y `WTF\...\SavedVariables\Arsilus_Bags.lua` (`ArsilusBagsDB`) hecho a mano desde
   `Healsilus_Bags.lua`, que se borró (el cliente lo escribe con un salto de línea delante de `HealsilusBagsDB = {`).
@@ -832,3 +835,5 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   (`indicator.lastAttacked`), tu % no pregunta otra vez al grupo; si el nombre está apagado, pregunta tu % (primero a
   quien tenía el mob). `CountCalls` de las pruebas pasa a nivel de fichero. Prueba nueva, que falla con el código
   anterior. 920 pruebas OK. Checklist 59.
+- PR #14, fusionada en `main` con squash el 2026-12-09 porque el usuario lo pidió. Instalada (`AddOns\Arsilus_Tank`),
+  basta `/reload`. Copia anterior: `Interface\Arsilus_Tank-backup-2026-12-09-offlist`.
