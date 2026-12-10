@@ -151,7 +151,7 @@ L.GROUP_GENERAL = "General"
 L.TAB_MODULES = "Módulos"
 L.MODULES_TITLE = "Activados en este personaje"
 L.MODULES_NOTE = "Cada interruptor se aplica al momento y se guarda en este personaje. Las pestañas de un módulo apagado siguen aquí, para que puedas cambiar sus opciones igual."
-L.MODULES_NONE = "No hay ningún módulo cargado: activa Arsilus_Healing, Arsilus_Tank, Arsilus_Bags o Arsilus_Power en la lista de addons."
+L.MODULES_NONE = "No hay ningún módulo cargado: activa Arsilus_Healing, Arsilus_Tank, Arsilus_Bags, Arsilus_Power o Arsilus_Groups en la lista de addons."
 L.MODULES_ACCOUNT = "Toda la cuenta"
 
 -- Pestaña Apariencia (estilo general de las ventanas).

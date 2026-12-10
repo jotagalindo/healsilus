@@ -77,6 +77,12 @@ local TEST_FILES = {
   "tests/power/test_tab_power.lua",
   "tests/power/test_power_diagnostics.lua",
   "tests/power/test_power_bootstrap.lua",
+  "tests/groups/test_groups_database.lua",
+  "tests/groups/test_group_finder.lua",
+  "tests/groups/test_finder_bar.lua",
+  "tests/groups/test_tab_groups.lua",
+  "tests/groups/test_groups_diagnostics.lua",
+  "tests/groups/test_groups_bootstrap.lua",
 }
 
 local matched = 0

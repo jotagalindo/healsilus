@@ -515,3 +515,14 @@ Con el cliente en inglés, los textos citados salen en inglés ("Module Healing:
 - [ ] En el pie de la ventana de bolsas, la primera casilla es la mochila (su icono y "16"); con el ratón encima solo se quedan encendidos sus objetos y el tooltip dice "Mochila".
 - [ ] Soltar un objeto en la mochila lo guarda en ella; arrastrarla no la coge y Mayús + clic no enlaza nada.
 - [ ] El tooltip de cualquier casilla de bolsa (también las del banco) sale al lado de la ventana, por el lado con más sitio, y no tapa los objetos.
+
+## 66. Grupos: filtrar Buscar grupo por clase (módulo nuevo `Arsilus_Groups`)
+- [ ] Tras cerrar y abrir el juego, `Arsilus_Groups` sale en la lista de addons y en `/ars` hay un grupo "Grupos" con la pestaña "Buscar grupo"; `/ars diag` lleva "Buscar grupo: módulo encendido · filtro apagado · … · ventana aún sin cargar" y, tras abrir Buscar grupo, "ventana enganchada".
+- [ ] Abrir Buscar grupo (lista de grupos y jugadores): debajo de la ventana sale una barra con la casilla "Sin", el botón de clase ("Mi clase (Druida)"), Ocultar | Marcar y el recuento. No tapa nada de la ventana de Blizzard ni su tooltip.
+- [ ] Marcar "Sin" con Ocultar: los grupos con algún druida y los druidas sueltos desaparecen de la lista al momento, sin volver a buscar; el recuento dice "N ocultos". Desmarcar devuelve la lista entera.
+- [ ] Con Marcar: esos grupos siguen en la lista, atenuados y con el icono de druida a la derecha de la fila; el recuento dice "N marcados". Al pasar a Ocultar o desmarcar, las filas vuelven a verse normales (sin icono ni atenuado), también al bajar por la lista.
+- [ ] Cambiar la clase desde el botón (por ejemplo Sacerdote) filtra por esa clase al momento; la pestaña "Buscar grupo" de `/ars` muestra lo mismo que la barra y al revés.
+- [ ] Tu propia entrada (si te apuntas en la lista) nunca se oculta ni se marca.
+- [ ] Apuntarse a un grupo, invitar y el resto de botones de Buscar grupo funcionan con el filtro puesto y sin errores de "acción bloqueada" ni taint de Arsilus_Groups en `/ars diag` (el filtro reescribe la lista de Blizzard: es lo que hay que vigilar).
+- [ ] Dentro de una mazmorra o banda, con Buscar grupo abierto: las entradas que no se pueden leer se quedan como están y el recuento dice "N sin leer".
+- [ ] `/ars off groups` quita el filtro y la barra al momento; `/ars on groups` los devuelve. Tras `/reload` sigue lo elegido (va en el perfil).

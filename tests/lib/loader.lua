@@ -3,10 +3,11 @@ local Loader = {}
 
 -- Carpeta de cada addon del repositorio en orden de carga (el núcleo antes que sus módulos) y la clave con
 -- la que LoadAddons devuelve su tabla.
-Loader.ADDONS = { "Healsilus", "Arsilus", "Arsilus_Healing", "Arsilus_Tank", "Arsilus_Bags", "Arsilus_Power" }
+Loader.ADDONS = { "Healsilus", "Arsilus", "Arsilus_Healing", "Arsilus_Tank", "Arsilus_Bags", "Arsilus_Power",
+  "Arsilus_Groups" }
 Loader.KEYS = {
   Healsilus = "stub", Arsilus = "core", Arsilus_Healing = "healing", Arsilus_Tank = "tank", Arsilus_Bags = "bags",
-  Arsilus_Power = "power",
+  Arsilus_Power = "power", Arsilus_Groups = "groups",
 }
 -- Ficheros que cada módulo carga siempre antes que los demás (los primeros de su TOC).
 Loader.PRELUDES = {
@@ -14,6 +15,7 @@ Loader.PRELUDES = {
   Arsilus_Tank = { "Arsilus_Tank/Core/Init.lua", "Arsilus_Tank/Locales/enUS.lua" },
   Arsilus_Bags = { "Arsilus_Bags/Core/Init.lua", "Arsilus_Bags/Locales/enUS.lua" },
   Arsilus_Power = { "Arsilus_Power/Core/Init.lua", "Arsilus_Power/Locales/enUS.lua" },
+  Arsilus_Groups = { "Arsilus_Groups/Core/Init.lua", "Arsilus_Groups/Locales/enUS.lua" },
 }
 
 -- Ejecuta cada fichero en el entorno con (addonName, ns), como el cliente. Devuelve ns.
@@ -97,7 +99,7 @@ end
 -- de los ficheros pedidos de cada addon, sus ficheros de arranque. Cada fichero se ejecuta una sola vez por
 -- entorno: otra llamada con el mismo entorno sigue con las mismas tablas y solo carga lo que falta (si antes
 -- solo se pidió el núcleo y ahora un módulo, el resto del núcleo). La tabla de un addon se registra cuando
--- todos sus ficheros se han cargado bien. Devuelve { stub, core, healing, tank, bags, power } con las tablas de los
+-- todos sus ficheros se han cargado bien. Devuelve { stub, core, healing, tank, bags, power, groups } con las tablas de los
 -- addons cargados hasta ahora.
 function Loader.LoadAddons(environment, files)
   local loaded = rawget(environment, "__addons") or {}

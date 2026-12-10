@@ -145,7 +145,7 @@ L.GROUP_GENERAL = "General"
 L.TAB_MODULES = "Modules"
 L.MODULES_TITLE = "On for this character"
 L.MODULES_NOTE = "Each switch applies at once and is saved for this character. The tabs of a module that is off stay here, so you can still change its options."
-L.MODULES_NONE = "No module is loaded: enable Arsilus_Healing, Arsilus_Tank, Arsilus_Bags or Arsilus_Power in the AddOns list."
+L.MODULES_NONE = "No module is loaded: enable Arsilus_Healing, Arsilus_Tank, Arsilus_Bags, Arsilus_Power or Arsilus_Groups in the AddOns list."
 L.MODULES_ACCOUNT = "Whole account"
 
 -- Pestaña Apariencia (estilo general de las ventanas).

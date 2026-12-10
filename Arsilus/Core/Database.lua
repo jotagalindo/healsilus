@@ -99,6 +99,22 @@ function Database.CheckFields(values, defaults, rules, path)
   return true
 end
 
+-- Quita de values lo que ya no existe en defaults, también dentro de sus tablas, y anota la ruta de cada campo quitado
+-- en fixes. Para después de FillDefaults (que ya dejó con su tipo lo que sí existe). path: la ruta de values ("" en
+-- la raíz del apartado).
+function Database.RemoveUnknownFields(values, defaults, path, fixes)
+  for key, value in pairs(values) do
+    local fieldPath = path == "" and tostring(key) or (path .. "." .. tostring(key))
+    local defaultValue = defaults[key]
+    if defaultValue == nil then
+      values[key] = nil
+      fixes[#fixes + 1] = fieldPath
+    elseif type(value) == "table" and type(defaultValue) == "table" then
+      Database.RemoveUnknownFields(value, defaultValue, fieldPath, fixes)
+    end
+  end
+end
+
 -- visit(perfil, clase) por cada perfil guardado: los de clase y los propios y por especialización de cada
 -- personaje (con la clase del personaje). Solo tras normalizar los personajes (Initialize).
 function Database.EachProfile(db, visit)

@@ -46,33 +46,12 @@ function Database.DefaultProfile()
   return { playerBars = Database.DefaultPlayerBars() }
 end
 
--- Quita lo que ya no existe: campos desconocidos de playerBars y de cada barra.
-function Database.RemoveUnknownFields(profile, fixes)
-  local defaults = Database.DefaultProfile()
-  local function Remove(values, known, path)
-    for key, value in pairs(values) do
-      local fieldPath = path .. "." .. tostring(key)
-      if known[key] == nil then
-        values[key] = nil
-        fixes[#fixes + 1] = fieldPath
-      elseif type(value) == "table" then
-        Remove(value, known[key], fieldPath)
-      end
-    end
-  end
-  for key, value in pairs(profile) do
-    if defaults[key] == nil then
-      profile[key] = nil
-      fixes[#fixes + 1] = tostring(key)
-    else
-      Remove(value, defaults[key], tostring(key))
-    end
-  end
-end
-
+-- Completa lo que falta, corrige lo que no vale y quita lo que ya no existe (campos desconocidos de playerBars y de
+-- cada barra).
 function Database.NormalizeProfile(profile, fixes)
-  CoreDatabase.FillDefaults(profile, Database.DefaultProfile(), "", fixes, Database.RULES)
-  Database.RemoveUnknownFields(profile, fixes)
+  local defaults = Database.DefaultProfile()
+  CoreDatabase.FillDefaults(profile, defaults, "", fixes, Database.RULES)
+  CoreDatabase.RemoveUnknownFields(profile, defaults, "", fixes)
   return profile
 end
 

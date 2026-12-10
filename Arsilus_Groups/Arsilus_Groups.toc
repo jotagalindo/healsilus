@@ -1,0 +1,19 @@
+## Interface: 16001
+## Title: Arsilus |cffff9900Groups|r
+## Notes: Filters the group finder by class: hides or marks the groups that already have a class, such as another druid.
+## Notes-esES: Filtra Buscar grupo por clase: oculta o marca los grupos que ya llevan una clase, como otro druida.
+## Notes-esMX: Filtra Buscar grupo por clase: oculta o marca los grupos que ya llevan una clase, como otro druida.
+## Author: jotagalindo
+## Version: 0.2.0
+## Dependencies: Arsilus
+## IconTexture: Interface\AddOns\Arsilus\Media\Logo
+
+Core\Init.lua
+Locales\enUS.lua
+Locales\esES.lua
+Core\Database.lua
+Frames\GroupFinder.lua
+UI\FinderBar.lua
+UI\TabGroups.lua
+Core\GroupsDiagnostics.lua
+Core\Bootstrap.lua

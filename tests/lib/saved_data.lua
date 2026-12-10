@@ -13,7 +13,7 @@ function SavedData.Start(environment, addons, saved)
   environment.ArsilusDB = saved.arsilus or false
   environment.HealsilusDB = saved.healsilus or false
   local Database = addons.core.Database
-  for _, key in ipairs({ "healing", "tank", "power" }) do
+  for _, key in ipairs({ "healing", "tank", "power", "groups" }) do
     local module = addons[key]
     if module and module.Database and module.Database.Register and not Database.sections[key] then
       module.Database.Register()

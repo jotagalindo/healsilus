@@ -13,6 +13,7 @@ Midnight (valores secretos): un núcleo, **Arsilus**, y cuatro módulos que se a
 | `Arsilus_Tank` | Tanque: tu % de amenaza, el % de vida y a quién pega cada enemigo, en las placas de nombre. |
 | `Arsilus_Bags` | Bolsas: todas en una ventana por apartados, el banco y tus otros personajes. |
 | `Arsilus_Power` | Recursos: tus otras barras de recurso debajo del marco de jugador, como el maná del druida en forma de gato u oso. |
+| `Arsilus_Groups` | Grupos: en Buscar grupo, oculta o marca los grupos y jugadores que ya llevan una clase (por ejemplo, otro druida). |
 | `Healsilus` | De transición: trae tu configuración de Healsilus. Déjalo activado hasta que cada módulo que uses se haya cargado una vez con él; después puedes quitarlo. |
 
 Arsilus es la continuación de **Healsilus** (hasta la v0.0.5): tu configuración se traspasa sola.
@@ -27,8 +28,8 @@ Arsilus es la continuación de **Healsilus** (hasta la v0.0.5): tu configuració
 2. Si venías de Healsilus 0.0.5 o anterior: con el juego cerrado, borra la carpeta `AddOns\Healsilus` vieja (y
    `AddOns\Healsilus_Bags` si la tienes). Tu configuración no está ahí, sino en `WTF`, y la carpeta `Healsilus`
    del zip la recoge.
-3. Descomprime el zip en `World of Warcraft\_forever_\Interface\AddOns`. Quedan seis carpetas: `Arsilus`,
-   `Arsilus_Healing`, `Arsilus_Tank`, `Arsilus_Bags`, `Arsilus_Power` y `Healsilus`. Los módulos que no quieras puedes
+3. Descomprime el zip en `World of Warcraft\_forever_\Interface\AddOns`. Quedan siete carpetas: `Arsilus`,
+   `Arsilus_Healing`, `Arsilus_Tank`, `Arsilus_Bags`, `Arsilus_Power`, `Arsilus_Groups` y `Healsilus`. Los módulos que no quieras puedes
    desactivarlos en la lista de AddOns del juego (o al momento, en la pestaña **Módulos**).
 4. Desactiva HealBot para que no compitan por los clics, **cierra y abre el juego** (las carpetas nuevas no se
    cargan con `/reload`) y escribe `/ars`.
@@ -88,6 +89,13 @@ Arsilus es la continuación de **Healsilus** (hasta la v0.0.5): tu configuració
   alto, el texto, si se deslizan suaves hasta el valor nuevo y su posición (X e Y); se guarda en el perfil. De serie,
   solo el maná cuando no es el de ahora, y suaves. Van debajo de los puntos de combo y siguen al marco si lo mueves.
 
+**Grupos (Arsilus_Groups)**
+- Una barra debajo de la lista de Buscar grupo: "Sin [Druida]", Ocultar | Marcar y cuántos se ocultaron o marcaron.
+  Con la casilla marcada, los grupos y jugadores sueltos que ya llevan esa clase desaparecen de la lista o se quedan
+  atenuados con el icono de la clase; tu propia entrada nunca se toca. De serie, la clase de tu personaje y apagado.
+- Lo mismo en la pestaña **Buscar grupo**; se guarda en el perfil. Dentro de una mazmorra o banda el juego no deja a
+  los addons leer las clases de la lista: esas entradas se quedan como están y la barra las cuenta como "sin leer".
+
 ## Normas de Blizzard
 
 Arsilus nunca decide qué hechizo lanzar ni a quién: cada lanzamiento es un clic tuyo sobre una asignación fija.
@@ -119,7 +127,7 @@ lista de comandos.
 powershell -ExecutionPolicy Bypass -File tools/link-addon.ps1
 ```
 
-Enlaza las seis carpetas del repositorio en `AddOns` (junctions: no copia nada). Si alguna ya existe como carpeta
+Enlaza las siete carpetas del repositorio en `AddOns` (junctions: no copia nada). Si alguna ya existe como carpeta
 de verdad (una copia instalada), no enlaza ninguna y dice cuáles apartar. Luego cierra y abre el juego la primera
 vez y escribe `/ars`.
 
@@ -138,8 +146,8 @@ docker run --rm -v "${PWD}:/addon" arsilus-dev
 El segundo comando ejecuta `luajit tools/check.lua` (TOC y ficheros, sintaxis, globales, patrones prohibidos,
 traducciones, la misma versión en todas las TOC y que un módulo solo use el núcleo) y `luajit tests/run.lua`
 (pruebas offline sobre un cliente simulado, `tests/lib/wow_stubs.lua`). Las pruebas están en `tests/core`,
-`tests/healing`, `tests/tank`, `tests/bags` y `tests/power`; `luajit tests/run.lua tests/tank` ejecuta solo las de
-una carpeta. Las de punta a punta (`tests/core/test_handover_flow.lua` y `tests/core/test_load_all.lua`) cargan los seis
+`tests/healing`, `tests/tank`, `tests/bags`, `tests/power` y `tests/groups`; `luajit tests/run.lua tests/tank` ejecuta solo las de
+una carpeta. Las de punta a punta (`tests/core/test_handover_flow.lua` y `tests/core/test_load_all.lua`) cargan los siete
 addons como el cliente en un mundo que solo tiene lo que existe en Forever (`tests/lib/game_world.lua`).
 Sin Docker también funcionan con LuaJIT instalado (`scoop install luajit`).
 
@@ -153,7 +161,7 @@ Para generar el zip en local (queda en `dist/`):
 docker run --rm -v "${PWD}:/addon" arsilus-dev sh tools/package.sh
 ```
 
-El zip, `Arsilus-<versión>.zip`, lleva las seis carpetas. El script comprueba, en cada addon, que existen todos
+El zip, `Arsilus-<versión>.zip`, lleva las siete carpetas. El script comprueba, en cada addon, que existen todos
 los ficheros que lista su TOC, que no hay ningún `.lua` fuera de él (el juego no lo cargaría) y que todas las TOC
 tienen la versión del núcleo. En Windows sin Docker, `tools/package.ps1` hace el mismo zip.
 
@@ -179,7 +187,7 @@ tienen la versión del núcleo. En Windows sin Docker, `tools/package.ps1` hace 
 
 ### Publicar una release
 
-1. Cambia `## Version:` en las seis TOC y `ns.version` en `Arsilus/Core/Init.lua` (por ejemplo a `0.1.1`; los
+1. Cambia `## Version:` en las siete TOC y `ns.version` en `Arsilus/Core/Init.lua` (por ejemplo a `0.1.1`; los
    módulos toman la del núcleo, y `tools/check.lua` y `tools/package.sh` no aceptan versiones distintas) y escribe
    las notas en `docs/releases/v0.1.1.md`.
 2. Llévalo a `main` (merge de la pull request). No hace falta crear la etiqueta.
@@ -198,12 +206,12 @@ La verificación en el juego está en [docs/testing/in-game-checklist.md](docs/t
 
 | Fichero | Responsabilidad |
 |---|---|
-| `Arsilus/`, `Arsilus_Healing/`, `Arsilus_Tank/`, `Arsilus_Bags/`, `Arsilus_Power/`, `Healsilus/` | Los seis addons, cada uno con su TOC |
+| `Arsilus/`, `Arsilus_Healing/`, `Arsilus_Tank/`, `Arsilus_Bags/`, `Arsilus_Power/`, `Arsilus_Groups/`, `Healsilus/` | Los siete addons, cada uno con su TOC |
 | `tools/check.lua` | Comprobaciones estáticas |
 | `tests/run.lua` | Pruebas offline (lista de ficheros de prueba) |
 | `tests/lib/` | Cliente simulado, cargador de addons y mundo de las pruebas de punta a punta |
 | `tools/package.sh` | Zip de la release (`tools/package.ps1`: lo mismo en PowerShell) |
-| `tools/link-addon.ps1` | Enlaza las seis carpetas en `AddOns` para desarrollar |
+| `tools/link-addon.ps1` | Enlaza las siete carpetas en `AddOns` para desarrollar |
 | `tools/Dockerfile` | Entorno de desarrollo y CI |
 | `tools/icons/` | Logo e iconos (SVG) y `build.py`, que genera los `.tga` de cada `<addon>/Media/` |
 | `.github/workflows/` | CI y release |

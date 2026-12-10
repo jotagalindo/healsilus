@@ -6,7 +6,8 @@ local assertEquals, assertTrue = Harness.assertEquals, Harness.assertTrue
 -- Pruebas de tools/package.sh. Necesitan sh (con cp, sed, find y mktemp); la que construye el zip, además zip y
 -- unzip. La imagen de tools/Dockerfile los trae todos; en Windows, Git Bash trae sh y unzip pero no zip. Si falta
 -- alguno, se dice en la salida y esas pruebas no se registran.
-local ADDONS = { "Healsilus", "Arsilus", "Arsilus_Healing", "Arsilus_Tank", "Arsilus_Bags", "Arsilus_Power" }
+local ADDONS = { "Healsilus", "Arsilus", "Arsilus_Healing", "Arsilus_Tank", "Arsilus_Bags", "Arsilus_Power",
+  "Arsilus_Groups" }
 local WINDOWS = string.sub(package.config, 1, 1) == "\\"
 
 -- Si un programa está en el PATH, sin que la consulta escriba nada: io.popen usa cmd en Windows ("where") y sh en
@@ -39,7 +40,7 @@ local function TemporaryDirectory()
   return string.match(path, "^%s*(.-)%s*$")
 end
 
--- Copia de las seis carpetas, README.md y tools/ en una carpeta temporal, para estropearla sin tocar el
+-- Copia de las siete carpetas, README.md y tools/ en una carpeta temporal, para estropearla sin tocar el
 -- repositorio. Devuelve su ruta.
 local function CopyRepository()
   local copy = TemporaryDirectory()
@@ -58,7 +59,7 @@ describe("tools/package.sh", function()
   end
 
   if zipAvailable then
-    it("builds Arsilus-<version>.zip with only the six addon folders: TOC, code and Media", function()
+    it("builds Arsilus-<version>.zip with only the seven addon folders: TOC, code and Media", function()
       local temporary = TemporaryDirectory()
       local version = Loader.TocFields("Arsilus/Arsilus.toc").Version
       local built, output = Run("DIST_DIRECTORY=" .. temporary .. " sh tools/package.sh v" .. version)
@@ -76,10 +77,12 @@ describe("tools/package.sh", function()
         "Arsilus_Tank/Arsilus_Tank.toc", "Arsilus_Tank/Frames/NamePlateThreat.lua", "Arsilus_Tank/Media/Icons/plates.tga",
         "Arsilus_Bags/Arsilus_Bags.toc", "Arsilus_Bags/Core/Bootstrap.lua", "Arsilus_Bags/Media/Bags.tga",
         "Arsilus_Power/Arsilus_Power.toc", "Arsilus_Power/Frames/PowerBars.lua", "Arsilus_Power/Media/Icons/power.tga",
+        "Arsilus_Groups/Arsilus_Groups.toc", "Arsilus_Groups/Frames/GroupFinder.lua",
+        "Arsilus_Groups/Media/Icons/groups.tga",
       }) do
         assertTrue(string.find(listing, expected, 1, true) ~= nil, expected)
       end
-      -- En la raíz del zip solo las seis carpetas, y dentro nada del desarrollo ni ficheros ocultos.
+      -- En la raíz del zip solo las siete carpetas, y dentro nada del desarrollo ni ficheros ocultos.
       local expectedFolders, folders = {}, {}
       for _, addon in ipairs(ADDONS) do
         expectedFolders[addon] = true

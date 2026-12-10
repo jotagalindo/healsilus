@@ -1,9 +1,9 @@
-# Empaqueta los addons para una release: dist/Arsilus-<versión>.zip con las seis carpetas del juego (Healsilus,
-# Arsilus, Arsilus_Healing, Arsilus_Tank, Arsilus_Bags y Arsilus_Power). Todas las TOC deben tener la versión de Arsilus.toc.
+# Empaqueta los addons para una release: dist/Arsilus-<versión>.zip con las siete carpetas del juego (Healsilus,
+# Arsilus, Arsilus_Healing, Arsilus_Tank, Arsilus_Bags, Arsilus_Power y Arsilus_Groups). Todas las TOC deben tener la versión de Arsilus.toc.
 # Es lo mismo que tools/package.sh, sin sus comprobaciones de ficheros del TOC (las hace también tools/check.lua).
 $ErrorActionPreference = "Stop"
 $repository = Split-Path -Parent $PSScriptRoot
-$addons = @("Healsilus", "Arsilus", "Arsilus_Healing", "Arsilus_Tank", "Arsilus_Bags", "Arsilus_Power")
+$addons = @("Healsilus", "Arsilus", "Arsilus_Healing", "Arsilus_Tank", "Arsilus_Bags", "Arsilus_Power", "Arsilus_Groups")
 
 function Get-TocVersion([string]$tocPath) {
   $versionLine = Select-String -Path $tocPath -Pattern "^## Version: (.+)$"
