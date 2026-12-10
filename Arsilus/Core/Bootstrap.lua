@@ -9,6 +9,8 @@ local addonName, ns = ...
 ns.Events:RegisterGameEvent("ADDON_LOADED", function(_, loadedName)
   if loadedName == addonName then
     ns.Database:Initialize()
+    -- El estilo general guardado, antes de construir ninguna ventana (las de bolsas nacen con READY).
+    ns.Protect("Theme:load", ns.Theme.Load, ns.Theme)
   end
 end)
 

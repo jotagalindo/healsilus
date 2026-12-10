@@ -8,7 +8,7 @@ local assertEquals, assertTrue, assertFalse = Harness.assertEquals, Harness.asse
 
 local FILES = {
   "Arsilus/Core/Events.lua", "Arsilus/Core/CombatQueue.lua", "Arsilus/Core/Handover.lua", "Arsilus/Core/Database.lua",
-  "Arsilus/Core/Modules.lua", "Arsilus/Core/Profiles.lua", "Arsilus/UI/Widgets.lua", "Arsilus/UI/Config.lua",
+  "Arsilus/Core/Modules.lua", "Arsilus/Core/Profiles.lua", "Arsilus/UI/Theme.lua", "Arsilus/UI/Themes/Flat.lua", "Arsilus/UI/Themes/Vanilla.lua", "Arsilus/UI/Widgets.lua", "Arsilus/UI/Config.lua",
   "Arsilus/UI/TabModules.lua",
 }
 

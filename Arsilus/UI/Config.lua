@@ -5,8 +5,6 @@
 local _, ns = ...
 local L = ns.L
 local Widgets = ns.Widgets
-local THEME = Widgets.THEME
-local ColorValues = Widgets.ColorValues
 
 local Config = {
   tabs = {}, tabOrder = {}, groups = {}, groupLabels = {}, headerButtons = {}, headerNotes = {}, built = false,
@@ -27,7 +25,7 @@ local TAB_HEIGHT, TAB_GAP, TABS_TOP, GROUP_HEIGHT = 32, 4, -70, 20
 Config.SIZE = { width = WIDTH, height = HEIGHT, content = { CONTENT_WIDTH, CONTENT_HEIGHT } }
 
 -- Logo e iconos propios (Media/, generados desde tools/icons con build.py). Los de las pestañas son
--- blancos y la barra lateral los tiñe: gris, claro al pasar el ratón y verde la pestaña elegida.
+-- blancos y el estilo general los tiñe (Theme, papel sidebarTab).
 local LOGO = ns.MEDIA_PATH .. "Logo"
 
 -- Nombre de la clase en el idioma del cliente; su código si el cliente no lo da.
@@ -177,12 +175,7 @@ local function BuildSidebar(frame)
   sidebar:SetPoint("TOPLEFT", frame, "TOPLEFT", 1, -3)
   sidebar:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 1, 1)
   sidebar:SetWidth(SIDEBAR_WIDTH)
-  sidebar:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8" })
-  sidebar:SetBackdropColor(ColorValues(THEME.sidebar))
-  local edge = Widgets.Line(sidebar, THEME.border)
-  edge:SetPoint("TOPRIGHT", sidebar, "TOPRIGHT", 0, 0)
-  edge:SetPoint("BOTTOMRIGHT", sidebar, "BOTTOMRIGHT", 0, 0)
-  edge:SetWidth(1)
+  ns.Theme:Skin(sidebar, "sidebar", { points = Widgets.SavedPoints(sidebar) })
 
   local logo = sidebar:CreateTexture(nil, "ARTWORK")
   logo:SetSize(34, 34)
@@ -192,7 +185,7 @@ local function BuildSidebar(frame)
   title:SetPoint("TOPLEFT", logo, "TOPRIGHT", 10, -1)
   local badge = Widgets.Label(sidebar, "BETA", "GameFontHighlightSmall")
   badge:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -2)
-  badge:SetTextColor(ColorValues(THEME.badge))
+  Widgets.Tint(badge, "badge")
 
   local version = Widgets.Label(sidebar, "v" .. tostring(ns.version) .. "  ·  /ars", "GameFontDisableSmall")
   version:SetPoint("BOTTOMLEFT", sidebar, "BOTTOMLEFT", 14, 12)
@@ -208,7 +201,7 @@ function Config:BuildHeader(frame)
   sourceText:SetWordWrap(false)
   local editingText = Widgets.Label(frame, "", "GameFontHighlightSmall")
   editingText:SetPoint("TOPLEFT", sourceText, "BOTTOMLEFT", 0, -5)
-  editingText:SetTextColor(ColorValues(THEME.accent))
+  Widgets.Tint(editingText, "accent")
   editingText:Hide()
   local editingBack = Widgets.Button(frame, L.PROFILES_EDITING_BACK, 130, function()
     ns.Profiles:Edit(nil)
@@ -218,14 +211,14 @@ function Config:BuildHeader(frame)
   editingBack:Hide()
   local pendingText = Widgets.Label(frame, L.CONFIG_PENDING, "GameFontHighlightSmall")
   pendingText:SetPoint("TOPLEFT", sourceText, "BOTTOMLEFT", 0, -5)
-  pendingText:SetTextColor(ColorValues(THEME.badge))
+  Widgets.Tint(pendingText, "badge")
   pendingText:Hide()
 
   local close = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
   close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -6, -10)
   sourceText:SetPoint("RIGHT", close, "LEFT", -12, 0)
 
-  local divider = Widgets.Line(frame, THEME.border)
+  local divider = Widgets.Line(frame, "border")
   divider:SetPoint("TOPLEFT", frame, "TOPLEFT", SIDEBAR_WIDTH + 1, -HEADER_HEIGHT + 4)
   divider:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -1, -HEADER_HEIGHT + 4)
   divider:SetHeight(1)
@@ -296,12 +289,9 @@ function Config:BuildCard(frame)
   local card = CreateFrame("Frame", nil, frame, "BackdropTemplate")
   card:SetSize(CARD_WIDTH, CARD_HEIGHT)
   card:SetPoint("TOPLEFT", frame, "TOPLEFT", SIDEBAR_WIDTH + MARGIN, -(HEADER_HEIGHT + 4))
-  Widgets.Surface(card, THEME.card, THEME.border)
   local cardTitle = Widgets.Label(card, "", "GameFontNormalLarge")
   cardTitle:SetPoint("TOPLEFT", card, "TOPLEFT", CARD_PADDING, -CARD_PADDING)
-  local underline = Widgets.Line(card, THEME.accent, "ARTWORK")
-  underline:SetPoint("TOPLEFT", cardTitle, "BOTTOMLEFT", 0, -6)
-  underline:SetSize(36, 2)
+  ns.Theme:Skin(card, "card", { title = cardTitle })
   local content = CreateFrame("Frame", nil, card)
   content:SetSize(CONTENT_WIDTH, CONTENT_HEIGHT)
   content:SetPoint("TOPLEFT", card, "TOPLEFT", CARD_PADDING, -(CARD_PADDING + CARD_TITLE_HEIGHT))
@@ -328,8 +318,7 @@ function Config:Build()
   frame:SetSize(WIDTH, HEIGHT)
   frame:SetPoint("CENTER")
   frame:SetFrameStrata("DIALOG")
-  Widgets.Surface(frame, THEME.window, THEME.border)
-  Widgets.AccentStrip(frame)
+  Widgets.Window(frame, nil, true, L.CONFIG_TITLE)
   frame:EnableMouse(true)
   frame:SetMovable(true)
   frame:SetClampedToScreen(true)

@@ -226,8 +226,6 @@ function MoveMode:Build()
   toolbar:SetSize(TOOLBAR_WIDTH, TOOLBAR_HEIGHT)
   toolbar:SetPoint("TOP", UIParent, "TOP", 0, -40)
   toolbar:SetFrameStrata("DIALOG")
-  Widgets.Surface(toolbar, Widgets.THEME.window, Widgets.THEME.border)
-  Widgets.AccentStrip(toolbar)
   toolbar:EnableMouse(true)
   toolbar:SetMovable(true)
   toolbar:SetClampedToScreen(true)
@@ -239,6 +237,8 @@ function MoveMode:Build()
 
   local title = Widgets.Label(toolbar, L.MOVE_TITLE, "GameFontNormal")
   title:SetPoint("TOPLEFT", toolbar, "TOPLEFT", 16, -12)
+  -- La piel del estilo general: el título se queda en su sitio, sin cabecera.
+  Widgets.Window(toolbar, title, false)
   local help = Widgets.Label(toolbar, L.MOVE_HELP, "GameFontHighlightSmall")
   help:SetPoint("LEFT", title, "RIGHT", 10, 0)
 

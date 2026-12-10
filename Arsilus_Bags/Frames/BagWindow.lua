@@ -197,7 +197,6 @@ end
 
 function Window:Build()
   local Widgets = ns.Widgets
-  local THEME = Widgets.THEME
   local padding = BagWindow.PADDING
   local name = BagWindow.FRAME_NAMES[self.kind]
   local frame = CreateFrame("Frame", name, UIParent, "BackdropTemplate")
@@ -205,8 +204,6 @@ function Window:Build()
   frame:SetToplevel(true)
   frame:SetClampedToScreen(true)
   frame:SetSize(BagWindow.MIN_WIDTH, BagWindow.HEADER_HEIGHT + padding + BagWindow.FOOTER_HEIGHT)
-  Widgets.Surface(frame, THEME.window, THEME.border)
-  Widgets.AccentStrip(frame)
   frame:EnableMouse(true)
   frame:SetMovable(true)
   -- La posición la guarda el módulo (ArsilusBagsDB), no la caché de marcos del cliente.
@@ -238,7 +235,9 @@ function Window:Build()
 
   self.title = Widgets.Label(frame, "", "GameFontNormalLarge")
   self.title:SetPoint("TOPLEFT", frame, "TOPLEFT", padding, -14)
-  self.closeButton = Widgets.Button(frame, "X", 22, function()
+  -- La piel del estilo general (Theme): el título se queda en su sitio, sin cabecera.
+  Widgets.Window(frame, self.title, false)
+  self.closeButton = Widgets.CloseButton(frame, function()
     self:Close()
   end)
   self.closeButton:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -8, -9)
@@ -416,7 +415,7 @@ function Window:BuildSearch()
   box:SetAutoFocus(false)
   box:SetFontObject("GameFontHighlightSmall")
   box:SetTextInsets(8, 8, 0, 0)
-  Widgets.Surface(box, Widgets.THEME.control, Widgets.THEME.border)
+  ns.Theme:Skin(box, "input")
   local hint = Widgets.Label(box, L.SEARCH_HINT, "GameFontDisableSmall")
   hint:SetPoint("LEFT", box, "LEFT", 8, 0)
   box:SetScript("OnTextChanged", function(edited)

@@ -17,8 +17,6 @@ ns.ItemButton = ItemButton
 
 ItemButton.TEMPLATE = "ContainerFrameItemButtonTemplate"
 ItemButton.DIMMED_ALPHA = 0.25
-local WHITE = "Interface\\Buttons\\WHITE8X8"
-local BORDER_BACKDROP = { edgeFile = WHITE, edgeSize = 1 }
 local COMMON_QUALITY = 1
 -- Recorte del icono para quitarle el borde que ya trae la textura.
 local ICON_CROP = 0.08
@@ -75,24 +73,38 @@ function ItemButton.BorderColor(quality, questMark)
   return border[1], border[2], border[3]
 end
 
--- questMark: el de Inventory ("bang", "border" o nil).
-function ItemButton.PaintBorder(button, quality, questMark)
-  button.healsilusBorder:SetBackdropBorderColor(ItemButton.BorderColor(quality, questMark))
+-- Si el borde lleva color propio (misión o calidad mejor que común); si no, es el gris del estilo (el vanilla no lo
+-- pinta).
+function ItemButton.HasBorderColor(quality, questMark)
+  return questMark ~= nil or (type(quality) == "number" and quality > COMMON_QUALITY)
 end
 
--- Fondo del tema debajo del icono y borde de 1 px por encima.
+-- questMark: el de Inventory ("bang", "border" o nil). Se guardan en el botón: el estilo general vuelve a pintar el
+-- borde al cambiar (el gris de lo común es del estilo).
+function ItemButton.PaintBorder(button, quality, questMark)
+  button.healsilusQuality, button.healsilusQuestMark = quality, questMark
+  ns.Theme:Paint(button)
+end
+
+-- Fondo debajo del icono y borde por encima, con la piel del estilo general (papel itemSlot): el borde lleva el color
+-- de BorderColor con la calidad y la marca de misión guardadas en el botón.
 local function AddStyle(button)
-  local control = Theme().control
   local background = button:CreateTexture(nil, "BACKGROUND", nil, -8)
   background:SetAllPoints(button)
-  background:SetColorTexture(control[1], control[2], control[3], control[4])
   local border = CreateFrame("Frame", nil, button, "BackdropTemplate")
   border:SetAllPoints(button)
   border:SetFrameLevel(button:GetFrameLevel() + 2)
-  border:SetBackdrop(BORDER_BACKDROP)
   button.healsilusBackground = background
   button.healsilusBorder = border
-  ItemButton.PaintBorder(button, nil)
+  ns.Theme:Skin(button, "itemSlot", {
+    background = background, border = border, icon = button.icon,
+    borderColor = function()
+      return ItemButton.BorderColor(button.healsilusQuality, button.healsilusQuestMark)
+    end,
+    colored = function()
+      return ItemButton.HasBorderColor(button.healsilusQuality, button.healsilusQuestMark)
+    end,
+  })
 end
 
 local function FitIcon(button)

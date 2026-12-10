@@ -183,7 +183,7 @@ describe("The six addons together", function()
       "[Tank]", "plates",
       "[Bags]", "bags",
       "[Power]", "power",
-      "[General]", "modules", "profiles",
+      "[General]", "modules", "profiles", "theme",
     })
   end)
 
