@@ -534,3 +534,12 @@ Con el cliente en inglés, los textos citados salen en inglés ("Module Healing:
 - [ ] En combate, el destello rojo del marco rodea también la parte de abajo.
 - [ ] Con energía o ira en "Siempre", solo sale una barra: la primera (maná, energía, ira).
 - [ ] La pestaña Recursos ya no tiene alto ni posición; `/ars diag` dice "dentro del marco de jugador, con su marco de tercera barra".
+
+## 70. Textos de las opciones que ya no se pisan (Buffs, Debuffs y recuadros)
+- [ ] Curación → Buffs, con el cliente en español y con el estilo vanilla y el plano: "Colorear la barra de quien no tenga un buff (fuera de combate)" sale en dos líneas dentro de la columna de la izquierda, sin llegar a la nota de la derecha; las filas de debajo (el color y los minutos) bajan lo que haga falta.
+- [ ] En la misma pestaña, la nota de la derecha ("Fuera de combate, la barra de quien no tenga…") se lee entera y la casilla "Fuera de combate, cualquier clic pone el buff que le falta a la barra" empieza debajo de su última línea; los dos clics ("Clic para el buff que falta" y "Clic para su versión de grupo") van debajo, cada uno con su botón al lado.
+- [ ] El texto de los minutos ("Avisar si al tuyo le quedan menos de estos minutos (0 = no)") no pisa el número de la derecha: se parte en dos líneas y la barra del deslizador baja.
+- [ ] "Buffs vigilados" y "Añadir hechizo" van en la misma línea, debajo de las dos columnas, y la lista empieza debajo; con muchos buffs vigilados la última fila sigue dentro de la ventana.
+- [ ] Curación → Debuffs: "Fuera de combate, cualquier clic quita el debuff que puedas quitar" sale en dos líneas sin meterse debajo de "Colocar iconos en la barra…", y "Cada tipo: color, el hechizo que lo quita y su clic" queda debajo de "Máximo de debuffs".
+- [ ] Recursos: "Barras suaves (se deslizan hasta el valor nuevo)" y Bolsas: "Cuántos tienen tus personajes en los tooltips de objeto" se parten dentro de su recuadro en vez de salirse por la derecha; el recuadro crece con ellas.
+- [ ] Las demás pestañas (Marcos, Aspecto, Aggro, Perfiles, Módulos) se ven como antes: lo que cabía en una línea sigue en su sitio.
