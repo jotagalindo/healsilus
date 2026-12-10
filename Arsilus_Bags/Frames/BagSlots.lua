@@ -4,10 +4,12 @@
 -- clic la enlaza en el chat. Al pasar el ratón por una, sus objetos se quedan encendidos y los demás se
 -- apagan (onFocus). En combate no se cogen ni se ponen bolsas. Solo se ven con lo de ahora, no con lo
 -- guardado de otro personaje.
--- Qué huecos hay y cómo se leen y cambian lo dice su fuente: BagSlots.EQUIPPED (bolsas equipadas, aquí)
--- o la del banco (BankSlots). Las bolsas equipadas usan las funciones del cliente como
+-- Qué huecos hay y cómo se leen y cambian lo dice su fuente: BagSlots.EQUIPPED (la mochila y las bolsas
+-- equipadas, aquí) o la del banco (BankSlots). Las bolsas equipadas usan las funciones del cliente como
 -- Blizzard_MainMenuBarBagButtons en Forever: PutItemInBag, PickupBagFromSlot y SetInventoryItem con el
--- hueco de inventario de la bolsa (C_Container.ContainerIDToInventoryID).
+-- hueco de inventario de la bolsa (C_Container.ContainerIDToInventoryID). La mochila, como su botón de
+-- Blizzard, no se cambia ni se coge: soltar un objeto encima lo guarda en ella (PutItemInBackpack).
+-- El tooltip va al lado de la ventana y no encima: taparía los objetos que se quedan encendidos.
 local _, ns = ...
 local L = ns.L
 
@@ -20,6 +22,10 @@ BagSlots.BOTTOM = 5
 BagSlots.EMPTY_ICON = "Interface\\PaperDoll\\UI-PaperDoll-Slot-Bag"
 -- Candado de los huecos sin comprar (el del banco de Blizzard).
 BagSlots.LOCK_ATLAS = "bankslot-icon-lock"
+-- Icono de la mochila (la de siempre de vanilla).
+BagSlots.BACKPACK_ICON = "Interface\\Icons\\INV_Misc_Bag_08"
+-- Separación entre la ventana y el tooltip de un hueco.
+BagSlots.TOOLTIP_GAP = 4
 local ICON_CROP = 0.08
 
 -- Fondo y borde los pone el estilo general (papel bagSlot): el borde se enciende con el ratón encima o si el hueco
@@ -52,22 +58,36 @@ end
 local Equipped = {}
 BagSlots.EQUIPPED = Equipped
 
--- Bolsas que se pueden cambiar: las equipadas; ni la mochila ni el llavero.
+local function BackpackID()
+  return BACKPACK_CONTAINER or 0
+end
+
+-- La mochila y después las bolsas equipadas; el llavero no.
 function Equipped.IDs()
-  return ns.Inventory.EquippedBagIDs()
+  local ids = { BackpackID() }
+  for _, bag in ipairs(ns.Inventory.EquippedBagIDs()) do
+    ids[#ids + 1] = bag
+  end
+  return ids
 end
 
 function Equipped.Setup(button, bag)
   button.healsilusBag = bag
-  button.healsilusInventorySlot = C_Container.ContainerIDToInventoryID(bag)
+  button.healsilusBackpack = bag == BackpackID()
+  button.healsilusInventorySlot = not button.healsilusBackpack and C_Container.ContainerIDToInventoryID(bag) or nil
 end
 
--- Icono (o el del hueco vacío), casillas de la bolsa y gris mientras está cogida.
+-- Icono (o el del hueco vacío), casillas de la bolsa y gris mientras está cogida. La mochila siempre está.
 function Equipped.Update(button)
+  button.healsilusFocus = button.healsilusBag
+  if button.healsilusBackpack then
+    button.healsilusEquipped = true
+    BagSlots.Paint(button, BagSlots.BACKPACK_ICON, false, C_Container.GetContainerNumSlots(button.healsilusBag) or 0)
+    return
+  end
   local slot = button.healsilusInventorySlot
   local texture = GetInventoryItemTexture("player", slot)
   button.healsilusEquipped = texture ~= nil
-  button.healsilusFocus = button.healsilusBag
   local size = 0
   if texture then
     size = C_Container.GetContainerNumSlots(button.healsilusBag) or 0
@@ -76,25 +96,37 @@ function Equipped.Update(button)
 end
 
 function Equipped.Link(button)
-  return button.healsilusEquipped and GetInventoryItemLink("player", button.healsilusInventorySlot) or nil
+  if button.healsilusBackpack or not button.healsilusEquipped then
+    return nil
+  end
+  return GetInventoryItemLink("player", button.healsilusInventorySlot)
 end
 
 function Equipped.Put(button)
   if InCombatLockdown() or not CursorHasItem() then
     return false
   end
-  PutItemInBag(button.healsilusInventorySlot)
+  if button.healsilusBackpack then
+    PutItemInBackpack()
+  else
+    PutItemInBag(button.healsilusInventorySlot)
+  end
   return true
 end
 
 function Equipped.Pickup(button)
-  if InCombatLockdown() or not button.healsilusEquipped then
+  if InCombatLockdown() or button.healsilusBackpack or not button.healsilusEquipped then
     return
   end
   PickupBagFromSlot(button.healsilusInventorySlot)
 end
 
 function Equipped.Tooltip(button)
+  if button.healsilusBackpack then
+    GameTooltip:SetText(L.BAG_BACKPACK, 1, 1, 1)
+    GameTooltip:AddLine(L.BAG_BACKPACK_HINT, 0.8, 0.8, 0.8, true)
+    return
+  end
   BagSlots.BagTooltip(button, function()
     return GameTooltip:SetInventoryItem("player", button.healsilusInventorySlot)
   end)
@@ -119,8 +151,19 @@ function BagSlots.OnClick(button)
   BagSlots.Put(button)
 end
 
-function BagSlots.ShowTooltip(button)
-  GameTooltip:SetOwner(button, "ANCHOR_TOP")
+-- Tooltip junto a la ventana, abajo (a la altura de la fila), por el lado de la pantalla con más sitio: a la
+-- izquierda si la ventana está en la mitad derecha.
+function BagSlots.ShowTooltip(button, window)
+  GameTooltip:SetOwner(button, "ANCHOR_NONE")
+  GameTooltip:ClearAllPoints()
+  local center = window:GetCenter()
+  local onRight = center ~= nil
+    and center * window:GetEffectiveScale() > UIParent:GetWidth() * UIParent:GetEffectiveScale() / 2
+  if onRight then
+    GameTooltip:SetPoint("BOTTOMRIGHT", window, "BOTTOMLEFT", -BagSlots.TOOLTIP_GAP, 0)
+  else
+    GameTooltip:SetPoint("BOTTOMLEFT", window, "BOTTOMRIGHT", BagSlots.TOOLTIP_GAP, 0)
+  end
   button.healsilusSource.Tooltip(button)
   GameTooltip:Show()
 end
@@ -147,7 +190,7 @@ local function CreateSlot(row, parent)
   button:SetScript("OnEnter", function(self)
     self.healsilusHovered = true
     Paint(self)
-    BagSlots.ShowTooltip(self)
+    BagSlots.ShowTooltip(self, row.parent)
     if row.onFocus then
       row.onFocus(self.healsilusFocus)
     end

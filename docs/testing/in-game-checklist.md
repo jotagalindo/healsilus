@@ -510,3 +510,9 @@ Con el cliente en inglés, los textos citados salen en inglés ("Module Healing:
 - [ ] Tras `/reload` y con otro personaje, sigue el estilo elegido (es de la cuenta).
 - [ ] `/ars diag` lleva la línea "Estilo general: … · piezas que pinta: …" y ningún error "Theme:…".
 - [ ] Los marcos de curación y las placas no cambian con el estilo general; los estilos de barras ("Healsilus"...) siguen en Curación → Estilos.
+
+## 65. Barra lateral de opciones que cabe, la mochila en el pie de las bolsas y su tooltip al lado
+- [ ] Con todos los módulos (Curación, Tanque, Bolsas, Recursos y General con Apariencia), la última pestaña de la barra lateral de `/ars` se ve entera y no pisa la línea de la versión, con el estilo plano y con el vanilla.
+- [ ] En el pie de la ventana de bolsas, la primera casilla es la mochila (su icono y "16"); con el ratón encima solo se quedan encendidos sus objetos y el tooltip dice "Mochila".
+- [ ] Soltar un objeto en la mochila lo guarda en ella; arrastrarla no la coge y Mayús + clic no enlaza nada.
+- [ ] El tooltip de cualquier casilla de bolsa (también las del banco) sale al lado de la ventana, por el lado con más sitio, y no tapa los objetos.

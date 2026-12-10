@@ -228,6 +228,49 @@ describe("Config", function()
     AssertSidebarLayout(ns.Config)
   end)
 
+  it("shrinks the tabs so that five groups and thirteen tabs end above the version line", function()
+    local ns, environment = LoadConfig()
+    UseFakeFrames(environment)
+    local groups = { healing = 7, tank = 1, bags = 1, power = 1 }
+    for order, key in ipairs({ "healing", "tank", "bags", "power" }) do
+      ns.Config:RegisterGroup(key, key, order * 10)
+      for number = 1, groups[key] do
+        ns.Config:RegisterTab(key .. number, key .. number, Noop, nil, nil, key)
+      end
+    end
+    for _, key in ipairs({ "modules", "profiles", "theme" }) do
+      ns.Config:RegisterTab(key, key, Noop)
+    end
+    ns.Config:Build()
+    AssertSidebarLayout(ns.Config)
+    local rows = ns.Config:SidebarRows()
+    assertEquals(#rows, 18)
+    local offsets, tabHeight, overflow = ns.Config.SidebarOffsets(rows)
+    assertEquals({ tabHeight, overflow }, { 30, 0 })
+    -- La versión ocupa los 30 px de abajo de la barra, que empieza 3 px bajo el borde y acaba 1 px sobre él.
+    assertTrue(offsets[#rows] - tabHeight >= -(ns.Config.SIZE.height - 4 - 30), "last tab above the version")
+    for _, key in ipairs(ns.Config.tabOrder) do
+      assertEquals(ns.Config.tabs[key].button.height, 30, "height of " .. key)
+    end
+    assertEquals(ns.Config.frame.height, ns.Config.SIZE.height)
+  end)
+
+  it("keeps the tabs readable and makes the window taller when not even shrunk tabs fit", function()
+    local ns, environment = LoadConfig()
+    UseFakeFrames(environment)
+    for number = 1, 30 do
+      ns.Config:RegisterTab("tab" .. number, "Tab " .. number, Noop)
+    end
+    ns.Config:Build()
+    AssertSidebarLayout(ns.Config)
+    local _, tabHeight, overflow = ns.Config.SidebarOffsets(ns.Config:SidebarRows())
+    assertEquals(tabHeight, 22)
+    -- Un título (20) y 30 pestañas de 22 + 4 = 800 px, en 646 - 4 - 70 - 30 = 542.
+    assertEquals(overflow, 258)
+    assertEquals(ns.Config.tabs.tab30.button.height, 22)
+    assertEquals(ns.Config.frame.height, ns.Config.SIZE.height + 258)
+  end)
+
   it("lays the whole sidebar out again when a group or a tab arrives after the window is built", function()
     local ns, environment = LoadConfig()
     UseFakeFrames(environment)

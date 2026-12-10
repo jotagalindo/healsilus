@@ -574,23 +574,73 @@ describe("Bags window", function()
     assertEquals(reads, 1)
   end)
 
-  it("shows each equipped bag in the footer with its icon and size, before the free slots", function()
+  it("shows the backpack and each equipped bag in the footer with its icon and size, before the free slots", function()
     local ns, world = Load()
+    world:SetBag(0, 16)
     world:SetBag(1, 14)
     world.equipped[20] = { itemID = 14046 }
     local window = ns.BagWindow.New("bags", {})
     window:Open()
     local frame = window.frame
     local slots = window.bagSlots.buttons
-    assertEquals(#slots, 4)
+    assertEquals(#slots, 5)
     assertEquals(Position(slots[1], frame), { "BOTTOMLEFT", "BOTTOMLEFT", 10, 5 })
     assertEquals(Position(slots[2], frame), { "BOTTOMLEFT", "BOTTOMLEFT", 37, 5 })
-    assertEquals(slots[1].icon.texture, 133654)
+    assertEquals(slots[1].icon.texture, ns.BagSlots.BACKPACK_ICON)
     assertEquals(slots[1].icon.desaturated, false)
-    assertEquals(slots[1].Count.text, "14")
-    assertEquals(slots[2].icon.texture, ns.BagSlots.EMPTY_ICON)
-    assertEquals(slots[2].Count.text, "")
-    assertEquals(Position(window.footerSlots, frame), { "BOTTOMLEFT", "BOTTOMLEFT", 10 + 4 * 24 + 3 * 3 + 6, 11 })
+    assertEquals(slots[1].Count.text, "16")
+    assertEquals(slots[2].icon.texture, 133654)
+    assertEquals(slots[2].icon.desaturated, false)
+    assertEquals(slots[2].Count.text, "14")
+    assertEquals(slots[3].icon.texture, ns.BagSlots.EMPTY_ICON)
+    assertEquals(slots[3].Count.text, "")
+    assertEquals(Position(window.footerSlots, frame), { "BOTTOMLEFT", "BOTTOMLEFT", 10 + 5 * 24 + 4 * 3 + 6, 11 })
+  end)
+
+  it("puts the item on the cursor in the backpack, and never picks up, links or swaps the backpack", function()
+    local ns, world = Load()
+    world:SetBag(0, 16)
+    local window = ns.BagWindow.New("bags", {})
+    window:Open()
+    local backpack = window.bagSlots.buttons[1]
+    backpack:Click()
+    backpack:RunScript("OnDragStart")
+    world.altDown = true
+    backpack:Click()
+    world.altDown = false
+    assertNil(world.modifiedLink)
+    assertEquals(world.bagActions, {})
+    world.cursorItem = 2589
+    backpack:RunScript("OnReceiveDrag")
+    backpack:Click()
+    assertEquals(world.bagActions, { { "backpack" }, { "backpack" } })
+    world.state.inCombat = true
+    backpack:RunScript("OnReceiveDrag")
+    assertEquals(#world.bagActions, 2)
+    backpack:RunScript("OnEnter")
+    assertEquals(world.tooltipText, "Backpack")
+    assertEquals(world.tooltipLines[#world.tooltipLines].left, ns.L.BAG_BACKPACK_HINT)
+    assertNil(world.tooltipInventorySlot)
+  end)
+
+  it("shows the tooltip of a bag slot beside the window, on the side of the screen with more room", function()
+    local ns, world = Load()
+    local window = ns.BagWindow.New("bags", {})
+    window:Open()
+    local tooltip, frame = world.environment.GameTooltip, window.frame
+    world.environment.UIParent.width = 1000
+    frame.center = 300
+    window.bagSlots.buttons[2]:RunScript("OnEnter")
+    assertEquals(#tooltip.points, 1)
+    assertTrue(tooltip.points[1].relativeTo == frame)
+    assertEquals({ tooltip.points[1].point, tooltip.points[1].relativePoint, tooltip.points[1].x, tooltip.points[1].y },
+      { "BOTTOMLEFT", "BOTTOMRIGHT", 4, 0 })
+    window.bagSlots.buttons[2]:RunScript("OnLeave")
+    frame.center = 700
+    window.bagSlots.buttons[1]:RunScript("OnEnter")
+    assertEquals(#tooltip.points, 1)
+    assertEquals({ tooltip.points[1].point, tooltip.points[1].relativePoint, tooltip.points[1].x, tooltip.points[1].y },
+      { "BOTTOMRIGHT", "BOTTOMLEFT", -4, 0 })
   end)
 
   it("puts the bag on the cursor in a slot by dropping or clicking, and picks one up by dragging", function()
@@ -598,7 +648,7 @@ describe("Bags window", function()
     world.equipped[20] = { itemID = 14046 }
     local window = ns.BagWindow.New("bags", {})
     window:Open()
-    local full, empty = window.bagSlots.buttons[1], window.bagSlots.buttons[2]
+    local full, empty = window.bagSlots.buttons[2], window.bagSlots.buttons[3]
     empty:Click()
     empty:RunScript("OnDragStart")
     assertEquals(world.bagActions, {})
@@ -620,7 +670,7 @@ describe("Bags window", function()
     world.equipped[20] = { itemID = 14046 }
     local window = ns.BagWindow.New("bags", {})
     window:Open()
-    local full, empty = window.bagSlots.buttons[1], window.bagSlots.buttons[2]
+    local full, empty = window.bagSlots.buttons[2], window.bagSlots.buttons[3]
     world.state.inCombat = true
     world.cursorItem = 4245
     empty:RunScript("OnReceiveDrag")
@@ -634,7 +684,7 @@ describe("Bags window", function()
     world.equipped[20] = { itemID = 14046 }
     local window = ns.BagWindow.New("bags", {})
     window:Open()
-    local full, empty = window.bagSlots.buttons[1], window.bagSlots.buttons[2]
+    local full, empty = window.bagSlots.buttons[2], window.bagSlots.buttons[3]
     full:RunScript("OnEnter")
     assertEquals(world.tooltipInventorySlot, 20)
     assertNil(world.tooltipText)
@@ -656,7 +706,11 @@ describe("Bags window", function()
     local window = ns.BagWindow.New("bags", {})
     window:Open()
     local cloth, potion = window.liveButtons["0:1"], window.liveButtons["1:1"]
-    local bagSlot = window.bagSlots.buttons[1]
+    local backpack, bagSlot = window.bagSlots.buttons[1], window.bagSlots.buttons[2]
+    backpack:RunScript("OnEnter")
+    assertEquals(cloth:GetAlpha(), 1)
+    assertEquals(potion:GetAlpha(), 0.25)
+    backpack:RunScript("OnLeave")
     bagSlot:RunScript("OnEnter")
     assertEquals(cloth:GetAlpha(), 0.25)
     assertEquals(potion:GetAlpha(), 1)
@@ -676,7 +730,7 @@ describe("Bags window", function()
     world.equipped[20] = { itemID = 14046 }
     local window = ns.BagWindow.New("bags", {})
     window:Open()
-    local bagSlot = window.bagSlots.buttons[1]
+    local bagSlot = window.bagSlots.buttons[2]
     world.equipped[20].locked = true
     window:UpdateBagSlots()
     assertEquals(bagSlot.icon.desaturated, true)
