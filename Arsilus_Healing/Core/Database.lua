@@ -123,7 +123,8 @@ function Database.DefaultProfile()
   return {
     bindings = {},
     -- targetOnClick: además de lanzar, selecciona la unidad. avoidBlueCursor: cancela el cursor azul
-    -- si el hechizo no se puede lanzar sobre ella. Ambas convierten el hechizo en una macro [@mouseover].
+    -- si el hechizo no se puede lanzar sobre ella. Ambas convierten el hechizo en una macro con la unidad de
+    -- la barra ([@party1]; Frames/ClickCast.lua), que la selecciona aunque esté fuera de alcance.
     -- dispelOverride (activado de serie): fuera de combate, cualquier clic sobre una barra con un debuff
     -- que puedes quitar lo quita.
     -- buffOverride (activado de serie): fuera de combate, cualquier clic sobre una barra a la que le falta

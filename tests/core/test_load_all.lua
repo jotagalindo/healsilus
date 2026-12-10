@@ -233,6 +233,26 @@ describe("The six addons together", function()
     assertEquals(game:Errors(), {})
   end)
 
+  it("give every healing bar the secure snippet that aims its click macros at the unit the header hands it", function()
+    local game, addons = StartAll()
+    local environment = game.environment
+    local clickCast = addons.healing.ClickCast
+    local macro = clickCast.SpellMacro("Rejuvenecimiento", { targetOnClick = true })
+    local list = { { name = "macrotext1", value = macro }, { name = clickCast.UNIT_MACROS, value = "macrotext1" } }
+    -- Un botón creado por la cabecera: la copia de sus clics (initialConfigFunction) y luego su unidad.
+    local button = environment.HealsilusHeader_partyUnitButton1
+    assertEquals(button:GetAttribute("_onattributechanged"), clickCast.UNIT_SNIPPET)
+    clickCast.ApplyToButton(button, list)
+    button:SetAttribute("unit", "party2")
+    assertEquals(button:GetAttribute("macrotext1"), "/target [@party2]\n/cast [@party2] Rejuvenecimiento")
+    -- Los bloques de objetivo y foco, que no son de una cabecera, llevan el mismo fragmento.
+    local focus = environment.HealsilusUnit_focus
+    assertEquals(focus:GetAttribute("_onattributechanged"), clickCast.UNIT_SNIPPET)
+    clickCast.ApplyToButton(focus, list)
+    assertEquals(focus:GetAttribute("macrotext1"), "/target [@focus]\n/cast [@focus] Rejuvenecimiento")
+    assertEquals(game:Errors(), {})
+  end)
+
   it("write no globals but their own, besides the frames they name", function()
     local game = StartAll()
     assertEquals(game:WrittenGlobals(), OWN_GLOBALS)

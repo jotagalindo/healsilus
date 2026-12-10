@@ -526,3 +526,16 @@ Con el cliente en inglés, los textos citados salen en inglés ("Module Healing:
 - [ ] Su texto va como en el marco de jugador: el % a la izquierda ("100%") y el total a la derecha ("5764"), con la misma letra que los números de las barras de vida y energía.
 - [ ] Con la energía o la ira en "Siempre", su barra lleva la textura amarilla o roja de Blizzard y solo el valor, a la derecha.
 - [ ] Desmarcar "Texto con el % y el valor" quita los dos textos. En combate (valores secretos) los textos siguen poniéndose al día y `/ars diag` no anota errores "PowerBars:…".
+
+## 71. Curación: el clic selecciona al compañero aunque esté fuera de alcance
+Con "Seleccionar al lanzar" marcado en Curación → Clics:
+- [ ] Clic con un hechizo sobre la barra de alguien a más de 40 m (barra atenuada): sale "Fuera de alcance" y queda seleccionado (su marco de objetivo arriba).
+- [ ] Lo mismo con alguien muy lejos (otra zona o lejos en un campo de batalla): queda seleccionado.
+- [ ] Dentro de alcance, el clic sigue curando a quien se pulsa y lo selecciona, como antes.
+- [ ] En combate, con alguien que entra o sale del grupo o de la banda (las barras se reordenan): el clic sobre una barra cura y selecciona a quien enseña esa barra, no a quien estaba antes en ella.
+- [ ] Los clics "Poner el buff que falta" y "su versión de grupo" también seleccionan, y no dejan el cursor azul si "Evitar el cursor azul" está marcado.
+- [ ] Fuera de combate, con alguien muerto, cualquier clic lanza Revivir sobre él y lo selecciona; nunca Renacer.
+- [ ] Una macro propia (clic "Macro" con `[@mouseover]`) sigue haciendo exactamente lo que se escribió.
+- [ ] Con "Seleccionar al lanzar" desmarcado, curar a alguien no cambia tu objetivo (puedes seguir con el enemigo).
+- [ ] Bloques de objetivo y foco: el clic lanza sobre tu objetivo o tu foco.
+- [ ] Si un clic deja de curar a quien se pulsa o sale un error de Lua con `_onattributechanged`, anotarlo: el fragmento seguro de cada barra no funcionaría en Forever.

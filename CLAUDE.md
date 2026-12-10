@@ -143,6 +143,9 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
 - Recursos con barras como las del marco de jugador (textura de Blizzard, % a la izquierda y total a la derecha): rama
   `claude/power-bars-original`, PR sin fusionar. Instalada en el juego (`AddOns\Arsilus_Power`, basta `/reload`).
   Checklist 68 sin probar.
+- Clic de curación que selecciona aunque el compañero esté fuera de alcance (macros con el token de la barra y un
+  fragmento seguro por barra): rama `claude/target-out-of-range`, PR sin fusionar. Instalada en el juego
+  (`AddOns\Arsilus_Healing`, basta `/reload`). Checklist 71 sin probar.
 - Prueba que falló una vez en el CI de la PR #20 y pasó al repetirla (en local no falla):
   `tests/power/test_power_bars.lua` "redoes the bars when a maximum changes…" (el máximo del maná se quedó en 5000).
 
@@ -1021,3 +1024,33 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   `SetFormattedText`. El mundo falso tiene `C_Texture.GetAtlasInfo` con esas tres texturas, y los textos falsos
   recuerdan su plantilla de fuente. Seis pruebas nuevas o cambiadas (fallan con el código anterior). 1004 pruebas OK.
   Checklist 68.
+
+### 2026-12-10 — Curación: el clic selecciona aunque el compañero esté fuera de alcance (rama `claude/target-out-of-range`)
+
+- Petición: "si hago click en un pj me lo haga target aunque no esté a mi rango". El usuario tiene "Seleccionar al
+  lanzar" y "Evitar el cursor azul" en sus tres perfiles; confirmó que dentro de alcance el clic sí selecciona y fuera
+  no, y que quiere el "Fuera de alcance" y además que lo seleccione.
+- Cómo era: con esas opciones, cada clic de hechizo es la macro `/target [@mouseover]` + `/cast [@mouseover] …`
+  (+ `/stopspelltarget`). El `/target` de Forever (`SlashCommands.lua`) es `TargetUnit(unidad)` sin mirar el alcance,
+  así que lo que falla fuera de alcance es la unidad `mouseover` de la barra (sin confirmar en el juego por qué).
+  Los clics de buff (`MissingBuffs.BuffMacro`) ni siquiera llevaban `/target`.
+- Arreglo, el patrón de HealBot para Forever (`HealBot_Action.lua:5970`: `/target party1` y `/cast [@party1]`, con el
+  token de la barra, sin ratón):
+  - `ClickCast` guarda las macros apuntando a `[@mouseover]` (lo que copia la cabecera) y cada barra las lleva con su
+    unidad (`ClickCast.ForUnit`, al escribirlas fuera de combate). El atributo `arsilus-unit-macros` dice cuáles son
+    del módulo: la macro propia del jugador (clic "Macro") no se toca.
+  - La cabecera cambia la unidad de una barra también en combate: cada barra lleva `SecureHandlerAttributeTemplate`
+    y el fragmento seguro `ClickCast.UNIT_SNIPPET` en `_onattributechanged`, que con cada `unit` nuevo reescribe esas
+    macros (`gmatch`/`gsub`, del entorno restringido de Forever). El código restringido de `initialConfigFunction`
+    no puede poner atributos con "_": se los copia la cabecera con `_initialAttributeNames` /
+    `_initialAttribute-_onattributechanged` (`SecureGroupHeaders.lua` de Forever), antes de darles unidad. Objetivo
+    y foco lo llevan desde `Headers:CreateSingle`. Si el fragmento fallara en el juego, las macros se quedan con
+    `[@mouseover]` (como antes).
+  - Clics de buff: `MissingBuffs` da hechizos (`BuffSpellFor`, `GroupSpellFor`, `NativeSpells`) y
+    `ClickCast:SetBuffSpells` arma la macro con las opciones de clic (seleccionan y evitan el cursor azul como los
+    demás). `DispelOverride.BuffFor` se quita: el override de buff usa `MissingBuffs.BuffSpellFor`.
+- Pruebas: `Stubs.RunRestricted` ejecuta un fragmento seguro con solo las funciones del entorno restringido y un asa
+  que no toca atributos con "_"; los marcos falsos con `SecureHandlerAttributeTemplate` lo ejecutan con cada atributo
+  y las cabeceras falsas copian `_initialAttributeNames`. Pruebas nuevas en `test_click_cast.lua` y una de punta a
+  punta en `test_load_all.lua` (fallan con el código anterior). 1011 pruebas OK. Checklist 71 (67, 69 y 70 son de
+  las PR #23, #25 y #26).
