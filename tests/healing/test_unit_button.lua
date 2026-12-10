@@ -645,7 +645,7 @@ describe("UnitButton power bar", function()
     local visual = party.healsilus
     assertTrue(Stubs.IsSecret(visual.powerBar.value))
     assertTrue(Stubs.IsSecret(visual.powerBar.range[2]))
-    local mana = ns.UnitButton.MANA_COLOR
+    local mana = ns.Media.MANA_COLOR
     assertEquals(visual.powerBar.texture.color, { mana.r, mana.g, mana.b })
   end)
 

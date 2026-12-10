@@ -20,6 +20,18 @@ describe("Media", function()
     assertEquals(ns.Media.Texture("UNKNOWN"), "Interface\\TargetingFrame\\UI-StatusBar")
   end)
 
+  it("gives power colors from PowerBarColor or its own, with its lighter mana always and mana when unknown", function()
+    local ns, environment = LoadMedia()
+    assertEquals(ns.Media.PowerColor("RAGE"), { r = 1, g = 0, b = 0 })
+    assertEquals(ns.Media.PowerColor("ENERGY"), { r = 1, g = 1, b = 0 })
+    assertEquals(ns.Media.PowerColor(nil), { r = 0.3, g = 0.55, b = 1 })
+    assertEquals(ns.Media.PowerColor("UNKNOWN_POWER"), { r = 0.3, g = 0.55, b = 1 })
+    environment.PowerBarColor = { MANA = { r = 0, g = 0, b = 1 }, RAGE = { r = 0.9, g = 0, b = 0 } }
+    assertEquals(ns.Media.PowerColor("RAGE"), { r = 0.9, g = 0, b = 0 })
+    assertTrue(ns.Media.PowerColor("MANA") == ns.Media.MANA_COLOR)
+    assertEquals(ns.Media.PowerColor("ENERGY"), { r = 1, g = 1, b = 0 })
+  end)
+
   it("reads class colors from C_ClassColor, then RAID_CLASS_COLORS, then a fallback", function()
     local ns, environment = LoadMedia()
     environment.RAID_CLASS_COLORS = { DRUID = { r = 1, g = 0.49, b = 0.04 } }

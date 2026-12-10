@@ -1,5 +1,6 @@
 -- Datos guardados de las bolsas (ArsilusBagsDB, de la cuenta): opciones, cambios de apartado a mano,
--- posiciones de las ventanas y lo que tiene cada personaje. Se normalizan al cargar: lo que falta se
+-- posiciones de las ventanas, lo que tiene cada personaje, los objetos marcados para vender (junk) y los grises que
+-- se quedan (keep), por número de objeto. Se normalizan al cargar: lo que falta se
 -- rellena con lo de serie y lo que no se entiende se descarta. Cada valor guardado que se cambia o se descarta se
 -- anota con su ruta ("bags.settings.columns") en la lista de datos corregidos del núcleo, como los de los apartados
 -- de los perfiles, y sale en /ars diag.
@@ -15,7 +16,9 @@ Database.DEFAULT_SETTINGS = {
 Database.LIMITS = { columns = { 6, 20 }, itemSize = { 28, 44 } }
 
 -- Claves de ArsilusBagsDB; cualquier otra se descarta.
-local TOP_LEVEL_KEYS = { version = true, settings = true, overrides = true, characters = true, positions = true }
+local TOP_LEVEL_KEYS = {
+  version = true, settings = true, overrides = true, characters = true, positions = true, junk = true, keep = true,
+}
 
 -- Anota en fixes la ruta de un valor guardado que no se pudo conservar tal cual.
 local function Note(fixes, path, key)
@@ -56,6 +59,22 @@ local function NormalizeSlots(list, path, fixes)
   return slots
 end
 
+-- Lo que se vio nuevo en las bolsas de un personaje y aún no ha tenido el ratón encima: { ["bolsa:hueco"] = itemID }.
+local function NormalizeNewItems(saved, path, fixes)
+  if type(saved) ~= "table" then
+    return nil
+  end
+  local newItems = {}
+  for key, itemID in pairs(saved) do
+    if type(key) == "string" and string.match(key, "^%-?%d+:%d+$") and type(itemID) == "number" then
+      newItems[key] = itemID
+    else
+      Note(fixes, path, key)
+    end
+  end
+  return newItems
+end
+
 -- bank queda en nil si ese personaje aún no ha visitado el banco.
 local function NormalizeCharacter(saved, path, fixes)
   if type(saved) ~= "table" then
@@ -66,8 +85,9 @@ local function NormalizeCharacter(saved, path, fixes)
     money = type(saved.money) == "number" and saved.money or 0,
     bags = NormalizeSlots(saved.bags, path .. ".bags", fixes) or {},
     bank = NormalizeSlots(saved.bank, path .. ".bank", fixes),
+    newItems = NormalizeNewItems(saved.newItems, path .. ".newItems", fixes),
   }
-  for _, key in ipairs({ "class", "money", "bags", "bank" }) do
+  for _, key in ipairs({ "class", "money", "bags", "bank", "newItems" }) do
     if saved[key] ~= nil and type(saved[key]) ~= type(character[key]) then
       Note(fixes, path, key)
     end
@@ -97,7 +117,7 @@ function Database.Normalize(saved, fixes)
     end
   end
   local parts = {}
-  for _, key in ipairs({ "settings", "overrides", "characters", "positions" }) do
+  for _, key in ipairs({ "settings", "overrides", "characters", "positions", "junk", "keep" }) do
     if data[key] ~= nil and type(data[key]) ~= "table" then
       Note(fixes, "bags", key)
     end
@@ -115,7 +135,7 @@ function Database.Normalize(saved, fixes)
       showKeyring = Boolean(settings.showKeyring, defaults.showKeyring),
       compactSections = Boolean(settings.compactSections, defaults.compactSections),
     },
-    overrides = {}, characters = {}, positions = {},
+    overrides = {}, characters = {}, positions = {}, junk = {}, keep = {},
   }
   for key, value in pairs(settings) do
     if normalized.settings[key] ~= value then
@@ -127,6 +147,16 @@ function Database.Normalize(saved, fixes)
       normalized.overrides[itemID] = category
     else
       Note(fixes, "bags.overrides", itemID)
+    end
+  end
+  -- Marcados para vender y grises que se quedan: { [itemID] = true }.
+  for _, key in ipairs({ "junk", "keep" }) do
+    for itemID, marked in pairs(parts[key]) do
+      if type(itemID) == "number" and marked == true then
+        normalized[key][itemID] = true
+      else
+        Note(fixes, "bags." .. key, itemID)
+      end
     end
   end
   for key, character in pairs(parts.characters) do

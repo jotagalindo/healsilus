@@ -275,8 +275,10 @@ function Methods:GetChecked()
   return self.checked
 end
 
-function Methods:SetValue(value)
+-- interpolation: la de una barra de estado (Enum.StatusBarInterpolation), que se guarda tal cual (nil: al momento).
+function Methods:SetValue(value, interpolation)
   self.value = value
+  self.interpolation = interpolation
   self:RunScript("OnValueChanged", value)
 end
 
@@ -298,6 +300,20 @@ end
 
 function Methods:SetStatusBarTexture(texture)
   self:GetStatusBarTexture():SetTexture(texture)
+end
+
+-- Mínimo y máximo de la barra (pueden ser secretos: solo se guardan).
+function Methods:SetMinMaxValues(minimum, maximum)
+  self.range = { minimum, maximum }
+end
+
+-- Tinte de una textura y color liso de una textura, como { r, g, b, a }.
+function Methods:SetVertexColor(red, green, blue, alpha)
+  self.vertexColor = { red, green, blue, alpha }
+end
+
+function Methods:SetColorTexture(red, green, blue, alpha)
+  self.colorTexture = { red, green, blue, alpha }
 end
 
 -- Recuerda su capa y subcapa (drawLayer), como GetDrawLayer del cliente.
@@ -365,6 +381,9 @@ function FakeFrames.New(state, kind, name, parent, template)
     object.newitemglowAnim = FakeFrames.New(state, "AnimationGroup", nil, object)
     object.flashAnim = FakeFrames.New(state, "AnimationGroup", nil, object)
     object.BattlepayItemTexture = FakeFrames.New(state, "Texture", nil, object)
+    -- La moneda de lo que se vende (atlas bags-junkcoin), escondida de serie, como JunkIcon en ContainerFrame.xml.
+    object.JunkIcon = FakeFrames.New(state, "Texture", nil, object)
+    object.JunkIcon:Hide()
     object.IconOverlay = FakeFrames.New(state, "Texture", nil, object)
     object.Stock = FakeFrames.New(state, "FontString", nil, object)
     -- Como ItemButtonMixin en Forever (Blizzard_ItemButton/Shared/ItemButtonTemplate.lua): el SetAlpha de la
