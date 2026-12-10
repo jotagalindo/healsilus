@@ -449,3 +449,21 @@ Con el cliente en inglés, los textos citados salen en inglés ("Module Healing:
 - [ ] Un mob que va a por ti lleva "100%" aunque aún no te tenga en su lista.
 - [ ] Con el nombre apagado (pestaña Aggro), sigue saliendo el "0%" en esos mobs.
 - [ ] Un mob que no pelea con nadie del grupo no lleva nada.
+
+## 61. Recursos: tus otras barras debajo del marco de jugador (Arsilus_Power)
+- [ ] **Lo primero, que el maná se mueve en forma de gato.** De druida, gasta maná en forma normal (unas curas), pasa a
+  gato y escribe `/ars diag` dos veces con unos segundos entre medias: la línea "Barras de recurso del jugador" dice
+  "Maná se ve, N / M" y N sube entre una y otra (regeneración). Si N no cambia o sale 0, el cliente no da el maná del
+  druida en forma con `UnitPower("player", 0)`: parar aquí y avisar.
+- [ ] Forma normal: no sale ninguna barra nueva (el maná ya está en el marco de Blizzard).
+- [ ] Gato: una barra azul fina debajo del marco de jugador y debajo de los puntos de combo, sin taparlos, con
+  "35% 1884" (tu % y tu maná) que cambia con la regeneración. Oso: la misma barra de maná.
+- [ ] En combate, en gato u oso: la barra y el texto siguen cambiando; `/ars diag` sin errores "PowerBars:".
+- [ ] Pestaña Recursos (grupo Recursos de `/ars`): marcar Ira en "Siempre" la pone debajo del maná en gato y sola en
+  forma normal; Energía en "Siempre" sale también en gato (con la de Blizzard). Desmarcar Maná la quita.
+- [ ] El alto de las barras (de 4 a 20) cambia al momento; sin "Texto con el % y el valor" no sale texto.
+- [ ] Mover el marco de jugador con el modo de edición: las barras se mueven con él.
+- [ ] `/ars off power` las esconde al momento (también en combate) y `/ars on power` las devuelve; el interruptor de la
+  pestaña Módulos y el menú del minimapa hacen lo mismo.
+- [ ] Con otro personaje sin maná (guerrero o pícaro), el maná en "Siempre" no saca ninguna barra.
+- [ ] Con un perfil por especialización, cada especialización guarda sus barras.

@@ -11,7 +11,8 @@ El usuario escribe en español: responde en español.
 Addons para **World of Warcraft: Forever** (modo de época vanilla de Blizzard, nivel 60), hechos desde cero: el
 núcleo **Arsilus** (ventana de opciones, perfiles con un apartado por módulo, minimapa, comandos `/ars`, `/arsilus`
 y `/hs`, diagnóstico e interruptor de módulos por personaje) y los módulos `Arsilus_Healing` (marcos de curación con
-click-casting, estilo HealBot; no es un fork), `Arsilus_Tank` (amenaza y vida en las placas) y `Arsilus_Bags`
+click-casting, estilo HealBot; no es un fork), `Arsilus_Tank` (amenaza y vida en las placas), `Arsilus_Power`
+("Recursos": tus otras barras de recurso, como el maná en forma de gato, debajo del marco de jugador) y `Arsilus_Bags`
 (bolsas, con sus datos de la cuenta en `ArsilusBagsDB`). `Healsilus` es el addon de transición que solo carga
 `HealsilusDB` para el traspaso. Hasta la v0.0.5 todo era un solo addon, Healsilus. Repo: GitHub
 `jotagalindo/healsilus`, que se renombrará a `jotagalindo/arsilus` tras fusionar el rework (la documentación ya
@@ -58,21 +59,21 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
 
 ## Cómo se trabaja
 
-- Comprobaciones (las mismas que el CI): `luajit tools/check.lua` (TOC de los cinco addons, sintaxis, globales,
+- Comprobaciones (las mismas que el CI): `luajit tools/check.lua` (TOC de los seis addons, sintaxis, globales,
   abreviaturas prohibidas, traducciones, listas de pruebas, versiones, fronteras entre módulos, `pcall`/`xpcall` solo
   en `Arsilus/Core/Init.lua` y en las funciones de su lista, y contextos de error de Bolsas con "Bags:") y
   `luajit tests/run.lua`. LuaJIT está instalado con scoop. check.lua lee los ficheros de `git ls-files` y falla si
   no lista ninguno: dentro de Docker, desde un worktree, no funciona (el `.git` apunta a una ruta de Windows).
-- Pruebas en `tests/core`, `tests/healing`, `tests/tank` y `tests/bags` (cada fichero nuevo se añade a la lista de
+- Pruebas en `tests/core`, `tests/healing`, `tests/tank`, `tests/bags` y `tests/power` (cada fichero nuevo se añade a la lista de
   `tests/run.lua`; `luajit tests/run.lua tests/tank` pasa solo una carpeta), ayudas en `tests/lib`. Las de punta a
-  punta (`tests/core/test_handover_flow.lua`, `test_load_all.lua`) cargan los cinco addons con
+  punta (`tests/core/test_handover_flow.lua`, `test_load_all.lua`) cargan los seis addons con
   `tests/lib/game_world.lua`, que solo tiene globales y eventos que existen en Forever: uno nuevo se comprueba en la
   rama `forever` antes de añadirlo.
-- Cada addon tiene sus `Locales/enUS.lua` y `Locales/esES.lua` con las mismas claves. Los tres módulos (curación,
-  tanque y bolsas) caen en los textos del núcleo si les falta una clave, y no pueden repetir una del núcleo (lo
+- Cada addon tiene sus `Locales/enUS.lua` y `Locales/esES.lua` con las mismas claves. Los cuatro módulos (curación,
+  tanque, bolsas y recursos) caen en los textos del núcleo si les falta una clave, y no pueden repetir una del núcleo (lo
   comprueba check.lua).
 - Un módulo solo usa el núcleo (`ns.Core`, los servicios de `Arsilus.SHARED_NAMES` que le da `Arsilus.Share`),
-  nunca otro módulo; check.lua lo comprueba en el código y en las pruebas. Los tres módulos pasan por `Share`
+  nunca otro módulo; check.lua lo comprueba en el código y en las pruebas. Los cuatro módulos pasan por `Share`
   (Bolsas con `{ section = false }`: sin apartado en los perfiles). "¿Está encendido mi módulo?" es siempre
   `ns.IsEnabled()`, y toda llamada protegida va con `ns.Protect(contexto, acción, ...)` (o `ns.ProtectOnce` para lo
   que se repite sin parar), que anota el fallo en `/ars diag`: nunca un `pcall` con `RecordError` a mano.
@@ -84,9 +85,9 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   ("Qué pasaba", "Arreglo", "Pruebas"...). El auto-merge está desactivado: se espera al CI y se hace
   `gh pr merge --squash` **solo cuando el usuario lo pide**.
 - Release: al llegar a `main` una versión nueva de `Arsilus/Arsilus.toc` (`## Version:`), el workflow
-  `release.yml` crea la etiqueta y la release con `Arsilus-<versión>.zip` (las cinco carpetas, de
+  `release.yml` crea la etiqueta y la release con `Arsilus-<versión>.zip` (las seis carpetas, de
   `tools/package.sh`; `tools/package.ps1` hace lo mismo en Windows) y las notas de `docs/releases/v<versión>.md`.
-  Subir la versión = las cinco TOC + `Arsilus/Core/Init.lua` + notas (check.lua no acepta versiones distintas).
+  Subir la versión = las seis TOC + `Arsilus/Core/Init.lua` + notas (check.lua no acepta versiones distintas).
 - Iconos: SVG en `tools/icons/` y `python tools/icons/build.py` escribe los `.tga` en `<addon>/Media/`.
 - Las sesiones en worktrees (`.claude/worktrees/`) no pueden escribir en el checkout principal.
 
@@ -94,27 +95,27 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
 
 - **Cada arreglo se instala en el juego en cuanto está hecho**, sin esperar a que el usuario lo pida
   (lo pidió el 2026-12-02), y se le dice si basta `/reload` o hay que reiniciar el juego.
-- En `AddOns` van cinco carpetas, **copias** (no enlaces al repo): `Healsilus` (la de transición, solo su TOC y
-  `Handover.lua`), `Arsilus`, `Arsilus_Healing`, `Arsilus_Tank` y `Arsilus_Bags`. Los cambios del repo no llegan
+- En `AddOns` van seis carpetas, **copias** (no enlaces al repo): `Healsilus` (la de transición, solo su TOC y
+  `Handover.lua`), `Arsilus`, `Arsilus_Healing`, `Arsilus_Tank`, `Arsilus_Bags` y `Arsilus_Power`. Los cambios del repo no llegan
   solos al juego.
 - Para instalar: copia de seguridad de las carpetas instaladas y luego, por cada carpeta del arreglo,
-  `robocopy <repo>\<carpeta> "<AddOns>\<carpeta>" /MIR` (o las cinco desde el zip de `tools/package.sh`).
+  `robocopy <repo>\<carpeta> "<AddOns>\<carpeta>" /MIR` (o las seis desde el zip de `tools/package.sh`).
 - Con el juego abierto basta `/reload` si no hay ficheros nuevos en ningún TOC; si los hay, o si hay una carpeta
   de addon nueva, cerrar y abrir el juego.
 - Datos guardados (`WTF\Account\*\SavedVariables\`): `Arsilus.lua` (`ArsilusDB`: núcleo y perfiles con un apartado
   por módulo), `Arsilus_Bags.lua` (`ArsilusBagsDB`, las bolsas) y `Healsilus.lua` (`HealsilusDB`, lo de antes; solo
   se lee para el traspaso y nunca se cambia).
 - Paso de Healsilus a Arsilus (una vez, con el juego cerrado): copia de seguridad de `AddOns\Healsilus`,
-  `AddOns\Healsilus_Bags` y de `Healsilus*.lua` de `SavedVariables`; instalar las cinco carpetas (`/MIR` deja
+  `AddOns\Healsilus_Bags` y de `Healsilus*.lua` de `SavedVariables`; instalar las seis carpetas (`/MIR` deja
   `Healsilus` solo con lo de transición); borrar `AddOns\Healsilus_Bags`; copiar `Healsilus_Bags.lua` como
   `Arsilus_Bags.lua` cambiando dentro `HealsilusBagsDB` por `ArsilusBagsDB` (las bolsas nunca salieron en una
   release y el traspaso no las cubre). `Healsilus` se deja activado hasta que cada módulo se haya cargado una vez
   con él: un módulo que se carga por primera vez sin `HealsilusDB` empieza con sus valores de serie.
-- Volver al enlace con el repo: apartar las copias y `powershell -File tools/link-addon.ps1` (crea las cinco
-  junctions; se niega mientras alguna de las cinco sea una carpeta de verdad y avisa si queda
+- Volver al enlace con el repo: apartar las copias y `powershell -File tools/link-addon.ps1` (crea las seis
+  junctions; se niega mientras alguna de las seis sea una carpeta de verdad y avisa si queda
   `AddOns\Healsilus_Bags`).
 
-## Estado actual (2026-12-09)
+## Estado actual (2026-12-10)
 
 - Rework a Arsilus (núcleo + Healing, Tank, Bags + Healsilus de transición), versión 0.1.0: PR #12 (rama
   `claude/arsiulus-core-rework-4daa8a`, worktree `.claude/worktrees/arsiulus-core-rework-4daa8a`), fusionada en
@@ -152,6 +153,9 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   33 a 41.
 - El brillo de los objetos nuevos en las bolsas (hecho en la rama `claude/bags-new-items-9a35e9`) ya está en la del
   PR #12 e instalado en el juego; apartado 48 de la checklist sin probar.
+- Módulo nuevo `Arsilus_Power` ("Recursos"): tus otras barras de recurso (maná, energía, ira) debajo del marco de
+  jugador, por ejemplo el maná en forma de gato u oso. Rama `claude/arsilus-power`, sin fusionar (solo cuando el
+  usuario lo pida). Instalado en el juego; checklist 61 sin probar.
 
 ## Registro
 
@@ -837,3 +841,30 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   anterior. 920 pruebas OK. Checklist 59.
 - PR #14, fusionada en `main` con squash el 2026-12-09 porque el usuario lo pidió. Instalada (`AddOns\Arsilus_Tank`),
   basta `/reload`. Copia anterior: `Interface\Arsilus_Tank-backup-2026-12-09-offlist`.
+
+### 2026-12-10 — Recursos: el maná del druida en forma de gato y oso (rama `claude/arsilus-power`)
+
+- Petición: enseñar las otras barras de recurso del jugador (el maná en gato u oso; en cualquier forma, las que se
+  elijan). Diseño acordado con el usuario: `docs/superpowers/specs/2026-12-10-arsilus-power-design.md`. Eligió las
+  barras debajo del marco de jugador, una casilla y un modo por barra, y un módulo nuevo.
+- `Arsilus_Power` (sexto addon, "Recursos" en español, "Power" en inglés). Apartado `power` en los perfiles
+  (`playerBars`: `mana`/`energy`/`rage` con `show` y `when` = `NOT_CURRENT` o `ALWAYS`, `height` de 4 a 20 y `text`).
+  De serie solo el maná, "solo si no es mi recurso de ahora", alto 10 y con texto.
+- `Frames/PowerBars.lua`: un contenedor hijo de `PlayerFrame`, anclado debajo de `PlayerBottomManagedFrameContainer`
+  (donde Blizzard pone los puntos de combo del druida en Forever; si no existe, al pie de `PlayerFrame`). Las barras
+  visibles se apilan en orden maná, energía, ira. No es un marco protegido: se recoloca también en combate.
+- Valores secretos: `UnitPower`/`UnitPowerMax` van directos a la `StatusBar`; el texto "35% 1884" sale de
+  `UnitPowerPercent` con la curva del núcleo y `string.format` (`SetFormattedText` de reserva; si los dos fallan, la
+  barra queda sin texto). Un máximo secreto cuenta como que hay barra; `UnitPowerType` se mira antes con
+  `ns.IsSecret`.
+- Avisos: `UNIT_POWER_UPDATE` y `UNIT_MAXPOWER` del jugador con `RegisterUnitEvent` (uno de un tipo legible solo
+  repinta su barra), `UNIT_DISPLAYPOWER` y `UPDATE_SHAPESHIFT_FORM`; solo se escuchan con alguna barra a la vista.
+  Errores con `ns.ProtectOnce("PowerBars:<aviso>")`.
+- Pestaña Recursos (casilla y modo por barra, alto y texto), interruptor por personaje (`/ars on|off power`) y línea
+  en `/ars diag` ("Barras de recurso del jugador").
+- El color de los recursos (`Media.MANA_COLOR`, `POWER_COLORS`, `PowerColor`) pasa de `Arsilus_Healing` al núcleo
+  para que lo usen los dos módulos.
+- Las listas de seis carpetas: check.lua, `tests/lib/loader.lua` y `game_world.lua` (con `PlayerFrame`,
+  `PlayerBottomManagedFrameContainer`, `PowerBarColor` y las funciones de recurso de Forever), los scripts de
+  empaquetado y enlace, `build.py` (icono `power`), el README y el workflow de release. 956 pruebas OK. Checklist 61
+  (el 60 es del PR #15).

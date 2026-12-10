@@ -294,6 +294,20 @@ function Methods:SetStatusBarTexture(texture)
   self:GetStatusBarTexture():SetTexture(texture)
 end
 
+-- Mínimo y máximo de la barra (pueden ser secretos: solo se guardan).
+function Methods:SetMinMaxValues(minimum, maximum)
+  self.range = { minimum, maximum }
+end
+
+-- Tinte de una textura y color liso de una textura, como { r, g, b, a }.
+function Methods:SetVertexColor(red, green, blue, alpha)
+  self.vertexColor = { red, green, blue, alpha }
+end
+
+function Methods:SetColorTexture(red, green, blue, alpha)
+  self.colorTexture = { red, green, blue, alpha }
+end
+
 -- Recuerda su capa y subcapa (drawLayer), como GetDrawLayer del cliente.
 function Methods:CreateTexture(_, layer, _, sublevel)
   local texture = FakeFrames.New(self.state, "Texture", nil, self)

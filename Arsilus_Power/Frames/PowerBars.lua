@@ -1,0 +1,320 @@
+-- Barras de recurso del jugador debajo del marco de jugador de Blizzard: maná, energía e ira, cada una si está
+-- marcada, si el personaje tiene ese recurso y, con "solo cuando no es mi recurso de ahora", si no es el de su forma
+-- (el maná del druida en gato u oso: Forever no carga AlternatePowerBar y Blizzard no lo enseña). Cada barra lleva el
+-- % y el valor ("35% 1884").
+-- Los valores pueden llegar secretos en combate (UnitPower: SecretWhenUnitPowerRestricted): van directos a la barra
+-- (SetValue) y al texto (string.format del cliente), sin compararlos. Nada de esto es protegido: se enseña, se
+-- esconde y se recoloca también en combate.
+local _, ns = ...
+
+local PowerBars = {
+  -- Barra de cada recurso (clave de Database.BAR_KEYS → StatusBar con .background y .text), creadas con el marco.
+  bars = {},
+  -- Barras que se ven ahora (clave → true).
+  shown = {},
+  -- Dónde se ancló el marco: "container" (debajo de PlayerBottomManagedFrameContainer), "player" (debajo de
+  -- PlayerFrame), "none" (no hay PlayerFrame) o nil (aún no se ha intentado).
+  anchor = nil,
+  -- Formas de escribir el texto que el cliente rechazó (se anotan una vez y no se vuelven a intentar).
+  formatFailed = false,
+  formattedFailed = false,
+  listening = false,
+}
+ns.PowerBars = PowerBars
+
+-- Tipo de recurso de cada barra (Enum.PowerType de Forever, PowerTypeConstantsDocumentation.lua: Mana 0, Rage 1,
+-- Energy 3) y su nombre en PowerBarColor y en UNIT_POWER_UPDATE.
+PowerBars.TYPES = {
+  mana = { powerType = 0, token = "MANA" },
+  energy = { powerType = 3, token = "ENERGY" },
+  rage = { powerType = 1, token = "RAGE" },
+}
+PowerBars.KEY_BY_TOKEN = {}
+for key, entry in pairs(PowerBars.TYPES) do
+  PowerBars.KEY_BY_TOKEN[entry.token] = key
+end
+
+-- Ancho de la barra de maná de Blizzard en el marco de jugador (Camelot/PlayerFrame.lua,
+-- PlayerFrame_UpdateManaBarVisuals) y hueco entre barras.
+PowerBars.WIDTH = 124
+PowerBars.GAP = 1
+-- Fondo de cada barra: su color, apagado, sobre un negro casi opaco.
+PowerBars.BACKGROUND_ALPHA = 0.25
+PowerBars.SHADE_COLOR = { 0, 0, 0, 0.7 }
+PowerBars.TEXT_SIZE = 10
+-- Sin PlayerBottomManagedFrameContainer, el sitio que le da Blizzard (Mainline/PlayerFrame.xml: TOP al BOTTOM de
+-- PlayerFrame, +30, +25).
+PowerBars.CONTAINER_OFFSET_X, PowerBars.CONTAINER_OFFSET_Y = 30, 25
+
+-- Avisos del jugador que escucha el marco mientras el módulo está encendido.
+PowerBars.UNIT_EVENTS = { "UNIT_POWER_UPDATE", "UNIT_MAXPOWER", "UNIT_DISPLAYPOWER" }
+PowerBars.FORM_EVENT = "UPDATE_SHAPESHIFT_FORM"
+
+-- Ajustes de las barras, o nil si no se ve ninguna: módulo apagado en este personaje, apartado sin preparar o sin
+-- perfil activo.
+local function Settings()
+  if not ns.IsEnabled() or not ns.SectionReady() then
+    return nil
+  end
+  local active = ns.Profiles.active
+  return active and active.playerBars or nil
+end
+PowerBars.Settings = Settings
+
+-- Recurso de ahora del jugador (Enum.PowerType), o nil si llega secreto o no llega.
+function PowerBars.CurrentType()
+  local powerType = UnitPowerType("player")
+  if ns.IsSecret(powerType) or powerType == nil then
+    return nil
+  end
+  return powerType
+end
+
+-- ¿Se ve la barra key? Marcada, el personaje tiene ese recurso (máximo mayor que 0; secreto cuenta como que sí) y, con
+-- NOT_CURRENT, no es el recurso de ahora (sin saber el de ahora, se ve).
+function PowerBars.Wants(settings, key, currentType)
+  local bar = settings[key]
+  if not bar.show then
+    return false
+  end
+  local powerType = PowerBars.TYPES[key].powerType
+  local maximum = UnitPowerMax("player", powerType)
+  if not ns.IsSecret(maximum) and (maximum == nil or maximum <= 0) then
+    return false
+  end
+  if bar.when == "ALWAYS" or currentType == nil then
+    return true
+  end
+  return currentType ~= powerType
+end
+
+local function CreateBar(holder, key)
+  local color = ns.Media.PowerColor(PowerBars.TYPES[key].token)
+  local bar = CreateFrame("StatusBar", nil, holder)
+  bar:SetStatusBarTexture(ns.Media.Texture("BLIZZARD"))
+  bar:GetStatusBarTexture():SetVertexColor(color.r, color.g, color.b, 1)
+  bar:SetMinMaxValues(0, 1)
+  bar:SetValue(0)
+  local shade = bar:CreateTexture(nil, "BACKGROUND", nil, 0)
+  shade:SetAllPoints(bar)
+  local shadeColor = PowerBars.SHADE_COLOR
+  shade:SetColorTexture(shadeColor[1], shadeColor[2], shadeColor[3], shadeColor[4])
+  local background = bar:CreateTexture(nil, "BACKGROUND", nil, 1)
+  background:SetAllPoints(bar)
+  background:SetColorTexture(color.r, color.g, color.b, PowerBars.BACKGROUND_ALPHA)
+  local text = bar:CreateFontString(nil, "OVERLAY")
+  text:SetFont(ns.Media.DEFAULT_FONT, PowerBars.TEXT_SIZE, "OUTLINE")
+  text:SetPoint("CENTER", bar, "CENTER", 0, 0)
+  bar.shade, bar.background, bar.text = shade, background, text
+  bar:Hide()
+  return bar
+end
+
+-- El marco de las barras, hijo de PlayerFrame (sigue su escala y se esconde con él) y debajo de la zona que Blizzard
+-- deja bajo el marco de jugador (los puntos de combo del druida en gato van ahí): así no los tapa. Se crea la primera
+-- vez que hace falta; sin PlayerFrame, nil (y se vuelve a intentar la próxima vez).
+function PowerBars:EnsureHolder()
+  if self.holder then
+    return self.holder
+  end
+  local playerFrame = PlayerFrame
+  if not playerFrame then
+    self.anchor = "none"
+    return nil
+  end
+  local holder = CreateFrame("Frame", nil, playerFrame)
+  holder:SetSize(PowerBars.WIDTH, 1)
+  local container = PlayerBottomManagedFrameContainer
+  if container then
+    holder:SetPoint("TOP", container, "BOTTOM", 0, 0)
+    self.anchor = "container"
+  else
+    holder:SetPoint("TOP", playerFrame, "BOTTOM", PowerBars.CONTAINER_OFFSET_X, PowerBars.CONTAINER_OFFSET_Y)
+    self.anchor = "player"
+  end
+  for _, key in ipairs(ns.Database.BAR_KEYS) do
+    self.bars[key] = CreateBar(holder, key)
+  end
+  holder:Hide()
+  self.holder = holder
+  return holder
+end
+
+-- Lo que lleva el texto: el patrón y sus valores, el % (con la curva del núcleo, de 0 a 100) y el valor, o solo el valor
+-- si el cliente no tiene curvas. El % se lee aquí, dentro de la llamada protegida: un fallo del cliente al darlo
+-- también se anota.
+local function TextParts(powerType, value)
+  if ns.Curves.IsSupported() and UnitPowerPercent then
+    return "%.0f%% %.0f", UnitPowerPercent("player", powerType, false, ns.Curves:Percent()), value
+  end
+  return "%.0f", value
+end
+
+-- Con valores secretos, string.format del cliente da un texto secreto que SetText acepta.
+local function FormatText(text, powerType, value)
+  text:SetText(string.format(TextParts(powerType, value)))
+end
+
+local function FormattedText(text, powerType, value)
+  text:SetFormattedText(TextParts(powerType, value))
+end
+
+-- Texto de la barra con value (lo que ya tiene la barra): primero string.format; si el cliente lo rechaza,
+-- FontString:SetFormattedText, que formatea dentro del cliente. Cada forma que falla se anota una vez en /ars diag y
+-- no se vuelve a intentar; sin ninguna, sin texto.
+function PowerBars:WriteText(text, powerType, value)
+  if not self.formatFailed then
+    if ns.Protect("PowerBars:Text", FormatText, text, powerType, value) then
+      return true
+    end
+    self.formatFailed = true
+  end
+  if not self.formattedFailed and text.SetFormattedText then
+    if ns.Protect("PowerBars:TextFormatted", FormattedText, text, powerType, value) then
+      return true
+    end
+    self.formattedFailed = true
+  end
+  text:SetText("")
+  return false
+end
+
+-- Valor y texto de una barra que se ve, con una sola lectura (UNIT_POWER_UPDATE llega con cada tic de recurso).
+function PowerBars:UpdateValue(key)
+  local bar = self.bars[key]
+  local powerType = PowerBars.TYPES[key].powerType
+  local value = UnitPower("player", powerType)
+  bar:SetValue(value)
+  if bar.text:IsShown() then
+    self:WriteText(bar.text, powerType, value)
+  end
+end
+
+-- Escucha los avisos del jugador solo con el módulo encendido.
+function PowerBars:SetListening(listening)
+  if self.listening == listening then
+    return
+  end
+  self.listening = listening
+  local frame = self.eventFrame
+  for _, event in ipairs(PowerBars.UNIT_EVENTS) do
+    if ns.IsEventValid(event) then
+      if listening then
+        frame:RegisterUnitEvent(event, "player")
+      else
+        frame:UnregisterEvent(event)
+      end
+    end
+  end
+  if ns.IsEventValid(PowerBars.FORM_EVENT) then
+    if listening then
+      frame:RegisterEvent(PowerBars.FORM_EVENT)
+    else
+      frame:UnregisterEvent(PowerBars.FORM_EVENT)
+    end
+  end
+end
+
+-- Qué barras se ven, su sitio (una debajo de otra, en el orden de Database.BAR_KEYS), su alto, su texto, su máximo y
+-- su valor. Sin ajustes (módulo apagado o sin perfil) se esconde todo y se deja de escuchar.
+function PowerBars:Refresh()
+  local settings = Settings()
+  self:SetListening(settings ~= nil)
+  self.shown = {}
+  if not settings then
+    if self.holder then
+      self.holder:Hide()
+    end
+    return
+  end
+  local holder = self:EnsureHolder()
+  if not holder then
+    return
+  end
+  local currentType = PowerBars.CurrentType()
+  local offset = 0
+  for _, key in ipairs(ns.Database.BAR_KEYS) do
+    local bar = self.bars[key]
+    local wanted = PowerBars.Wants(settings, key, currentType)
+    bar:SetShown(wanted)
+    if wanted then
+      self.shown[key] = true
+      bar:ClearAllPoints()
+      bar:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, -offset)
+      bar:SetSize(PowerBars.WIDTH, settings.height)
+      bar.text:SetShown(settings.text)
+      bar:SetMinMaxValues(0, UnitPowerMax("player", PowerBars.TYPES[key].powerType))
+      self:UpdateValue(key)
+      offset = offset + settings.height + PowerBars.GAP
+    end
+  end
+  holder:SetHeight(math.max(1, offset - PowerBars.GAP))
+  holder:SetShown(offset > 0)
+end
+
+-- Avisos del marco. UNIT_POWER_UPDATE solo pone al día la barra de ese recurso (si llega secreto o sin recurso, todas
+-- las que se ven); el máximo, el recurso de ahora y la forma pueden cambiar qué barras se ven: todo.
+function PowerBars:OnEvent(event, _, token)
+  if event == "UNIT_POWER_UPDATE" then
+    if not ns.IsSecret(token) and token ~= nil then
+      local key = PowerBars.KEY_BY_TOKEN[token]
+      if key and self.shown[key] then
+        self:UpdateValue(key)
+      end
+      return
+    end
+    for key in pairs(self.shown) do
+      self:UpdateValue(key)
+    end
+    return
+  end
+  self:Refresh()
+end
+
+-- Interruptor del módulo (Modules.Register en Core/Bootstrap.lua), al momento también en combate. Modules ya guardó
+-- la elección, así que Settings la ve.
+function PowerBars:ApplyEnabled()
+  self:Refresh()
+end
+
+-- Lo que dice /ars diag: dónde se ancló, el recurso de ahora y, por cada barra marcada, si se ve, su valor y su
+-- máximo como llegan (pueden ser secretos). enabled: hay ajustes (módulo encendido y perfil activo).
+function PowerBars:Summary()
+  local settings = Settings()
+  local summary = { enabled = settings ~= nil, anchor = self.anchor, currentType = PowerBars.CurrentType(), bars = {} }
+  if not settings then
+    return summary
+  end
+  for _, key in ipairs(ns.Database.BAR_KEYS) do
+    if settings[key].show then
+      local powerType = PowerBars.TYPES[key].powerType
+      summary.bars[#summary.bars + 1] = {
+        key = key, shown = self.shown[key] == true,
+        value = UnitPower("player", powerType), maximum = UnitPowerMax("player", powerType),
+      }
+    end
+  end
+  return summary
+end
+
+-- Marco propio: los avisos del jugador (SetListening) y la entrada al mundo, cada uno protegido (un fallo se anota
+-- una vez en /ars diag; UNIT_POWER_UPDATE llega con cada tic).
+local eventFrame = CreateFrame("Frame")
+PowerBars.eventFrame = eventFrame
+eventFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
+eventFrame:SetScript("OnEvent", function(_, event, ...)
+  ns.ProtectOnce("PowerBars:" .. event, PowerBars.OnEvent, PowerBars, event, ...)
+end)
+
+-- Del núcleo: perfil listo (READY), otro perfil y otros ajustes de las barras.
+ns.Events:Register("READY", function()
+  PowerBars:Refresh()
+end)
+ns.Events:Register("PROFILE_CHANGED", function()
+  PowerBars:Refresh()
+end)
+ns.Events:Register("SETTINGS_CHANGED", function(section)
+  if section == "playerBars" then
+    PowerBars:Refresh()
+  end
+end)

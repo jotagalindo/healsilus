@@ -16,7 +16,7 @@ local GameWorld = {}
 
 -- Carpetas de los addons del repositorio. Las de un addon que no está instalado no se cargan, y sus datos
 -- guardados no existen.
-GameWorld.FOLDERS = { "Arsilus", "Arsilus_Bags", "Arsilus_Healing", "Arsilus_Tank", "Healsilus" }
+GameWorld.FOLDERS = { "Arsilus", "Arsilus_Bags", "Arsilus_Healing", "Arsilus_Power", "Arsilus_Tank", "Healsilus" }
 
 -- Rutas dentro de Interface/AddOns de la rama forever de wow-ui-source (GitHub Gethe/wow-ui-source).
 local API_DOCS = "Blizzard_APIDocumentationGenerated/"
@@ -81,6 +81,7 @@ GameWorld.FOREVER_EVENTS = {
   UNIT_NAME_UPDATE = "UnitDocumentation.lua", UNIT_POWER_UPDATE = "UnitDocumentation.lua",
   UNIT_QUEST_LOG_CHANGED = "UnitDocumentation.lua", UNIT_TARGET = "UnitDocumentation.lua",
   UNIT_THREAT_LIST_UPDATE = "UnitDocumentation.lua", UNIT_THREAT_SITUATION_UPDATE = "UnitDocumentation.lua",
+  UPDATE_SHAPESHIFT_FORM = "SpellBookDocumentation.lua",
 }
 
 -- Campos del TOC que cambian cómo carga el cliente. Dependencias obligatorias: Dependencies, RequiredDeps y cualquier
@@ -245,6 +246,46 @@ local function AddCombinedBags(environment)
   end
 end
 
+-- El marco de jugador de Blizzard y la zona de debajo donde pone los puntos de combo (Mainline/PlayerFrame.xml, también
+-- en Forever) y los recursos del jugador, un druida en forma normal (UnitDocumentation.lua: UnitPowerType, UnitPower,
+-- UnitPowerMax y UnitPowerPercent; Enum.PowerType: Mana 0, Rage 1, Energy 3). game.power: currentType, el recurso de
+-- ahora, y por tipo { value, maximum }; para cambiar de forma se cambia y se avisa UNIT_DISPLAYPOWER. Los colores de
+-- cada recurso (PowerBarColor, de Mainline/PowerBarColorUtil.lua: se carga en la familia mainline, que incluye Forever;
+-- los ficheros que Forever no carga llevan ExcludeLoadGameType camelot).
+local function AddPlayerFrame(game)
+  local environment = game.environment
+  environment.PowerBarColor = {
+    MANA = { r = 0, g = 0, b = 1 }, RAGE = { r = 1, g = 0, b = 0 }, ENERGY = { r = 1, g = 1, b = 0 },
+  }
+  local playerFrame = environment.CreateFrame("Frame", "PlayerFrame", environment.UIParent)
+  local container = environment.CreateFrame("Frame", "PlayerBottomManagedFrameContainer", environment.UIParent)
+  container:SetPoint("TOP", playerFrame, "BOTTOM", 30, 25)
+  local power = { currentType = 0, [0] = { 1884, 5000 }, [1] = { 0, 100 }, [3] = { 100, 100 } }
+  game.power = power
+  local function Entry(unit, powerType)
+    if unit ~= "player" then
+      return { 0, 0 }
+    end
+    return power[powerType or power.currentType] or { 0, 0 }
+  end
+  environment.UnitPowerType = function(unit)
+    if unit ~= "player" then
+      return nil
+    end
+    return power.currentType
+  end
+  environment.UnitPower = function(unit, powerType)
+    return Entry(unit, powerType)[1]
+  end
+  environment.UnitPowerMax = function(unit, powerType)
+    return Entry(unit, powerType)[2]
+  end
+  environment.UnitPowerPercent = function(unit, powerType)
+    local entry = Entry(unit, powerType)
+    return entry[2] > 0 and entry[1] / entry[2] or 0
+  end
+end
+
 -- Partida nueva, sin ningún addon cargado. Los datos guardados de todos los addons del repositorio empiezan sin
 -- existir (false y no nil: en el entorno permisivo un global ausente devuelve un objeto falso).
 function GameWorld.New()
@@ -276,6 +317,7 @@ function GameWorld.New()
   end
   environment.NUM_TOTAL_EQUIPPED_BAG_SLOTS = environment.NUM_BAG_SLOTS
   AddCombinedBags(environment)
+  AddPlayerFrame(game)
   environment.CreateFrame("Frame", "Minimap", environment.UIParent):SetSize(140, 140)
   environment.AnchorUtil = { FlowDirection = { Left = -1, Right = 1, Up = 1, Down = -1 } }
   for _, folder in ipairs(GameWorld.FOLDERS) do

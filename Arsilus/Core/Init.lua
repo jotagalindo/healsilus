@@ -1,10 +1,10 @@
 -- Arsilus: tabla del núcleo y utilidades seguras ante valores secretos. Los módulos (Arsilus_Healing,
--- Arsilus_Tank, Arsilus_Bags) la leen en el global Arsilus.
+-- Arsilus_Tank, Arsilus_Bags, Arsilus_Power) la leen en el global Arsilus.
 -- Este fichero solo usa APIs de WoW dentro de funciones, para poder probarse fuera del juego.
 local addonName, ns = ...
 
 ns.name = addonName
--- Debe coincidir con "## Version" de las cinco TOC (tests/core/test_init.lua y tools/check.lua).
+-- Debe coincidir con "## Version" de las seis TOC (tests/core/test_init.lua y tools/check.lua).
 ns.version = "0.1.1"
 -- Carpeta de las texturas propias (logo e iconos de la ventana), con el nombre real de la carpeta.
 ns.MEDIA_PATH = "Interface\\AddOns\\" .. tostring(addonName) .. "\\Media\\"

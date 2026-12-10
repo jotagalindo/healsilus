@@ -30,8 +30,9 @@ quiere, cualquier otro recurso en cualquier forma.
   Forever), anclado con TOP al BOTTOM de `PlayerFrame` (+30, +25). Ahí pone Blizzard los puntos de combo del druida
   en forma de gato (`Camelot/DruidComboPointBar.xml`, `ClassResourceBarTemplate`). Las barras van debajo de ese
   contenedor para no tapar los combos.
-- `PowerBarColor` está en `Mainline/PowerBarColorUtil.lua`, que solo se carga en mainline: el código usa sus colores
-  si existe y, si no, los de reserva que ya tenía la curación.
+- `PowerBarColor` está en `Mainline/PowerBarColorUtil.lua`, que se carga en la familia mainline (Forever incluida: lo
+  que Forever no carga lleva `ExcludeLoadGameType camelot`). El código usa sus colores si existe y, si no, los de
+  reserva que ya tenía la curación; el maná, siempre el azul más claro de la curación.
 
 ## Arquitectura
 
@@ -84,8 +85,8 @@ maná de Blizzard (124 px).
 
 `UnitPower` va directo a `StatusBar:SetValue` y `UnitPowerMax` a `SetMinMaxValues`, sin compararlos. El texto se
 escribe con `string.format("%.0f%% %.0f", porcentaje, valor)` dentro de `ns.Protect` (el cliente devuelve un texto
-secreto que `SetText` acepta), con `FontString:SetFormattedText` de reserva y, si los dos fallan, solo el %. El
-porcentaje sale de `UnitPowerPercent("player", tipo, false, ns.Curves:Percent())`; sin curvas, el texto lleva solo
+secreto que `SetText` acepta), con `FontString:SetFormattedText` de reserva y, si los dos fallan, la barra se queda sin
+texto. El porcentaje sale de `UnitPowerPercent("player", tipo, false, ns.Curves:Percent())`; sin curvas, el texto lleva solo
 el valor. Cada forma que el cliente rechace se anota una vez en `/ars diag` y no se vuelve a intentar.
 
 ### Colocación

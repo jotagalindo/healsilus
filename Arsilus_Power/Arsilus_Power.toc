@@ -1,0 +1,18 @@
+## Interface: 16001
+## Title: Arsilus |cffff9900Power|r
+## Notes: Your other power bars under the player frame, such as a druid's mana in cat or bear form.
+## Notes-esES: Tus otras barras de recurso debajo del marco de jugador, como el maná del druida en forma de gato u oso.
+## Notes-esMX: Tus otras barras de recurso debajo del marco de jugador, como el maná del druida en forma de gato u oso.
+## Author: jotagalindo
+## Version: 0.1.1
+## Dependencies: Arsilus
+## IconTexture: Interface\AddOns\Arsilus\Media\Logo
+
+Core\Init.lua
+Locales\enUS.lua
+Locales\esES.lua
+Core\Database.lua
+Frames\PowerBars.lua
+UI\TabPower.lua
+Core\PowerDiagnostics.lua
+Core\Bootstrap.lua
