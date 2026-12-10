@@ -89,11 +89,12 @@ function Styles:Names()
   return names
 end
 
--- Primer nombre libre a partir de base: "Base", "Base 2", "Base 3"... (siempre de 40 caracteres o menos).
+-- Primer nombre libre a partir de base: "Base", "Base 2", "Base 3"... (siempre de 40 letras o menos; la base se
+-- corta por letras, sin partir una letra rusa o una "ñ").
 local MAX_BASE_LENGTH = 36
 
 function Styles:UniqueName(base)
-  base = string.sub(CleanName(base), 1, MAX_BASE_LENGTH)
+  base = ns.Utf8Prefix(CleanName(base), MAX_BASE_LENGTH)
   local styles = Store()
   if not styles[base] then
     return base

@@ -1,6 +1,7 @@
 local Harness = require("harness")
 local Stubs = require("wow_stubs")
 local Loader = require("loader")
+local FakeFrames = require("fake_frames")
 local describe, it = Harness.describe, Harness.it
 local assertEquals, assertTrue, assertFalse, assertNil = Harness.assertEquals, Harness.assertTrue, Harness.assertFalse, Harness.assertNil
 
@@ -1323,5 +1324,56 @@ describe("UnitButton work saved", function()
     party.healsilus.fadeKnown = 1
     ns.UnitButton:UpdateFade(party)
     assertEquals({ health.calls, protected.calls }, { 0, 0 })
+  end)
+end)
+
+-- Compañeros rusos (2026-12-10): su nombre no se veía en las barras. El texto del nombre nace con una fuente de
+-- Blizzard que sí trae cirílico, pero el estilo le ponía Fonts\FRIZQT__.TTF, que en un cliente que no es ruso no
+-- lo trae. Con cada fuente propia del estilo, el nombre tiene que verse entero.
+describe("UnitButton names in other alphabets", function()
+  -- Barra entera con los marcos falsos de las pruebas de punta a punta (niveles, texturas y textos que guardan su
+  -- fuente y su texto), del estilo activo.
+  local function BuildButton(ns, environment, unit)
+    environment.CreateFrame = function(kind, name, parent, template)
+      return FakeFrames.New(environment.__state, kind, name, parent, template)
+    end
+    local frame = environment.CreateFrame("Button")
+    frame.unit = unit
+    ns.UnitButton:BuildVisuals(frame)
+    return frame
+  end
+
+  it("shows a Cyrillic name with every font a style can choose", function()
+    local ns, environment = LoadUnitButton()
+    environment.UnitName = function(unit)
+      return unit == "party1" and "Владимир" or nil
+    end
+    for _, key in ipairs(ns.Media.FONT_ORDER) do
+      ns.Styles.active.text.font = key
+      local frame = BuildButton(ns, environment, "party1")
+      ns.UnitButton:UpdateName(frame)
+      local nameText = frame.healsilus.nameText
+      assertEquals(nameText.text, "Владимир")
+      assertTrue(Stubs.FontShows(nameText.font[1], nameText.text), key .. ": " .. tostring(nameText.font[1]))
+    end
+  end)
+
+  -- Una fuente que no existe (de LibSharedMedia y el addon que la traía ya no está) cae en la de serie.
+  it("falls back to the default font, which shows Cyrillic, when the chosen one does not load", function()
+    local ns, environment = LoadUnitButton()
+    environment.UnitName = function()
+      return "Владимир"
+    end
+    ns.Styles.active.text.font = "Gone"
+    environment.LibStub = function()
+      return { Fetch = function()
+        return "Interface\\AddOns\\Gone\\Gone.ttf"
+      end }
+    end
+    local frame = BuildButton(ns, environment, "party1")
+    ns.UnitButton:UpdateName(frame)
+    local nameText = frame.healsilus.nameText
+    assertEquals(nameText.font[1], ns.Media.DEFAULT_FONT)
+    assertTrue(Stubs.FontShows(nameText.font[1], nameText.text))
   end)
 end)

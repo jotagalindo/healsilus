@@ -139,6 +139,34 @@ function ns.ProtectOnce(context, action, ...)
   return Settle(RecordDistinctError, context, pcall(action, ...))
 end
 
+-- Un carácter UTF-8: su primer byte y los de continuación (0x80-0xBF) que lo siguen. Una letra rusa o una "ñ" son
+-- dos bytes: # y string.sub cuentan bytes y pueden partir una letra por la mitad.
+local UTF8_CHARACTER = "[%z\1-\127\194-\244][\128-\191]*"
+local UTF8_CHARACTER_AT = "()(" .. UTF8_CHARACTER .. ")"
+
+-- Letras de un texto legible (lo que escribe el usuario, como el nombre de un estilo). Nunca con un secreto: no se
+-- puede medir. Los nombres de jugador van tal cual a su texto, que los corta el cliente con "…".
+function ns.Utf8Length(text)
+  local count = 0
+  for _ in string.gmatch(text, UTF8_CHARACTER) do
+    count = count + 1
+  end
+  return count
+end
+
+-- Las primeras letras de un texto legible (characters como mucho), sin partir ninguna.
+function ns.Utf8Prefix(text, characters)
+  local count, finish = 0, 0
+  for start, character in string.gmatch(text, UTF8_CHARACTER_AT) do
+    if count >= characters then
+      break
+    end
+    count = count + 1
+    finish = start + #character - 1
+  end
+  return string.sub(text, 1, finish)
+end
+
 function ns.CharacterKey()
   local name = UnitName("player")
   local realm = (GetNormalizedRealmName and GetNormalizedRealmName()) or GetRealmName()
@@ -184,7 +212,7 @@ end
 -- viene de Healsilus no cambia. Profiles no está: cada módulo con apartado recibe una vista con solo el suyo.
 ns.SHARED_NAMES = {
   "IsSecret", "IsSet", "ReadableRole", "IsTank", "CanReadAuras", "DeepCopy", "Print", "Debug", "RecordError",
-  "Protect", "ProtectOnce", "CharacterKey", "IsEventValid", "Extend", "Diagnostics", "Events", "CombatQueue",
+  "Protect", "ProtectOnce", "Utf8Length", "Utf8Prefix", "CharacterKey", "IsEventValid", "Extend", "Diagnostics", "Events", "CombatQueue",
   "Modules", "Media", "Curves", "Widgets", "Config", "Commands", "MinimapButton", "Serializer",
 }
 

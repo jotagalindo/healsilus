@@ -208,6 +208,12 @@ function Methods:GetText()
   return self.text
 end
 
+-- Como FontString:SetFont del cliente: da falso si el fichero de fuente no existe en Forever (Stubs.FONT_ALPHABETS).
+function Methods:SetFont(fontPath, size, flags)
+  self.font = { fontPath, size, flags }
+  return type(fontPath) == "string" and Stubs.FONT_ALPHABETS[string.lower(fontPath)] ~= nil
+end
+
 function Methods:SetTexture(texture)
   self.texture = texture
 end

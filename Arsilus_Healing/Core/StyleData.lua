@@ -10,6 +10,7 @@ ns.StyleData = StyleData
 -- Situaciones en las que el perfil elige estilo, en el orden de la pestaña Estilos.
 StyleData.CONTEXTS = { "solo", "party", "raid10", "raid20", "raid40" }
 
+-- Letras como mucho en el nombre de un estilo (no bytes: una letra rusa o una "ñ" son dos).
 local MAX_NAME_LENGTH = 40
 local MIN_THRESHOLD_GAP = 0.02
 
@@ -313,7 +314,7 @@ function StyleData.IsValidName(name)
     return false
   end
   local trimmed = string.match(name, "^%s*(.-)%s*$")
-  return trimmed ~= "" and #trimmed <= MAX_NAME_LENGTH
+  return trimmed ~= "" and ns.Utf8Length(trimmed) <= MAX_NAME_LENGTH
 end
 
 -- Quita claves que el esquema no conoce (en cualquier nivel) y las anota en fixes.
