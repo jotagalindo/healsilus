@@ -137,7 +137,7 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   2026-12-07 desde `Healsilus_Bags.lua` (copias para volver a Healsilus: `Interface\Healsilus-backup-2026-12-07-arsilus`,
   `Interface\Healsilus_Bags-backup-2026-12-07-arsilus` y `Healsilus*.lua.backup-2026-12-07-arsilus` en `SavedVariables`).
 - El usuario tiene tu % de amenaza en "encima del nivel" con fondo (perfil activo, `plates.threat`).
-- Abierta: PR del módulo nuevo `Arsilus_Groups` ("Grupos": filtra Buscar grupo por clase, checklist 67), rama
+- Abierta: PR #23, módulo nuevo `Arsilus_Groups` ("Grupos": filtra Buscar grupo por clase, checklist 67), rama
   `claude/group-finder-filter`; instalada en el juego.
 - Pendiente de probar en el juego: los apartados 33 a 67 de la checklist.
 - Pendiente del plan: renombrar el repo a `jotagalindo/arsilus` (tarea 19), cuando el usuario lo pida.
@@ -1006,7 +1006,7 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   módulos bajan a 26 px, centrados en la línea. Igual en los dos estilos. Con más alto, las pestañas de la barra lateral
   con todos los módulos miden 31 px. Prueba nueva (falla con el código anterior). 1002 pruebas OK. Checklist 66.
 
-### 2026-12-10 — Grupos: filtrar Buscar grupo por clase (rama `claude/group-finder-filter`)
+### 2026-12-10 — Grupos: filtrar Buscar grupo por clase (rama `claude/group-finder-filter`, PR #23)
 
 - Petición: "intento ser el único druida en los grupos y tengo que buscar cuáles no tienen druida". El usuario eligió:
   ocultar o marcar, a elegir; los controles en la ventana de Buscar grupo y también en `/ars`; grupos y jugadores
@@ -1031,3 +1031,5 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   los scripts de empaquetado y enlace, `build.py` (icono `groups`), el README y el workflow de release.
 - Con el grupo Grupos (seis grupos y catorce pestañas), las pestañas de la barra lateral de `/ars` miden 27 px.
 - Sin probar en el juego: que reescribir la lista de Blizzard no deje taint al apuntarse o invitar. Checklist 67.
+- Instalada con el juego abierto (`Arsilus`, `Arsilus_Power` y `Arsilus_Groups` nuevo): hay que cerrar y abrir el juego. Copias
+  anteriores: `Interface\Arsilus-backup-2026-12-10-groups` e `Interface\Arsilus_Power-backup-2026-12-10-groups`.
