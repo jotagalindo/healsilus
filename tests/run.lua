@@ -1,5 +1,12 @@
 -- Ejecuta las pruebas offline: luajit tests/run.lua [filtro] (desde la raíz del repositorio). Con filtro, solo
 -- los ficheros cuya ruta lo contiene: luajit tests/run.lua tests/core
+-- Sin compilador JIT, como el Lua del cliente de WoW. El de LuaJIT 2.1.0-beta3 (el de Debian, en la imagen del CI)
+-- compila mal a veces un bucle caliente del mundo falso: en 1 de cada 8 pasadas, un aviso de "player" no llegaba al
+-- marco apuntado para "player" (Wants daba falso) y fallaba alguna prueba de Recursos. Con el JIT apagado, ninguna.
+if jit then
+  jit.off()
+  assert(not jit.status(), "the JIT compiler is still on")
+end
 package.path = "./tests/lib/?.lua;" .. package.path
 local Harness = require("harness")
 local filter = arg and arg[1]
