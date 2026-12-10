@@ -138,6 +138,10 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
 - Bolsas: lo nuevo brilla hasta pasar el ratón (aunque se cierren las bolsas o se haga `/reload`) y objetos marcados
   para vender, que se venden solos al abrir un mercader: PR #16 (rama `claude/bags-junk-and-new`), sin fusionar.
   Instalada (`AddOns\Arsilus_Bags`, fichero nuevo en el TOC: hay que reiniciar el juego). Checklist 61 sin probar.
+- En el juego, desde el 2026-12-10: las PR #15 a #19 juntas (rama local `local/combined-pr15-19`, sin subir, sobre
+  `main`; solo chocaban CLAUDE.md, la checklist, `ns.SHARED_NAMES` de `Arsilus/Core/Init.lua` y la lista de pestañas
+  de `tests/core/test_load_all.lua`). check.lua OK y 997 pruebas OK. Seis carpetas con `Arsilus_Power`. Copias:
+  `Interface\<carpeta>-backup-2026-12-10-combined`. Al fusionar: la checklist tiene dos apartados 61 (Bolsas y Recursos).
 - En el juego, desde el 2026-12-07, la 0.1.0 de la rama (zip de `tools/package.ps1`): las cinco carpetas, sin
   `AddOns\Healsilus_Bags`, y `WTF\...\SavedVariables\Arsilus_Bags.lua` (`ArsilusBagsDB`) hecho a mano desde
   `Healsilus_Bags.lua`, que se borró (el cliente lo escribe con un salto de línea delante de `HealsilusBagsDB = {`).
