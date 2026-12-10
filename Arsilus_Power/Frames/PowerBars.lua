@@ -1,29 +1,32 @@
--- Barras de recurso del jugador debajo del marco de jugador de Blizzard: maná, energía e ira, cada una si está
--- marcada, si el personaje tiene ese recurso y, con "solo cuando no es mi recurso de ahora", si no es el de su forma
--- (el maná del druida en gato u oso: Forever no carga AlternatePowerBar y Blizzard no lo enseña). Cada barra se
--- pinta como las del marco de jugador de Forever: su textura de ese recurso, el % en un extremo y el valor en el otro
--- (solo el valor en la energía y la ira, como el texto de estado "ambos" de Blizzard).
+-- Tu otra barra de recurso dentro del marco de jugador de Blizzard, como su tercera barra: maná, energía o ira, la
+-- primera de las tres (en ese orden) que esté marcada, que el personaje tenga y, con "solo cuando no es mi recurso de
+-- ahora", que no sea el de su forma (el maná del druida en gato u oso). Se hace como hace Blizzard la suya
+-- (AlternatePowerBar, que en Forever no sale nunca: solo la piden recursos que vanilla no tiene): el marco cambia su
+-- textura por la que tiene hueco para una tercera barra, el destello de combate y la máscara de su barra de recurso por
+-- los de ese marco, y los puntos de combo bajan 10 px; la barra va en ese hueco con la textura de su recurso, su máscara
+-- y el % en un extremo y el valor en el otro (solo el valor en la energía y la ira, como el texto de estado "ambos").
+-- Lo de Blizzard solo se cambia mientras se ve la barra: al esconderse vuelve a como lo deja Blizzard sin tercera barra,
+-- y si Blizzard rehace su marco (PlayerFrame_ToPlayerArt) se vuelve a cambiar. Son texturas y un marco sin protección:
+-- se cambian también en combate.
 -- Los valores pueden llegar secretos en combate (UnitPower: SecretWhenUnitPowerRestricted): van directos a la barra
--- (SetValue) y al texto (string.format del cliente), sin compararlos. Nada de esto es protegido: se enseña, se
--- esconde y se recoloca también en combate. Con "barras suaves", la barra se desliza hasta el valor nuevo
--- (Enum.StatusBarInterpolation.ExponentialEaseOut del cliente, SimpleStatusBarConstantsDocumentation.lua).
+-- (SetValue) y al texto (string.format del cliente), sin compararlos. Con "barras suaves", la barra se desliza hasta el
+-- valor nuevo (Enum.StatusBarInterpolation.ExponentialEaseOut del cliente, SimpleStatusBarConstantsDocumentation.lua).
 local _, ns = ...
 
 local PowerBars = {
-  -- Barra de cada recurso (clave de Database.BAR_KEYS → StatusBar con .background y .text), creadas con el marco.
+  -- Barra de cada recurso (clave de Database.BAR_KEYS → StatusBar con .shade, .background, .leftText y .rightText),
+  -- creadas con el marco, todas en el mismo hueco: se ve una como mucho.
   bars = {},
-  -- Barras que se ven ahora (clave → true).
+  -- Barra que se ve ahora (clave → true).
   shown = {},
-  -- Dónde se ancló el marco: "container" (debajo de PlayerBottomManagedFrameContainer), "player" (debajo de
-  -- PlayerFrame), "none" (no hay PlayerFrame) o nil (aún no se ha intentado).
-  anchor = nil,
-  -- Marco y punto de serie del ancla, y desplazamiento con que se colocó (para no recolocar si no cambia).
-  anchorFrame = nil,
-  baseX = 0,
-  baseY = 0,
-  placedX = nil,
-  placedY = nil,
-  -- Interpolación con la que se pone el valor de las barras que ya se veían (nil: al momento).
+  -- Dónde va la barra: "art" (dentro del marco de jugador, con su textura de tercera barra), "plain" (en el mismo
+  -- hueco, pero al cliente le falta alguna pieza de ese marco y no se toca nada de Blizzard), "none" (no hay
+  -- PlayerFrame) o nil (aún no se ha intentado).
+  place = nil,
+  -- Piezas del marco de jugador que cambian con la tercera barra (FramePieces), si las hay, y si están cambiadas.
+  pieces = nil,
+  frameArtOn = false,
+  -- Interpolación con la que se pone el valor de la barra que ya se veía (nil: al momento).
   interpolation = nil,
   -- Formas de escribir el texto que el cliente rechazó (se anotan una vez y no se vuelven a intentar).
   formatFailed = false,
@@ -46,24 +49,37 @@ for key, entry in pairs(PowerBars.TYPES) do
   PowerBars.KEY_BY_TOKEN[entry.token] = key
 end
 
--- Ancho de la barra de maná de Blizzard en el marco de jugador (Camelot/PlayerFrame.lua,
--- PlayerFrame_UpdateManaBarVisuals) y hueco entre barras.
-PowerBars.WIDTH = 124
-PowerBars.GAP = 1
+-- Hueco de la tercera barra en el marco de jugador: 124 × 9 (AlternatePowerBarBase.xml de Forever). Blizzard la pone en
+-- x 85, y −73, alineada con su barra de recurso de Mainline; Forever lleva esa barra a x 87 (Camelot/PlayerFrame.lua,
+-- PlayerFrame_UpdateManaBarVisuals) y la tercera va con ella.
+PowerBars.WIDTH, PowerBars.HEIGHT = 124, 9
+PowerBars.LEFT, PowerBars.TOP = 87, -73
 -- Textura de la barra de cada recurso en el marco de jugador (UnitFrameManaBar_UpdateType de Mainline/UnitFrame.lua:
 -- "UI-HUD-UnitFrame-" .. "Player" .. "-" .. "PortraitOn" .. "-Bar-" .. atlasElementName).
 PowerBars.ATLAS_PREFIX = "UI-HUD-UnitFrame-Player-PortraitOn-Bar-"
--- Fondo de cada barra: un negro casi opaco, como el del marco de jugador detrás de sus barras, y un borde negro de 1 px
--- alrededor. Sin las texturas de Blizzard, la barra lisa lleva además su color apagado de fondo.
+-- Máscara que da a la barra la forma de su hueco, como la de AlternatePowerBarBase.xml: a −2, +3 de la barra.
+PowerBars.MASK_ATLAS = "UI-HUD-UnitFrame-Player-PortraitOn-Bar-Mana-Mask"
+PowerBars.MASK_X, PowerBars.MASK_Y = -2, 3
+-- Lo que pone Blizzard en el marco de jugador con tercera barra ([true]) y sin ella ([false]): la textura del marco
+-- (AlternatePowerFrameTexture o FrameTexture, PlayerFrame_ToPlayerArt de Mainline/PlayerFrame.lua), el destello de
+-- combate (PlayerFrame_UpdateFlashTextureVisuals de Camelot/PlayerFrame.lua), la máscara de su barra de recurso, que
+-- deja de ser la de abajo (PlayerFrame_UpdateManaBarVisuals de Camelot), y la zona de los puntos de combo, 10 px más
+-- abajo con tercera barra (TOP al BOTTOM de PlayerFrame, +30 y +15 o +25).
+PowerBars.FRAME_ART = "UI-HUD-UnitFrame-Player-PortraitOn-ClassResource"
+PowerBars.FLASH_ATLAS = {
+  [true] = "UI-HUD-UnitFrame-Player-PortraitOn-ClassResource-InCombat",
+  [false] = "UI-HUD-UnitFrame-Player-PortraitOn-InCombat",
+}
+PowerBars.RESOURCE_MASK_ATLAS = { [true] = "Unit_BarMask", [false] = PowerBars.MASK_ATLAS }
+PowerBars.COMBO_X, PowerBars.COMBO_Y = 30, { [true] = 15, [false] = 25 }
+-- Sin el marco con hueco para la tercera barra (al cliente le falta alguna pieza), la barra va en el mismo sitio con un
+-- hueco oscuro detrás (el marco de Blizzard ya lo trae). Sin las texturas de las barras, además lisa y teñida, con su
+-- color apagado de fondo.
 PowerBars.SHADE_COLOR = { 0, 0, 0, 0.7 }
-PowerBars.EDGE_COLOR = { 0, 0, 0, 0.9 }
 PowerBars.BACKGROUND_ALPHA = 0.25
 -- Textos de las barras de Blizzard (TextStatusBar, AlternatePowerBarBase.xml): su fuente y a 2 px de cada extremo.
 PowerBars.TEXT_FONT = "TextStatusBarText"
 PowerBars.TEXT_INSET = 2
--- Sin PlayerBottomManagedFrameContainer, el sitio que le da Blizzard (Mainline/PlayerFrame.xml: TOP al BOTTOM de
--- PlayerFrame, +30, +25).
-PowerBars.CONTAINER_OFFSET_X, PowerBars.CONTAINER_OFFSET_Y = 30, 25
 
 -- Avisos del jugador que escucha el marco mientras el módulo está encendido. UNIT_POWER_FREQUENT llega con cada cambio
 -- del recurso; UNIT_POWER_UPDATE, el que usa la curación, es la versión no frecuente (el marco de jugador de Blizzard,
@@ -120,13 +136,79 @@ function PowerBars.Wants(settings, key, currentType)
   return currentType ~= powerType
 end
 
+-- La primera barra que se ve (Database.BAR_KEYS en orden), o nil: en el marco de jugador cabe una.
+function PowerBars.Pick(settings, currentType)
+  for _, key in ipairs(ns.Database.BAR_KEYS) do
+    if PowerBars.Wants(settings, key, currentType) then
+      return key
+    end
+  end
+  return nil
+end
+
+-- ¿Tiene el cliente la textura atlas? (C_Texture.GetAtlasInfo, TextureUtilsDocumentation.lua)
+local function HasAtlas(atlas)
+  return C_Texture ~= nil and C_Texture.GetAtlasInfo ~= nil and C_Texture.GetAtlasInfo(atlas) ~= nil
+end
+
 -- Textura de la barra del recurso key en el marco de jugador, o nil si el cliente no la tiene.
 function PowerBars.Atlas(key)
   local atlas = PowerBars.ATLAS_PREFIX .. PowerBars.TYPES[key].atlasElement
-  if C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(atlas) then
-    return atlas
+  return HasAtlas(atlas) and atlas or nil
+end
+
+-- Pieza key de un marco de Blizzard (su parentKey del XML), o nil si no la tiene.
+local function Child(frame, key)
+  local child = type(frame) == "table" and frame[key] or nil
+  return type(child) == "table" and child or nil
+end
+
+-- Piezas del marco de jugador que cambian con la tercera barra: su textura sin ella (frame) y con ella (alternate),
+-- su destello de combate (flash), la máscara de su barra de recurso (resourceMask) y la zona de los puntos de combo
+-- (combo, si existe). nil si al cliente le falta alguna o la textura del marco con tercera barra.
+function PowerBars.FramePieces()
+  local container = Child(PlayerFrame, "PlayerFrameContainer")
+  local manaBar = type(PlayerFrame_GetManaBar) == "function" and PlayerFrame_GetManaBar() or nil
+  local pieces = {
+    frame = Child(container, "FrameTexture"), alternate = Child(container, "AlternatePowerFrameTexture"),
+    flash = Child(container, "FrameFlash"), resourceMask = Child(manaBar, "ManaBarMask"),
+    combo = PlayerBottomManagedFrameContainer,
+  }
+  if not (pieces.frame and pieces.alternate and pieces.flash and pieces.resourceMask) or not HasAtlas(PowerBars.FRAME_ART) then
+    return nil
   end
-  return nil
+  return pieces
+end
+
+-- Deja las piezas como las pone Blizzard con tercera barra (on) o sin ella. true en SetAtlas: del tamaño de la
+-- textura (TextureKitConstants.UseAtlasSize), como Blizzard.
+local function ApplyFrameArt(pieces, on)
+  pieces.frame:SetShown(not on)
+  pieces.alternate:SetShown(on)
+  pieces.flash:SetAtlas(PowerBars.FLASH_ATLAS[on], true)
+  pieces.resourceMask:SetAtlas(PowerBars.RESOURCE_MASK_ATLAS[on], true)
+  if pieces.combo then
+    pieces.combo:ClearAllPoints()
+    pieces.combo:SetPoint("TOP", PlayerFrame, "BOTTOM", PowerBars.COMBO_X, PowerBars.COMBO_Y[on])
+  end
+end
+
+-- Cambia el marco de jugador al de tercera barra (on) o lo devuelve al de Blizzard; sin piezas, nada. Solo se toca lo
+-- de Blizzard cuando cambia: de serie está sin tercera barra.
+function PowerBars:SetFrameArt(on)
+  if not self.pieces or self.frameArtOn == on then
+    return
+  end
+  self.frameArtOn = on
+  ApplyFrameArt(self.pieces, on)
+end
+
+-- Tras PlayerFrame_ToPlayerArt, que deja el marco sin tercera barra (Blizzard no sabe de la nuestra): si se ve, se
+-- vuelve a cambiar.
+function PowerBars:ReapplyFrameArt()
+  if self.frameArtOn then
+    ApplyFrameArt(self.pieces, true)
+  end
 end
 
 local function ColorTexture(texture, color)
@@ -155,66 +237,74 @@ local function CreateText(bar, point, x)
   return text
 end
 
-local function CreateBar(holder, key)
+-- Máscara con la forma del hueco para el relleno y el fondo de la barra, si el cliente tiene su textura.
+local function AddMask(bar)
+  if not HasAtlas(PowerBars.MASK_ATLAS) then
+    return
+  end
+  local mask = bar:CreateMaskTexture()
+  mask:SetAtlas(PowerBars.MASK_ATLAS, true)
+  mask:SetPoint("TOPLEFT", bar, "TOPLEFT", PowerBars.MASK_X, PowerBars.MASK_Y)
+  for _, texture in ipairs({ bar:GetStatusBarTexture(), bar.shade, bar.background }) do
+    texture:AddMaskTexture(mask)
+  end
+  bar.mask = mask
+end
+
+-- Una barra en el hueco de la tercera barra del marco de jugador. Con el marco de Blizzard (art), sin hueco oscuro:
+-- lo trae su textura, como la tercera barra de Blizzard, que no tiene fondo.
+local function CreateBar(holder, key, art)
   local bar = CreateFrame("StatusBar", nil, holder)
+  bar:SetPoint("TOPLEFT", PlayerFrame, "TOPLEFT", PowerBars.LEFT, PowerBars.TOP)
+  bar:SetSize(PowerBars.WIDTH, PowerBars.HEIGHT)
   bar:SetMinMaxValues(0, 1)
   bar:SetValue(0)
-  local edge = bar:CreateTexture(nil, "BACKGROUND", nil, -1)
-  edge:SetPoint("TOPLEFT", bar, "TOPLEFT", -1, 1)
-  edge:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", 1, -1)
-  ColorTexture(edge, PowerBars.EDGE_COLOR)
   local shade = bar:CreateTexture(nil, "BACKGROUND", nil, 0)
   shade:SetAllPoints(bar)
   ColorTexture(shade, PowerBars.SHADE_COLOR)
+  shade:SetShown(not art)
   local background = bar:CreateTexture(nil, "BACKGROUND", nil, 1)
   background:SetAllPoints(bar)
-  bar.edge, bar.shade, bar.background = edge, shade, background
+  bar.shade, bar.background = shade, background
   bar.leftText = CreateText(bar, "LEFT", PowerBars.TEXT_INSET)
   bar.rightText = CreateText(bar, "RIGHT", -PowerBars.TEXT_INSET)
   PaintFill(bar, key)
+  AddMask(bar)
   bar:Hide()
   return bar
 end
 
--- El marco de las barras, hijo de PlayerFrame (sigue su escala y se esconde con él) y debajo de la zona que Blizzard
--- deja bajo el marco de jugador (los puntos de combo del druida en gato van ahí): así no los tapa. Se crea la primera
--- vez que hace falta; sin PlayerFrame, nil (y se vuelve a intentar la próxima vez). Lo coloca PlaceHolder.
+-- El marco de la barra, hijo de PlayerFrame (sigue su escala y se esconde con él), un nivel por encima de la textura
+-- del marco para que la barra quede encima de ella. Se crea la primera vez que hace falta, con las piezas de Blizzard
+-- que se cambian y el gancho de PlayerFrame_ToPlayerArt; sin PlayerFrame, nil (y se vuelve a intentar la próxima vez).
 function PowerBars:EnsureHolder()
   if self.holder then
     return self.holder
   end
   local playerFrame = PlayerFrame
   if not playerFrame then
-    self.anchor = "none"
+    self.place = "none"
     return nil
   end
+  self.pieces = PowerBars.FramePieces()
+  self.place = self.pieces and "art" or "plain"
   local holder = CreateFrame("Frame", nil, playerFrame)
-  holder:SetSize(PowerBars.WIDTH, 1)
-  local container = PlayerBottomManagedFrameContainer
+  holder:SetAllPoints(playerFrame)
+  local container = Child(playerFrame, "PlayerFrameContainer")
   if container then
-    self.anchorFrame, self.baseX, self.baseY = container, 0, 0
-    self.anchor = "container"
-  else
-    self.anchorFrame, self.baseX, self.baseY = playerFrame, PowerBars.CONTAINER_OFFSET_X, PowerBars.CONTAINER_OFFSET_Y
-    self.anchor = "player"
+    holder:SetFrameLevel(container:GetFrameLevel() + 1)
   end
   for _, key in ipairs(ns.Database.BAR_KEYS) do
-    self.bars[key] = CreateBar(holder, key)
+    self.bars[key] = CreateBar(holder, key, self.pieces ~= nil)
   end
   holder:Hide()
   self.holder = holder
-  return holder
-end
-
--- Coloca el marco en su sitio de serie más el desplazamiento del perfil; si no cambió, no lo toca.
-function PowerBars:PlaceHolder(settings)
-  local x, y = self.baseX + settings.offsetX, self.baseY + settings.offsetY
-  if self.placedX == x and self.placedY == y then
-    return
+  if self.pieces and hooksecurefunc and type(PlayerFrame_ToPlayerArt) == "function" then
+    hooksecurefunc("PlayerFrame_ToPlayerArt", function()
+      ns.ProtectOnce("PowerBars:ToPlayerArt", PowerBars.ReapplyFrameArt, PowerBars)
+    end)
   end
-  self.holder:ClearAllPoints()
-  self.holder:SetPoint("TOP", self.anchorFrame, "BOTTOM", x, y)
-  self.placedX, self.placedY = x, y
+  return holder
 end
 
 -- Lo que lleva cada texto: el patrón y su valor. A la derecha, el valor que ya tiene la barra; a la izquierda, el %
@@ -306,50 +396,39 @@ function PowerBars:SetListening(listening)
   end
 end
 
--- Qué barras se ven, su sitio (una debajo de otra, en el orden de Database.BAR_KEYS), su alto, su texto, su máximo y
--- su valor. Sin ajustes (módulo apagado o sin perfil) se esconde todo y se deja de escuchar. Una barra que aparece
--- toma su valor al momento (si no, se deslizaría desde el que tenía al esconderse); las que ya se veían, suaves.
+-- Qué barra se ve (la primera que toca, PowerBars.Pick), su texto, su máximo y su valor, y el marco de jugador con o
+-- sin tercera barra. Sin ajustes (módulo apagado o sin perfil) se esconde todo, el marco vuelve al de Blizzard y se deja
+-- de escuchar. Una barra que aparece toma su valor al momento (si no, se deslizaría desde el que tenía al esconderse);
+-- la que ya se veía, suave.
 function PowerBars:Refresh()
   local settings = Settings()
   self:SetListening(settings ~= nil)
   local before = self.shown
   self.shown = {}
-  if not settings then
-    if self.holder then
-      self.holder:Hide()
-    end
-    return
-  end
-  local holder = self:EnsureHolder()
+  local holder = settings and self:EnsureHolder() or self.holder
   if not holder then
     return
   end
-  self:PlaceHolder(settings)
-  self.interpolation = PowerBars.Interpolation(settings)
-  local currentType = PowerBars.CurrentType()
-  local offset = 0
-  for _, key in ipairs(ns.Database.BAR_KEYS) do
-    local bar = self.bars[key]
-    local wanted = PowerBars.Wants(settings, key, currentType)
-    bar:SetShown(wanted)
-    if wanted then
-      self.shown[key] = true
-      bar:ClearAllPoints()
-      bar:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, -offset)
-      bar:SetSize(PowerBars.WIDTH, settings.height)
-      bar.rightText:SetShown(settings.text)
-      bar.leftText:SetShown(ShowsPercent(settings, key))
-      bar:SetMinMaxValues(0, UnitPowerMax("player", PowerBars.TYPES[key].powerType))
-      self:UpdateValue(key, before[key] and self.interpolation or nil)
-      offset = offset + settings.height + PowerBars.GAP
-    end
+  local key = settings and PowerBars.Pick(settings, PowerBars.CurrentType()) or nil
+  for _, other in ipairs(ns.Database.BAR_KEYS) do
+    self.bars[other]:SetShown(other == key)
   end
-  holder:SetHeight(math.max(1, offset - PowerBars.GAP))
-  holder:SetShown(offset > 0)
+  holder:SetShown(key ~= nil)
+  self:SetFrameArt(key ~= nil)
+  if not key then
+    return
+  end
+  self.shown[key] = true
+  self.interpolation = PowerBars.Interpolation(settings)
+  local bar = self.bars[key]
+  bar.rightText:SetShown(settings.text)
+  bar.leftText:SetShown(ShowsPercent(settings, key))
+  bar:SetMinMaxValues(0, UnitPowerMax("player", PowerBars.TYPES[key].powerType))
+  self:UpdateValue(key, before[key] and self.interpolation or nil)
 end
 
--- Avisos del marco. UNIT_POWER_FREQUENT solo pone al día la barra de ese recurso (si llega secreto o sin recurso, todas
--- las que se ven); el máximo, el recurso de ahora y la forma pueden cambiar qué barras se ven: todo.
+-- Avisos del marco. UNIT_POWER_FREQUENT solo pone al día la barra de ese recurso (si llega secreto o sin recurso, la que
+-- se ve); el máximo, el recurso de ahora y la forma pueden cambiar qué barra se ve: todo.
 function PowerBars:OnEvent(event, _, token)
   if event == PowerBars.POWER_EVENT then
     if not ns.IsSecret(token) and token ~= nil then
@@ -373,11 +452,11 @@ function PowerBars:ApplyEnabled()
   self:Refresh()
 end
 
--- Lo que dice /ars diag: dónde se ancló, el recurso de ahora y, por cada barra marcada, si se ve, su valor y su
+-- Lo que dice /ars diag: dónde va la barra, el recurso de ahora y, por cada barra marcada, si se ve, su valor y su
 -- máximo como llegan (pueden ser secretos). enabled: hay ajustes (módulo encendido y perfil activo).
 function PowerBars:Summary()
   local settings = Settings()
-  local summary = { enabled = settings ~= nil, anchor = self.anchor, currentType = PowerBars.CurrentType(), bars = {} }
+  local summary = { enabled = settings ~= nil, place = self.place, currentType = PowerBars.CurrentType(), bars = {} }
   if not settings then
     return summary
   end
@@ -402,7 +481,7 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
   ns.ProtectOnce("PowerBars:" .. event, PowerBars.OnEvent, PowerBars, event, ...)
 end)
 
--- Del núcleo: perfil listo (READY), otro perfil y otros ajustes de las barras.
+-- Del núcleo: perfil listo (READY), otro perfil y otros ajustes de la barra.
 ns.Events:Register("READY", function()
   PowerBars:Refresh()
 end)

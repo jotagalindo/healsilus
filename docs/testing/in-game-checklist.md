@@ -526,3 +526,11 @@ Con el cliente en inglés, los textos citados salen en inglés ("Module Healing:
 - [ ] Su texto va como en el marco de jugador: el % a la izquierda ("100%") y el total a la derecha ("5764"), con la misma letra que los números de las barras de vida y energía.
 - [ ] Con la energía o la ira en "Siempre", su barra lleva la textura amarilla o roja de Blizzard y solo el valor, a la derecha.
 - [ ] Desmarcar "Texto con el % y el valor" quita los dos textos. En combate (valores secretos) los textos siguen poniéndose al día y `/ars diag` no anota errores "PowerBars:…".
+
+## 69. Recursos: la barra dentro del marco de jugador
+- [ ] En forma de gato u oso, el marco de jugador crece por abajo y la barra de maná sale dentro, debajo de la energía o la ira, como una tercera barra de Blizzard: mismo marco dorado, misma forma y alineada con las de arriba.
+- [ ] Al volver a forma normal, el marco de jugador queda exactamente como siempre (sin el hueco de abajo).
+- [ ] Los puntos de combo bajan lo justo para no pisar el marco más alto, y vuelven a su sitio al salir de gato.
+- [ ] En combate, el destello rojo del marco rodea también la parte de abajo.
+- [ ] Con energía o ira en "Siempre", solo sale una barra: la primera (maná, energía, ira).
+- [ ] La pestaña Recursos ya no tiene alto ni posición; `/ars diag` dice "dentro del marco de jugador, con su marco de tercera barra".
