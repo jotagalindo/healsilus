@@ -119,10 +119,12 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
 
 ## Estado actual (2026-12-10)
 
-- Versión publicada: **0.2.1** (beta), PR de la release (rama `claude/release-0.2.1`), fusionada en `main` el 2026-12-10
-  porque el usuario pidió la release; `release.yml` publica `Arsilus-0.2.1.zip` con las notas de
-  `docs/releases/v0.2.1.md`. Lleva las PR #22 y #24 a #29, fusionadas en `main` con squash el 2026-12-10 (#25 a #29
-  porque el usuario pidió la release):
+- Versión publicada: **0.2.2** (beta), PR de la release (rama `claude/release-0.2.2`), fusionada en `main` el 2026-12-10
+  porque el usuario lo pidió; `release.yml` publica `Arsilus-0.2.2.zip` (siete carpetas, con `Arsilus_Groups`) con las
+  notas de `docs/releases/v0.2.2.md`. Solo añade la PR #23 (módulo nuevo `Arsilus_Groups`, "Grupos": filtra Buscar
+  grupo por clase; checklist 67), fusionada en `main` con squash el 2026-12-10 porque el usuario lo pidió.
+- Antes, la 0.2.1 (PR #30, el 2026-12-10), con las PR #22 y #24 a #29, fusionadas en `main` con squash el 2026-12-10
+  (#25 a #29 porque el usuario pidió la release):
   - #22 la cabecera dorada del estilo vanilla ya no tapa la línea del perfil (checklist 66);
   - #24 barras de Recursos como las del marco de jugador (68);
   - #25 la barra de Recursos dentro del marco de jugador, como su tercera barra (69);
@@ -133,16 +135,15 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
 - Antes: 0.1.0 (PR #12, el rework de Healsilus a Arsilus; plan `docs/superpowers/plans/2026-12-06-arsilus-core-rework.md`),
   0.1.1 (PR #13, pasada de rendimiento y arreglos vistos en el juego) y 0.2.0 (PR #21, las PR #14 a #20, con el módulo
   `Arsilus_Power`).
-- En el juego: la 0.2.1 de `main` (seis carpetas copiadas de `main` con `robocopy /MIR`, sin `AddOns\Healsilus_Bags`).
-  Copias de lo instalado antes: `Interface\<carpeta>-backup-2026-12-10-release021`. `ArsilusBagsDB` se hizo a mano el
+- En el juego: la 0.2.2 de `main` (siete carpetas copiadas de `main` con `robocopy /MIR`, sin `AddOns\Healsilus_Bags`).
+  Copias de lo instalado antes: `Interface\<carpeta>-backup-2026-12-10-release022` (y las de la 0.2.1,
+  `-release021`). `ArsilusBagsDB` se hizo a mano el
   2026-12-07 desde `Healsilus_Bags.lua` (copias para volver a Healsilus: `Interface\Healsilus-backup-2026-12-07-arsilus`,
   `Interface\Healsilus_Bags-backup-2026-12-07-arsilus` y `Healsilus*.lua.backup-2026-12-07-arsilus` en `SavedVariables`).
 - El usuario tiene tu % de amenaza en "encima del nivel" con fondo (perfil activo, `plates.threat`).
-- Pendiente de probar en el juego: los apartados 33 a 66 y 68 a 73 de la checklist; en el 69, sobre todo que el marco
+- Pendiente de probar en el juego: los apartados 33 a 73 de la checklist; en el 69, sobre todo que el marco
   con tercera barra de Forever encaje con el suyo.
 - Pendiente del plan: renombrar el repo a `jotagalindo/arsilus` (tarea 19), cuando el usuario lo pida.
-- Grupos (`Arsilus_Groups`, filtro de clases en Buscar grupo): PR #23 (rama `claude/group-finder-filter`), fusionada en
-  `main` con squash el 2026-12-10 porque el usuario lo pidió, para la 0.2.2. Checklist 67 sin probar.
 - Espinas que sigue saliendo como que falta en quien ya tiene "un hechizo más poderoso" (captura en mazmorra, barras de
   "Mala"): en otra sesión (rama `claude/exciting-herschel-0e6cb3`), sin código todavía; espera dos `/run` del juego con
   los buffs del objetivo.
@@ -1178,4 +1179,13 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   #28, cada una con `main` dentro y su CI en verde; solo chocaban CLAUDE.md y la checklist. La #23 (Grupos) no entra.
 - Versión 0.2.1 en las seis TOC y en `Arsilus/Core/Init.lua`, notas en `docs/releases/v0.2.1.md`. Ningún TOC tiene
   ficheros nuevos desde la 0.2.0: con el juego abierto basta `/reload`.
+
+### 2026-12-10 — Release 0.2.2 (rama `claude/release-0.2.2`)
+
+- Tras publicar la 0.2.1, el usuario pidió meter la PR #23 (Grupos) en una release. Al instalar la 0.2.1 se había
+  apartado `AddOns\Arsilus_Groups` (a `Interface\Arsilus_Groups-aside-2026-12-10-release021`): llamaba a
+  `Database.RemoveUnknownFields`, que solo tenía el núcleo de su rama.
+- La #23 con `main` dentro (choques en CLAUDE.md y en la versión de `Arsilus/Core/Init.lua`), CI en verde y fusionada
+  con squash. Versión 0.2.2 en las siete TOC y en `Arsilus/Core/Init.lua`, notas en `docs/releases/v0.2.2.md`. Hay una
+  carpeta nueva: hay que cerrar y abrir el juego.
 
