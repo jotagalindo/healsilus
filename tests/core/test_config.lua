@@ -246,11 +246,11 @@ describe("Config", function()
     local rows = ns.Config:SidebarRows()
     assertEquals(#rows, 18)
     local offsets, tabHeight, overflow = ns.Config.SidebarOffsets(rows)
-    assertEquals({ tabHeight, overflow }, { 30, 0 })
+    assertEquals({ tabHeight, overflow }, { 31, 0 })
     -- La versión ocupa los 30 px de abajo de la barra, que empieza 3 px bajo el borde y acaba 1 px sobre él.
     assertTrue(offsets[#rows] - tabHeight >= -(ns.Config.SIZE.height - 4 - 30), "last tab above the version")
     for _, key in ipairs(ns.Config.tabOrder) do
-      assertEquals(ns.Config.tabs[key].button.height, 30, "height of " .. key)
+      assertEquals(ns.Config.tabs[key].button.height, 31, "height of " .. key)
     end
     assertEquals(ns.Config.frame.height, ns.Config.SIZE.height)
   end)
@@ -265,10 +265,29 @@ describe("Config", function()
     AssertSidebarLayout(ns.Config)
     local _, tabHeight, overflow = ns.Config.SidebarOffsets(ns.Config:SidebarRows())
     assertEquals(tabHeight, 22)
-    -- Un título (20) y 30 pestañas de 22 + 4 = 800 px, en 646 - 4 - 70 - 30 = 542.
-    assertEquals(overflow, 258)
+    -- Un título (20) y 30 pestañas de 22 + 4 = 800 px, en 660 - 4 - 70 - 30 = 556.
+    assertEquals(overflow, 244)
     assertEquals(ns.Config.tabs.tab30.button.height, 22)
-    assertEquals(ns.Config.frame.height, ns.Config.SIZE.height + 258)
+    assertEquals(ns.Config.frame.height, ns.Config.SIZE.height + 244)
+  end)
+
+  it("starts the header lines under the gold header of the vanilla style, as Blizzard does under its dialog header", function()
+    local ns, environment = LoadConfig()
+    UseFakeFrames(environment)
+    ns.Config:RegisterTab("profiles", "Profiles", Noop)
+    ns.Config:Build()
+    assertTrue(ns.Theme:Set("vanilla"))
+    -- La cabecera dorada (UI-DialogBox-Header, 64 px desde 12 px por encima del borde): ColorPickerFrame de Classic
+    -- empieza su contenido a 32 px del borde de arriba; aquí la línea del perfil, con lo demás de la cabecera debajo.
+    local header = ns.Config.frame.arsilusSkins.vanilla.header
+    AssertOnlyPoint(header, "TOP", ns.Config.frame, "TOP", 0, 12, "gold header")
+    local sourcePoints = ns.Config.sourceText.points
+    assertEquals({ sourcePoints[1].point, sourcePoints[1].relativePoint, sourcePoints[1].y }, { "TOPLEFT", "TOPLEFT", -32 })
+    -- La línea de debajo (perfil editado o pendientes) acaba a 61 px y su botón, de 18 px, a 65: la raya va a 70.
+    for _, point in ipairs(ns.Config.divider.points) do
+      assertEquals(point.y, -70, "divider " .. point.point)
+    end
+    assertEquals(ns.Config.SIZE.height, 660)
   end)
 
   it("lays the whole sidebar out again when a group or a tab arrives after the window is built", function()
@@ -301,7 +320,7 @@ describe("Config", function()
     local first, second = ns.Config.headerButtons[1].button, ns.Config.headerButtons[2].button
     assertEquals(first.variant, "primary")
     assertEquals(second.variant, "normal")
-    AssertOnlyPoint(first, "TOPRIGHT", ns.Config.frame, "TOPRIGHT", -44, -17, "first header button")
+    AssertOnlyPoint(first, "TOPRIGHT", ns.Config.frame, "TOPRIGHT", -44, -26, "first header button")
     AssertOnlyPoint(second, "RIGHT", first, "LEFT", -8, 0, "second header button")
     -- La línea del perfil activo acaba antes del último botón añadido.
     local sourcePoints = ns.Config.sourceText.points
