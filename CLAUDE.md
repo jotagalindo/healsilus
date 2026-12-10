@@ -144,8 +144,10 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   `claude/power-bars-original`, PR sin fusionar. Instalada en el juego (`AddOns\Arsilus_Power`, basta `/reload`).
   Checklist 68 sin probar.
 - Clic de curación que selecciona aunque el compañero esté fuera de alcance (macros con el token de la barra y un
-  fragmento seguro por barra): rama `claude/target-out-of-range`, PR sin fusionar. Instalada en el juego
-  (`AddOns\Arsilus_Healing`, basta `/reload`). Checklist 71 sin probar.
+  fragmento seguro por barra): rama `claude/target-out-of-range`, PR #27 sin fusionar. Instalada en el juego sin
+  `/MIR` (la copia instalada lleva `TabBuffs`, `TabClicks` y `TabDebuffs` de la PR #26): solo sus cinco ficheros de
+  `Arsilus_Healing`, basta `/reload`. Copia anterior: `Interface\Arsilus_Healing-backup-2026-12-10-targetrange`.
+  Checklist 71 sin probar.
 - Prueba que falló una vez en el CI de la PR #20 y pasó al repetirla (en local no falla):
   `tests/power/test_power_bars.lua` "redoes the bars when a maximum changes…" (el máximo del maná se quedó en 5000).
 
@@ -1025,7 +1027,7 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   recuerdan su plantilla de fuente. Seis pruebas nuevas o cambiadas (fallan con el código anterior). 1004 pruebas OK.
   Checklist 68.
 
-### 2026-12-10 — Curación: el clic selecciona aunque el compañero esté fuera de alcance (rama `claude/target-out-of-range`)
+### 2026-12-10 — Curación: el clic selecciona aunque el compañero esté fuera de alcance (rama `claude/target-out-of-range`, PR #27)
 
 - Petición: "si hago click en un pj me lo haga target aunque no esté a mi rango". El usuario tiene "Seleccionar al
   lanzar" y "Evitar el cursor azul" en sus tres perfiles; confirmó que dentro de alcance el clic sí selecciona y fuera
