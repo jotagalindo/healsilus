@@ -1210,4 +1210,7 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   entorno restringido de Forever no tiene `UnitLevel`): una barra que pasa a otra persona sigue con su rango hasta
   salir. La huella de la lista marca los clics por nivel. El mundo falso tiene `UnitLevel`,
   `C_Spell.GetSpellLevelLearned` y `UNIT_LEVEL`. Checklist 74.
+- PR #32. Instalada (`AddOns\Arsilus_Healing` con `robocopy /MIR`; lo instalado era lo de `main`), sin ficheros nuevos
+  en el TOC: basta `/reload`. Copia anterior: `Interface\Arsilus_Healing-backup-2026-12-10-clickranks`. Sin probar en
+  el juego.
 
