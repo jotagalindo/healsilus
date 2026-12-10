@@ -4,7 +4,7 @@
 ## Notes-esES: Tus otras barras de recurso debajo del marco de jugador, como el maná del druida en forma de gato u oso.
 ## Notes-esMX: Tus otras barras de recurso debajo del marco de jugador, como el maná del druida en forma de gato u oso.
 ## Author: jotagalindo
-## Version: 0.2.0
+## Version: 0.2.1
 ## Dependencies: Arsilus
 ## IconTexture: Interface\AddOns\Arsilus\Media\Logo
 
