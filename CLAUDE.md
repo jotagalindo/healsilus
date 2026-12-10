@@ -144,15 +144,20 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   (rama `claude/power-bars-original`), fusionada en `main` con squash el 2026-12-10 porque el usuario lo pidió; sin
   versión nueva. Instalada en el juego. Checklist 68 sin probar.
 - Recursos dentro del marco de jugador, como su tercera barra (el marco de Blizzard con hueco para ella): PR #25 (rama
-  `claude/power-bars-border`), sin fusionar. Instalada en el juego (`AddOns\Arsilus_Power`, basta `/reload`). Checklist 69
-  sin probar; a mirar sobre todo que el marco con tercera barra de Forever encaje con el suyo.
+  `claude/power-bars-border`), fusionada en `main` con squash el 2026-12-10 porque el usuario pidió la release.
+  Instalada en el juego. Checklist 69 sin probar; a mirar sobre todo que el marco con tercera barra de Forever encaje
+  con el suyo.
+- Recursos con varias barras, una debajo de otra (la primera dentro del marco y las demás debajo): rama
+  `claude/power-bars-stack`, para la release. Instalada en el juego (`AddOns\Arsilus_Power`, basta `/reload`).
+  Checklist 72 sin probar.
+- Grupos (`Arsilus_Groups`, filtro de clases en Buscar grupo): PR #23, de otra sesión, sin fusionar. Su checklist es la
+  67.
+- Textos de las opciones que se pisaban (pestaña Buffs: la etiqueta larga de la izquierda sobre la nota, y la casilla de
+  debajo de la nota encima de su última línea): PR #26 (rama `claude/buffs-tab-layout`), fusionada en `main` con squash
+  el 2026-12-10 porque el usuario pidió la release. Instalada en el juego. Checklist 70 sin probar.
 - Resucitar a quien ya liberó el espíritu (la barra escucha `PLAYER_FLAGS_CHANGED`): PR #28 (rama
   `claude/ghost-resurrect`), sin fusionar. Instalada en el juego (solo `Frames/UnitButton.lua`, basta `/reload`; copia
-  anterior: `Interface\Arsilus_Healing-backup-2026-12-10-ghost`). Checklist 72 sin probar.
-- Grupos (`Arsilus_Groups`, filtro de clases en Buscar grupo): PR #23, de otra sesión, sin fusionar; choca con `main`
-  desde que se fusionó la #24. Su checklist es la 67.
-- Prueba que falló una vez en el CI de la PR #20 y pasó al repetirla (en local no falla):
-  `tests/power/test_power_bars.lua` "redoes the bars when a maximum changes…" (el máximo del maná se quedó en 5000).
+  anterior: `Interface\Arsilus_Healing-backup-2026-12-10-ghost`). Checklist 73 sin probar.
 
 ## Registro
 
@@ -1053,6 +1058,50 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   mundo falso. Los marcos falsos tienen máscaras y recuerdan si una textura toma el tamaño de su atlas. 1005 pruebas OK.
   Checklist 69.
 
+### 2026-12-10 — Textos de las opciones que se pisaban (rama `claude/buffs-tab-layout`)
+
+- Queja (captura de Curación → Buffs en español): "Colorear la barra de quien no tenga un buff (fuera de combate)" se
+  montaba sobre la nota de la derecha, y la casilla "Fuera de combate, cualquier clic pone el buff…" sobre la última
+  línea de la nota.
+- Causas: la etiqueta de una casilla no tenía ancho (sale entera en una línea, pase por donde pase); y la nota estaba
+  anclada por dos puntos (`TOPLEFT` y `RIGHT` del panel), así que su alto no era el de sus líneas y lo anclado a su
+  borde de abajo quedaba encima del texto. Lo mismo en Debuffs (la casilla de quitar debuffs debajo de la columna de
+  la derecha, en x = 300) y en recuadros de 240 px (Recursos: "Barras suaves…"; Bolsas: dos casillas que se salían).
+- Arreglo en el núcleo (`UI/Widgets.lua`):
+  - `Widgets.Note(padre, texto, ancho)`: nota con ancho propio y un solo punto; su alto es el de sus líneas.
+  - Las casillas tienen `FitWidth(ancho)` (parten su texto) y `RowHeight(mínimo)`; los deslizadores parten su texto
+    antes del número (`SLIDER_VALUE_SPACE`). `Widgets.Stack(…, ancho)` y `Section` ajustan las casillas a su ancho y
+    bajan lo que ocupen sus líneas de más (`ExtraLinesHeight`, con `GetNumLines`, que existe en Forever): lo que cabe
+    en una línea queda donde estaba. Los campos propios se leen con `rawget`.
+- Buffs: dos columnas (`Widgets.Stack` con ancho: 310 a la izquierda, la derecha desde x = 330 hasta el borde), la
+  nota mide su alto y empuja lo de debajo, y la lista empieza debajo de la columna más larga (título y "Añadir" en la
+  misma línea, filas de 25 px: las 12 caben). Debuffs: columna de 290 px y los tipos debajo de ella. Clics: su nota
+  también con `Widgets.Note`. Ningún texto cambia (otras sesiones tocan los de Buffs).
+- Pruebas: los textos falsos miden líneas y alto con su ancho (`GetNumLines`/`GetStringHeight` en `fake_frames`, unos
+  6,6 px por letra a 12 px y 5,2 a 10). `tests/healing/test_tab_layout.lua` abre Buffs y Debuffs en el mundo de punta a
+  punta en inglés y en español y comprueba anchos, que cada fila empiece debajo de la anterior y que la lista quepa;
+  falla con el código anterior. 1007 pruebas OK. Checklist 70.
+- Fuera de esto: en el mundo de punta a punta, la pestaña Aspecto falla al construirse (`Preview.lua:108`,
+  `AbbreviateLargeNumbers` no está en el mundo falso); la prueba nueva solo mira los fallos de su pestaña.
+
+### 2026-12-10 — Recursos: varias barras, una debajo de otra (rama `claude/power-bars-stack`)
+
+- Queja del usuario con la PR #25 instalada (captura de la pestaña Recursos con las tres en "Siempre"): en forma normal
+  solo salía el maná (repetido debajo del suyo) y ni la energía ni la ira; quiere que salgan "una debajo de otra".
+- La primera barra que toca sigue dentro del marco, en el hueco de la tercera barra. Las demás van debajo del marco, en
+  el X de la tercera barra: la primera 1 px por debajo de donde Blizzard pone los puntos de combo con tercera barra
+  (+15 respecto al pie de `PlayerFrame`, donde acaba el marco) y cada una 1 px debajo de la anterior, con el hueco oscuro
+  propio (ahí no hay marco que lo traiga). Los puntos de combo bajan debajo de la última (`PowerBars.ComboY`), también
+  tras `PlayerFrame_ToPlayerArt`. Cada barra recuerda su sitio (`bar.slot`) y solo se vuelve a anclar si cambia.
+- `PowerBars.Pick` devuelve la lista de las que se ven; `shown[clave]` es su sitio. Prueba nueva (falla con el código
+  anterior) y tres que vuelven a esperar varias barras. Checklist 72; la nota de la pestaña ya no dice que solo cabe una.
+- Con el maná en "Siempre" en forma normal, el maná sale también como tercera barra, repetido: es lo que pide esa opción.
+- Las pruebas de Recursos que fallaban a ratos en el CI (PR #20 y #27, en local nunca): era el compilador JIT del
+  LuaJIT 2.1.0-beta3 de Debian (la imagen de `tools/Dockerfile`). Reproducido en esa imagen: 10 de 80 pasadas fallaban,
+  siempre un aviso de "player" que no llegaba al marco apuntado para "player" (`Wants` del mundo falso daba falso), y
+  ninguna con `-joff`. `tests/run.lua` apaga el JIT (`jit.off()`), como el Lua del cliente, que no lo tiene: 0 de 40
+  con todas las pruebas.
+
 ### 2026-12-10 — Resucitar a quien ya liberó el espíritu (rama `claude/ghost-resurrect`)
 
 - Queja: con HealBot, un clic sobre la barra de un compañero que había liberado el espíritu lo resucitaba; con
@@ -1069,7 +1118,7 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   manejo que `UNIT_FLAGS` (`UpdateStatusEvent`: solo hace algo si cambia el estado, así que ausente o no molestar no
   cuestan nada). Al volver a estar muerta, la barra pide el override (`DispelOverride:MarkDirty`) y recupera el clic de
   resucitar. El mundo falso de las pruebas conoce el aviso (`FOREVER_EVENTS`). Prueba nueva, que falla sin el cambio.
-  1006 pruebas OK. Checklist 72.
+  1009 pruebas OK (con `main` fusionado). Checklist 73.
 - No choca con la PR #27 (macros con el token de la barra): esa no toca `UnitButton.lua`.
 - PR #28. Instalada (solo `Arsilus_Healing/Frames/UnitButton.lua`: la copia instalada lleva ficheros de las PR #26 y
   #27), basta `/reload`. Copia anterior: `Interface\Arsilus_Healing-backup-2026-12-10-ghost`.

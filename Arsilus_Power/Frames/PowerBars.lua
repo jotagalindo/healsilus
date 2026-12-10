@@ -1,6 +1,8 @@
--- Tu otra barra de recurso dentro del marco de jugador de Blizzard, como su tercera barra: maná, energía o ira, la
--- primera de las tres (en ese orden) que esté marcada, que el personaje tenga y, con "solo cuando no es mi recurso de
--- ahora", que no sea el de su forma (el maná del druida en gato u oso). Se hace como hace Blizzard la suya
+-- Tus otras barras de recurso en el marco de jugador de Blizzard: maná, energía e ira (en ese orden), las que estén
+-- marcadas, que el personaje tenga y, con "solo cuando no es mi recurso de ahora", que no sean las de su forma (el maná
+-- del druida en gato u oso). La primera va dentro del marco, como su tercera barra; las demás, una debajo de otra justo
+-- debajo del marco, alineadas con ella y con un hueco oscuro propio (ahí no hay marco que lo traiga), y los puntos de
+-- combo bajan lo que ocupen. La tercera barra se hace como hace Blizzard la suya
 -- (AlternatePowerBar, que en Forever no sale nunca: solo la piden recursos que vanilla no tiene): el marco cambia su
 -- textura por la que tiene hueco para una tercera barra, el destello de combate y la máscara de su barra de recurso por
 -- los de ese marco, y los puntos de combo bajan 10 px; la barra va en ese hueco con la textura de su recurso, su máscara
@@ -14,18 +16,20 @@
 local _, ns = ...
 
 local PowerBars = {
-  -- Barra de cada recurso (clave de Database.BAR_KEYS → StatusBar con .shade, .background, .leftText y .rightText),
-  -- creadas con el marco, todas en el mismo hueco: se ve una como mucho.
+  -- Barra de cada recurso (clave de Database.BAR_KEYS → StatusBar con .shade, .background, .leftText, .rightText y
+  -- .slot, su sitio: 1 en el hueco de la tercera barra, 2 y siguientes debajo del marco), creadas con el marco.
   bars = {},
-  -- Barra que se ve ahora (clave → true).
+  -- Barras que se ven ahora (clave → su sitio).
   shown = {},
   -- Dónde va la barra: "art" (dentro del marco de jugador, con su textura de tercera barra), "plain" (en el mismo
   -- hueco, pero al cliente le falta alguna pieza de ese marco y no se toca nada de Blizzard), "none" (no hay
   -- PlayerFrame) o nil (aún no se ha intentado).
   place = nil,
-  -- Piezas del marco de jugador que cambian con la tercera barra (FramePieces), si las hay, y si están cambiadas.
+  -- Piezas del marco de jugador que cambian con la tercera barra (FramePieces), si las hay, si están cambiadas y
+  -- cuántas barras van debajo del marco (los puntos de combo bajan lo que ocupen).
   pieces = nil,
   frameArtOn = false,
+  frameArtBelow = 0,
   -- Interpolación con la que se pone el valor de la barra que ya se veía (nil: al momento).
   interpolation = nil,
   -- Formas de escribir el texto que el cliente rechazó (se anotan una vez y no se vuelven a intentar).
@@ -72,6 +76,10 @@ PowerBars.FLASH_ATLAS = {
 }
 PowerBars.RESOURCE_MASK_ATLAS = { [true] = "Unit_BarMask", [false] = PowerBars.MASK_ATLAS }
 PowerBars.COMBO_X, PowerBars.COMBO_Y = 30, { [true] = 15, [false] = 25 }
+-- Barras de debajo del marco: la primera empieza 1 px por debajo de donde Blizzard pone los puntos de combo con tercera
+-- barra (ahí acaba el marco), en el X de la tercera barra, y cada una 1 px debajo de la anterior.
+PowerBars.BELOW_TOP = PowerBars.COMBO_Y[true] - 1
+PowerBars.BELOW_GAP = 1
 -- Sin el marco con hueco para la tercera barra (al cliente le falta alguna pieza), la barra va en el mismo sitio con un
 -- hueco oscuro detrás (el marco de Blizzard ya lo trae). Sin las texturas de las barras, además lisa y teñida, con su
 -- color apagado de fondo.
@@ -136,14 +144,29 @@ function PowerBars.Wants(settings, key, currentType)
   return currentType ~= powerType
 end
 
--- La primera barra que se ve (Database.BAR_KEYS en orden), o nil: en el marco de jugador cabe una.
+-- Las barras que se ven, en el orden de Database.BAR_KEYS (la primera va en el hueco de la tercera barra).
 function PowerBars.Pick(settings, currentType)
+  local keys = {}
   for _, key in ipairs(ns.Database.BAR_KEYS) do
     if PowerBars.Wants(settings, key, currentType) then
-      return key
+      keys[#keys + 1] = key
     end
   end
-  return nil
+  return keys
+end
+
+-- Y del borde de arriba de la barra del sitio slot (2 o más) respecto al borde de abajo de PlayerFrame.
+function PowerBars.BelowTop(slot)
+  return PowerBars.BELOW_TOP - (slot - 2) * (PowerBars.HEIGHT + PowerBars.BELOW_GAP)
+end
+
+-- Y de los puntos de combo (TOP respecto al BOTTOM de PlayerFrame) con tercera barra (on) o sin ella, y below barras
+-- debajo del marco: bajan lo que ocupen.
+function PowerBars.ComboY(on, below)
+  if not on or below == 0 then
+    return PowerBars.COMBO_Y[on]
+  end
+  return PowerBars.BelowTop(below + 1) - PowerBars.HEIGHT - PowerBars.BELOW_GAP
 end
 
 -- ¿Tiene el cliente la textura atlas? (C_Texture.GetAtlasInfo, TextureUtilsDocumentation.lua)
@@ -180,34 +203,36 @@ function PowerBars.FramePieces()
   return pieces
 end
 
--- Deja las piezas como las pone Blizzard con tercera barra (on) o sin ella. true en SetAtlas: del tamaño de la
--- textura (TextureKitConstants.UseAtlasSize), como Blizzard.
-local function ApplyFrameArt(pieces, on)
+-- Deja las piezas como las pone Blizzard con tercera barra (on) o sin ella, con los puntos de combo debajo de las below
+-- barras de debajo del marco. true en SetAtlas: del tamaño de la textura (TextureKitConstants.UseAtlasSize), como
+-- Blizzard.
+local function ApplyFrameArt(pieces, on, below)
   pieces.frame:SetShown(not on)
   pieces.alternate:SetShown(on)
   pieces.flash:SetAtlas(PowerBars.FLASH_ATLAS[on], true)
   pieces.resourceMask:SetAtlas(PowerBars.RESOURCE_MASK_ATLAS[on], true)
   if pieces.combo then
     pieces.combo:ClearAllPoints()
-    pieces.combo:SetPoint("TOP", PlayerFrame, "BOTTOM", PowerBars.COMBO_X, PowerBars.COMBO_Y[on])
+    pieces.combo:SetPoint("TOP", PlayerFrame, "BOTTOM", PowerBars.COMBO_X, PowerBars.ComboY(on, below))
   end
 end
 
--- Cambia el marco de jugador al de tercera barra (on) o lo devuelve al de Blizzard; sin piezas, nada. Solo se toca lo
--- de Blizzard cuando cambia: de serie está sin tercera barra.
-function PowerBars:SetFrameArt(on)
-  if not self.pieces or self.frameArtOn == on then
+-- Cambia el marco de jugador al de tercera barra (on), con below barras debajo, o lo devuelve al de Blizzard; sin
+-- piezas, nada. Solo se toca lo de Blizzard cuando cambia: de serie está sin tercera barra.
+function PowerBars:SetFrameArt(on, below)
+  below = on and below or 0
+  if not self.pieces or (self.frameArtOn == on and self.frameArtBelow == below) then
     return
   end
-  self.frameArtOn = on
-  ApplyFrameArt(self.pieces, on)
+  self.frameArtOn, self.frameArtBelow = on, below
+  ApplyFrameArt(self.pieces, on, below)
 end
 
 -- Tras PlayerFrame_ToPlayerArt, que deja el marco sin tercera barra (Blizzard no sabe de la nuestra): si se ve, se
 -- vuelve a cambiar.
 function PowerBars:ReapplyFrameArt()
   if self.frameArtOn then
-    ApplyFrameArt(self.pieces, true)
+    ApplyFrameArt(self.pieces, true, self.frameArtBelow)
   end
 end
 
@@ -251,18 +276,31 @@ local function AddMask(bar)
   bar.mask = mask
 end
 
--- Una barra en el hueco de la tercera barra del marco de jugador. Con el marco de Blizzard (art), sin hueco oscuro:
--- lo trae su textura, como la tercera barra de Blizzard, que no tiene fondo.
+-- Pone la barra en el sitio slot (solo si cambia): 1, el hueco de la tercera barra del marco de jugador; 2 y siguientes,
+-- debajo del marco. El hueco oscuro solo falta en el de la tercera barra con el marco de Blizzard (art): lo trae su
+-- textura, como la tercera barra de Blizzard, que no tiene fondo.
+local function PlaceBar(bar, slot, art)
+  if bar.slot == slot then
+    return
+  end
+  bar.slot = slot
+  bar:ClearAllPoints()
+  if slot == 1 then
+    bar:SetPoint("TOPLEFT", PlayerFrame, "TOPLEFT", PowerBars.LEFT, PowerBars.TOP)
+  else
+    bar:SetPoint("TOPLEFT", PlayerFrame, "BOTTOMLEFT", PowerBars.LEFT, PowerBars.BelowTop(slot))
+  end
+  bar.shade:SetShown(slot > 1 or not art)
+end
+
 local function CreateBar(holder, key, art)
   local bar = CreateFrame("StatusBar", nil, holder)
-  bar:SetPoint("TOPLEFT", PlayerFrame, "TOPLEFT", PowerBars.LEFT, PowerBars.TOP)
   bar:SetSize(PowerBars.WIDTH, PowerBars.HEIGHT)
   bar:SetMinMaxValues(0, 1)
   bar:SetValue(0)
   local shade = bar:CreateTexture(nil, "BACKGROUND", nil, 0)
   shade:SetAllPoints(bar)
   ColorTexture(shade, PowerBars.SHADE_COLOR)
-  shade:SetShown(not art)
   local background = bar:CreateTexture(nil, "BACKGROUND", nil, 1)
   background:SetAllPoints(bar)
   bar.shade, bar.background = shade, background
@@ -270,6 +308,7 @@ local function CreateBar(holder, key, art)
   bar.rightText = CreateText(bar, "RIGHT", -PowerBars.TEXT_INSET)
   PaintFill(bar, key)
   AddMask(bar)
+  PlaceBar(bar, 1, art)
   bar:Hide()
   return bar
 end
@@ -396,10 +435,10 @@ function PowerBars:SetListening(listening)
   end
 end
 
--- Qué barra se ve (la primera que toca, PowerBars.Pick), su texto, su máximo y su valor, y el marco de jugador con o
--- sin tercera barra. Sin ajustes (módulo apagado o sin perfil) se esconde todo, el marco vuelve al de Blizzard y se deja
--- de escuchar. Una barra que aparece toma su valor al momento (si no, se deslizaría desde el que tenía al esconderse);
--- la que ya se veía, suave.
+-- Qué barras se ven (PowerBars.Pick) y en qué sitio, su texto, su máximo y su valor, y el marco de jugador con o sin
+-- tercera barra. Sin ajustes (módulo apagado o sin perfil) se esconde todo, el marco vuelve al de Blizzard y se deja de
+-- escuchar. Una barra que aparece toma su valor al momento (si no, se deslizaría desde el que tenía al esconderse); la
+-- que ya se veía, suave.
 function PowerBars:Refresh()
   local settings = Settings()
   self:SetListening(settings ~= nil)
@@ -409,22 +448,24 @@ function PowerBars:Refresh()
   if not holder then
     return
   end
-  local key = settings and PowerBars.Pick(settings, PowerBars.CurrentType()) or nil
-  for _, other in ipairs(ns.Database.BAR_KEYS) do
-    self.bars[other]:SetShown(other == key)
+  local keys = settings and PowerBars.Pick(settings, PowerBars.CurrentType()) or {}
+  for slot, key in ipairs(keys) do
+    self.shown[key] = slot
   end
-  holder:SetShown(key ~= nil)
-  self:SetFrameArt(key ~= nil)
-  if not key then
-    return
+  for _, key in ipairs(ns.Database.BAR_KEYS) do
+    self.bars[key]:SetShown(self.shown[key] ~= nil)
   end
-  self.shown[key] = true
-  self.interpolation = PowerBars.Interpolation(settings)
-  local bar = self.bars[key]
-  bar.rightText:SetShown(settings.text)
-  bar.leftText:SetShown(ShowsPercent(settings, key))
-  bar:SetMinMaxValues(0, UnitPowerMax("player", PowerBars.TYPES[key].powerType))
-  self:UpdateValue(key, before[key] and self.interpolation or nil)
+  holder:SetShown(#keys > 0)
+  self:SetFrameArt(#keys > 0, math.max(#keys - 1, 0))
+  self.interpolation = settings and PowerBars.Interpolation(settings) or nil
+  for slot, key in ipairs(keys) do
+    local bar = self.bars[key]
+    PlaceBar(bar, slot, self.pieces ~= nil)
+    bar.rightText:SetShown(settings.text)
+    bar.leftText:SetShown(ShowsPercent(settings, key))
+    bar:SetMinMaxValues(0, UnitPowerMax("player", PowerBars.TYPES[key].powerType))
+    self:UpdateValue(key, before[key] and self.interpolation or nil)
+  end
 end
 
 -- Avisos del marco. UNIT_POWER_FREQUENT solo pone al día la barra de ese recurso (si llega secreto o sin recurso, la que
@@ -452,7 +493,7 @@ function PowerBars:ApplyEnabled()
   self:Refresh()
 end
 
--- Lo que dice /ars diag: dónde va la barra, el recurso de ahora y, por cada barra marcada, si se ve, su valor y su
+-- Lo que dice /ars diag: dónde van las barras, el recurso de ahora y, por cada barra marcada, si se ve, su valor y su
 -- máximo como llegan (pueden ser secretos). enabled: hay ajustes (módulo encendido y perfil activo).
 function PowerBars:Summary()
   local settings = Settings()
@@ -464,7 +505,7 @@ function PowerBars:Summary()
     if settings[key].show then
       local powerType = PowerBars.TYPES[key].powerType
       summary.bars[#summary.bars + 1] = {
-        key = key, shown = self.shown[key] == true,
+        key = key, shown = self.shown[key] ~= nil,
         value = UnitPower("player", powerType), maximum = UnitPowerMax("player", powerType),
       }
     end

@@ -15,7 +15,7 @@ L.POWER_WHEN_ALWAYS = "Always"
 L.POWER_LOOK_TITLE = "Look"
 L.POWER_TEXT = "Text with the % and the value"
 L.POWER_SMOOTH = "Smooth bars (they slide to the new value)"
-L.POWER_NOTE = "The bar goes inside Blizzard's player frame, as a third bar under your power, and follows it if you move it. Only one fits: if several would show, the first one does (mana, energy, rage). A bar only shows if your character has that power: a druid in cat or bear form sees its mana."
+L.POWER_NOTE = "The first bar goes inside Blizzard's player frame, as a third bar under your power, and the others one below another right under the frame (in order: mana, energy, rage); they follow it if you move it. A bar only shows if your character has that power: a druid in cat or bear form sees its mana."
 
 -- Diagnóstico de las barras (/ars diag)
 L.DIAG_POWER = "Player power bars: %s · %s · current power: %s · %s"

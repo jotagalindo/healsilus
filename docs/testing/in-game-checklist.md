@@ -532,10 +532,25 @@ Con el cliente en inglés, los textos citados salen en inglés ("Module Healing:
 - [ ] Al volver a forma normal, el marco de jugador queda exactamente como siempre (sin el hueco de abajo).
 - [ ] Los puntos de combo bajan lo justo para no pisar el marco más alto, y vuelven a su sitio al salir de gato.
 - [ ] En combate, el destello rojo del marco rodea también la parte de abajo.
-- [ ] Con energía o ira en "Siempre", solo sale una barra: la primera (maná, energía, ira).
+- [ ] Con energía o ira en "Siempre", salen todas las que tocan: la primera dentro del marco y las demás debajo (ver el apartado 72).
 - [ ] La pestaña Recursos ya no tiene alto ni posición; `/ars diag` dice "dentro del marco de jugador, con su marco de tercera barra".
 
-## 72. Resucitar a quien ya liberó el espíritu
+## 70. Textos de las opciones que ya no se pisan (Buffs, Debuffs y recuadros)
+- [ ] Curación → Buffs, con el cliente en español y con el estilo vanilla y el plano: "Colorear la barra de quien no tenga un buff (fuera de combate)" sale en dos líneas dentro de la columna de la izquierda, sin llegar a la nota de la derecha; las filas de debajo (el color y los minutos) bajan lo que haga falta.
+- [ ] En la misma pestaña, la nota de la derecha ("Fuera de combate, la barra de quien no tenga…") se lee entera y la casilla "Fuera de combate, cualquier clic pone el buff que le falta a la barra" empieza debajo de su última línea; los dos clics ("Clic para el buff que falta" y "Clic para su versión de grupo") van debajo, cada uno con su botón al lado.
+- [ ] El texto de los minutos ("Avisar si al tuyo le quedan menos de estos minutos (0 = no)") no pisa el número de la derecha: se parte en dos líneas y la barra del deslizador baja.
+- [ ] "Buffs vigilados" y "Añadir hechizo" van en la misma línea, debajo de las dos columnas, y la lista empieza debajo; con muchos buffs vigilados la última fila sigue dentro de la ventana.
+- [ ] Curación → Debuffs: "Fuera de combate, cualquier clic quita el debuff que puedas quitar" sale en dos líneas sin meterse debajo de "Colocar iconos en la barra…", y "Cada tipo: color, el hechizo que lo quita y su clic" queda debajo de "Máximo de debuffs".
+- [ ] Recursos: "Barras suaves (se deslizan hasta el valor nuevo)" y Bolsas: "Cuántos tienen tus personajes en los tooltips de objeto" se parten dentro de su recuadro en vez de salirse por la derecha; el recuadro crece con ellas.
+- [ ] Las demás pestañas (Marcos, Aspecto, Aggro, Perfiles, Módulos) se ven como antes: lo que cabía en una línea sigue en su sitio.
+
+## 72. Recursos: varias barras, una debajo de otra
+- [ ] Con maná, energía e ira marcadas en "Siempre", en forma normal salen las tres: el maná dentro del marco de jugador (en el hueco de la tercera barra) y la energía y la ira debajo del marco, una debajo de otra, alineadas con la de dentro y sin pisarse.
+- [ ] Las de debajo del marco llevan la textura de su recurso, la misma forma que la de dentro y un fondo oscuro donde la barra está vacía.
+- [ ] En forma de gato, los puntos de combo salen debajo de la última barra, sin pisar ninguna; al quitar una barra (desmarcarla o pasar el maná a "Solo si no es mi recurso de ahora") suben lo que ocupaba.
+- [ ] Al cambiar de forma (gato, oso, normal) las barras se recolocan solas: la primera que toca va siempre dentro del marco.
+
+## 73. Resucitar a quien ya liberó el espíritu
 - [ ] Con "Fuera de combate, cualquier clic sobre alguien muerto lo resucita" (pestaña Clics), un compañero muere y libera el espíritu: su barra sigue diciendo "Muerto" y, fuera de combate, un clic sobre ella lanza Revivir sobre él (cerca de su cadáver), aunque esté de fantasma en el cementerio.
 - [ ] Le llega la petición de resurrección; al aceptarla vuelve con vida y la barra recupera sus clics normales.
 - [ ] Ponerse ausente o no molestar no cambia nada en las barras ni en sus clics.

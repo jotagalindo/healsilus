@@ -269,20 +269,45 @@ describe("PowerBars in each druid form", function()
     assertEquals(environment.__addons.Arsilus.Diagnostics.errors, {})
   end)
 
-  it("shows only the first bar that would show, in mana, energy, rage order, as only one fits", function()
+  it("stacks the other bars under the player frame, below the third bar, and moves the combo points under them", function()
     local ns, environment, world = LoadBars()
     local settings = ns.Profiles.active.playerBars
+    settings.mana.when = "ALWAYS"
     settings.energy.show, settings.energy.when = true, "ALWAYS"
     settings.rage.show, settings.rage.when = true, "ALWAYS"
-    Shift(environment, world, ENERGY)
-    assertEquals(Shown(ns), { "mana" })
-    -- En forma normal el maná es el de ahora y no está en "siempre": sale la energía.
     Shift(environment, world, MANA)
-    assertEquals(Shown(ns), { "energy" })
-    assertEquals(FrameState(environment), THIRD_BAR_FRAME)
+    assertEquals(Shown(ns), { "mana", "energy", "rage" })
+    local bars = ns.PowerBars.bars
+    AssertPoint(bars.mana, "TOPLEFT", environment.PlayerFrame, "TOPLEFT", 87, -73)
+    -- Debajo del marco, en el X de la tercera barra: 1 px por debajo de donde acaba el marco (los puntos de combo de
+    -- Blizzard, a +15) y cada una 1 px debajo de la anterior, con su hueco oscuro (ahí no hay marco que lo traiga).
+    AssertPoint(bars.energy, "TOPLEFT", environment.PlayerFrame, "BOTTOMLEFT", 87, 14)
+    AssertPoint(bars.rage, "TOPLEFT", environment.PlayerFrame, "BOTTOMLEFT", 87, 4)
+    assertFalse(bars.mana.shade:IsShown())
+    assertTrue(bars.energy.shade:IsShown())
+    assertTrue(bars.rage.shade:IsShown())
+    local frame = FrameState(environment)
+    assertEquals(frame.combo, { "TOP", "BOTTOM", 30, -6 })
+    frame.combo = THIRD_BAR_FRAME.combo
+    assertEquals(frame, THIRD_BAR_FRAME)
+    -- Blizzard rehace su marco: los puntos de combo vuelven debajo de las barras.
+    environment.PlayerFrame_ToPlayerArt()
+    assertEquals(FrameState(environment).combo, { "TOP", "BOTTOM", 30, -6 })
+    -- Con una menos, la de abajo sube y los puntos de combo con ella.
+    settings.mana.when = "NOT_CURRENT"
+    ns.Events:Fire("SETTINGS_CHANGED", "playerBars")
+    assertEquals(Shown(ns), { "energy", "rage" })
+    AssertPoint(bars.energy, "TOPLEFT", environment.PlayerFrame, "TOPLEFT", 87, -73)
+    assertFalse(bars.energy.shade:IsShown())
+    AssertPoint(bars.rage, "TOPLEFT", environment.PlayerFrame, "BOTTOMLEFT", 87, 14)
+    assertEquals(FrameState(environment).combo, { "TOP", "BOTTOM", 30, 4 })
+    -- Una sola: los puntos de combo donde los pone Blizzard con tercera barra.
     settings.energy.show = false
     ns.Events:Fire("SETTINGS_CHANGED", "playerBars")
     assertEquals(Shown(ns), { "rage" })
+    AssertPoint(bars.rage, "TOPLEFT", environment.PlayerFrame, "TOPLEFT", 87, -73)
+    assertEquals(FrameState(environment), THIRD_BAR_FRAME)
+    assertEquals(environment.__addons.Arsilus.Diagnostics.errors, {})
   end)
 
   it("never shows a power the character does not have, not even set to always", function()
@@ -434,13 +459,13 @@ describe("PowerBars smooth bars", function()
     assertEquals(mana.interpolation, nil)
   end)
 
-  it("slides the shown bar when the power update comes without a readable power", function()
+  it("slides every shown bar when the power update comes without a readable power", function()
     local ns, environment, world = LoadBars()
     ns.Profiles.active.playerBars.rage.show = true
     Shift(environment, world, ENERGY)
     environment.__fireEvent("UNIT_POWER_FREQUENT", "player", Stubs.MakeSecret())
     assertEquals(ns.PowerBars.bars.mana.interpolation, SMOOTH)
-    assertEquals(ns.PowerBars.bars.rage.interpolation, nil)
+    assertEquals(ns.PowerBars.bars.rage.interpolation, SMOOTH)
   end)
 
   it("puts the value at once with smooth bars off or a client without interpolation", function()
@@ -478,7 +503,7 @@ describe("PowerBars events", function()
     assertEquals(world.reads, { [MANA] = 1 })
     world.reads = {}
     environment.__fireEvent("UNIT_POWER_FREQUENT", "player", Stubs.MakeSecret())
-    assertEquals(world.reads, { [MANA] = 1 })
+    assertEquals(world.reads, { [MANA] = 1, [RAGE] = 1 })
   end)
 
   it("redoes the bars when a maximum changes, as a talent can give or take mana", function()
@@ -532,7 +557,7 @@ describe("PowerBars switch", function()
     assertEquals(frame.events.UNIT_POWER_FREQUENT, { "player" })
   end)
 
-  it("tells /ars diag where the bar goes, the current power and each ticked bar as the client gives it", function()
+  it("tells /ars diag where the bars go, the current power and each ticked bar as the client gives it", function()
     local ns, environment, world = LoadBars()
     ns.Profiles.active.playerBars.rage.show = true
     world.power[RAGE] = { Stubs.MakeSecret(), 100 }
@@ -544,7 +569,7 @@ describe("PowerBars switch", function()
     assertEquals(#summary.bars, 2)
     assertEquals(summary.bars[1], { key = "mana", shown = true, value = 1884, maximum = 5000 })
     assertEquals(summary.bars[2].key, "rage")
-    assertFalse(summary.bars[2].shown)
+    assertTrue(summary.bars[2].shown)
     assertTrue(Stubs.IsSecret(summary.bars[2].value))
     world.enabled = false
     assertEquals(ns.PowerBars:Summary(), { enabled = false, place = "art", currentType = ENERGY, bars = {} })
