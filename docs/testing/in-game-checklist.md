@@ -532,7 +532,7 @@ Con el cliente en inglés, los textos citados salen en inglés ("Module Healing:
 - [ ] Al volver a forma normal, el marco de jugador queda exactamente como siempre (sin el hueco de abajo).
 - [ ] Los puntos de combo bajan lo justo para no pisar el marco más alto, y vuelven a su sitio al salir de gato.
 - [ ] En combate, el destello rojo del marco rodea también la parte de abajo.
-- [ ] Con energía o ira en "Siempre", solo sale una barra: la primera (maná, energía, ira).
+- [ ] Con energía o ira en "Siempre", salen todas las que tocan: la primera dentro del marco y las demás debajo (ver el apartado 72).
 - [ ] La pestaña Recursos ya no tiene alto ni posición; `/ars diag` dice "dentro del marco de jugador, con su marco de tercera barra".
 
 ## 70. Textos de las opciones que ya no se pisan (Buffs, Debuffs y recuadros)
@@ -556,3 +556,9 @@ Con "Seleccionar al lanzar" marcado en Curación → Clics:
 - [ ] Con "Seleccionar al lanzar" desmarcado, curar a alguien no cambia tu objetivo (puedes seguir con el enemigo).
 - [ ] Bloques de objetivo y foco: el clic lanza sobre tu objetivo o tu foco.
 - [ ] Si un clic deja de curar a quien se pulsa o sale un error de Lua con `_onattributechanged`, anotarlo: el fragmento seguro de cada barra no funcionaría en Forever.
+
+## 72. Recursos: varias barras, una debajo de otra
+- [ ] Con maná, energía e ira marcadas en "Siempre", en forma normal salen las tres: el maná dentro del marco de jugador (en el hueco de la tercera barra) y la energía y la ira debajo del marco, una debajo de otra, alineadas con la de dentro y sin pisarse.
+- [ ] Las de debajo del marco llevan la textura de su recurso, la misma forma que la de dentro y un fondo oscuro donde la barra está vacía.
+- [ ] En forma de gato, los puntos de combo salen debajo de la última barra, sin pisar ninguna; al quitar una barra (desmarcarla o pasar el maná a "Solo si no es mi recurso de ahora") suben lo que ocupaba.
+- [ ] Al cambiar de forma (gato, oso, normal) las barras se recolocan solas: la primera que toca va siempre dentro del marco.
