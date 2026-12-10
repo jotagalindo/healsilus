@@ -578,3 +578,11 @@ Con "Seleccionar al lanzar" marcado en Curación → Clics:
 - [ ] Con "Fuera de combate, cualquier clic sobre alguien muerto lo resucita" (pestaña Clics), un compañero muere y libera el espíritu: su barra sigue diciendo "Muerto" y, fuera de combate, un clic sobre ella lanza Revivir sobre él (cerca de su cadáver), aunque esté de fantasma en el cementerio.
 - [ ] Le llega la petición de resurrección; al aceptarla vuelve con vida y la barra recupera sus clics normales.
 - [ ] Ponerse ausente o no molestar no cambia nada en las barras ni en sus clics.
+
+## 75. Bolsas: se ve cuándo está encendido el modo vender
+- [ ] Estilo vanilla (General → Apariencia): al pulsar el botón de la moneda (a la derecha del buscador), se queda hundido y con brillo mientras dura el modo vender; al pulsarlo otra vez o cerrar la ventana vuelve a verse como los demás botones.
+- [ ] Estilo plano: encendido, el botón sale en verde, como antes.
+- [ ] En el modo vender, con el ratón encima de un objeto el cursor es la bolsa de monedas del mercader, no la mano, y sigue así aunque se quede quieto encima unos segundos (el tooltip se pone al día). Al salir del objeto vuelve la mano.
+- [ ] Fuera del modo vender, el cursor sobre los objetos es el de siempre (la mano; con un mercader abierto, el de vender de Blizzard).
+- [ ] Con un hechizo esperando objetivo (p. ej. un encantamiento sobre un objeto), el cursor sigue siendo el del hechizo.
+- [ ] Cerrar la ventana (B o Esc) con el ratón encima de un objeto en el modo vender deja la mano.
