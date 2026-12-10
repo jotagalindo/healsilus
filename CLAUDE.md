@@ -114,7 +114,7 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   junctions; se niega mientras alguna de las cinco sea una carpeta de verdad y avisa si queda
   `AddOns\Healsilus_Bags`).
 
-## Estado actual (2026-12-09)
+## Estado actual (2026-12-10)
 
 - Rework a Arsilus (núcleo + Healing, Tank, Bags + Healsilus de transición), versión 0.1.0: PR #12 (rama
   `claude/arsiulus-core-rework-4daa8a`, worktree `.claude/worktrees/arsiulus-core-rework-4daa8a`), fusionada en
@@ -127,6 +127,8 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   de profesión aparte, botón Limpiar, apartados compactos, estilo "Healsilus" de serie, perfil propio para la otra
   especialización, nombre de la rama de talentos en cada especialización y editar otro perfil sin dejar el activo.
 - Pendiente del plan: renombrar el repo a `jotagalindo/arsilus` (tarea 19), cuando el usuario lo pida.
+- Nombres rusos (cirílico) en las barras y en las placas: PR #18 (rama `claude/cyrillic-names`), sin fusionar.
+  Instalada (parcheada sobre la copia con las PR #15 y #17); checklist 62 sin probar.
 - Versión 0.1.1 (beta): PR #13 (rama `claude/hot-path-optimizations`), fusionada en `main` con squash el 2026-12-09
   porque el usuario lo pidió; `release.yml` publica `Arsilus-0.1.1.zip` con las notas de `docs/releases/v0.1.1.md`.
   Lleva la pasada de rendimiento (bolsas, placas y marcos de curación), la opacidad a vida llena con la vida predicha,
@@ -837,3 +839,42 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   anterior. 920 pruebas OK. Checklist 59.
 - PR #14, fusionada en `main` con squash el 2026-12-09 porque el usuario lo pidió. Instalada (`AddOns\Arsilus_Tank`),
   basta `/reload`. Copia anterior: `Interface\Arsilus_Tank-backup-2026-12-09-offlist`.
+
+### 2026-12-10 — Nombres rusos en las barras de curación (rama `claude/cyrillic-names`, PR #18)
+
+- Petición: "añade el UTF" para ver los nombres de los compañeros rusos en el módulo de curación.
+- Causa, vista en el código: no es un recorte por bytes. Ningún nombre de jugador se corta: el texto lo corta el
+  cliente con "…" por su ancho.
+  - El texto del nombre nace con `GameFontHighlightSmall`, una familia de Blizzard que sí trae cirílico, pero
+    `PlaceText` le pone con `SetFont` la fuente del estilo.
+  - `Fonts\FRIZQT__.TTF` (la de serie), `MORPHEUS.TTF` y `SKURRI.TTF` no traen cirílico en un cliente que no es
+    ruso. Las familias de `Blizzard_Fonts_Shared` (rama `forever`) usan para el alfabeto "russian" sus gemelas
+    `FRIZQT___CYR.TTF`, `MORPHEUS_CYR.TTF` y `SKURRI_CYR.TTF`, y `ARIALN.TTF`. La tabla de LibSharedMedia de
+    `AddOns\DBM-Core` dice que las cuatro traen también el latín.
+  - El "» Nombre" de las placas (`Media.DEFAULT_FONT`) igual.
+  - Las fuentes no están sueltas en `_forever_\Fonts` (solo hay `.slug`): van dentro de los datos del juego.
+- Arreglo en el núcleo (`Frames/Media.lua`):
+  - `DEFAULT_FONT` y las cuatro fuentes propias pasan a ser las que traen cirílico. Mismas claves, así que los
+    estilos guardados no cambian.
+  - `Media.CYRILLIC_TWINS`: una fuente de LibSharedMedia que apunta a una sin cirílico ("Friz Quadrata TT" da
+    `FRIZQT__` en un cliente que no es ruso) pasa a su gemela. Las fuentes de otros addons se quedan como son: si
+    no traen cirílico, el nombre ruso no se verá con ellas.
+  - Las barras de recursos (PR #17) usan `DEFAULT_FONT` y quedan cubiertas.
+- Se descartó `CreateFontFamily` (existe en Forever, documentación `FontDocumentation.lua`): habría que poner el
+  objeto de fuente con `SetFontObject`, que puede cambiar el color y la sombra del texto, y no se puede probar fuera
+  del juego. Las gemelas bastan para el cirílico.
+- `ns.Utf8Length` y `ns.Utf8Prefix` (núcleo, en `SHARED_NAMES`) miden y cortan por letras UTF-8.
+  - `Styles:UniqueName` cortaba el nombre de un estilo a 36 bytes y podía partir una "ñ" o una letra rusa.
+  - `StyleData.IsValidName` cuenta 40 letras, no 40 bytes.
+  - Nunca se usan con un secreto.
+- Vista previa: el cuarto miembro se llama "Всеслав" (grupo de 5 y pestaña Aspecto), para verlo en el juego.
+- Pruebas: el mundo falso sabe qué letras trae cada fuente de Forever (`Stubs.FONT_ALPHABETS`,
+  `Stubs.FontShows`), y su `SetFont` da falso con un fichero que no existe. 8 pruebas nuevas que fallan con el código
+  anterior. 928 pruebas OK. Checklist 62 (el 60 es de la PR #15 y el 61 de la PR #17).
+- Instalada con el juego abierto. Por la PR #17, `Arsilus` y `Frames/UnitButton.lua` de la curación instalados no son
+  los de `main`, así que no se hizo `/MIR`: se aplicó el diff de los cinco ficheros con `patch`:
+  - `Arsilus/Core/Init.lua` y `Frames/Media.lua`;
+  - `Arsilus_Healing/Core/StyleData.lua`, `Core/Styles.lua` y `Frames/Preview.lua`.
+
+  Basta `/reload`. Copias anteriores: `Interface\Arsilus-backup-2026-12-10-cyrillic` y
+  `Interface\Arsilus_Healing-backup-2026-12-10-cyrillic`.
