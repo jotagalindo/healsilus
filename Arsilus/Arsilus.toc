@@ -4,7 +4,7 @@
 ## Notes-esES: Núcleo de Arsilus: ventana de opciones, perfiles y un interruptor para cada módulo (curación, tanque, bolsas).
 ## Notes-esMX: Núcleo de Arsilus: ventana de opciones, perfiles y un interruptor para cada módulo (curación, tanque, bolsas).
 ## Author: jotagalindo
-## Version: 0.1.1
+## Version: 0.2.0
 ## SavedVariables: ArsilusDB
 ## OptionalDeps: Healsilus
 ## IconTexture: Interface\AddOns\Arsilus\Media\Logo

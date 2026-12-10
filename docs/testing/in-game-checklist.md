@@ -490,7 +490,6 @@ Con el cliente en inglés, los textos citados salen en inglés ("Module Healing:
   desde su sitio debajo de los puntos de combo; con 0 y 0 vuelven a él. `/reload` las deja donde estaban.
 
 ## 63. Nombres rusos (cirílico) en las barras y en las placas
-(El 60 es de la PR #15 y el 61 de la PR #17.)
 - [ ] Vista previa de un grupo de 5 (`/ars preview` o la pestaña Marcos): el cuarto se llama "Всеслав" y se lee entero, con la fuente de serie del estilo ("Friz Quadrata").
 - [ ] Pestaña Aspecto: en la vista de ejemplo, "Всеслав" también se lee; al cambiar la fuente a Arial Narrow, Morpheus y Skurri, se sigue leyendo con cada una, y los nombres con tildes o "ñ" (de la gente del grupo) también.
 - [ ] Con un compañero de nombre ruso en el grupo o la banda: su nombre sale entero en su barra (sin cuadros ni huecos), y en mazmorra y banda (nombres secretos) también.
