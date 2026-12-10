@@ -20,7 +20,7 @@ L.POWER_WHEN_ALWAYS = "Siempre"
 L.POWER_LOOK_TITLE = "Aspecto"
 L.POWER_TEXT = "Texto con el % y el valor"
 L.POWER_SMOOTH = "Barras suaves (se deslizan hasta el valor nuevo)"
-L.POWER_NOTE = "La barra va dentro del marco de jugador de Blizzard, como una tercera barra debajo de la de tu recurso, y lo sigue si lo mueves. Solo cabe una: si se verían varias, sale la primera (maná, energía, ira). Una barra solo sale si tu personaje tiene ese recurso: un druida en forma de gato u oso ve su maná."
+L.POWER_NOTE = "La primera barra va dentro del marco de jugador de Blizzard, como una tercera barra debajo de la de tu recurso, y las demás una debajo de otra justo debajo del marco (por orden: maná, energía, ira); lo siguen si lo mueves. Una barra solo sale si tu personaje tiene ese recurso: un druida en forma de gato u oso ve su maná."
 
 -- Diagnóstico de las barras (/ars diag)
 L.DIAG_POWER = "Barras de recurso del jugador: %s · %s · recurso de ahora: %s · %s"
