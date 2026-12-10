@@ -47,6 +47,13 @@ local function UpdateGroupHeader(header)
       local name = header.name and (header.name .. "UnitButton" .. position)
       local button = FakeFrames.New(header.state, header:GetAttribute("templateType") or "Button", name, header,
         header:GetAttribute("template"))
+      -- Como SetupUnitButtonConfiguration: los atributos de _initialAttributeNames pasan de la cabecera al botón.
+      local copied = header:GetAttribute("_initialAttributeNames")
+      if type(copied) == "string" then
+        for attribute in string.gmatch(copied, "[^,]+") do
+          button:SetAttribute(attribute, header:GetAttribute("_initialAttribute-" .. attribute))
+        end
+      end
       header[position] = button
       header.attributes[key] = button
     end
@@ -254,11 +261,22 @@ function Methods:SetDesaturated(desaturated)
   self.desaturated = desaturated
 end
 
+-- Un marco con SecureHandlerAttributeTemplate ejecuta su fragmento "_onattributechanged" con cada atributo que no
+-- empieza por "_" (SecureHandler_AttributeOnAttributeChanged de Forever), en el entorno restringido.
+local function RunsAttributeSnippet(frame, name)
+  return type(frame.template) == "string" and string.find(frame.template, "SecureHandlerAttributeTemplate", 1, true)
+    and not string.match(name, "^_")
+end
+
 function Methods:SetAttribute(name, value)
   self.attributes = self.attributes or {}
   self.attributes[name] = value
   if GROUP_HEADER_TEMPLATES[self.template] and name ~= "_ignore" and not self.attributes._ignore and IsVisible(self) then
     UpdateGroupHeader(self)
+  end
+  local snippet = self.attributes._onattributechanged
+  if snippet and RunsAttributeSnippet(self, name) then
+    Stubs.RunRestricted(self, snippet, "name,value", name, value)
   end
 end
 

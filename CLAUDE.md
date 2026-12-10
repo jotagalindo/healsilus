@@ -155,6 +155,10 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
 - Textos de las opciones que se pisaban (pestaña Buffs: la etiqueta larga de la izquierda sobre la nota, y la casilla de
   debajo de la nota encima de su última línea): PR #26 (rama `claude/buffs-tab-layout`), fusionada en `main` con squash
   el 2026-12-10 porque el usuario pidió la release. Instalada en el juego. Checklist 70 sin probar.
+- Clic de curación que selecciona aunque el compañero esté fuera de alcance (macros con el token de la barra y un
+  fragmento seguro por barra): PR #27 (rama `claude/target-out-of-range`), fusionada en `main` con squash el 2026-12-10
+  porque el usuario pidió la release. Instalada en el juego (solo sus cinco ficheros de `Arsilus_Healing`). Checklist 71
+  sin probar.
 - Resucitar a quien ya liberó el espíritu (la barra escucha `PLAYER_FLAGS_CHANGED`): PR #28 (rama
   `claude/ghost-resurrect`), sin fusionar. Instalada en el juego (solo `Frames/UnitButton.lua`, basta `/reload`; copia
   anterior: `Interface\Arsilus_Healing-backup-2026-12-10-ghost`). Checklist 73 sin probar.
@@ -1102,6 +1106,36 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   ninguna con `-joff`. `tests/run.lua` apaga el JIT (`jit.off()`), como el Lua del cliente, que no lo tiene: 0 de 40
   con todas las pruebas.
 
+### 2026-12-10 — Curación: el clic selecciona aunque el compañero esté fuera de alcance (rama `claude/target-out-of-range`, PR #27)
+
+- Petición: "si hago click en un pj me lo haga target aunque no esté a mi rango". El usuario tiene "Seleccionar al
+  lanzar" y "Evitar el cursor azul" en sus tres perfiles; confirmó que dentro de alcance el clic sí selecciona y fuera
+  no, y que quiere el "Fuera de alcance" y además que lo seleccione.
+- Cómo era: con esas opciones, cada clic de hechizo es la macro `/target [@mouseover]` + `/cast [@mouseover] …`
+  (+ `/stopspelltarget`). El `/target` de Forever (`SlashCommands.lua`) es `TargetUnit(unidad)` sin mirar el alcance,
+  así que lo que falla fuera de alcance es la unidad `mouseover` de la barra (sin confirmar en el juego por qué).
+  Los clics de buff (`MissingBuffs.BuffMacro`) ni siquiera llevaban `/target`.
+- Arreglo, el patrón de HealBot para Forever (`HealBot_Action.lua:5970`: `/target party1` y `/cast [@party1]`, con el
+  token de la barra, sin ratón):
+  - `ClickCast` guarda las macros apuntando a `[@mouseover]` (lo que copia la cabecera) y cada barra las lleva con su
+    unidad (`ClickCast.ForUnit`, al escribirlas fuera de combate). El atributo `arsilus-unit-macros` dice cuáles son
+    del módulo: la macro propia del jugador (clic "Macro") no se toca.
+  - La cabecera cambia la unidad de una barra también en combate: cada barra lleva `SecureHandlerAttributeTemplate`
+    y el fragmento seguro `ClickCast.UNIT_SNIPPET` en `_onattributechanged`, que con cada `unit` nuevo reescribe esas
+    macros (`gmatch`/`gsub`, del entorno restringido de Forever). El código restringido de `initialConfigFunction`
+    no puede poner atributos con "_": se los copia la cabecera con `_initialAttributeNames` /
+    `_initialAttribute-_onattributechanged` (`SecureGroupHeaders.lua` de Forever), antes de darles unidad. Objetivo
+    y foco lo llevan desde `Headers:CreateSingle`. Si el fragmento fallara en el juego, las macros se quedan con
+    `[@mouseover]` (como antes).
+  - Clics de buff: `MissingBuffs` da hechizos (`BuffSpellFor`, `GroupSpellFor`, `NativeSpells`) y
+    `ClickCast:SetBuffSpells` arma la macro con las opciones de clic (seleccionan y evitan el cursor azul como los
+    demás). `DispelOverride.BuffFor` se quita: el override de buff usa `MissingBuffs.BuffSpellFor`.
+- Pruebas: `Stubs.RunRestricted` ejecuta un fragmento seguro con solo las funciones del entorno restringido y un asa
+  que no toca atributos con "_"; los marcos falsos con `SecureHandlerAttributeTemplate` lo ejecutan con cada atributo
+  y las cabeceras falsas copian `_initialAttributeNames`. Pruebas nuevas en `test_click_cast.lua` y una de punta a
+  punta en `test_load_all.lua` (fallan con el código anterior). 1011 pruebas OK. Checklist 71 (67, 69 y 70 son de
+  las PR #23, #25 y #26).
+
 ### 2026-12-10 — Resucitar a quien ya liberó el espíritu (rama `claude/ghost-resurrect`)
 
 - Queja: con HealBot, un clic sobre la barra de un compañero que había liberado el espíritu lo resucitaba; con
@@ -1118,7 +1152,7 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   manejo que `UNIT_FLAGS` (`UpdateStatusEvent`: solo hace algo si cambia el estado, así que ausente o no molestar no
   cuestan nada). Al volver a estar muerta, la barra pide el override (`DispelOverride:MarkDirty`) y recupera el clic de
   resucitar. El mundo falso de las pruebas conoce el aviso (`FOREVER_EVENTS`). Prueba nueva, que falla sin el cambio.
-  1009 pruebas OK (con `main` fusionado). Checklist 73.
+  1016 pruebas OK (con `main` fusionado). Checklist 73.
 - No choca con la PR #27 (macros con el token de la barra): esa no toca `UnitButton.lua`.
 - PR #28. Instalada (solo `Arsilus_Healing/Frames/UnitButton.lua`: la copia instalada lleva ficheros de las PR #26 y
   #27), basta `/reload`. Copia anterior: `Interface\Arsilus_Healing-backup-2026-12-10-ghost`.

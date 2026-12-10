@@ -229,11 +229,20 @@ local function CreateAnchor(kind)
   return anchor
 end
 
+-- Cada barra lleva además SecureHandlerAttributeTemplate y el fragmento seguro de ClickCast (UNIT_SNIPPET), que
+-- pone sus macros con su unidad cuando la cabecera se la cambia, también en combate.
+Headers.BUTTON_TEMPLATE = "SecureActionButtonTemplate,SecureHandlerAttributeTemplate"
+Headers.UNIT_SNIPPET_ATTRIBUTE = "_onattributechanged"
+
 local function CreateHeader(kind, template)
   local header = CreateFrame("Frame", "HealsilusHeader_" .. kind, UIParent, template)
   header.healsilusKind = kind
-  header:SetAttribute("template", "SecureActionButtonTemplate")
+  header:SetAttribute("template", Headers.BUTTON_TEMPLATE)
   header:SetAttribute("initialConfigFunction", INITIAL_CONFIG)
+  -- El código restringido de INITIAL_CONFIG no puede poner atributos que empiezan por "_": los copia la cabecera
+  -- a cada botón nuevo (_initialAttributeNames de SecureGroupHeaders.lua en Forever), antes de darle unidad.
+  header:SetAttribute("_initialAttributeNames", Headers.UNIT_SNIPPET_ATTRIBUTE)
+  header:SetAttribute("_initialAttribute-" .. Headers.UNIT_SNIPPET_ATTRIBUTE, ns.ClickCast.UNIT_SNIPPET)
   header.InitButton = function(_, buttonName)
     local button = _G[buttonName]
     if button then
@@ -247,7 +256,8 @@ local function CreateHeader(kind, template)
 end
 
 function Headers:CreateSingle(kind, visibility)
-  local button = CreateFrame("Button", "HealsilusUnit_" .. kind, UIParent, "SecureActionButtonTemplate")
+  local button = CreateFrame("Button", "HealsilusUnit_" .. kind, UIParent, Headers.BUTTON_TEMPLATE)
+  button:SetAttribute(Headers.UNIT_SNIPPET_ATTRIBUTE, ns.ClickCast.UNIT_SNIPPET)
   button:SetAttribute("unit", kind)
   local layout = ns.Styles.active.layout
   button:SetSize(layout.width, layout.height)

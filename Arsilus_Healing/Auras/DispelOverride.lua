@@ -82,11 +82,6 @@ function DispelOverride.CureFor(types, bindings)
   return nil
 end
 
--- Buff que pone el override de buff: el primero que le falta a la barra (Auras/MissingBuffs.lua).
-function DispelOverride.BuffFor(missing)
-  return missing and missing[1] or nil
-end
-
 -- groupCastString: lo que lanzan los clics "Poner la versión de grupo" (solo con el override de buff).
 local function Apply(button, castString, groupCastString)
   if castString ~= button.healsilusOverride or groupCastString ~= button.healsilusOverrideGroup then
@@ -124,7 +119,8 @@ function DispelOverride:Evaluate(button)
   end
   local groupCastString
   if not castString and clicks.buffOverride then
-    castString = DispelOverride.BuffFor(button.healsilusMissing)
+    -- El buff que pone: el primer buff que le falta a la barra (Auras/MissingBuffs.lua).
+    castString = ns.MissingBuffs.BuffSpellFor(button.healsilusMissing)
     groupCastString = castString and ns.MissingBuffs.GroupSpellFor(button.healsilusMissing)
   end
   Apply(button, castString, groupCastString)

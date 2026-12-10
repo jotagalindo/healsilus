@@ -84,7 +84,7 @@ local function LoadMissingBuffs(options)
   ns.Containers = { IsSupported = function()
     return false
   end, ShowCover = NoOp, UpdateVisibility = NoOp }
-  ns.ClickCast = { SetBuffMacro = NoOp }
+  ns.ClickCast = { SetBuffSpells = NoOp }
   ns.DispelOverride = { Evaluate = NoOp, MarkDirty = NoOp }
   if options.withBars then
     ns.Styles = { active = ns.StyleData.DefaultStyle() }
@@ -154,35 +154,34 @@ describe("MissingBuffs.Compute", function()
     assertEquals(ns.MissingBuffs.Compute(watched, HasGift, {}), {})
   end)
 
-  it("builds the macro that casts the first missing buff on the bar under the mouse", function()
+  it("picks the first missing buff for the 'missing buff' click", function()
     local ns = LoadMissingBuffs()
-    assertEquals(ns.MissingBuffs.BuffMacro({ "Marca de lo Salvaje", "Espinas" }), "/cast [@mouseover] Marca de lo Salvaje")
-    assertEquals(ns.MissingBuffs.BuffMacro({}), "")
-    assertEquals(ns.MissingBuffs.BuffMacro(nil), "")
+    assertEquals(ns.MissingBuffs.BuffSpellFor({ "Marca de lo Salvaje", "Espinas" }), "Marca de lo Salvaje")
+    assertNil(ns.MissingBuffs.BuffSpellFor({}))
+    assertNil(ns.MissingBuffs.BuffSpellFor(nil))
   end)
 
-  it("builds the group click macro with the group version of the first missing buff", function()
+  it("picks the group version of the first missing buff for the group click", function()
     local ns = LoadMissingBuffs()
-    assertEquals(ns.MissingBuffs.GroupBuffMacro({ "Marca de lo Salvaje", "Espinas" }), "/cast [@mouseover] Don de lo Salvaje")
+    assertEquals(ns.MissingBuffs.GroupSpellFor({ "Marca de lo Salvaje", "Espinas" }), "Don de lo Salvaje")
     -- Espinas no tiene versión de grupo: se pone la normal.
-    assertEquals(ns.MissingBuffs.GroupBuffMacro({ "Espinas" }), "/cast [@mouseover] Espinas")
-    assertEquals(ns.MissingBuffs.GroupBuffMacro({}), "")
-    assertEquals(ns.MissingBuffs.GroupBuffMacro(nil), "")
+    assertEquals(ns.MissingBuffs.GroupSpellFor({ "Espinas" }), "Espinas")
     assertNil(ns.MissingBuffs.GroupSpellFor({}))
+    assertNil(ns.MissingBuffs.GroupSpellFor(nil))
   end)
 
   it("fills the group clicks of a bar with the group version and the normal clicks with the buff", function()
     local ns = LoadMissingBuffs()
     local macros = {}
     ns.ClickCast = {
-      SetBuffMacro = function(_, _, macro, groupMacro)
-        macros.normal, macros.group = macro, groupMacro
+      SetBuffSpells = function(_, _, spell, groupSpell)
+        macros.normal, macros.group = spell, groupSpell
       end,
     }
     local button = FakeButton("party1")
     ns.MissingBuffs:Evaluate(button)
-    assertEquals(macros.normal, "/cast [@mouseover] Marca de lo Salvaje")
-    assertEquals(macros.group, "/cast [@mouseover] Don de lo Salvaje")
+    assertEquals(macros.normal, "Marca de lo Salvaje")
+    assertEquals(macros.group, "Don de lo Salvaje")
   end)
 end)
 
@@ -626,8 +625,8 @@ describe("MissingBuffs during a PvP match", function()
     WithCovers(ns)
     local macros = {}
     ns.ClickCast = {
-      SetBuffMacro = function(_, button, macro, groupMacro)
-        macros[button] = { macro, groupMacro }
+      SetBuffSpells = function(_, button, spell, groupSpell)
+        macros[button] = { spell or "", groupSpell or "" }
       end,
     }
     ns.MissingBuffs:Resolve()
@@ -635,7 +634,7 @@ describe("MissingBuffs during a PvP match", function()
     local tank, damager = FakeButton("party1"), FakeButton("party2")
     ns.MissingBuffs:Evaluate(tank)
     ns.MissingBuffs:Evaluate(damager)
-    assertEquals(macros[tank], { "/cast [@mouseover] Marca de lo Salvaje", "/cast [@mouseover] Don de lo Salvaje" })
+    assertEquals(macros[tank], { "Marca de lo Salvaje", "Don de lo Salvaje" })
     -- Lejos no hay marca: sus clics de buff se quedan vacíos (no se les escribe nada).
     assertNil(macros[damager])
     -- Si la barra se aleja, pierde la marca y sus clics de buff vuelven a no poner nada.
