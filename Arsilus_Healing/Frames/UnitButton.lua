@@ -10,7 +10,7 @@ local UNIT_EVENTS = {
   "UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_NAME_UPDATE", "UNIT_CONNECTION", "UNIT_FLAGS",
   "UNIT_THREAT_SITUATION_UPDATE", "UNIT_THREAT_LIST_UPDATE", "UNIT_IN_RANGE_UPDATE", "UNIT_HEAL_PREDICTION",
   "UNIT_ABSORB_AMOUNT_CHANGED", "UNIT_AURA", "UNIT_POWER_UPDATE", "UNIT_MAXPOWER", "UNIT_DISPLAYPOWER",
-  "INCOMING_RESURRECT_CHANGED",
+  "INCOMING_RESURRECT_CHANGED", "PLAYER_FLAGS_CHANGED",
 }
 
 -- Los de maná/energía: llegan con cada tic de cada barra y solo se escuchan en las barras que enseñan su barra de
@@ -1097,6 +1097,10 @@ local HANDLERS = {
   end,
   UNIT_CONNECTION = UpdateStatusEvent,
   UNIT_FLAGS = UpdateStatusEvent,
+  -- Ser fantasma es una bandera de jugador: al liberar el espíritu la vida llega antes que ella y la barra se lee viva
+  -- un momento; este aviso dice que ya es un fantasma (vuelve a estar muerto y a tener el clic de resucitar). Es el
+  -- que usan los marcos de banda de Blizzard para su texto de muerto (CompactUnitFrame.lua de la rama forever).
+  PLAYER_FLAGS_CHANGED = UpdateStatusEvent,
   UNIT_THREAT_SITUATION_UPDATE = function(button)
     UnitButton:UpdateThreat(button)
   end,

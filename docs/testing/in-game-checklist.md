@@ -562,3 +562,8 @@ Con "Seleccionar al lanzar" marcado en Curación → Clics:
 - [ ] Las de debajo del marco llevan la textura de su recurso, la misma forma que la de dentro y un fondo oscuro donde la barra está vacía.
 - [ ] En forma de gato, los puntos de combo salen debajo de la última barra, sin pisar ninguna; al quitar una barra (desmarcarla o pasar el maná a "Solo si no es mi recurso de ahora") suben lo que ocupaba.
 - [ ] Al cambiar de forma (gato, oso, normal) las barras se recolocan solas: la primera que toca va siempre dentro del marco.
+
+## 73. Resucitar a quien ya liberó el espíritu
+- [ ] Con "Fuera de combate, cualquier clic sobre alguien muerto lo resucita" (pestaña Clics), un compañero muere y libera el espíritu: su barra sigue diciendo "Muerto" y, fuera de combate, un clic sobre ella lanza Revivir sobre él (cerca de su cadáver), aunque esté de fantasma en el cementerio.
+- [ ] Le llega la petición de resurrección; al aceptarla vuelve con vida y la barra recupera sus clics normales.
+- [ ] Ponerse ausente o no molestar no cambia nada en las barras ni en sus clics.
