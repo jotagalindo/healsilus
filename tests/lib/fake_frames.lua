@@ -228,8 +228,9 @@ function Methods:SetTexture(texture)
   self.texture = texture
 end
 
-function Methods:SetAtlas(atlas)
-  self.atlas = atlas
+-- Recuerda también si toma el tamaño de la textura (atlasSize, TextureKitConstants.UseAtlasSize).
+function Methods:SetAtlas(atlas, useAtlasSize)
+  self.atlas, self.atlasSize = atlas, useAtlasSize
 end
 
 function Methods:SetBlendMode(mode)
@@ -397,6 +398,16 @@ function Methods:CreateTexture(_, layer, _, sublevel)
   local texture = FakeFrames.New(self.state, "Texture", nil, self)
   texture.drawLayer = { layer, sublevel }
   return texture
+end
+
+-- Máscara (kind "MaskTexture"); las texturas recuerdan las que se les añaden (masks), en orden.
+function Methods:CreateMaskTexture()
+  return FakeFrames.New(self.state, "MaskTexture", nil, self)
+end
+
+function Methods:AddMaskTexture(mask)
+  self.masks = self.masks or {}
+  self.masks[#self.masks + 1] = mask
 end
 
 -- Recuerda su plantilla de fuente (fontTemplate), como el objeto de fuente que hereda en el cliente.

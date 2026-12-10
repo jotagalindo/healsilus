@@ -11,6 +11,7 @@ local Loader = require("loader")
 local BagsWorld = require("bags_world")
 local SavedData = require("saved_data")
 local FakeFrames = require("fake_frames")
+local PlayerFrameFake = require("player_frame")
 
 local GameWorld = {}
 
@@ -248,37 +249,21 @@ local function AddCombinedBags(environment)
   end
 end
 
--- El marco de jugador de Blizzard y la zona de debajo donde pone los puntos de combo (Mainline/PlayerFrame.xml, también
--- en Forever) y los recursos del jugador, un druida en forma normal (UnitDocumentation.lua: UnitPowerType, UnitPower,
--- UnitPowerMax y UnitPowerPercent; Enum.PowerType: Mana 0, Rage 1, Energy 3). game.power: currentType, el recurso de
--- ahora, y por tipo { value, maximum }; para cambiar de forma se cambia y se avisa UNIT_DISPLAYPOWER. Los colores de
--- cada recurso (PowerBarColor, de Mainline/PowerBarColorUtil.lua: se carga en la familia mainline, que incluye Forever;
--- los ficheros que Forever no carga llevan ExcludeLoadGameType camelot). Las barras de estado se pueden deslizar hasta
--- su valor (Enum.StatusBarInterpolation, SimpleStatusBarConstantsDocumentation.lua). C_Texture.GetAtlasInfo
--- (TextureUtilsDocumentation.lua) conoce las texturas de las barras del marco de jugador ("UI-HUD-UnitFrame-Player-
--- PortraitOn-Bar-" con Mana, Energy o Rage, las que pone UnitFrameManaBar_UpdateType de Mainline/UnitFrame.lua).
-local PLAYER_FRAME_BAR_ATLASES = {
-  ["UI-HUD-UnitFrame-Player-PortraitOn-Bar-Mana"] = true, ["UI-HUD-UnitFrame-Player-PortraitOn-Bar-Energy"] = true,
-  ["UI-HUD-UnitFrame-Player-PortraitOn-Bar-Rage"] = true,
-}
-
+-- El marco de jugador de Blizzard con su zona de los puntos de combo y lo que toca el módulo de recursos
+-- (tests/lib/player_frame.lua, con C_Texture.GetAtlasInfo) y los recursos del jugador, un druida en forma normal
+-- (UnitDocumentation.lua: UnitPowerType, UnitPower, UnitPowerMax y UnitPowerPercent; Enum.PowerType: Mana 0, Rage 1,
+-- Energy 3). game.power: currentType, el recurso de ahora, y por tipo { value, maximum }; para cambiar de forma se cambia
+-- y se avisa UNIT_DISPLAYPOWER. Los colores de cada recurso (PowerBarColor, de Mainline/PowerBarColorUtil.lua: se carga
+-- en la familia mainline, que incluye Forever; los ficheros que Forever no carga llevan ExcludeLoadGameType camelot).
+-- Las barras de estado se pueden deslizar hasta su valor (Enum.StatusBarInterpolation,
+-- SimpleStatusBarConstantsDocumentation.lua).
 local function AddPlayerFrame(game)
   local environment = game.environment
   environment.Enum.StatusBarInterpolation = { Immediate = 0, ExponentialEaseOut = 1 }
-  environment.C_Texture = {
-    GetAtlasInfo = function(atlas)
-      if PLAYER_FRAME_BAR_ATLASES[atlas] then
-        return { width = 124, height = 10 }
-      end
-      return nil
-    end,
-  }
   environment.PowerBarColor = {
     MANA = { r = 0, g = 0, b = 1 }, RAGE = { r = 1, g = 0, b = 0 }, ENERGY = { r = 1, g = 1, b = 0 },
   }
-  local playerFrame = environment.CreateFrame("Frame", "PlayerFrame", environment.UIParent)
-  local container = environment.CreateFrame("Frame", "PlayerBottomManagedFrameContainer", environment.UIParent)
-  container:SetPoint("TOP", playerFrame, "BOTTOM", 30, 25)
+  PlayerFrameFake.Install(environment)
   local power = { currentType = 0, [0] = { 1884, 5000 }, [1] = { 0, 100 }, [3] = { 100, 100 } }
   game.power = power
   local function Entry(unit, powerType)

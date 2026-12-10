@@ -527,6 +527,14 @@ Con el cliente en inglés, los textos citados salen en inglés ("Module Healing:
 - [ ] Con la energía o la ira en "Siempre", su barra lleva la textura amarilla o roja de Blizzard y solo el valor, a la derecha.
 - [ ] Desmarcar "Texto con el % y el valor" quita los dos textos. En combate (valores secretos) los textos siguen poniéndose al día y `/ars diag` no anota errores "PowerBars:…".
 
+## 69. Recursos: la barra dentro del marco de jugador
+- [ ] En forma de gato u oso, el marco de jugador crece por abajo y la barra de maná sale dentro, debajo de la energía o la ira, como una tercera barra de Blizzard: mismo marco dorado, misma forma y alineada con las de arriba.
+- [ ] Al volver a forma normal, el marco de jugador queda exactamente como siempre (sin el hueco de abajo).
+- [ ] Los puntos de combo bajan lo justo para no pisar el marco más alto, y vuelven a su sitio al salir de gato.
+- [ ] En combate, el destello rojo del marco rodea también la parte de abajo.
+- [ ] Con energía o ira en "Siempre", solo sale una barra: la primera (maná, energía, ira).
+- [ ] La pestaña Recursos ya no tiene alto ni posición; `/ars diag` dice "dentro del marco de jugador, con su marco de tercera barra".
+
 ## 70. Textos de las opciones que ya no se pisan (Buffs, Debuffs y recuadros)
 - [ ] Curación → Buffs, con el cliente en español y con el estilo vanilla y el plano: "Colorear la barra de quien no tenga un buff (fuera de combate)" sale en dos líneas dentro de la columna de la izquierda, sin llegar a la nota de la derecha; las filas de debajo (el color y los minutos) bajan lo que haga falta.
 - [ ] En la misma pestaña, la nota de la derecha ("Fuera de combate, la barra de quien no tenga…") se lee entera y la casilla "Fuera de combate, cualquier clic pone el buff que le falta a la barra" empieza debajo de su última línea; los dos clics ("Clic para el buff que falta" y "Clic para su versión de grupo") van debajo, cada uno con su botón al lado.

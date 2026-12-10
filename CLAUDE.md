@@ -140,9 +140,15 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
 - La cabecera dorada del estilo vanilla tapaba la línea del perfil en `/ars`: PR #22 (rama
   `claude/config-header-clear`), fusionada en `main` con squash el 2026-12-10 porque el usuario lo pidió; sin versión
   nueva. Instalada en el juego. Checklist 66 sin probar.
-- Recursos con barras como las del marco de jugador (textura de Blizzard, % a la izquierda y total a la derecha): rama
-  `claude/power-bars-original`, PR sin fusionar. Instalada en el juego (`AddOns\Arsilus_Power`, basta `/reload`).
-  Checklist 68 sin probar.
+- Recursos con barras como las del marco de jugador (textura de Blizzard, % a la izquierda y total a la derecha): PR #24
+  (rama `claude/power-bars-original`), fusionada en `main` con squash el 2026-12-10 porque el usuario lo pidió; sin
+  versión nueva. Instalada en el juego. Checklist 68 sin probar.
+- Recursos dentro del marco de jugador, como su tercera barra (el marco de Blizzard con hueco para ella): PR #25 (rama
+  `claude/power-bars-border`), fusionada en `main` con squash el 2026-12-10 porque el usuario pidió la release.
+  Instalada en el juego. Checklist 69 sin probar; a mirar sobre todo que el marco con tercera barra de Forever encaje
+  con el suyo.
+- Grupos (`Arsilus_Groups`, filtro de clases en Buscar grupo): PR #23, de otra sesión, sin fusionar; choca con `main`
+  desde que se fusionó la #24. Su checklist es la 67.
 - Textos de las opciones que se pisaban (pestaña Buffs: la etiqueta larga de la izquierda sobre la nota, y la casilla de
   debajo de la nota encima de su última línea): rama `claude/buffs-tab-layout`, PR sin fusionar. Instalada en el juego
   (`AddOns\Arsilus` y `AddOns\Arsilus_Healing`, basta `/reload`). Checklist 70 sin probar.
@@ -1024,6 +1030,29 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   `SetFormattedText`. El mundo falso tiene `C_Texture.GetAtlasInfo` con esas tres texturas, y los textos falsos
   recuerdan su plantilla de fuente. Seis pruebas nuevas o cambiadas (fallan con el código anterior). 1004 pruebas OK.
   Checklist 68.
+
+### 2026-12-10 — Recursos: la barra dentro del marco de jugador (rama `claude/power-bars-border`, PR #25)
+
+- Primero (mismo día): un marco dorado de colores medidos en una captura en vez del borde negro de 1 px de la PR #24
+  ("ese shadow negro"). Al usuario no le gustó: lo quería "como una continuación del original", sin que pareciera de un
+  addon.
+- Ahora se hace como Blizzard hace su tercera barra (`AlternatePowerBar`, que en Forever no sale nunca: solo la piden
+  recursos que vanilla no tiene), sin usarla (tocar su tabla o llamar a su código desde un addon contaminaría el marco
+  de jugador, que es seguro). Mientras se ve la barra: `FrameTexture` escondida y `AlternatePowerFrameTexture`
+  (`UI-HUD-UnitFrame-Player-PortraitOn-ClassResource`) a la vista, el destello de combate con su versión
+  `-ClassResource-InCombat` (`Camelot/PlayerFrame.lua`), la máscara de la barra de recurso en `Unit_BarMask` y
+  `PlayerBottomManagedFrameContainer` 10 px más abajo (+15 en vez de +25). Al esconderse, todo como lo deja Blizzard; un
+  gancho de `PlayerFrame_ToPlayerArt` lo vuelve a cambiar si Blizzard rehace su marco. Lo de Blizzard no se toca nunca
+  mientras la barra no se ve. Son texturas y un marco sin protección: también en combate.
+- La barra va en el hueco de la tercera barra: 124 × 9 en x 87, y −73 (Blizzard la pone en 85 con su barra de recurso en
+  85; Forever lleva esa barra a 87), con la máscara `UI-HUD-UnitFrame-Player-PortraitOn-Bar-Mana-Mask` a −2, +3, sin
+  fondo propio (lo trae el marco). Sin alguna pieza o sin la textura del marco con tercera barra, la barra va igual en
+  su sitio con un fondo oscuro y no se toca nada de Blizzard (`/ars diag` lo dice).
+- Solo cabe una barra: sale la primera que toca (maná, energía, ira). Fuera el alto y la posición (X e Y) de la pestaña:
+  el apartado `power` pasa a la versión 2, con una migración que los quita de los perfiles guardados.
+- `tests/lib/player_frame.lua` (nuevo): el marco de jugador de Forever con esas piezas, para las pruebas de Recursos y el
+  mundo falso. Los marcos falsos tienen máscaras y recuerdan si una textura toma el tamaño de su atlas. 1005 pruebas OK.
+  Checklist 69.
 
 ### 2026-12-10 — Textos de las opciones que se pisaban (rama `claude/buffs-tab-layout`)
 
