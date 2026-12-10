@@ -97,7 +97,7 @@ describe("Bags inventory", function()
     assertEquals(ItemIDs(read.items), { 2589, 118, 4306, 6948 })
     assertEquals(read.items[1], {
       bag = 0, slot = 1, itemID = 2589, link = BagsWorld.Link(2589), count = 5, quality = 1, icon = 132889,
-      classID = 7, locked = false, readable = false,
+      classID = 7, locked = false, readable = false, noValue = false,
     })
     assertEquals(read.items[2].locked, true)
   end)

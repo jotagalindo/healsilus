@@ -177,7 +177,7 @@ function Inventory.SetQuestMark(item, mark)
   end
 end
 
--- nil si el hueco está vacío. questMark: la de QuestMark.
+-- nil si el hueco está vacío. questMark: la de QuestMark. noValue: el mercader no lo compra.
 function Inventory.ReadSlot(bag, slot)
   local info = C_Container.GetContainerItemInfo(bag, slot)
   if not info then
@@ -192,7 +192,8 @@ function Inventory.ReadSlot(bag, slot)
     bag = bag, slot = slot, itemID = itemID, link = Readable(info.hyperlink),
     count = Readable(info.stackCount) or 1, quality = Readable(info.quality), icon = Readable(info.iconFileID),
     classID = Readable(classID), locked = Readable(info.isLocked) == true,
-    readable = Readable(info.isReadable) == true, questMark = Inventory.QuestMark(bag, slot),
+    readable = Readable(info.isReadable) == true, noValue = Readable(info.hasNoValue) == true,
+    questMark = Inventory.QuestMark(bag, slot),
   }, ns.IsSecret(info.quality)))
 end
 

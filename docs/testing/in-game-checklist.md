@@ -450,7 +450,23 @@ Con el cliente en inglés, los textos citados salen en inglés ("Module Healing:
 - [ ] Con el nombre apagado (pestaña Aggro), sigue saliendo el "0%" en esos mobs.
 - [ ] Un mob que no pelea con nadie del grupo no lleva nada.
 
-## 61. Recursos: tus otras barras debajo del marco de jugador (Arsilus_Power)
+## 60. Buffs de otro jugador que no faltan aunque se acaben
+- [ ] Con "Avisar si al tuyo le quedan menos de estos minutos" en 1 o 2 (pestaña Buffs): a quien lleva Espinas o la Marca que le puso otro druida no le sale el aviso aunque le quede menos de ese tiempo; solo cuando se le acaba del todo.
+- [ ] Caso de la mazmorra: si el juego te dice que ya tiene un hechizo más poderoso al ponerle Espinas, su barra no tiene el aviso de Espinas.
+- [ ] Lo que pusiste tú sigue avisando cuando le quedan menos de esos minutos, y el clic lo vuelve a poner.
+- [ ] El Don de lo Salvaje de otro druida cuenta como la Marca: sin aviso en quien lo lleva.
+
+## 61. Bolsas: lo nuevo brilla hasta pasar el ratón, y vender al mercader
+- [ ] Despojar algo: brilla en las bolsas. Cerrar y abrir las bolsas (B, X o Esc): sigue brillando. Pasar el ratón por encima: se apaga y no vuelve al cerrar y abrir.
+- [ ] Con algo brillando sin mirar, `/reload`: al abrir las bolsas sigue brillando. Moverlo a otro hueco o venderlo: ese hueco deja de brillar.
+- [ ] Los grises llevan la moneda dorada arriba a la izquierda en la ventana de bolsas (no en la del banco).
+- [ ] Botón de la moneda, a la derecha del buscador (tooltip "Modo vender"): al pulsarlo se enciende; un clic (izquierdo o derecho) en un objeto le pone o le quita la moneda, a él y a todos los iguales; con un gris, se la quita para quedárselo. Ningún clic usa ni coge el objeto. Al cerrar las bolsas, el modo se apaga.
+- [ ] La piedra de hogar (u otro objeto sin precio) no se marca: el chat dice que los mercaderes no lo compran.
+- [ ] Abrir un mercader: se vende solo todo lo que lleva la moneda (por tandas, en uno o dos segundos) y el chat dice "Vendidos N objetos marcados por X". Lo marcado sigue marcado para la próxima vez (también lo que llegue después, del mismo objeto).
+- [ ] Cerrar el mercader a mitad: la venta se para y el chat dice lo vendido. Con las bolsas apagadas (`/ars off bags`) no se vende nada.
+- [ ] En la pantalla de recompra del mercader se pueden recuperar los objetos vendidos.
+
+## 62. Recursos: tus otras barras debajo del marco de jugador (Arsilus_Power)
 - [ ] **Lo primero, que el maná se mueve en forma de gato.** De druida, gasta maná en forma normal (unas curas), pasa a
   gato y escribe `/ars diag` dos veces con unos segundos entre medias: la línea "Barras de recurso del jugador" dice
   "Maná se ve, N / M" y N sube entre una y otra (regeneración). Si N no cambia o sale 0, el cliente no da el maná del

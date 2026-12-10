@@ -136,6 +136,18 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
 - Tu % en los mobs que pegan a otro del grupo (0 %, o 100 % si van a por ti): PR #14 (rama
   `claude/offlist-threat-group`), fusionada en `main` con squash el 2026-12-09 porque el usuario lo pidió; sin versión
   nueva (sale en la próxima release). Instalada en el juego; checklist 59 sin probar.
+- Bolsas: lo nuevo brilla hasta pasar el ratón (aunque se cierren las bolsas o se haga `/reload`) y objetos marcados
+  para vender, que se venden solos al abrir un mercader: PR #16 (rama `claude/bags-junk-and-new`), sin fusionar.
+  Instalada (`AddOns\Arsilus_Bags`, fichero nuevo en el TOC: hay que reiniciar el juego). Checklist 61 sin probar.
+- En el juego, desde el 2026-12-10: las PR #15 a #19 juntas (rama local `local/combined-pr15-19`, sin subir, sobre
+  `main`; solo chocaban CLAUDE.md, la checklist, `ns.SHARED_NAMES` de `Arsilus/Core/Init.lua` y la lista de pestañas
+  de `tests/core/test_load_all.lua`). check.lua OK y 997 pruebas OK. Seis carpetas con `Arsilus_Power`. Copias:
+  `Interface\<carpeta>-backup-2026-12-10-combined`. Al fusionar: la checklist tiene dos apartados 61 (Bolsas y Recursos).
+  Encima, la PR #20 (rama `claude/sidebar-fit`: barra lateral que cabe, la mochila en el pie de las bolsas y su tooltip al
+  lado; al juntarla con la #19 choca `BagSlots.lua`: se quedan los colores del estilo general). 1001 pruebas OK.
+  Copias: `Interface\Arsilus-backup-2026-12-10-sidebar` y `Interface\Arsilus_Bags-backup-2026-12-10-sidebar`.
+- Buffs de otro jugador que salían como que faltaban al quedarles poco (Espinas de rango más alto de otro druida):
+  rama `claude/other-caster-buffs`, PR sin fusionar. Instalado en el juego; checklist 60 sin probar.
 - En el juego, desde el 2026-12-07, la 0.1.0 de la rama (zip de `tools/package.ps1`): las cinco carpetas, sin
   `AddOns\Healsilus_Bags`, y `WTF\...\SavedVariables\Arsilus_Bags.lua` (`ArsilusBagsDB`) hecho a mano desde
   `Healsilus_Bags.lua`, que se borró (el cliente lo escribe con un salto de línea delante de `HealsilusBagsDB = {`).
@@ -155,7 +167,7 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   PR #12 e instalado en el juego; apartado 48 de la checklist sin probar.
 - Módulo nuevo `Arsilus_Power` ("Recursos"): tus otras barras de recurso (maná, energía, ira) debajo del marco de
   jugador, por ejemplo el maná en forma de gato u oso. PR #17 (rama `claude/arsilus-power`), sin fusionar (solo cuando el
-  usuario lo pida). Instalado en el juego; checklist 61 sin probar.
+  usuario lo pida). Instalado en el juego; checklist 62 sin probar.
 
 ## Registro
 
@@ -866,7 +878,7 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   para que lo usen los dos módulos.
 - Las listas de seis carpetas: check.lua, `tests/lib/loader.lua` y `game_world.lua` (con `PlayerFrame`,
   `PlayerBottomManagedFrameContainer`, `PowerBarColor` y las funciones de recurso de Forever), los scripts de
-  empaquetado y enlace, `build.py` (icono `power`), el README y el workflow de release. 956 pruebas OK. Checklist 61
+  empaquetado y enlace, `build.py` (icono `power`), el README y el workflow de release. 956 pruebas OK. Checklist 62
   (el 60 es del PR #15).
 - Después, a petición del usuario ("más fluidas" y mover X e Y):
   - barras suaves (`smooth`, de serie encendido): las que ya se veían van con
@@ -876,4 +888,47 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   - `offsetX`/`offsetY` (de −300 a 300, de serie 0) se suman al sitio de serie (`PowerBars:PlaceHolder`, que solo
     vuelve a anclar si cambian), con un recuadro Posición en la pestaña. Los perfiles guardados los reciben de serie
     (`FillDefaults`), sin subir la versión del apartado;
-  - 961 pruebas OK; checklist 61, dos líneas nuevas.
+  - 961 pruebas OK; checklist 62, dos líneas nuevas.
+### 2026-12-09 — Bolsas: lo nuevo hasta pasar el ratón y vender al mercader (rama `claude/bags-junk-and-new`)
+
+- Peticiones: "si pillo uno nuevo y abro y cierro la bolsa ya no me lo marca: quiero que lo siga marcando hasta que pase
+  el ratón por encima", y marcar objetos para venderlos la próxima vez que se vea un mercader. El usuario eligió: un
+  botón de modo vender en la ventana, marcar todos los iguales (por número de objeto, para siempre), los grises
+  incluidos solos (el mismo clic los desmarca para quedárselos) y vender solo al abrir el mercader, sin botón.
+- Lo nuevo: se apagaba por dos sitios. Nuestro `Window:ForgetNewItems` al cerrar (quitado) y las bolsas de Blizzard,
+  escondidas pero abiertas y cerradas con las nuestras: al cerrarse llaman a `UpdateNewItemList`, que hace
+  `C_NewItems.RemoveNewItem` en cada hueco (`Mainline/ContainerFrame.lua` de Forever). Por eso no basta con no
+  olvidarlo: `ItemButton.RememberedNew` guarda `{ ["bolsa:hueco"] = itemID }` en `ArsilusBagsDB.characters[PJ].newItems`
+  (o en `sessionNew` hasta que hay personaje). Un hueco brilla si el cliente lo marca (y se recuerda) o si se recuerda
+  ese mismo objeto ahí; otro objeto o el hueco vacío lo olvida; un número secreto no cambia nada. `ItemButton.Seen`
+  (gancho de `OnEnter`) lo olvida y lo quita al cliente.
+- Vender: `Core/Junk.lua` (nuevo en el TOC). `ArsilusBagsDB.junk[itemID]` (marcados) y `keep[itemID]` (grises que se
+  quedan). `Junk.IsMarked`, `Toggle` (nil si el objeto no tiene valor: `hasNoValue`, que `Inventory.ReadSlot` da como
+  `noValue`), `WillSell` (marcado, con valor, fuera del llavero) y la venta con `MERCHANT_SHOW`: tandas de 10 cada 0,3 s
+  con `C_Container.UseContainerItem` (no protegida en Forever), cada hueco leído otra vez antes (mismo objeto, sin
+  candado, aún marcado); se para con `MERCHANT_CLOSED` o en combate; nunca con el módulo apagado. El chat dice cuántos
+  y el oro (`sellPrice` de `C_Item.GetItemInfo` por la cantidad).
+- Ventana de bolsas: botón con el atlas `bags-junkcoin` a la derecha del buscador (el buscador se acorta);
+  encendido, variante "primary"; cada botón de objeto lleva una capa (`ItemButton.AddMarker`) que en el modo vender se
+  queda los clics y reenvía el tooltip. La moneda de la plantilla (`JunkIcon`) sale en lo que se venderá, solo en la
+  ventana de bolsas. Se apaga al cerrar.
+- 932 pruebas OK (`tests/bags/test_junk.lua` nuevo; MERCHANT_SHOW/CLOSED en `FOREVER_EVENTS`). Checklist 61.
+- PR #16. Instalada (`AddOns\Arsilus_Bags`); `Core\Junk.lua` es nuevo en el TOC: hay que cerrar y abrir el juego.
+  Copia anterior: `Interface\Arsilus_Bags-backup-2026-12-09-junk`.
+### 2026-12-09 — Buffs de otro jugador que salían como que faltaban (rama `claude/other-caster-buffs`)
+
+- Síntoma, en una mazmorra: el druida no podía ponerle Espinas a un tanque ("ya tiene un hechizo más poderoso": otro
+  druida le había puesto un rango más alto) y Arsilus seguía avisando de que le faltaba Espinas.
+- Cómo decide `MissingBuffs` si alguien lo lleva: `C_UnitAuras.GetAuraDataBySpellName(unidad, nombre, "HELPFUL")`
+  con el nombre del buff y el de su versión de grupo. Todos los rangos se llaman igual, así que ya valía cualquier
+  rango de cualquiera. Lo que fallaba era "Avisar también si quedan menos de estos minutos" (`refreshBelow`, en el
+  perfil del usuario 1 y 2 minutos): con poco tiempo, el buff de otro druida contaba como que faltaba, aunque fuera
+  de un rango que el tuyo no puede sustituir.
+- Arreglo: `MissingBuffs.IsOwnAura` (`aura.isFromPlayerOrPlayerPet`, campo de `AuraData` que usa `AuraUtil.lua` de
+  la rama `forever`; secreto = de otro). El tiempo que queda solo cuenta para lo que pusiste tú; lo de otro no falta
+  mientras lo lleve. Es lo que hace HealBot en vanilla (`HealBot_Aura_CheckUnitGeneralBuff`: el temporizador solo con
+  `sourceUnitIsPlayer`). HealBot no conoce otro efecto incompatible con Espinas; el de la Marca es el Don, que ya
+  contaba. La marca nativa (partidas PvP) no pasa por aquí. Texto del deslizador: "Avisar si al tuyo le quedan menos
+  de estos minutos". Dos pruebas nuevas (fallan con el código anterior). 922 pruebas OK. Checklist 60.
+- Instalado (`AddOns\Arsilus_Healing`), basta `/reload`. Copia anterior:
+  `Interface\Arsilus_Healing-backup-2026-12-09-otherbuffs`.

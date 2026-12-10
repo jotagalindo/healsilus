@@ -21,7 +21,27 @@ describe("Bags database", function()
         replaceBlizzard = true, columns = 10, itemSize = 36, tooltipCounts = true, showKeyring = true,
         compactSections = true,
       },
-      overrides = {}, characters = {}, positions = {},
+      overrides = {}, characters = {}, positions = {}, junk = {}, keep = {},
+    })
+  end)
+
+  it("keeps the items marked to sell and the greys kept, and what each character still has new", function()
+    local ns = Load()
+    local fixes = {}
+    local data = ns.Database.Normalize({
+      junk = { [2589] = true, [118] = "yes", ["4306"] = true },
+      keep = { [5374] = true, [6948] = false },
+      characters = {
+        ["Arsilus-Bah"] = { bags = {}, newItems = { ["0:1"] = 2140, ["-1:3"] = 7146, ["0:x"] = 1, ["1:2"] = "knife" } },
+      },
+    }, fixes)
+    assertEquals(data.junk, { [2589] = true })
+    assertEquals(data.keep, { [5374] = true })
+    assertEquals(data.characters["Arsilus-Bah"].newItems, { ["0:1"] = 2140, ["-1:3"] = 7146 })
+    table.sort(fixes)
+    assertEquals(fixes, {
+      "bags.characters.Arsilus-Bah.newItems.0:x", "bags.characters.Arsilus-Bah.newItems.1:2", "bags.junk.118",
+      "bags.junk.4306", "bags.keep.6948",
     })
   end)
 

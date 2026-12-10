@@ -8,18 +8,19 @@ local FakeFrames = require("fake_frames")
 
 local BagsWorld = {}
 
--- Objetos conocidos: clase 0 consumible, 2 arma, 7 comerciable, 12 misión, 13 llave, 15 miscelánea.
+-- Objetos conocidos: clase 0 consumible, 2 arma, 7 comerciable, 12 misión, 13 llave, 15 miscelánea. sellPrice: lo que
+-- da el mercader por uno (en cobre); sin él, el mercader no lo compra (hasNoValue).
 BagsWorld.ITEMS = {
-  [118] = { name = "Minor Healing Potion", classID = 0, quality = 1, icon = 134830 },
-  [2140] = { name = "Carving Knife", classID = 2, quality = 2, icon = 135641 },
-  [2589] = { name = "Linen Cloth", classID = 7, quality = 1, icon = 132889 },
+  [118] = { name = "Minor Healing Potion", classID = 0, quality = 1, icon = 134830, sellPrice = 5 },
+  [2140] = { name = "Carving Knife", classID = 2, quality = 2, icon = 135641, sellPrice = 1400 },
+  [2589] = { name = "Linen Cloth", classID = 7, quality = 1, icon = 132889, sellPrice = 13 },
   [2725] = { name = "Green Hills of Stranglethorn - Page 1", classID = 12, quality = 1, icon = 134332 },
-  [4306] = { name = "Silk Cloth", classID = 7, quality = 1, icon = 132905 },
-  [5374] = { name = "Small Pocket Watch", classID = 15, quality = 0, icon = 134376 },
+  [4306] = { name = "Silk Cloth", classID = 7, quality = 1, icon = 132905, sellPrice = 38 },
+  [5374] = { name = "Small Pocket Watch", classID = 15, quality = 0, icon = 134376, sellPrice = 223 },
   [6948] = { name = "Hearthstone", classID = 15, quality = 1, icon = 134414 },
-  [19019] = { name = "Thunderfury", classID = 2, quality = 5, icon = 135349 },
-  [4245] = { name = "Small Silk Pack", classID = 1, quality = 1, icon = 133652 },
-  [14046] = { name = "Runecloth Bag", classID = 1, quality = 1, icon = 133654 },
+  [19019] = { name = "Thunderfury", classID = 2, quality = 5, icon = 135349, sellPrice = 255355 },
+  [4245] = { name = "Small Silk Pack", classID = 1, quality = 1, icon = 133652, sellPrice = 750 },
+  [14046] = { name = "Runecloth Bag", classID = 1, quality = 1, icon = 133654, sellPrice = 1250 },
   [7146] = { name = "The Scarlet Key", classID = 13, quality = 1, icon = 134235 },
 }
 
@@ -283,6 +284,17 @@ function BagsWorld.New(options)
     SortBags = function()
       world.bagActions[#world.bagActions + 1] = { "sort" }
     end,
+    -- Usar un objeto: con el mercader abierto (world.merchantOpen) lo vende, como el clic derecho, y el hueco se queda
+    -- vacío y el oro sube. Se anota en world.bagActions ({ "use", bolsa, hueco }).
+    UseContainerItem = function(bag, slot)
+      world.bagActions[#world.bagActions + 1] = { "use", bag, slot }
+      local container = world.bags[bag]
+      local entry = container and container.items[slot]
+      if world.merchantOpen and entry then
+        world.money = world.money + (BagsWorld.ITEMS[entry.itemID].sellPrice or 0) * entry.count
+        container.items[slot] = nil
+      end
+    end,
     GetContainerNumSlots = function(bag)
       local container = world.bags[bag]
       return container and container.size or 0
@@ -315,7 +327,7 @@ function BagsWorld.New(options)
       return {
         itemID = entry.secret and Stubs.MakeSecret() or entry.itemID, hyperlink = BagsWorld.Link(entry.itemID),
         stackCount = entry.count, quality = quality, iconFileID = item.icon, isLocked = entry.locked,
-        isReadable = false,
+        isReadable = false, hasNoValue = item.sellPrice == nil,
       }
     end,
     -- world.cooldowns["bolsa:hueco"] = { inicio, duración, activo }; sin entrada, sin enfriamiento.
@@ -386,6 +398,16 @@ function BagsWorld.New(options)
       end
       local info = BagsWorld.ITEMS[itemID]
       return info and info.quality
+    end,
+    -- Como en Forever (ItemDocumentation): el undécimo valor es el precio de venta; nada si no se conoce el objeto.
+    GetItemInfo = function(item)
+      local itemID = ItemIDFrom(item)
+      local info = itemID and BagsWorld.ITEMS[itemID]
+      if not info then
+        return nil
+      end
+      return info.name, BagsWorld.Link(itemID), info.quality, 1, 1, "Type", "Subtype", 20, "", info.icon,
+        info.sellPrice or 0, info.classID, 0
     end,
     GetItemNameByID = function(itemID)
       local info = BagsWorld.ITEMS[itemID]
