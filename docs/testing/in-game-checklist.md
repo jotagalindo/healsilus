@@ -449,3 +449,16 @@ Con el cliente en inglés, los textos citados salen en inglés ("Module Healing:
 - [ ] Un mob que va a por ti lleva "100%" aunque aún no te tenga en su lista.
 - [ ] Con el nombre apagado (pestaña Aggro), sigue saliendo el "0%" en esos mobs.
 - [ ] Un mob que no pelea con nadie del grupo no lleva nada.
+
+## 63. Estilo general: plano y vanilla (pestaña General → Apariencia)
+- [ ] Sin tocar nada, todo se ve como antes (estilo "Plano"): ventana de opciones, bolsas, banco, texto de importar y barra de "Mover marcos".
+- [ ] General → Apariencia → "Vanilla": al momento, sin `/reload`, la ventana de opciones pasa al marco de diálogo de la vanilla (borde de piedra, fondo negro y la cabecera dorada con "Arsilus" arriba en el centro), con botones rojos, casillas de Blizzard con su visto amarillo, deslizadores de las opciones de la vanilla, desplegables con el marco de la creación de personaje (texto blanco a la derecha y la flecha del chat) y textos dorados y blancos. La colocación es la de siempre.
+- [ ] La cabecera dorada no tapa la línea del perfil activo (arriba, a la derecha de la barra lateral) y la barra lateral queda dentro del borde de piedra, sin pisar la tarjeta. Si la cabecera no sale (solo el título dorado encima del borde), anotarlo: Forever no tendría `UI-DialogBox-Header`.
+- [ ] Con las bolsas y el banco abiertos, cambiar de estilo: las dos ventanas cambian al momento (marco de diálogo con el título dorado en su sitio, botones rojos, el botón de cerrar rojo de Forever, buscador con el borde de las cajas de texto, casillas de objeto con el hueco oscuro y el marco de los botones de acción, y el marco del color de la calidad solo en lo que no es común o es de misión). Los objetos se pueden coger, mover y usar igual; los de las esquinas no pisan feo el borde de piedra.
+- [ ] Pie de las bolsas y del banco en vanilla: las bolsas equipadas y los huecos del banco con el mismo hueco y marco; con el ratón encima (o el hueco que se puede comprar) brillan.
+- [ ] En el estilo vanilla, pasar el ratón por un botón lo ilumina y pulsarlo lo hunde (textura de pulsado); un botón elegido de un grupo (los de arriba de algunas pestañas) se ve hundido.
+- [ ] Pestaña elegida de la barra lateral: texto blanco con el brillo de la línea elegida; las demás en dorado.
+- [ ] `/ars theme` dice el estilo y los que hay; `/ars theme flat` y `/ars theme vanilla` cambian al momento.
+- [ ] Tras `/reload` y con otro personaje, sigue el estilo elegido (es de la cuenta).
+- [ ] `/ars diag` lleva la línea "Estilo general: … · piezas que pinta: …" y ningún error "Theme:…".
+- [ ] Los marcos de curación y las placas no cambian con el estilo general; los estilos de barras ("Healsilus"...) siguen en Curación → Estilos.

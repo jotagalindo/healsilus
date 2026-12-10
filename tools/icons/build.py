@@ -14,7 +14,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 # Iconos de pestaña de cada addon: van a <addon>/Media/Icons/<nombre>.tga.
 TAB_ICONS = {
-    "Arsilus": ["profiles", "modules"],
+    "Arsilus": ["profiles", "modules", "theme"],
     "Arsilus_Healing": ["clicks", "frames", "appearance", "auras", "debuffs", "buffs", "styles"],
     "Arsilus_Tank": ["plates"],
 }

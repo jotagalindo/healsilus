@@ -1,32 +1,16 @@
 -- Controles del panel hechos con piezas básicas (Button, CheckButton, Slider, EditBox) y MenuUtil para menús.
 -- Cada control expone :Refresh() para releer el valor del perfil activo.
--- Todos comparten un tema plano y oscuro con un acento verde: superficies con borde de 1 px, botones
--- que se iluminan al pasar el ratón, casillas cuadradas y deslizadores con la parte llena en color.
+-- La apariencia es del estilo general (UI/Theme.lua): cada pieza dice su papel con Theme:Skin (ventana, botón,
+-- casilla...) y pinta su estado con Theme:Paint; cambiar de estilo las vuelve a pintar todas al momento.
 local _, ns = ...
 local L = ns.L
+local Theme = ns.Theme
 
 local Widgets = {}
 ns.Widgets = Widgets
 
-local THEME = {
-  window = { 0.055, 0.06, 0.075, 0.97 },
-  sidebar = { 0.075, 0.082, 0.1, 1 },
-  card = { 0.095, 0.103, 0.125, 0.96 },
-  control = { 0.13, 0.14, 0.17, 1 },
-  controlHover = { 0.17, 0.185, 0.22, 1 },
-  border = { 0.2, 0.22, 0.27, 1 },
-  accent = { 0.27, 0.84, 0.56, 1 },
-  accentSoft = { 0.27, 0.84, 0.56, 0.16 },
-  hover = { 1, 1, 1, 0.05 },
-  danger = { 0.92, 0.36, 0.36, 1 },
-  badge = { 1, 0.6, 0, 1 },
-  text = { 0.93, 0.94, 0.96, 1 },
-  heading = { 0.45, 0.9, 0.66, 1 },
-  muted = { 0.62, 0.66, 0.72, 1 },
-  dim = { 0.45, 0.48, 0.53, 1 },
-  section = { 1, 1, 1, 0.025 },
-  sectionBorder = { 0.2, 0.22, 0.27, 0.7 },
-}
+-- La paleta del estilo activo: siempre la misma tabla, con los colores del estilo que se use.
+local THEME = Theme.colors
 Widgets.THEME = THEME
 
 local WHITE = "Interface\\Buttons\\WHITE8X8"
@@ -42,27 +26,40 @@ function Widgets.ColorValues(color)
 end
 local ColorValues = Widgets.ColorValues
 
--- Superficie plana: fondo y borde de 1 px. El marco debe heredar de BackdropTemplate.
-function Widgets.Surface(frame, fill, border)
-  frame:SetBackdrop(FLAT_BACKDROP)
-  frame:SetBackdropColor(ColorValues(fill or THEME.window))
-  frame:SetBackdropBorderColor(ColorValues(border or THEME.border))
-end
-
--- Línea de color sólido (separadores y la franja de acento de las ventanas).
+-- Línea de color sólido. color: una clave de la paleta ("border", "accent"...), que sigue al estilo general, o un
+-- color fijo { r, g, b, a } (las guías de Mover marcos).
 function Widgets.Line(parent, color, layer)
   local line = parent:CreateTexture(nil, layer or "BORDER")
-  line:SetColorTexture(ColorValues(color or THEME.border))
+  if type(color) == "table" then
+    line:SetColorTexture(ColorValues(color))
+  else
+    Theme:Skin(line, "line", { color = color or "border" })
+  end
   return line
 end
 
--- Franja de acento de 2 px pegada al borde de arriba de una ventana.
-function Widgets.AccentStrip(frame)
-  local strip = Widgets.Line(frame, THEME.accent, "ARTWORK")
-  strip:SetPoint("TOPLEFT", frame, "TOPLEFT", 1, -1)
-  strip:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -1, -1)
-  strip:SetHeight(2)
-  return strip
+-- Puntos de un texto tal como los puso quien lo creó, para devolverlo a su sitio si un estilo lo mueve.
+local MAX_POINTS = 8
+local function SavedPoints(region)
+  local points = {}
+  for index = 1, MAX_POINTS do
+    local point, relativeTo, relativePoint, x, y = region:GetPoint(index)
+    if not point then
+      break
+    end
+    points[#points + 1] = { point, relativeTo, relativePoint, x, y }
+  end
+  return points
+end
+Widgets.SavedPoints = SavedPoints
+
+-- Ventana con la piel del estilo general (BackdropTemplate). title (opcional): su título, ya colocado; el estilo
+-- vanilla lo pasa a la cabecera dorada si header es true. headerText (opcional): texto de la cabecera de una
+-- ventana sin título propio.
+function Widgets.Window(frame, title, header, headerText)
+  return Theme:Skin(frame, "window", {
+    title = title, titlePoints = title and SavedPoints(title), header = header == true, headerText = headerText,
+  })
 end
 
 Widgets.MAX_LIST_ROWS = 12
@@ -106,102 +103,98 @@ StaticPopupDialogs.ARSILUS_CONFIRM = {
   preferredIndex = 3,
 }
 
--- Cada plantilla de texto tiene su papel en el tema: GameFontNormal son los títulos de sección (acento),
--- las pequeñas son etiquetas y ayudas (gris), GameFontDisableSmall son notas (gris oscuro).
-local LABEL_COLORS = {
-  GameFontNormal = THEME.heading,
-  GameFontNormalSmall = THEME.muted,
-  GameFontHighlightSmall = THEME.muted,
-  GameFontDisableSmall = THEME.dim,
-  GameFontHighlight = THEME.text,
-  GameFontNormalLarge = THEME.text,
-}
-
 function Widgets.Label(parent, text, template)
   local chosen = template or "GameFontHighlight"
   local label = parent:CreateFontString(nil, "OVERLAY", chosen)
   label:SetText(text)
   label:SetJustifyH("LEFT")
-  local color = LABEL_COLORS[chosen]
-  if color then
-    label:SetTextColor(ColorValues(color))
-  end
+  Theme:Skin(label, "label", { template = chosen })
   return label
 end
 
--- Variantes de botón: normal (gris), primary (verde, la acción principal) y danger (rojo).
-local BUTTON_VARIANTS = {
-  normal = { fill = THEME.control, hover = THEME.controlHover, border = THEME.border, hoverBorder = THEME.accent },
-  primary = {
-    fill = { 0.13, 0.38, 0.26, 1 }, hover = { 0.17, 0.48, 0.33, 1 },
-    border = THEME.accent, hoverBorder = { 0.6, 1, 0.78, 1 },
-  },
-  danger = {
-    fill = { 0.36, 0.12, 0.12, 1 }, hover = { 0.48, 0.16, 0.16, 1 },
-    border = THEME.danger, hoverBorder = { 1, 0.6, 0.6, 1 },
-  },
-}
-Widgets.BUTTON_VARIANTS = BUTTON_VARIANTS
-
-local function PaintButton(button)
-  local colors = BUTTON_VARIANTS[button.variant] or BUTTON_VARIANTS.normal
-  local lit = button.hovered == true
-  button:SetBackdropColor(ColorValues(lit and colors.hover or colors.fill))
-  button:SetBackdropBorderColor(ColorValues(lit and colors.hoverBorder or colors.border))
+-- Tiñe un texto con un color de la paleta (clave: "badge", "accent"...), que sigue al estilo general.
+function Widgets.Tint(label, colorKey)
+  local options = Theme.SkinOptions(label) or {}
+  options.color = colorKey
+  Theme:Skin(label, "label", options)
+  return label
 end
 
--- Pinta de nuevo el borde y el fondo cuando el ratón entra o sale.
-local function TrackHover(frame, paint)
+-- Vuelve a pintar el estado de un control (Theme:Paint) cuando el ratón entra o sale, y al pulsarlo y soltarlo
+-- (pressed: el estilo vanilla cambia la textura del botón mientras se pulsa, como UIPanelButton_OnMouseDown).
+local function Repaint(frame)
+  Theme:Paint(frame)
+end
+
+local function TrackHover(frame)
   frame:HookScript("OnEnter", function(self)
     self.hovered = true
-    paint(self)
+    Repaint(self)
   end)
   frame:HookScript("OnLeave", function(self)
     self.hovered = false
-    paint(self)
+    self.pressed = false
+    Repaint(self)
   end)
 end
+Widgets.TrackHover = TrackHover
 
-function Widgets.Button(parent, text, width, onClick)
+local function TrackPress(frame)
+  frame:HookScript("OnMouseDown", function(self)
+    self.pressed = true
+    Repaint(self)
+  end)
+  frame:HookScript("OnMouseUp", function(self)
+    self.pressed = false
+    Repaint(self)
+  end)
+  frame:HookScript("OnShow", function(self)
+    self.pressed = false
+    Repaint(self)
+  end)
+  frame:HookScript("OnEnable", Repaint)
+  frame:HookScript("OnDisable", Repaint)
+end
+
+-- Botón con texto. Variantes (SetVariant): normal, primary (la acción principal) y danger; SetSelected lo marca como
+-- el elegido de un grupo (Widgets.Segmented). role: el papel en el estilo ("button" si no se da; "close" y "dropdown"
+-- para los suyos).
+function Widgets.Button(parent, text, width, onClick, role)
   local button = CreateFrame("Button", nil, parent, "BackdropTemplate")
   button:SetSize(width, 22)
-  button:SetBackdrop(FLAT_BACKDROP)
   local caption = button:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   caption:SetPoint("LEFT", button, "LEFT", 6, 0)
   caption:SetPoint("RIGHT", button, "RIGHT", -6, 0)
   caption:SetWordWrap(false)
   button:SetFontString(caption)
-  button:SetNormalFontObject("GameFontHighlightSmall")
-  button:SetHighlightFontObject("GameFontHighlightSmall")
-  button:SetDisabledFontObject("GameFontDisableSmall")
-  button:SetPushedTextOffset(0, -1)
   button:SetText(text)
   button.caption = caption
   button.variant = "normal"
   function button:SetVariant(variant)
     self.variant = variant
-    PaintButton(self)
+    Repaint(self)
   end
-  TrackHover(button, PaintButton)
+  function button:SetSelected(selected)
+    self.selected = selected == true
+    Repaint(self)
+  end
+  TrackHover(button)
+  TrackPress(button)
   button:SetScript("OnClick", onClick)
-  PaintButton(button)
+  Theme:Skin(button, role or "button")
   return button
 end
 
-local function PaintCheckbox(checkbox)
-  checkbox:SetBackdropBorderColor(ColorValues(checkbox.hovered and THEME.accent or THEME.border))
+-- Botón de cerrar de una ventana (bolsas y banco): una X en el plano y el de Blizzard en el vanilla.
+function Widgets.CloseButton(parent, onClick)
+  local button = Widgets.Button(parent, "X", 22, onClick, "close")
+  return button
 end
 
--- Casilla cuadrada con un relleno de acento cuando está marcada; pulsar el texto también la cambia.
+-- Casilla cuadrada que se marca al pulsarla; pulsar el texto también la cambia.
 function Widgets.Checkbox(parent, text, getValue, setValue)
   local checkbox = CreateFrame("CheckButton", nil, parent, "BackdropTemplate")
   checkbox:SetSize(18, 18)
-  Widgets.Surface(checkbox, THEME.control, THEME.border)
-  local mark = checkbox:CreateTexture(nil, "ARTWORK")
-  mark:SetPoint("TOPLEFT", checkbox, "TOPLEFT", 4, -4)
-  mark:SetPoint("BOTTOMRIGHT", checkbox, "BOTTOMRIGHT", -4, 4)
-  mark:SetColorTexture(ColorValues(THEME.accent))
-  checkbox:SetCheckedTexture(mark)
   local label = Widgets.Label(parent, text)
   label:SetPoint("LEFT", checkbox, "RIGHT", 8, 0)
   checkbox.label = label
@@ -209,45 +202,24 @@ function Widgets.Checkbox(parent, text, getValue, setValue)
   if type(labelWidth) == "number" then
     checkbox:SetHitRectInsets(0, -(labelWidth + 8), 0, 0)
   end
-  TrackHover(checkbox, PaintCheckbox)
+  TrackHover(checkbox)
+  TrackPress(checkbox)
   checkbox:SetScript("OnClick", function(self)
     setValue(self:GetChecked() == true)
+    Repaint(self)
   end)
   checkbox.Refresh = function(self)
     self:SetChecked(getValue() == true)
+    Repaint(self)
   end
+  Theme:Skin(checkbox, "checkbox", { label = label })
   return checkbox
 end
 
-local function PaintSidebarTab(tab)
-  local background = THEME.hover
-  if tab.selected then
-    background = THEME.accentSoft
-  end
-  tab.background:SetColorTexture(ColorValues(background))
-  tab.background:SetShown(tab.selected == true or tab.hovered == true)
-  tab.marker:SetShown(tab.selected == true)
-  tab.text:SetTextColor(ColorValues((tab.selected or tab.hovered) and THEME.text or THEME.muted))
-  local iconColor = THEME.muted
-  if tab.selected then
-    iconColor = THEME.accent
-  elseif tab.hovered then
-    iconColor = THEME.text
-  end
-  tab.icon:SetVertexColor(ColorValues(iconColor))
-end
-
--- Pestaña de la barra lateral: icono (blanco, de Media/Icons, que se tiñe) y nombre; la elegida lleva
--- fondo verde suave, una raya de acento y el icono en verde.
+-- Pestaña de la barra lateral: icono (blanco, de Media/Icons, que el estilo tiñe) y nombre; la elegida se marca.
 function Widgets.SidebarTab(parent, text, icon, width, onClick)
   local tab = CreateFrame("Button", nil, parent)
   tab:SetSize(width, 32)
-  tab.background = tab:CreateTexture(nil, "BACKGROUND")
-  tab.background:SetAllPoints(tab)
-  tab.marker = Widgets.Line(tab, THEME.accent, "ARTWORK")
-  tab.marker:SetPoint("TOPLEFT", tab, "TOPLEFT", 0, 0)
-  tab.marker:SetPoint("BOTTOMLEFT", tab, "BOTTOMLEFT", 0, 0)
-  tab.marker:SetWidth(3)
   tab.icon = tab:CreateTexture(nil, "ARTWORK")
   tab.icon:SetSize(18, 18)
   tab.icon:SetPoint("LEFT", tab, "LEFT", 12, 0)
@@ -261,11 +233,11 @@ function Widgets.SidebarTab(parent, text, icon, width, onClick)
   tab.selected = false
   function tab:SetSelected(selected)
     self.selected = selected == true
-    PaintSidebarTab(self)
+    Repaint(self)
   end
-  TrackHover(tab, PaintSidebarTab)
+  TrackHover(tab)
   tab:SetScript("OnClick", onClick)
-  PaintSidebarTab(tab)
+  Theme:Skin(tab, "sidebarTab")
   return tab
 end
 
@@ -282,26 +254,12 @@ function Widgets.Slider(parent, text, minimum, maximum, step, getValue, setValue
   label:SetPoint("TOPLEFT", container, "TOPLEFT", 0, 0)
   local valueText = Widgets.Label(container, "", "GameFontHighlightSmall")
   valueText:SetPoint("TOPRIGHT", container, "TOPRIGHT", 0, 0)
-  valueText:SetTextColor(ColorValues(THEME.heading))
-  local slider = CreateFrame("Slider", nil, container)
+  Widgets.Tint(valueText, "heading")
+  local slider = CreateFrame("Slider", nil, container, "BackdropTemplate")
   slider:SetOrientation("HORIZONTAL")
   slider:SetSize(220, 16)
   slider:SetPoint("TOPLEFT", label, "BOTTOMLEFT", 0, -4)
-  -- Riel gris, tramo lleno en acento hasta el tirador y tirador claro.
-  local track = slider:CreateTexture(nil, "BACKGROUND")
-  track:SetColorTexture(ColorValues(THEME.control))
-  track:SetPoint("LEFT", slider, "LEFT", 0, 0)
-  track:SetPoint("RIGHT", slider, "RIGHT", 0, 0)
-  track:SetHeight(4)
-  local thumb = slider:CreateTexture(nil, "OVERLAY")
-  thumb:SetColorTexture(ColorValues(THEME.text))
-  thumb:SetSize(8, 14)
-  slider:SetThumbTexture(thumb)
-  local filled = slider:CreateTexture(nil, "ARTWORK")
-  filled:SetColorTexture(ColorValues(THEME.accent))
-  filled:SetPoint("LEFT", track, "LEFT", 0, 0)
-  filled:SetPoint("RIGHT", thumb, "CENTER", 0, 0)
-  filled:SetHeight(4)
+  Theme:Skin(slider, "slider")
   slider:SetMinMaxValues(minimum, maximum)
   slider:SetValueStep(step)
   slider:SetObeyStepOnDrag(true)
@@ -400,19 +358,10 @@ function Widgets.Dropdown(parent, text, width, getOptions, getValue, setValue)
       setValue(nextOption.value)
       container:Refresh()
     end
-  end)
+  end, "dropdown")
+  -- El texto (button.caption) y la flecha los coloca cada estilo, en el papel "dropdown".
   button:SetPoint("TOPLEFT", label, "BOTTOMLEFT", 0, -2)
-  -- Texto a la izquierda y una flecha hacia abajo a la derecha, como un desplegable.
-  button.caption:ClearAllPoints()
-  button.caption:SetPoint("LEFT", button, "LEFT", 8, 0)
-  button.caption:SetPoint("RIGHT", button, "RIGHT", -22, 0)
-  button.caption:SetJustifyH("LEFT")
-  local arrow = button:CreateTexture(nil, "OVERLAY")
-  arrow:SetTexture("Interface\\ChatFrame\\ChatFrameExpandArrow")
-  arrow:SetSize(12, 12)
-  arrow:SetPoint("RIGHT", button, "RIGHT", -6, 0)
-  arrow:SetRotation(-math.pi / 2)
-  arrow:SetVertexColor(ColorValues(THEME.muted))
+  container.button = button
   container.Refresh = function()
     local current = getValue()
     local shown = tostring(current)
@@ -490,9 +439,9 @@ local SECTION_TITLE_HEIGHT = 30
 function Widgets.Section(parent, title, width)
   local frame = CreateFrame("Frame", nil, parent, "BackdropTemplate")
   frame:SetSize(width or Widgets.SECTION_WIDTH, SECTION_TITLE_HEIGHT)
-  Widgets.Surface(frame, THEME.section, THEME.sectionBorder)
   local heading = Widgets.Label(frame, title, "GameFontNormal")
   heading:SetPoint("TOPLEFT", frame, "TOPLEFT", Widgets.SECTION_PADDING, -10)
+  Theme:Skin(frame, "section", { heading = heading, headingPoints = SavedPoints(heading) })
   local section = { frame = frame, heading = heading, y = -SECTION_TITLE_HEIGHT, controls = {} }
   function section:Add(control, height, indent)
     control:SetPoint("TOPLEFT", self.frame, "TOPLEFT", Widgets.SECTION_PADDING + (indent or 0), self.y)
@@ -558,7 +507,7 @@ function Widgets.Segmented(parent, options, width, getValue, setValue)
   container.Refresh = function(self)
     local current = getValue()
     for _, button in ipairs(self.buttons) do
-      button:SetVariant(button.value == current and "primary" or "normal")
+      button:SetSelected(button.value == current)
     end
   end
   return container
@@ -590,17 +539,6 @@ local function PickerCell(point)
   return PICKER_COLUMNS[column], PICKER_ROWS[row]
 end
 
-local function PaintPickerCell(cell)
-  local color = THEME.control
-  if cell.selected then
-    color = THEME.accent
-  elseif cell.hovered then
-    color = THEME.muted
-  end
-  cell:SetBackdropColor(ColorValues(color))
-  cell:SetBackdropBorderColor(ColorValues(cell.selected and THEME.accent or THEME.border))
-end
-
 function Widgets.PointPicker(parent, text, options, getValue, setValue, extraCells)
   local function OutsideCell(value)
     return extraCells and extraCells[value] or OUTSIDE_CELLS[value]
@@ -617,7 +555,7 @@ function Widgets.PointPicker(parent, text, options, getValue, setValue, extraCel
   local board = CreateFrame("Frame", nil, container, "BackdropTemplate")
   board:SetSize(PICKER_WIDTH, PICKER_HEIGHT)
   board:SetPoint("TOPLEFT", label, "BOTTOMLEFT", margin, -4 - margin)
-  Widgets.Surface(board, { 0.2, 0.42, 0.3, 0.55 }, THEME.border)
+  Theme:Skin(board, "pickerBoard")
   local chosen = Widgets.Label(container, "", "GameFontHighlight")
   chosen:SetPoint("LEFT", board, "RIGHT", 12 + margin, 0)
   chosen:SetPoint("RIGHT", container, "RIGHT", 0, 0)
@@ -628,7 +566,6 @@ function Widgets.PointPicker(parent, text, options, getValue, setValue, extraCel
   for _, option in ipairs(options) do
     local outside = OutsideCell(option.value)
     local cell = CreateFrame("Button", nil, outside and container or board, "BackdropTemplate")
-    cell:SetBackdrop(FLAT_BACKDROP)
     if outside then
       cell:SetSize(outside[1], outside[2])
       cell:SetPoint(outside[3], board, outside[4], outside[5], outside[6])
@@ -638,7 +575,8 @@ function Widgets.PointPicker(parent, text, options, getValue, setValue, extraCel
       cell:SetPoint("TOPLEFT", board, "TOPLEFT", 4 + column * stepX, -(4 + row * stepY))
     end
     cell.value, cell.label = option.value, option.label
-    TrackHover(cell, PaintPickerCell)
+    TrackHover(cell)
+    Theme:Skin(cell, "pickerCell")
     cell:SetScript("OnClick", function()
       setValue(option.value)
       container:Refresh()
@@ -649,7 +587,7 @@ function Widgets.PointPicker(parent, text, options, getValue, setValue, extraCel
     local current = getValue()
     for _, cell in ipairs(self.cells) do
       cell.selected = cell.value == current
-      PaintPickerCell(cell)
+      Repaint(cell)
       if cell.selected then
         chosen:SetText(cell.label)
       end
@@ -743,12 +681,8 @@ end
 function Widgets.ColorSwatch(parent, getColor, setColor)
   local swatch = CreateFrame("Button", nil, parent, "BackdropTemplate")
   swatch:SetSize(22, 22)
-  swatch:SetBackdrop({ edgeFile = WHITE, edgeSize = 1 })
-  local function PaintSwatch(self)
-    self:SetBackdropBorderColor(ColorValues(self.hovered and THEME.accent or THEME.muted))
-  end
-  PaintSwatch(swatch)
-  TrackHover(swatch, PaintSwatch)
+  TrackHover(swatch)
+  Theme:Skin(swatch, "swatch")
   swatch.fill = swatch:CreateTexture(nil, "ARTWORK")
   swatch.fill:SetPoint("TOPLEFT", swatch, "TOPLEFT", 2, -2)
   swatch.fill:SetPoint("BOTTOMRIGHT", swatch, "BOTTOMRIGHT", -2, 2)
@@ -770,16 +704,17 @@ local function BuildTextDialog()
   dialog:SetSize(480, 320)
   dialog:SetPoint("CENTER")
   dialog:SetFrameStrata("FULLSCREEN_DIALOG")
-  Widgets.Surface(dialog, THEME.window, THEME.border)
-  Widgets.AccentStrip(dialog)
   dialog:EnableMouse(true)
   dialog:Hide()
   dialog.title = Widgets.Label(dialog, "", "GameFontNormal")
   dialog.title:SetPoint("TOPLEFT", dialog, "TOPLEFT", 20, -18)
-  -- Fondo más claro detrás del texto: una textura del propio diálogo, siempre por debajo del cuadro de texto.
-  local field = Widgets.Line(dialog, THEME.card, "BORDER")
+  Widgets.Window(dialog, dialog.title, true)
+  -- Fondo detrás del texto, siempre por debajo del cuadro de texto.
+  local field = CreateFrame("Frame", nil, dialog, "BackdropTemplate")
+  field:SetFrameLevel(dialog:GetFrameLevel())
   field:SetPoint("TOPLEFT", dialog, "TOPLEFT", 14, -36)
   field:SetPoint("BOTTOMRIGHT", dialog, "BOTTOMRIGHT", -14, 46)
+  Theme:Skin(field, "field")
   local scroll = CreateFrame("ScrollFrame", nil, dialog, "UIPanelScrollFrameTemplate")
   scroll:SetPoint("TOPLEFT", dialog, "TOPLEFT", 20, -42)
   scroll:SetPoint("BOTTOMRIGHT", dialog, "BOTTOMRIGHT", -38, 52)

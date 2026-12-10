@@ -356,7 +356,7 @@ local function StartProfilesTab()
     popups[#popups + 1] = { name = name, message = message, action = action }
   end
   local core = Loader.LoadAddons(environment, FILES).core
-  Loader.LoadAddons(environment, { "Arsilus/UI/Widgets.lua", "Arsilus/UI/Config.lua", "Arsilus/UI/TabProfiles.lua" })
+  Loader.LoadAddons(environment, { "Arsilus/UI/Theme.lua", "Arsilus/UI/Themes/Flat.lua", "Arsilus/UI/Themes/Vanilla.lua", "Arsilus/UI/Widgets.lua", "Arsilus/UI/Config.lua", "Arsilus/UI/TabProfiles.lua" })
   environment.ArsilusDB = false
   core.Database.RegisterSection("tank", TankSpec())
   core.Database:Initialize()

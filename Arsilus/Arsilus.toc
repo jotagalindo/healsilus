@@ -24,10 +24,14 @@ Core\Profiles.lua
 Core\Serializer.lua
 Frames\Media.lua
 Frames\Curves.lua
+UI\Theme.lua
+UI\Themes\Flat.lua
+UI\Themes\Vanilla.lua
 UI\Widgets.lua
 UI\Config.lua
 UI\TabModules.lua
 UI\TabProfiles.lua
+UI\TabTheme.lua
 UI\MinimapButton.lua
 Core\Diagnostics.lua
 Core\Commands.lua

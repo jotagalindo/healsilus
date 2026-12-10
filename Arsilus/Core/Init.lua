@@ -185,7 +185,7 @@ end
 ns.SHARED_NAMES = {
   "IsSecret", "IsSet", "ReadableRole", "IsTank", "CanReadAuras", "DeepCopy", "Print", "Debug", "RecordError",
   "Protect", "ProtectOnce", "CharacterKey", "IsEventValid", "Extend", "Diagnostics", "Events", "CombatQueue",
-  "Modules", "Media", "Curves", "Widgets", "Config", "Commands", "MinimapButton", "Serializer",
+  "Modules", "Media", "Curves", "Theme", "Widgets", "Config", "Commands", "MinimapButton", "Serializer",
 }
 
 -- Por qué no funciona un módulo cuyo apartado no se pudo preparar, con su nombre (o la clave del apartado si aún

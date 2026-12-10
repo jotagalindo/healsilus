@@ -169,7 +169,7 @@ describe("The five addons together", function()
       "[Healing]", "clicks", "frames", "appearance", "auras", "debuffs", "buffs", "styles",
       "[Tank]", "plates",
       "[Bags]", "bags",
-      "[General]", "modules", "profiles",
+      "[General]", "modules", "profiles", "theme",
     })
   end)
 

@@ -261,6 +261,31 @@ function Methods:SetBackdropBorderColor(red, green, blue)
   self.borderColor = { red, green, blue }
 end
 
+-- Fondo (BackdropTemplate), color sólido, recorte y color de texto: lo que pinta el estilo general.
+function Methods:SetBackdrop(backdrop)
+  self.backdrop = backdrop
+end
+
+function Methods:SetBackdropColor(red, green, blue, alpha)
+  self.backdropColor = { red, green, blue, alpha }
+end
+
+function Methods:SetColorTexture(red, green, blue, alpha)
+  self.colorTexture = { red, green, blue, alpha }
+end
+
+function Methods:SetTexCoord(...)
+  self.texCoord = { ... }
+end
+
+function Methods:SetTextColor(red, green, blue, alpha)
+  self.textColor = { red, green, blue, alpha }
+end
+
+function Methods:SetVertexColor(red, green, blue, alpha)
+  self.vertexColor = { red, green, blue, alpha }
+end
+
 function Methods:SetChecked(checked)
   self.checked = checked
 end

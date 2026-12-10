@@ -30,6 +30,7 @@ local TEST_FILES = {
   "tests/core/test_tab_modules.lua",
   "tests/core/test_tab_profiles.lua",
   "tests/core/test_widgets.lua",
+  "tests/core/test_theme.lua",
   "tests/healing/test_tab_clicks.lua",
   "tests/healing/test_tab_frames.lua",
   "tests/healing/test_tab_lists.lua",
