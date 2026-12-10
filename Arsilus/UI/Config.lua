@@ -15,7 +15,11 @@ ns.Config = Config
 -- Área de contenido de cada pestaña (780 × 506: lo más alto, la pestaña Aggro del tanque con su placa de ejemplo
 -- debajo de los recuadros de los textos, llega a 506 px); la tarjeta la rodea con su margen interior.
 local CONTENT_WIDTH, CONTENT_HEIGHT = 780, 506
-local SIDEBAR_WIDTH, HEADER_HEIGHT, MARGIN = 168, 60, 14
+-- Cabecera: la línea del perfil empieza a 32 px del borde de arriba, debajo de la cabecera dorada del estilo vanilla
+-- (UI-DialogBox-Header, como ColorPickerFrame de Classic, que empieza ahí su contenido); la línea de debajo y su botón
+-- acaban a 65 px y la raya va a 70 (HEADER_HEIGHT - 4). Los botones de los módulos, de 26 px, centrados en la línea.
+local SIDEBAR_WIDTH, HEADER_HEIGHT, MARGIN = 168, 74, 14
+local HEADER_LINE_TOP, HEADER_BUTTON_TOP = 32, 26
 local CARD_PADDING, CARD_TITLE_HEIGHT = 16, 34
 local CARD_WIDTH = CONTENT_WIDTH + 2 * CARD_PADDING
 local CARD_HEIGHT = CONTENT_HEIGHT + CARD_TITLE_HEIGHT + 2 * CARD_PADDING
@@ -220,7 +224,7 @@ end
 -- módulos se añaden con AddHeaderButton).
 function Config:BuildHeader(frame)
   local sourceText = Widgets.Label(frame, "", "GameFontHighlight")
-  sourceText:SetPoint("TOPLEFT", frame, "TOPLEFT", SIDEBAR_WIDTH + MARGIN + 2, -18)
+  sourceText:SetPoint("TOPLEFT", frame, "TOPLEFT", SIDEBAR_WIDTH + MARGIN + 2, -HEADER_LINE_TOP)
   sourceText:SetWordWrap(false)
   local editingText = Widgets.Label(frame, "", "GameFontHighlightSmall")
   editingText:SetPoint("TOPLEFT", sourceText, "BOTTOMLEFT", 0, -5)
@@ -245,6 +249,7 @@ function Config:BuildHeader(frame)
   divider:SetPoint("TOPLEFT", frame, "TOPLEFT", SIDEBAR_WIDTH + 1, -HEADER_HEIGHT + 4)
   divider:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -1, -HEADER_HEIGHT + 4)
   divider:SetHeight(1)
+  self.divider = divider
   self.sourceText, self.pendingText = sourceText, pendingText
   self.editingText, self.editingBack = editingText, editingBack
 end
@@ -284,7 +289,7 @@ function Config:BuildHeaderButton(position)
   if previous then
     button:SetPoint("RIGHT", previous.button, "LEFT", -8, 0)
   else
-    button:SetPoint("TOPRIGHT", self.frame, "TOPRIGHT", -44, -17)
+    button:SetPoint("TOPRIGHT", self.frame, "TOPRIGHT", -44, -HEADER_BUTTON_TOP)
   end
   entry.button = button
   self.sourceText:SetPoint("RIGHT", button, "LEFT", -12, 0)

@@ -515,3 +515,8 @@ Con el cliente en inglés, los textos citados salen en inglés ("Module Healing:
 - [ ] En el pie de la ventana de bolsas, la primera casilla es la mochila (su icono y "16"); con el ratón encima solo se quedan encendidos sus objetos y el tooltip dice "Mochila".
 - [ ] Soltar un objeto en la mochila lo guarda en ella; arrastrarla no la coge y Mayús + clic no enlaza nada.
 - [ ] El tooltip de cualquier casilla de bolsa (también las del banco) sale al lado de la ventana, por el lado con más sitio, y no tapa los objetos.
+
+## 66. La cabecera dorada ya no tapa la línea del perfil
+- [ ] Con el estilo vanilla, en `/ars` la línea "Perfil activo: … · estilo: …" sale entera debajo de la cabecera dorada "Arsilus", sin que el marco dorado le pise las letras.
+- [ ] Editando otro perfil ("Editando: …" con su botón "Volver al que usas") o con cambios pendientes, esa segunda línea y su botón quedan encima de la raya de la cabecera, sin pisarla.
+- [ ] El botón "Mover marcos" de arriba a la derecha queda a la altura de la línea del perfil. Con el estilo plano se ve igual de bien.

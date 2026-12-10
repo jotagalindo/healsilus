@@ -137,6 +137,8 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
 - El usuario tiene tu % de amenaza en "encima del nivel" con fondo (perfil activo, `plates.threat`).
 - Pendiente de probar en el juego: los apartados 33 a 65 de la checklist.
 - Pendiente del plan: renombrar el repo a `jotagalindo/arsilus` (tarea 19), cuando el usuario lo pida.
+- La cabecera dorada del estilo vanilla tapaba la línea del perfil en `/ars`: rama `claude/config-header-clear`, PR sin
+  fusionar. Instalada en el juego (`AddOns\Arsilus`, basta `/reload`). Checklist 66 sin probar.
 - Prueba que falló una vez en el CI de la PR #20 y pasó al repetirla (en local no falla):
   `tests/power/test_power_bars.lua` "redoes the bars when a maximum changes…" (el máximo del maná se quedó en 5000).
 
@@ -988,3 +990,14 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
 - La PR #20 se fusionó con un fallo en el CI de las pruebas de Recursos que no sale en local (30 pasadas) y que pasó al
   repetir el trabajo; el CI de `main` con ese código salió bien. Queda anotado en "Estado actual".
 - Versión 0.2.0 en las seis TOC y en `Arsilus/Core/Init.lua`, notas en `docs/releases/v0.2.0.md`.
+
+### 2026-12-10 — La cabecera dorada tapaba la línea del perfil (rama `claude/config-header-clear`)
+
+- Síntoma (captura, estilo vanilla): en `/ars`, la cabecera dorada "Arsilus" (`UI-DialogBox-Header`, 64 px desde 12 px
+  por encima del borde, en el centro de la ventana) pisaba la línea "Perfil activo: … · estilo: Healsilus", que empezaba
+  a 18 px del borde de arriba. La misma captura llevaba "v0.1.1": el juego aún no había hecho `/reload` tras instalar la 0.2.0.
+- Arreglo: la línea del perfil empieza a 32 px (`HEADER_LINE_TOP`: donde empieza su contenido `ColorPickerFrame` de
+  Classic, debajo de la misma cabecera); la cabecera pasa de 60 a 74 px (raya a 70, la tarjeta 14 px más abajo y la
+  ventana de 646 a 660) para que quepan la línea del perfil editado o de pendientes y su botón; los botones de los
+  módulos bajan a 26 px, centrados en la línea. Igual en los dos estilos. Con más alto, las pestañas de la barra lateral
+  con todos los módulos miden 31 px. Prueba nueva (falla con el código anterior). 1002 pruebas OK. Checklist 66.
