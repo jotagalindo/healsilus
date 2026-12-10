@@ -449,3 +449,9 @@ Con el cliente en inglés, los textos citados salen en inglés ("Module Healing:
 - [ ] Un mob que va a por ti lleva "100%" aunque aún no te tenga en su lista.
 - [ ] Con el nombre apagado (pestaña Aggro), sigue saliendo el "0%" en esos mobs.
 - [ ] Un mob que no pelea con nadie del grupo no lleva nada.
+
+## 60. Buffs de otro jugador que no faltan aunque se acaben
+- [ ] Con "Avisar si al tuyo le quedan menos de estos minutos" en 1 o 2 (pestaña Buffs): a quien lleva Espinas o la Marca que le puso otro druida no le sale el aviso aunque le quede menos de ese tiempo; solo cuando se le acaba del todo.
+- [ ] Caso de la mazmorra: si el juego te dice que ya tiene un hechizo más poderoso al ponerle Espinas, su barra no tiene el aviso de Espinas.
+- [ ] Lo que pusiste tú sigue avisando cuando le quedan menos de esos minutos, y el clic lo vuelve a poner.
+- [ ] El Don de lo Salvaje de otro druida cuenta como la Marca: sin aviso en quien lo lleva.
