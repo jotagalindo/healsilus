@@ -1079,3 +1079,6 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
 - Sin probar en el juego: que reescribir la lista de Blizzard no deje taint al apuntarse o invitar. Checklist 67.
 - Instalada con el juego abierto (`Arsilus`, `Arsilus_Power` y `Arsilus_Groups` nuevo): hay que cerrar y abrir el juego. Copias
   anteriores: `Interface\Arsilus-backup-2026-12-10-groups` e `Interface\Arsilus_Power-backup-2026-12-10-groups`.
+- Tras fusionar `main` con las PR #24 y #25 (otras sesiones instalaron después su `Arsilus_Power` y un `Widgets.lua` de la
+  rama `claude/buffs-tab-layout`), solo se volvió a copiar `Arsilus_Power/Core/Database.lua` de esta rama. Copia anterior:
+  `Interface\Arsilus_Power-Database.lua.backup-2026-12-10-groups2`.
