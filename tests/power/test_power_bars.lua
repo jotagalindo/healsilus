@@ -1,10 +1,11 @@
--- Barras de recurso del jugador debajo de su marco (Arsilus_Power/Frames/PowerBars.lua): qué barras se ven en cada
--- forma del druida, dónde se anclan y cuánto se mueven, sus valores (también secretos) y cómo se deslizan, su texto,
+-- Barra de recurso del jugador dentro de su marco (Arsilus_Power/Frames/PowerBars.lua): qué barra se ve en cada forma
+-- del druida, el marco de Blizzard con hueco para ella, sus valores (también secretos) y cómo se deslizan, su texto,
 -- sus avisos y el interruptor.
 local Harness = require("harness")
 local Stubs = require("wow_stubs")
 local Loader = require("loader")
 local FakeFrames = require("fake_frames")
+local PlayerFrameFake = require("player_frame")
 local describe, it = Harness.describe, Harness.it
 local assertEquals, assertTrue, assertFalse = Harness.assertEquals, Harness.assertTrue, Harness.assertFalse
 
@@ -14,10 +15,11 @@ local FILES = { "Arsilus_Power/Core/Database.lua", "Arsilus_Power/Frames/PowerBa
 local MANA, RAGE, ENERGY = 0, 1, 3
 local SMOOTH = 1
 
--- Un druida en forma normal con marcos falsos. options.noPlayerFrame: sin PlayerFrame; options.noContainer: sin
--- PlayerBottomManagedFrameContainer; options.curves: con la API de curvas (para el %); options.noInterpolation: un
--- cliente sin Enum.StatusBarInterpolation; options.noAtlases: un cliente sin las barras del marco de jugador
--- (C_Texture.GetAtlasInfo no las conoce). world.power: currentType y, por
+-- Un druida en forma normal con marcos falsos y el marco de jugador de Blizzard (tests/lib/player_frame.lua).
+-- options.noPlayerFrame: sin PlayerFrame; options.noPieces: un PlayerFrame sin las piezas que cambian con la tercera
+-- barra; options.noContainer: sin PlayerBottomManagedFrameContainer; options.noAtlases: un cliente sin las barras del
+-- marco de jugador; options.noFrameArt: un cliente sin el marco con tercera barra; options.curves: con la API de curvas
+-- (para el %); options.noInterpolation: un cliente sin Enum.StatusBarInterpolation. world.power: currentType y, por
 -- tipo, { valor, máximo }; world.reads cuenta las llamadas a UnitPower por tipo. El módulo, encendido (world.enabled)
 -- y con su apartado listo y el perfil de serie, ya ha entrado al mundo (PLAYER_ENTERING_WORLD: primer repaso).
 local function LoadBars(options)
@@ -31,21 +33,27 @@ local function LoadBars(options)
   if not options.noInterpolation then
     environment.Enum = { StatusBarInterpolation = { Immediate = 0, ExponentialEaseOut = SMOOTH } }
   end
-  -- Las barras del marco de jugador de Forever (Mainline/PlayerFrame.xml y UnitFrame.lua las usan).
-  environment.C_Texture = {
-    GetAtlasInfo = function(atlas)
-      if options.noAtlases or not string.find(atlas, "^UI%-HUD%-UnitFrame%-Player%-PortraitOn%-Bar%-") then
-        return nil
-      end
-      return { width = 124, height = 10 }
-    end,
-  }
-  if not options.noPlayerFrame then
-    environment.PlayerFrame = FakeFrames.New(state, "Frame", "PlayerFrame", environment.UIParent)
-    if not options.noContainer then
-      environment.PlayerBottomManagedFrameContainer = FakeFrames.New(state, "Frame",
-        "PlayerBottomManagedFrameContainer", environment.UIParent)
+  -- Como el cliente, para un global: el gancho va después de la función.
+  environment.hooksecurefunc = function(name, hook)
+    local original = environment[name]
+    environment[name] = function(...)
+      original(...)
+      hook(...)
     end
+  end
+  if not options.noPlayerFrame then
+    local missing
+    if options.noAtlases then
+      missing = {}
+      for _, atlas in ipairs(PlayerFrameFake.BAR_ATLASES) do
+        missing[atlas] = true
+      end
+    elseif options.noFrameArt then
+      missing = { [PlayerFrameFake.FRAME_ART] = true }
+    end
+    PlayerFrameFake.Install(environment, {
+      noPieces = options.noPieces, noContainer = options.noContainer, missingAtlases = missing,
+    })
   end
   local world = {
     power = { currentType = MANA, [MANA] = { 1884, 5000 }, [RAGE] = { 0, 100 }, [ENERGY] = { 100, 100 } },
@@ -112,6 +120,29 @@ local function Shift(environment, world, powerType, event)
   end
 end
 
+-- Las piezas del marco de jugador que cambian con la tercera barra, como las deja ahora: si se ve la textura sin
+-- tercera barra y la de con ella, el destello, la máscara de la barra de recurso y el Y de los puntos de combo.
+local function FrameState(environment)
+  local container = environment.PlayerFrame.PlayerFrameContainer
+  local combo = environment.PlayerBottomManagedFrameContainer
+  return {
+    plain = container.FrameTexture:IsShown(), alternate = container.AlternatePowerFrameTexture:IsShown(),
+    flash = { container.FrameFlash.atlas, container.FrameFlash.atlasSize },
+    resourceMask = { environment.PlayerFrame_GetManaBar().ManaBarMask.atlas,
+      environment.PlayerFrame_GetManaBar().ManaBarMask.atlasSize },
+    combo = { combo.points[1].point, combo.points[1].relativePoint, combo.points[1].x, combo.points[1].y },
+  }
+end
+
+local BLIZZARD_FRAME = {
+  plain = true, alternate = false, flash = { "UI-HUD-UnitFrame-Player-PortraitOn-InCombat", true },
+  resourceMask = { "UI-HUD-UnitFrame-Player-PortraitOn-Bar-Mana-Mask", true }, combo = { "TOP", "BOTTOM", 30, 25 },
+}
+local THIRD_BAR_FRAME = {
+  plain = false, alternate = true, flash = { "UI-HUD-UnitFrame-Player-PortraitOn-ClassResource-InCombat", true },
+  resourceMask = { "Unit_BarMask", true }, combo = { "TOP", "BOTTOM", 30, 15 },
+}
+
 describe("PowerBars in each druid form", function()
   it("shows nothing in caster form and the mana in cat and bear form, with its value and maximum", function()
     local ns, environment, world = LoadBars()
@@ -125,9 +156,6 @@ describe("PowerBars in each druid form", function()
     local mana = bars.bars.mana
     assertEquals(mana:GetValue(), 1884)
     assertEquals(mana.range, { 0, 5000 })
-    assertEquals(mana.height, 10)
-    assertEquals(mana.width, 124)
-    assertEquals(bars.holder.height, 10)
     Shift(environment, world, RAGE, "UPDATE_SHAPESHIFT_FORM")
     assertEquals(Shown(ns), { "mana" })
     Shift(environment, world, MANA, "UPDATE_SHAPESHIFT_FORM")
@@ -136,56 +164,73 @@ describe("PowerBars in each druid form", function()
     assertEquals(environment.__addons.Arsilus.Diagnostics.errors, {})
   end)
 
-  it("paints each bar with the player frame's own bar of its power, with nothing dark around it", function()
+  it("puts the bar in the player frame's third bar spot, 124 x 9 under its power bar", function()
+    local ns, environment, world = LoadBars()
+    Shift(environment, world, ENERGY)
+    local holder = ns.PowerBars.holder
+    assertTrue(holder:GetParent() == environment.PlayerFrame)
+    -- Un nivel por encima de la textura del marco, para que la barra quede encima.
+    assertEquals(holder:GetFrameLevel(), environment.PlayerFrame.PlayerFrameContainer:GetFrameLevel() + 1)
+    for _, key in ipairs(ns.Database.BAR_KEYS) do
+      local bar = ns.PowerBars.bars[key]
+      AssertPoint(bar, "TOPLEFT", environment.PlayerFrame, "TOPLEFT", 87, -73)
+      assertEquals({ bar.width, bar.height }, { 124, 9 }, key)
+    end
+    assertEquals(ns.PowerBars.place, "art")
+  end)
+
+  it("swaps Blizzard's player frame for the one with room for a third bar while the bar shows, as Blizzard does", function()
+    local ns, environment, world = LoadBars()
+    assertEquals(FrameState(environment), BLIZZARD_FRAME)
+    Shift(environment, world, ENERGY)
+    assertEquals(FrameState(environment), THIRD_BAR_FRAME)
+    Shift(environment, world, RAGE, "UPDATE_SHAPESHIFT_FORM")
+    assertEquals(FrameState(environment), THIRD_BAR_FRAME)
+    Shift(environment, world, MANA)
+    assertEquals(FrameState(environment), BLIZZARD_FRAME)
+    assertTrue(ns.PowerBars.pieces ~= nil)
+  end)
+
+  it("swaps it again when Blizzard redoes its player frame, and never touches it while the bar is hidden", function()
+    local _, environment, world = LoadBars()
+    local touched = 0
+    local alternate = environment.PlayerFrame.PlayerFrameContainer.AlternatePowerFrameTexture
+    local setShown = alternate.SetShown
+    alternate.SetShown = function(texture, shown)
+      touched = touched + 1
+      return setShown(texture, shown)
+    end
+    Shift(environment, world, MANA)
+    environment.__fireEvent("UNIT_MAXPOWER", "player", "MANA")
+    assertEquals(touched, 0)
+    Shift(environment, world, ENERGY)
+    environment.PlayerFrame_ToPlayerArt()
+    assertEquals(FrameState(environment), THIRD_BAR_FRAME)
+    Shift(environment, world, MANA)
+    environment.PlayerFrame_ToPlayerArt()
+    assertEquals(FrameState(environment), BLIZZARD_FRAME)
+    assertEquals(environment.__addons.Arsilus.Diagnostics.errors, {})
+  end)
+
+  it("paints the bar with the player frame's own bar of its power, shaped by its mask, with no backing of its own", function()
     local ns = LoadBars()
     ns.PowerBars:Refresh()
     local bars = ns.PowerBars.bars
     for key, element in pairs({ mana = "Mana", energy = "Energy", rage = "Rage" }) do
-      local fill = bars[key]:GetStatusBarTexture()
+      local bar = bars[key]
+      local fill = bar:GetStatusBarTexture()
       assertEquals(fill.texture, "UI-HUD-UnitFrame-Player-PortraitOn-Bar-" .. element, key)
       assertEquals(fill.vertexColor, nil, key .. " untinted")
-      assertFalse(bars[key].background:IsShown(), key .. " without the tinted background")
-      -- El hueco oscuro va dentro de la barra, nunca por fuera.
-      assertEquals(bars[key].shade.colorTexture, { 0, 0, 0, 0.7 }, key)
-      local shadePoints = bars[key].shade.points
-      assertEquals(#shadePoints, 1, key)
-      assertTrue(shadePoints[1].point == "ALL" and shadePoints[1].relativeTo == bars[key], key .. " shade on the bar")
-      assertEquals(bars[key].edge, nil, key .. " without the black edge")
+      assertFalse(bar.background:IsShown(), key .. " without the tinted background")
+      -- El marco de Blizzard trae el hueco oscuro: la barra no lleva el suyo.
+      assertFalse(bar.shade:IsShown(), key .. " without its own shade")
+      assertEquals({ bar.mask.kind, bar.mask.atlas, bar.mask.atlasSize },
+        { "MaskTexture", "UI-HUD-UnitFrame-Player-PortraitOn-Bar-Mana-Mask", true }, key)
+      AssertPoint(bar.mask, "TOPLEFT", bar, "TOPLEFT", -2, 3)
+      for _, texture in ipairs({ fill, bar.shade, bar.background }) do
+        assertTrue(texture.masks[1] == bar.mask, key .. " masked")
+      end
     end
-  end)
-
-  it("puts the player frame's gold frame around the bars, with a gold line between two of them", function()
-    local ns, environment, world = LoadBars()
-    local settings = ns.Profiles.active.playerBars
-    settings.energy.show, settings.energy.when = true, "ALWAYS"
-    Shift(environment, world, ENERGY)
-    local holder = ns.PowerBars.holder
-    -- De fuera adentro: 1 px oscuro, 3 px dorados y 1 px marrón pegado a las barras.
-    local expected = {
-      { 5, { 0.05, 0.03, 0.01, 1 } }, { 4, { 0.71, 0.59, 0.42, 1 } }, { 1, { 0.29, 0.21, 0.12, 1 } },
-    }
-    for position, layer in ipairs(expected) do
-      local texture = holder.frameLayers[position]
-      local inset, color = layer[1], layer[2]
-      assertEquals(texture.colorTexture, color, "layer " .. position)
-      assertEquals(texture.drawLayer, { "BACKGROUND", position - 4 }, "layer " .. position)
-      assertTrue(texture.points[1].relativeTo == holder and texture.points[2].relativeTo == holder)
-      assertEquals({ texture.points[1].point, texture.points[1].x, texture.points[1].y }, { "TOPLEFT", -inset, inset })
-      assertEquals({ texture.points[2].point, texture.points[2].x, texture.points[2].y },
-        { "BOTTOMRIGHT", inset, -inset })
-    end
-    -- La raya de 2 px en medio del hueco de 4 entre el maná y la energía, del ancho del dorado de los lados; la barra
-    -- de arriba no la lleva.
-    local bars = ns.PowerBars.bars
-    assertFalse(bars.mana.separator:IsShown())
-    local separator = bars.energy.separator
-    assertTrue(separator:IsShown())
-    assertEquals(separator.colorTexture, { 0.71, 0.59, 0.42, 1 })
-    assertEquals({ separator.points[1].point, separator.points[1].relativePoint, separator.points[1].x,
-      separator.points[1].y }, { "TOPLEFT", "TOPLEFT", -4, 3 })
-    assertEquals({ separator.points[2].point, separator.points[2].relativePoint, separator.points[2].x,
-      separator.points[2].y }, { "BOTTOMRIGHT", "TOPRIGHT", 4, 1 })
-    AssertPoint(bars.energy, "TOPLEFT", holder, "TOPLEFT", 0, -14)
   end)
 
   it("falls back to a flat bar in its power's color when the client lacks the player frame's bars", function()
@@ -199,24 +244,45 @@ describe("PowerBars in each druid form", function()
     assertEquals(bars.rage.background.colorTexture, { 1, 0, 0, 0.25 })
   end)
 
-  it("stacks the bars set to always in mana, energy, rage order with the chosen height, the current one included", function()
+  it("leaves Blizzard's frame alone and gives the bar a dark backing when the client lacks the frame with room for it", function()
+    for _, options in ipairs({ { noFrameArt = true }, { noPieces = true } }) do
+      local ns, environment, world = LoadBars(options)
+      Shift(environment, world, ENERGY)
+      assertEquals(Shown(ns), { "mana" })
+      assertEquals(ns.PowerBars.place, "plain")
+      local mana = ns.PowerBars.bars.mana
+      assertTrue(mana.shade:IsShown())
+      assertEquals(mana.shade.colorTexture, { 0, 0, 0, 0.7 })
+      AssertPoint(mana, "TOPLEFT", environment.PlayerFrame, "TOPLEFT", 87, -73)
+      if options.noFrameArt then
+        assertEquals(FrameState(environment), BLIZZARD_FRAME)
+      end
+      assertEquals(environment.__addons.Arsilus.Diagnostics.errors, {})
+    end
+  end)
+
+  it("swaps the frame without moving any combo points when the client has no area for them", function()
+    local ns, environment, world = LoadBars({ noContainer = true })
+    Shift(environment, world, ENERGY)
+    assertEquals(ns.PowerBars.place, "art")
+    assertTrue(environment.PlayerFrame.PlayerFrameContainer.AlternatePowerFrameTexture:IsShown())
+    assertEquals(environment.__addons.Arsilus.Diagnostics.errors, {})
+  end)
+
+  it("shows only the first bar that would show, in mana, energy, rage order, as only one fits", function()
     local ns, environment, world = LoadBars()
     local settings = ns.Profiles.active.playerBars
     settings.energy.show, settings.energy.when = true, "ALWAYS"
     settings.rage.show, settings.rage.when = true, "ALWAYS"
-    settings.height = 14
     Shift(environment, world, ENERGY)
-    assertEquals(Shown(ns), { "mana", "energy", "rage" })
-    local bars = ns.PowerBars.bars
-    AssertPoint(bars.mana, "TOPLEFT", ns.PowerBars.holder, "TOPLEFT", 0, 0)
-    AssertPoint(bars.energy, "TOPLEFT", ns.PowerBars.holder, "TOPLEFT", 0, -18)
-    AssertPoint(bars.rage, "TOPLEFT", ns.PowerBars.holder, "TOPLEFT", 0, -36)
-    assertEquals(bars.rage.height, 14)
-    assertEquals(ns.PowerBars.holder.height, 50)
-    -- En forma normal el maná es el de ahora y no está en "siempre": las otras dos suben.
+    assertEquals(Shown(ns), { "mana" })
+    -- En forma normal el maná es el de ahora y no está en "siempre": sale la energía.
     Shift(environment, world, MANA)
-    assertEquals(Shown(ns), { "energy", "rage" })
-    AssertPoint(bars.energy, "TOPLEFT", ns.PowerBars.holder, "TOPLEFT", 0, 0)
+    assertEquals(Shown(ns), { "energy" })
+    assertEquals(FrameState(environment), THIRD_BAR_FRAME)
+    settings.energy.show = false
+    ns.Events:Fire("SETTINGS_CHANGED", "playerBars")
+    assertEquals(Shown(ns), { "rage" })
   end)
 
   it("never shows a power the character does not have, not even set to always", function()
@@ -306,6 +372,7 @@ describe("PowerBars text", function()
   it("writes only the value, at the right end, on the energy and rage bars", function()
     local ns, environment, world = LoadBars({ curves = true })
     local settings = ns.Profiles.active.playerBars
+    settings.mana.show = false
     settings.energy.show, settings.energy.when = true, "ALWAYS"
     Shift(environment, world, ENERGY)
     local energy = ns.PowerBars.bars.energy
@@ -335,58 +402,12 @@ describe("PowerBars text", function()
   end)
 end)
 
-describe("PowerBars anchor", function()
-  it("hangs from the player frame, under the area Blizzard keeps below it for the combo points", function()
-    local ns, environment = LoadBars()
-    ns.PowerBars:Refresh()
-    local holder = ns.PowerBars.holder
-    assertTrue(holder:GetParent() == environment.PlayerFrame)
-    -- 5 px más abajo: lo que mide el marco dorado, que va por fuera de las barras.
-    AssertPoint(holder, "TOP", environment.PlayerBottomManagedFrameContainer, "BOTTOM", 0, -5)
-    assertEquals(ns.PowerBars.anchor, "container")
-  end)
-
-  it("goes where Blizzard puts that area when the client has no such container", function()
-    local ns, environment = LoadBars({ noContainer = true })
-    ns.PowerBars:Refresh()
-    AssertPoint(ns.PowerBars.holder, "TOP", environment.PlayerFrame, "BOTTOM", 30, 20)
-    assertEquals(ns.PowerBars.anchor, "player")
-  end)
-
-  it("moves the bars by the profile's X and Y from their spot, and only re-anchors when they change", function()
-    local ns, environment, world = LoadBars()
-    local settings = ns.Profiles.active.playerBars
-    settings.offsetX, settings.offsetY = 12, -8
-    Shift(environment, world, ENERGY)
-    local holder = ns.PowerBars.holder
-    AssertPoint(holder, "TOP", environment.PlayerBottomManagedFrameContainer, "BOTTOM", 12, -13)
-    local cleared = 0
-    local clearAllPoints = holder.ClearAllPoints
-    holder.ClearAllPoints = function(frame)
-      cleared = cleared + 1
-      return clearAllPoints(frame)
-    end
-    environment.__fireEvent("UNIT_MAXPOWER", "player", "MANA")
-    assertEquals(cleared, 0)
-    settings.offsetY = 40
-    ns.Events:Fire("SETTINGS_CHANGED", "playerBars")
-    assertEquals(cleared, 1)
-    AssertPoint(holder, "TOP", environment.PlayerBottomManagedFrameContainer, "BOTTOM", 12, 35)
-  end)
-
-  it("adds X and Y to Blizzard's spot when the client has no such container", function()
-    local ns, environment, world = LoadBars({ noContainer = true })
-    local settings = ns.Profiles.active.playerBars
-    settings.offsetX, settings.offsetY = -50, 10
-    Shift(environment, world, ENERGY)
-    AssertPoint(ns.PowerBars.holder, "TOP", environment.PlayerFrame, "BOTTOM", -20, 30)
-  end)
-
+describe("PowerBars place", function()
   it("shows nothing and says so without a player frame", function()
     local ns, environment, world = LoadBars({ noPlayerFrame = true })
     Shift(environment, world, ENERGY)
     assertEquals(ns.PowerBars.holder, nil)
-    assertEquals(ns.PowerBars.anchor, "none")
+    assertEquals(ns.PowerBars.place, "none")
     assertEquals(environment.__addons.Arsilus.Diagnostics.errors, {})
   end)
 end)
@@ -413,13 +434,13 @@ describe("PowerBars smooth bars", function()
     assertEquals(mana.interpolation, nil)
   end)
 
-  it("slides every shown bar when the power update comes without a readable power", function()
+  it("slides the shown bar when the power update comes without a readable power", function()
     local ns, environment, world = LoadBars()
     ns.Profiles.active.playerBars.rage.show = true
     Shift(environment, world, ENERGY)
     environment.__fireEvent("UNIT_POWER_FREQUENT", "player", Stubs.MakeSecret())
     assertEquals(ns.PowerBars.bars.mana.interpolation, SMOOTH)
-    assertEquals(ns.PowerBars.bars.rage.interpolation, SMOOTH)
+    assertEquals(ns.PowerBars.bars.rage.interpolation, nil)
   end)
 
   it("puts the value at once with smooth bars off or a client without interpolation", function()
@@ -457,7 +478,7 @@ describe("PowerBars events", function()
     assertEquals(world.reads, { [MANA] = 1 })
     world.reads = {}
     environment.__fireEvent("UNIT_POWER_FREQUENT", "player", Stubs.MakeSecret())
-    assertEquals(world.reads, { [MANA] = 1, [RAGE] = 1 })
+    assertEquals(world.reads, { [MANA] = 1 })
   end)
 
   it("redoes the bars when a maximum changes, as a talent can give or take mana", function()
@@ -493,37 +514,39 @@ describe("PowerBars events", function()
 end)
 
 describe("PowerBars switch", function()
-  it("hides the bars and stops listening when switched off, and brings both back when switched on", function()
+  it("hides the bar, gives Blizzard its frame back and stops listening when switched off, and undoes it all when switched on", function()
     local ns, environment, world = LoadBars()
     Shift(environment, world, ENERGY)
     local frame = ns.PowerBars.eventFrame
     world.enabled = false
     ns.PowerBars:ApplyEnabled(false)
     assertFalse(ns.PowerBars.holder:IsShown())
+    assertEquals(FrameState(environment), BLIZZARD_FRAME)
     assertEquals(frame.events.UNIT_POWER_FREQUENT, nil)
     assertEquals(frame.events.UPDATE_SHAPESHIFT_FORM, nil)
     assertTrue(frame.events.PLAYER_ENTERING_WORLD)
     world.enabled = true
     ns.PowerBars:ApplyEnabled(true)
     assertTrue(ns.PowerBars.holder:IsShown())
+    assertEquals(FrameState(environment), THIRD_BAR_FRAME)
     assertEquals(frame.events.UNIT_POWER_FREQUENT, { "player" })
   end)
 
-  it("tells /ars diag where it anchored, the current power and each ticked bar as the client gives it", function()
+  it("tells /ars diag where the bar goes, the current power and each ticked bar as the client gives it", function()
     local ns, environment, world = LoadBars()
     ns.Profiles.active.playerBars.rage.show = true
     world.power[RAGE] = { Stubs.MakeSecret(), 100 }
     Shift(environment, world, ENERGY)
     local summary = ns.PowerBars:Summary()
     assertEquals(summary.enabled, true)
-    assertEquals(summary.anchor, "container")
+    assertEquals(summary.place, "art")
     assertEquals(summary.currentType, ENERGY)
     assertEquals(#summary.bars, 2)
     assertEquals(summary.bars[1], { key = "mana", shown = true, value = 1884, maximum = 5000 })
     assertEquals(summary.bars[2].key, "rage")
-    assertTrue(summary.bars[2].shown)
+    assertFalse(summary.bars[2].shown)
     assertTrue(Stubs.IsSecret(summary.bars[2].value))
     world.enabled = false
-    assertEquals(ns.PowerBars:Summary(), { enabled = false, anchor = "container", currentType = ENERGY, bars = {} })
+    assertEquals(ns.PowerBars:Summary(), { enabled = false, place = "art", currentType = ENERGY, bars = {} })
   end)
 end)

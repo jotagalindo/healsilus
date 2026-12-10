@@ -1,5 +1,5 @@
 -- Apartado "power" de los perfiles (Arsilus_Power/Core/Database.lua): las barras de recurso del jugador, su
--- normalización y su validación al importar.
+-- normalización, su validación al importar y la migración que quita su alto y su posición.
 local Harness = require("harness")
 local Stubs = require("wow_stubs")
 local Loader = require("loader")
@@ -13,18 +13,15 @@ local function LoadDatabase()
 end
 
 describe("Power Database.NormalizeProfile", function()
-  it("shows only the mana by default, when it is not the current power, 10 px high, smooth, with its text, in its spot", function()
+  it("shows only the mana by default, when it is not the current power, smooth and with its text", function()
     local ns = LoadDatabase()
     assertEquals(ns.Database.DefaultProfile(), {
       playerBars = {
         mana = { show = true, when = "NOT_CURRENT" },
         energy = { show = false, when = "NOT_CURRENT" },
         rage = { show = false, when = "NOT_CURRENT" },
-        height = 10,
         text = true,
         smooth = true,
-        offsetX = 0,
-        offsetY = 0,
       },
     })
     assertEquals(ns.Database.BAR_KEYS, { "mana", "energy", "rage" })
@@ -38,9 +35,7 @@ describe("Power Database.NormalizeProfile", function()
         mana = { show = false, when = "SOMETIMES", color = "blue" },
         energy = { when = "ALWAYS" },
         rage = "on",
-        height = 99,
         smooth = "yes",
-        offsetY = 25,
         focus = {},
       },
       plates = {},
@@ -50,29 +45,15 @@ describe("Power Database.NormalizeProfile", function()
         mana = { show = false, when = "NOT_CURRENT" },
         energy = { show = false, when = "ALWAYS" },
         rage = { show = false, when = "NOT_CURRENT" },
-        height = 20,
         text = true,
         smooth = true,
-        offsetX = 0,
-        offsetY = 25,
       },
     })
     table.sort(fixes)
     assertEquals(fixes, {
-      "plates", "playerBars.focus", "playerBars.height", "playerBars.mana.color", "playerBars.mana.when",
-      "playerBars.rage", "playerBars.smooth",
+      "plates", "playerBars.focus", "playerBars.mana.color", "playerBars.mana.when", "playerBars.rage",
+      "playerBars.smooth",
     })
-  end)
-
-  it("keeps a bar height inside 4 to 20 px and the X and Y inside -300 to 300 px", function()
-    local ns = LoadDatabase()
-    local fixes = {}
-    local profile = ns.Database.NormalizeProfile({ playerBars = { height = 1, offsetX = -999, offsetY = 301 } }, fixes)
-    assertEquals(profile.playerBars.height, 4)
-    assertEquals(profile.playerBars.offsetX, -300)
-    assertEquals(profile.playerBars.offsetY, 300)
-    table.sort(fixes)
-    assertEquals(fixes, { "playerBars.height", "playerBars.offsetX", "playerBars.offsetY" })
   end)
 end)
 
@@ -87,7 +68,7 @@ describe("Power Database.ValidateProfile", function()
     local ns = LoadDatabase()
     assertEquals({ ns.Database.ValidateProfile({ playerBars = { focus = {} } }) }, { false, "playerBars.focus" })
     assertEquals({ ns.Database.ValidateProfile({ playerBars = { text = "yes" } }) }, { false, "playerBars.text" })
-    assertEquals({ ns.Database.ValidateProfile({ playerBars = { offsetX = "left" } }) }, { false, "playerBars.offsetX" })
+    assertEquals({ ns.Database.ValidateProfile({ playerBars = { height = 10 } }) }, { false, "playerBars.height" })
     assertEquals({ ns.Database.ValidateProfile({ playerBars = { mana = { when = "NEVER" } } }) },
       { false, "playerBars.mana.when" })
     assertFalse((ns.Database.ValidateProfile("bars")))
@@ -98,16 +79,35 @@ describe("Power section in ArsilusDB", function()
   it("gives every new profile its power section and keeps what a saved one changed", function()
     local environment = Stubs.NewEnvironment()
     local addons = Loader.LoadAddons(environment, { "Arsilus_Power/Core/Database.lua" })
-    local stored = { playerBars = { rage = { show = true, when = "ALWAYS" }, height = 14 } }
+    local stored = { playerBars = { rage = { show = true, when = "ALWAYS" }, text = false } }
     SavedData.Start(environment, addons, { arsilus = { classProfiles = { DRUID = { power = stored } }, characters = {} } })
     local core = addons.core
     assertTrue(core.Database.IsReady("power"))
-    assertEquals(environment.ArsilusDB.sectionVersions.power, 1)
+    assertEquals(environment.ArsilusDB.sectionVersions.power, 2)
     assertEquals(stored.playerBars.rage, { show = true, when = "ALWAYS" })
-    assertEquals(stored.playerBars.height, 14)
+    assertFalse(stored.playerBars.text)
     assertEquals(stored.playerBars.mana, { show = true, when = "NOT_CURRENT" })
-    -- Un perfil guardado antes de las barras suaves y la posición las recibe con su valor de serie.
-    assertEquals({ stored.playerBars.smooth, stored.playerBars.offsetX, stored.playerBars.offsetY }, { true, 0, 0 })
+    -- Un perfil guardado antes de las barras suaves las recibe con su valor de serie.
+    assertTrue(stored.playerBars.smooth)
     assertEquals(core.Database.NewProfile("WARRIOR").power, addons.power.Database.DefaultProfile())
+  end)
+
+  it("drops the height and position of the bars saved by version 1, without counting it as a fix", function()
+    local environment = Stubs.NewEnvironment()
+    local addons = Loader.LoadAddons(environment, { "Arsilus_Power/Core/Database.lua" })
+    local stored = {
+      playerBars = { mana = { show = true, when = "ALWAYS" }, height = 14, offsetX = 12, offsetY = -8, smooth = false },
+    }
+    SavedData.Start(environment, addons, {
+      arsilus = {
+        classProfiles = { DRUID = { power = stored } }, characters = {}, sectionVersions = { power = 1 },
+      },
+    })
+    assertEquals(environment.ArsilusDB.sectionVersions.power, 2)
+    assertEquals(stored.playerBars, {
+      mana = { show = true, when = "ALWAYS" }, energy = { show = false, when = "NOT_CURRENT" },
+      rage = { show = false, when = "NOT_CURRENT" }, text = true, smooth = false,
+    })
+    assertEquals(addons.core.Database.fixes, {})
   end)
 end)
