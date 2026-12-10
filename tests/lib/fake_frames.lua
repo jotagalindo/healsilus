@@ -359,6 +359,9 @@ function FakeFrames.New(state, kind, name, parent, template)
     object.newitemglowAnim = FakeFrames.New(state, "AnimationGroup", nil, object)
     object.flashAnim = FakeFrames.New(state, "AnimationGroup", nil, object)
     object.BattlepayItemTexture = FakeFrames.New(state, "Texture", nil, object)
+    -- La moneda de lo que se vende (atlas bags-junkcoin), escondida de serie, como JunkIcon en ContainerFrame.xml.
+    object.JunkIcon = FakeFrames.New(state, "Texture", nil, object)
+    object.JunkIcon:Hide()
     object.IconOverlay = FakeFrames.New(state, "Texture", nil, object)
     object.Stock = FakeFrames.New(state, "FontString", nil, object)
     -- Como ItemButtonMixin en Forever (Blizzard_ItemButton/Shared/ItemButtonTemplate.lua): el SetAlpha de la

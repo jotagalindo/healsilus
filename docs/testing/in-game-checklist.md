@@ -455,3 +455,13 @@ Con el cliente en inglés, los textos citados salen en inglés ("Module Healing:
 - [ ] Caso de la mazmorra: si el juego te dice que ya tiene un hechizo más poderoso al ponerle Espinas, su barra no tiene el aviso de Espinas.
 - [ ] Lo que pusiste tú sigue avisando cuando le quedan menos de esos minutos, y el clic lo vuelve a poner.
 - [ ] El Don de lo Salvaje de otro druida cuenta como la Marca: sin aviso en quien lo lleva.
+
+## 61. Bolsas: lo nuevo brilla hasta pasar el ratón, y vender al mercader
+- [ ] Despojar algo: brilla en las bolsas. Cerrar y abrir las bolsas (B, X o Esc): sigue brillando. Pasar el ratón por encima: se apaga y no vuelve al cerrar y abrir.
+- [ ] Con algo brillando sin mirar, `/reload`: al abrir las bolsas sigue brillando. Moverlo a otro hueco o venderlo: ese hueco deja de brillar.
+- [ ] Los grises llevan la moneda dorada arriba a la izquierda en la ventana de bolsas (no en la del banco).
+- [ ] Botón de la moneda, a la derecha del buscador (tooltip "Modo vender"): al pulsarlo se enciende; un clic (izquierdo o derecho) en un objeto le pone o le quita la moneda, a él y a todos los iguales; con un gris, se la quita para quedárselo. Ningún clic usa ni coge el objeto. Al cerrar las bolsas, el modo se apaga.
+- [ ] La piedra de hogar (u otro objeto sin precio) no se marca: el chat dice que los mercaderes no lo compran.
+- [ ] Abrir un mercader: se vende solo todo lo que lleva la moneda (por tandas, en uno o dos segundos) y el chat dice "Vendidos N objetos marcados por X". Lo marcado sigue marcado para la próxima vez (también lo que llegue después, del mismo objeto).
+- [ ] Cerrar el mercader a mitad: la venta se para y el chat dice lo vendido. Con las bolsas apagadas (`/ars off bags`) no se vende nada.
+- [ ] En la pantalla de recompra del mercader se pueden recuperar los objetos vendidos.
