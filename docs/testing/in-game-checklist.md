@@ -534,3 +534,8 @@ Con el cliente en inglés, los textos citados salen en inglés ("Module Healing:
 - [ ] En combate, el destello rojo del marco rodea también la parte de abajo.
 - [ ] Con energía o ira en "Siempre", solo sale una barra: la primera (maná, energía, ira).
 - [ ] La pestaña Recursos ya no tiene alto ni posición; `/ars diag` dice "dentro del marco de jugador, con su marco de tercera barra".
+
+## 72. Resucitar a quien ya liberó el espíritu
+- [ ] Con "Fuera de combate, cualquier clic sobre alguien muerto lo resucita" (pestaña Clics), un compañero muere y libera el espíritu: su barra sigue diciendo "Muerto" y, fuera de combate, un clic sobre ella lanza Revivir sobre él (cerca de su cadáver), aunque esté de fantasma en el cementerio.
+- [ ] Le llega la petición de resurrección; al aceptarla vuelve con vida y la barra recupera sus clics normales.
+- [ ] Ponerse ausente o no molestar no cambia nada en las barras ni en sus clics.

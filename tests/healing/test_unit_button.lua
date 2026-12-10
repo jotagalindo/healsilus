@@ -1297,6 +1297,42 @@ describe("UnitButton work saved", function()
     assertEquals(colors.calls, 4)
   end)
 
+  -- Ser fantasma es una bandera de jugador: al liberar el espíritu la vida llega antes que ella, así que la barra se
+  -- lee viva un momento y solo PLAYER_FLAGS_CHANGED dice que ya es un fantasma (los marcos de banda de Blizzard
+  -- releen su estado con ese aviso, CompactUnitFrame.lua de la rama forever). Sin él, la barra de un fantasma no
+  -- volvía a estar muerta y el clic de resucitar no se ponía.
+  it("reads a member who released the spirit as dead again when the ghost flag arrives", function()
+    local ns, _, world = LoadUnitButton()
+    ns.Prediction = { Update = function() end }
+    ns.Containers.SetUnit = function() end
+    CountCalls(ns.UnitButton, "UpdateAll", function() end)
+    CountCalls(ns.UnitButton, "UpdateHealth", function() end)
+    local fades = CountCalls(ns.UnitButton, "UpdateFade", function() end)
+    local colors = CountCalls(ns.UnitButton, "UpdateColor", function() end)
+    local party = FakeButton("party1")
+    party.healsilusEvents = EventFrame()
+    ns.UnitButton:SetUnit(party, "party1")
+    assertEquals(party.healsilusEvents.events.PLAYER_FLAGS_CHANGED, "party1")
+    world.dead = true
+    ns.UnitButton:OnUnitEvent(party, "UNIT_HEALTH")
+    assertEquals(party.healsilusState, "DEAD")
+    -- Libera: vuelve a tener vida antes de que se sepa que es un fantasma.
+    world.dead = false
+    ns.UnitButton:OnUnitEvent(party, "UNIT_HEALTH")
+    assertNil(party.healsilusState)
+    local marked = #ns.DispelOverride.marked
+    fades.calls, colors.calls = 0, 0
+    world.dead = true
+    ns.UnitButton:OnUnitEvent(party, "PLAYER_FLAGS_CHANGED")
+    assertEquals(party.healsilusState, "DEAD")
+    assertEquals(party.healsilus.statusText.text, "Dead")
+    assertEquals({ #ns.DispelOverride.marked, fades.calls, colors.calls }, { marked + 1, 1, 1 })
+    assertTrue(ns.DispelOverride.marked[marked + 1] == party)
+    -- Ausente, no molestar...: cambian las banderas sin cambiar el estado y no se hace nada.
+    ns.UnitButton:OnUnitEvent(party, "PLAYER_FLAGS_CHANGED")
+    assertEquals({ #ns.DispelOverride.marked, fades.calls, colors.calls }, { marked + 1, 1, 1 })
+  end)
+
   it("leaves aura changes alone in combat", function()
     local ns = LoadUnitButton()
     local marked = 0

@@ -146,6 +146,9 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
 - Recursos dentro del marco de jugador, como su tercera barra (el marco de Blizzard con hueco para ella): PR #25 (rama
   `claude/power-bars-border`), sin fusionar. Instalada en el juego (`AddOns\Arsilus_Power`, basta `/reload`). Checklist 69
   sin probar; a mirar sobre todo que el marco con tercera barra de Forever encaje con el suyo.
+- Resucitar a quien ya liberó el espíritu (la barra escucha `PLAYER_FLAGS_CHANGED`): PR de la rama
+  `claude/ghost-resurrect`, sin fusionar. Instalada en el juego (solo `Frames/UnitButton.lua`, basta `/reload`).
+  Checklist 72 sin probar.
 - Grupos (`Arsilus_Groups`, filtro de clases en Buscar grupo): PR #23, de otra sesión, sin fusionar; choca con `main`
   desde que se fusionó la #24. Su checklist es la 67.
 - Prueba que falló una vez en el CI de la PR #20 y pasó al repetirla (en local no falla):
@@ -1049,3 +1052,22 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
 - `tests/lib/player_frame.lua` (nuevo): el marco de jugador de Forever con esas piezas, para las pruebas de Recursos y el
   mundo falso. Los marcos falsos tienen máscaras y recuerdan si una textura toma el tamaño de su atlas. 1005 pruebas OK.
   Checklist 69.
+
+### 2026-12-10 — Resucitar a quien ya liberó el espíritu (rama `claude/ghost-resurrect`)
+
+- Queja: con HealBot, un clic sobre la barra de un compañero que había liberado el espíritu lo resucitaba; con
+  Arsilus, el clic de resucitar ("cualquier clic sobre alguien muerto lo resucita", el druida con Revivir) no salía.
+- Lo que encaja (sin confirmar en el juego): `UnitIsDeadOrGhost` ya cuenta a los fantasmas, no es secreta en Forever, y
+  el override de clics solo mira `healsilusState == "DEAD"`. Pero ser fantasma es una **bandera de jugador**: al
+  liberar, la vida del compañero llega antes que ella (`UNIT_HEALTH` lo lee vivo un momento y el override se quita) y
+  la bandera llega con `PLAYER_FLAGS_CHANGED`, que la barra no escuchaba: se quedaba "viva" y sin el clic de resucitar
+  hasta otro aviso. Los marcos de banda de Blizzard de Forever releen su texto de muerto justo con ese aviso
+  (`CompactUnitFrame.lua`, `RegisterUnitEvent("PLAYER_FLAGS_CHANGED", …)`); el marco de grupo y HealBot lo miran en un
+  repaso continuo (HealBot, cada 0,5–2 s, y decide el clic en su PreClick). El juego deja resucitar a un fantasma desde
+  su marco (el `ResurrectableIndicator` del marco de grupo sale con muerto o fantasma).
+- Arreglo: `PLAYER_FLAGS_CHANGED` entre los avisos de cada barra (`RegisterUnitEvent` con su unidad) y con el mismo
+  manejo que `UNIT_FLAGS` (`UpdateStatusEvent`: solo hace algo si cambia el estado, así que ausente o no molestar no
+  cuestan nada). Al volver a estar muerta, la barra pide el override (`DispelOverride:MarkDirty`) y recupera el clic de
+  resucitar. El mundo falso de las pruebas conoce el aviso (`FOREVER_EVENTS`). Prueba nueva, que falla sin el cambio.
+  1006 pruebas OK. Checklist 72.
+- No choca con la PR #27 (macros con el token de la barra): esa no toca `UnitButton.lua`.
