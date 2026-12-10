@@ -114,7 +114,7 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   junctions; se niega mientras alguna de las cinco sea una carpeta de verdad y avisa si queda
   `AddOns\Healsilus_Bags`).
 
-## Estado actual (2026-12-09)
+## Estado actual (2026-12-10)
 
 - Rework a Arsilus (núcleo + Healing, Tank, Bags + Healsilus de transición), versión 0.1.0: PR #12 (rama
   `claude/arsiulus-core-rework-4daa8a`, worktree `.claude/worktrees/arsiulus-core-rework-4daa8a`), fusionada en
@@ -152,6 +152,9 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   33 a 41.
 - El brillo de los objetos nuevos en las bolsas (hecho en la rama `claude/bags-new-items-9a35e9`) ya está en la del
   PR #12 e instalado en el juego; apartado 48 de la checklist sin probar.
+- Estilo general de las ventanas (plano de serie y vanilla), pestaña General → Apariencia: PR #19 (rama
+  `claude/musing-gauss-42189d`), abierta contra `main`, sin fusionar. Instalada en el juego (hay que reiniciar el
+  juego: ficheros nuevos en el TOC del núcleo); checklist 63 sin probar.
 
 ## Registro
 
@@ -837,3 +840,28 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   anterior. 920 pruebas OK. Checklist 59.
 - PR #14, fusionada en `main` con squash el 2026-12-09 porque el usuario lo pidió. Instalada (`AddOns\Arsilus_Tank`),
   basta `/reload`. Copia anterior: `Interface\Arsilus_Tank-backup-2026-12-09-offlist`.
+
+### 2026-12-10 — Estilo general de las ventanas: plano y vanilla (rama `claude/musing-gauss-42189d`, PR #19)
+
+- Petición: poder cambiar el estilo general del addon y uno nuevo "muy estilo WoW vanilla", "mucho más fiel,
+  replicar exactamente su estilo", y solo la apariencia (la colocación no cambia). El usuario eligió: las ventanas de
+  Arsilus (opciones, bolsas y banco, texto de importar y barra de mover; no los marcos de curación, las placas ni el
+  minimapa), de toda la cuenta en una pestaña nueva, y el "diálogo oscuro". Diseño:
+  `docs/superpowers/specs/2026-12-10-arsilus-themes-design.md`; recetas con fichero y línea de la vanilla:
+  `docs/superpowers/specs/2026-12-10-vanilla-recipes.md`.
+- `Arsilus/UI/Theme.lua`: cada pieza de `Widgets` se apunta con un papel (`Theme:Skin`) y cada estilo
+  (`UI/Themes/Flat.lua`, `UI/Themes/Vanilla.lua`, `Theme.Register`) da `apply` (la piel) y `paint` (el estado). Las
+  piezas de cada estilo se crean la primera vez (`Theme.Piece`) y luego solo se esconden o enseñan. `Theme:Set` guarda
+  `ArsilusDB.global.core.theme`, rellena la paleta (`Widgets.THEME`, la misma tabla) y repinta todo; avisa
+  `THEME_CHANGED` con `FireProtected`. Pestaña General → Apariencia (`TabTheme.lua`, clave `theme`: Curación ya tiene
+  `appearance`), `/ars theme` y línea en `/ars diag`.
+- Vanilla: diálogo oscuro con `UI-DialogBox-Header`, `UI-Panel-Button`, `UI-CheckBox`, `BACKDROP_SLIDER_8_8`,
+  `CharacterCreate-LabelFrame`, `Common-Input-Border`, recuadros de tooltip, `UI-QuestLogTitleHighlight` en las
+  pestañas y casillas de objeto con `UI-EmptySlot-Disabled`, `UI-Quickslot2` y `WhiteIconFrame` de calidad. Solo
+  texturas que nombra la interfaz de Forever: la cabecera solo sale en sus ficheros de otras ediciones (si faltara, se
+  ve el título sin placa) y el botón de cerrar de la vanilla no existe en Forever (se usa su `RedButton-Exit`). Una
+  prueba comprueba la lista.
+- **Lección:** los marcos falsos de `wow_stubs` responden a cualquier clave con una función: los campos propios que se
+  guardan en marcos ajenos (`arsilusSkins`...) se leen con `rawget`.
+- El icono `theme.tga` se hizo con PyMuPDF: `tools/icons/build.py` necesita cairo, que no está en Windows.
+- 934 pruebas OK. Checklist 63.
