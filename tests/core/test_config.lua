@@ -228,11 +228,11 @@ describe("Config", function()
     AssertSidebarLayout(ns.Config)
   end)
 
-  it("shrinks the tabs so that five groups and thirteen tabs end above the version line", function()
+  it("shrinks the tabs so that six groups and fourteen tabs end above the version line", function()
     local ns, environment = LoadConfig()
     UseFakeFrames(environment)
-    local groups = { healing = 7, tank = 1, bags = 1, power = 1 }
-    for order, key in ipairs({ "healing", "tank", "bags", "power" }) do
+    local groups = { healing = 7, tank = 1, bags = 1, power = 1, groups = 1 }
+    for order, key in ipairs({ "healing", "tank", "bags", "power", "groups" }) do
       ns.Config:RegisterGroup(key, key, order * 10)
       for number = 1, groups[key] do
         ns.Config:RegisterTab(key .. number, key .. number, Noop, nil, nil, key)
@@ -244,13 +244,13 @@ describe("Config", function()
     ns.Config:Build()
     AssertSidebarLayout(ns.Config)
     local rows = ns.Config:SidebarRows()
-    assertEquals(#rows, 18)
+    assertEquals(#rows, 20)
     local offsets, tabHeight, overflow = ns.Config.SidebarOffsets(rows)
-    assertEquals({ tabHeight, overflow }, { 31, 0 })
+    assertEquals({ tabHeight, overflow }, { 27, 0 })
     -- La versión ocupa los 30 px de abajo de la barra, que empieza 3 px bajo el borde y acaba 1 px sobre él.
     assertTrue(offsets[#rows] - tabHeight >= -(ns.Config.SIZE.height - 4 - 30), "last tab above the version")
     for _, key in ipairs(ns.Config.tabOrder) do
-      assertEquals(ns.Config.tabs[key].button.height, 31, "height of " .. key)
+      assertEquals(ns.Config.tabs[key].button.height, 27, "height of " .. key)
     end
     assertEquals(ns.Config.frame.height, ns.Config.SIZE.height)
   end)

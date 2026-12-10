@@ -12,8 +12,9 @@ Addons para **World of Warcraft: Forever** (modo de época vanilla de Blizzard, 
 núcleo **Arsilus** (ventana de opciones, perfiles con un apartado por módulo, minimapa, comandos `/ars`, `/arsilus`
 y `/hs`, diagnóstico e interruptor de módulos por personaje) y los módulos `Arsilus_Healing` (marcos de curación con
 click-casting, estilo HealBot; no es un fork), `Arsilus_Tank` (amenaza y vida en las placas), `Arsilus_Power`
-("Recursos": tus otras barras de recurso, como el maná en forma de gato, debajo del marco de jugador) y `Arsilus_Bags`
-(bolsas, con sus datos de la cuenta en `ArsilusBagsDB`). `Healsilus` es el addon de transición que solo carga
+("Recursos": tus otras barras de recurso, como el maná en forma de gato, debajo del marco de jugador), `Arsilus_Groups`
+("Grupos": filtra o marca en Buscar grupo los grupos que ya llevan una clase) y `Arsilus_Bags` (bolsas, con sus datos
+de la cuenta en `ArsilusBagsDB`). `Healsilus` es el addon de transición que solo carga
 `HealsilusDB` para el traspaso. Hasta la v0.0.5 todo era un solo addon, Healsilus. Repo: GitHub
 `jotagalindo/healsilus`, que se renombrará a `jotagalindo/arsilus` tras fusionar el rework (la documentación ya
 usa el nombre nuevo: GitHub redirige el viejo). Versiones publicadas como beta (0.x, prerelease). Diseño del
@@ -59,21 +60,21 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
 
 ## Cómo se trabaja
 
-- Comprobaciones (las mismas que el CI): `luajit tools/check.lua` (TOC de los seis addons, sintaxis, globales,
+- Comprobaciones (las mismas que el CI): `luajit tools/check.lua` (TOC de los siete addons, sintaxis, globales,
   abreviaturas prohibidas, traducciones, listas de pruebas, versiones, fronteras entre módulos, `pcall`/`xpcall` solo
   en `Arsilus/Core/Init.lua` y en las funciones de su lista, y contextos de error de Bolsas con "Bags:") y
   `luajit tests/run.lua`. LuaJIT está instalado con scoop. check.lua lee los ficheros de `git ls-files` y falla si
   no lista ninguno: dentro de Docker, desde un worktree, no funciona (el `.git` apunta a una ruta de Windows).
-- Pruebas en `tests/core`, `tests/healing`, `tests/tank`, `tests/bags` y `tests/power` (cada fichero nuevo se añade a la lista de
+- Pruebas en `tests/core`, `tests/healing`, `tests/tank`, `tests/bags`, `tests/power` y `tests/groups` (cada fichero nuevo se añade a la lista de
   `tests/run.lua`; `luajit tests/run.lua tests/tank` pasa solo una carpeta), ayudas en `tests/lib`. Las de punta a
-  punta (`tests/core/test_handover_flow.lua`, `test_load_all.lua`) cargan los seis addons con
+  punta (`tests/core/test_handover_flow.lua`, `test_load_all.lua`) cargan los siete addons con
   `tests/lib/game_world.lua`, que solo tiene globales y eventos que existen en Forever: uno nuevo se comprueba en la
   rama `forever` antes de añadirlo.
-- Cada addon tiene sus `Locales/enUS.lua` y `Locales/esES.lua` con las mismas claves. Los cuatro módulos (curación,
-  tanque, bolsas y recursos) caen en los textos del núcleo si les falta una clave, y no pueden repetir una del núcleo (lo
+- Cada addon tiene sus `Locales/enUS.lua` y `Locales/esES.lua` con las mismas claves. Los cinco módulos (curación,
+  tanque, bolsas, recursos y grupos) caen en los textos del núcleo si les falta una clave, y no pueden repetir una del núcleo (lo
   comprueba check.lua).
 - Un módulo solo usa el núcleo (`ns.Core`, los servicios de `Arsilus.SHARED_NAMES` que le da `Arsilus.Share`),
-  nunca otro módulo; check.lua lo comprueba en el código y en las pruebas. Los cuatro módulos pasan por `Share`
+  nunca otro módulo; check.lua lo comprueba en el código y en las pruebas. Los cinco módulos pasan por `Share`
   (Bolsas con `{ section = false }`: sin apartado en los perfiles). "¿Está encendido mi módulo?" es siempre
   `ns.IsEnabled()`, y toda llamada protegida va con `ns.Protect(contexto, acción, ...)` (o `ns.ProtectOnce` para lo
   que se repite sin parar), que anota el fallo en `/ars diag`: nunca un `pcall` con `RecordError` a mano.
@@ -85,34 +86,35 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   ("Qué pasaba", "Arreglo", "Pruebas"...). El auto-merge está desactivado: se espera al CI y se hace
   `gh pr merge --squash` **solo cuando el usuario lo pide**.
 - Release: al llegar a `main` una versión nueva de `Arsilus/Arsilus.toc` (`## Version:`), el workflow
-  `release.yml` crea la etiqueta y la release con `Arsilus-<versión>.zip` (las seis carpetas, de
+  `release.yml` crea la etiqueta y la release con `Arsilus-<versión>.zip` (las siete carpetas, de
   `tools/package.sh`; `tools/package.ps1` hace lo mismo en Windows) y las notas de `docs/releases/v<versión>.md`.
-  Subir la versión = las seis TOC + `Arsilus/Core/Init.lua` + notas (check.lua no acepta versiones distintas).
+  Subir la versión = las siete TOC + `Arsilus/Core/Init.lua` + notas (check.lua no acepta versiones distintas).
 - Iconos: SVG en `tools/icons/` y `python tools/icons/build.py` escribe los `.tga` en `<addon>/Media/`.
+  `build.py` necesita cairo, que no está en Windows: ahí los `.tga` se hacen con PyMuPDF y Pillow.
 - Las sesiones en worktrees (`.claude/worktrees/`) no pueden escribir en el checkout principal.
 
 ## Instalar en el juego
 
 - **Cada arreglo se instala en el juego en cuanto está hecho**, sin esperar a que el usuario lo pida
   (lo pidió el 2026-12-02), y se le dice si basta `/reload` o hay que reiniciar el juego.
-- En `AddOns` van seis carpetas, **copias** (no enlaces al repo): `Healsilus` (la de transición, solo su TOC y
-  `Handover.lua`), `Arsilus`, `Arsilus_Healing`, `Arsilus_Tank`, `Arsilus_Bags` y `Arsilus_Power`. Los cambios del repo no llegan
+- En `AddOns` van siete carpetas, **copias** (no enlaces al repo): `Healsilus` (la de transición, solo su TOC y
+  `Handover.lua`), `Arsilus`, `Arsilus_Healing`, `Arsilus_Tank`, `Arsilus_Bags`, `Arsilus_Power` y `Arsilus_Groups`. Los cambios del repo no llegan
   solos al juego.
 - Para instalar: copia de seguridad de las carpetas instaladas y luego, por cada carpeta del arreglo,
-  `robocopy <repo>\<carpeta> "<AddOns>\<carpeta>" /MIR` (o las seis desde el zip de `tools/package.sh`).
+  `robocopy <repo>\<carpeta> "<AddOns>\<carpeta>" /MIR` (o las siete desde el zip de `tools/package.sh`).
 - Con el juego abierto basta `/reload` si no hay ficheros nuevos en ningún TOC; si los hay, o si hay una carpeta
   de addon nueva, cerrar y abrir el juego.
 - Datos guardados (`WTF\Account\*\SavedVariables\`): `Arsilus.lua` (`ArsilusDB`: núcleo y perfiles con un apartado
   por módulo), `Arsilus_Bags.lua` (`ArsilusBagsDB`, las bolsas) y `Healsilus.lua` (`HealsilusDB`, lo de antes; solo
   se lee para el traspaso y nunca se cambia).
 - Paso de Healsilus a Arsilus (una vez, con el juego cerrado): copia de seguridad de `AddOns\Healsilus`,
-  `AddOns\Healsilus_Bags` y de `Healsilus*.lua` de `SavedVariables`; instalar las seis carpetas (`/MIR` deja
+  `AddOns\Healsilus_Bags` y de `Healsilus*.lua` de `SavedVariables`; instalar las siete carpetas (`/MIR` deja
   `Healsilus` solo con lo de transición); borrar `AddOns\Healsilus_Bags`; copiar `Healsilus_Bags.lua` como
   `Arsilus_Bags.lua` cambiando dentro `HealsilusBagsDB` por `ArsilusBagsDB` (las bolsas nunca salieron en una
   release y el traspaso no las cubre). `Healsilus` se deja activado hasta que cada módulo se haya cargado una vez
   con él: un módulo que se carga por primera vez sin `HealsilusDB` empieza con sus valores de serie.
-- Volver al enlace con el repo: apartar las copias y `powershell -File tools/link-addon.ps1` (crea las seis
-  junctions; se niega mientras alguna de las seis sea una carpeta de verdad y avisa si queda
+- Volver al enlace con el repo: apartar las copias y `powershell -File tools/link-addon.ps1` (crea las siete
+  junctions; se niega mientras alguna de las siete sea una carpeta de verdad y avisa si queda
   `AddOns\Healsilus_Bags`).
 
 ## Estado actual (2026-12-10)
@@ -139,8 +141,8 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
 - Pendiente de probar en el juego: los apartados 33 a 66 y 68 a 73 de la checklist; en el 69, sobre todo que el marco
   con tercera barra de Forever encaje con el suyo.
 - Pendiente del plan: renombrar el repo a `jotagalindo/arsilus` (tarea 19), cuando el usuario lo pida.
-- Grupos (`Arsilus_Groups`, filtro de clases en Buscar grupo): PR #23, de otra sesión, sin fusionar ni en la 0.2.1. Su
-  checklist es la 67.
+- Grupos (`Arsilus_Groups`, filtro de clases en Buscar grupo): PR #23 (rama `claude/group-finder-filter`), fusionada en
+  `main` con squash el 2026-12-10 porque el usuario lo pidió, para la 0.2.2. Checklist 67 sin probar.
 - Espinas que sigue saliendo como que falta en quien ya tiene "un hechizo más poderoso" (captura en mazmorra, barras de
   "Mala"): en otra sesión (rama `claude/exciting-herschel-0e6cb3`), sin código todavía; espera dos `/run` del juego con
   los buffs del objetivo.
@@ -1043,6 +1045,37 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
 - `tests/lib/player_frame.lua` (nuevo): el marco de jugador de Forever con esas piezas, para las pruebas de Recursos y el
   mundo falso. Los marcos falsos tienen máscaras y recuerdan si una textura toma el tamaño de su atlas. 1005 pruebas OK.
   Checklist 69.
+
+### 2026-12-10 — Grupos: filtrar Buscar grupo por clase (rama `claude/group-finder-filter`, PR #23)
+
+- Petición: "intento ser el único druida en los grupos y tengo que buscar cuáles no tienen druida". El usuario eligió:
+  ocultar o marcar, a elegir; los controles en la ventana de Buscar grupo y también en `/ars`; grupos y jugadores
+  sueltos (nunca tu propia entrada); un módulo nuevo. Diseño: `docs/superpowers/specs/2026-12-10-arsilus-groups-design.md`.
+- Forever (tipo de juego `camelot`) carga `Blizzard_GroupFinder_VanillaStyle` (LoadOnDemand), no `Blizzard_GroupFinder`.
+  `LFGBrowseFrame:UpdateResultList()` pide `C_LFGList.GetFilteredSearchResults()`, la ordena con la global
+  `LFGBrowseUtil_SortSearchResults(resultados)` y pinta cada fila con `LFGBrowseSearchEntry_Update(fila)`.
+  `GetSearchResultInfo` (`numMembers`, `hasSelf`) y `GetSearchResultPlayerInfo` (`classFilename`) llevan
+  `SecretInChatMessagingLockdown`: en mazmorras, bandas, encuentros y partidas PvP llegan secretas.
+- `Arsilus_Groups` (séptimo addon, "Grupos"): apartado `groups` en los perfiles (`finder`: `filter`, `class` = `PLAYER`
+  o una de las nueve clases, `mode` = `HIDE`/`MARK`; de serie apagado, tu clase y ocultar).
+  - `Frames/GroupFinder.lua`: con `ADDON_LOADED` del de Blizzard (o en `READY` si ya está), `hooksecurefunc` de las dos
+    globales con `ns.ProtectOnce`. Ocultar quita de la tabla de Blizzard, en su sitio, las entradas con la clase
+    (como PremadeGroupsFilter); marcar atenúa la fila (0,45) y le pone el icono de la clase
+    (`groupfinder-icon-class-<clase>`). Una entrada secreta se queda como está y se cuenta como sin leer.
+  - `UI/FinderBar.lua`: barra debajo de `LFGBrowseFrame` ("Sin [clase]", Ocultar | Marcar y el recuento);
+    `UI/TabGroups.lua`: pestaña "Buscar grupo"; línea en `/ars diag`.
+- Núcleo: `Database.RemoveUnknownFields` (antes solo en `Arsilus_Power`) quita las claves que no están en los valores
+  de serie; lo usan Recursos y Grupos.
+- Las listas de siete carpetas: check.lua, `tests/lib/loader.lua`, `saved_data.lua` y `game_world.lua` (con
+  `tests/lib/group_finder_world.lua`: `C_AddOns`, `C_LFGList` y la ventana de Blizzard que se carga a mitad de sesión),
+  los scripts de empaquetado y enlace, `build.py` (icono `groups`), el README y el workflow de release.
+- Con el grupo Grupos (seis grupos y catorce pestañas), las pestañas de la barra lateral de `/ars` miden 27 px.
+- Sin probar en el juego: que reescribir la lista de Blizzard no deje taint al apuntarse o invitar. Checklist 67.
+- Instalada con el juego abierto (`Arsilus`, `Arsilus_Power` y `Arsilus_Groups` nuevo): hay que cerrar y abrir el juego. Copias
+  anteriores: `Interface\Arsilus-backup-2026-12-10-groups` e `Interface\Arsilus_Power-backup-2026-12-10-groups`.
+- Tras fusionar `main` con las PR #24 y #25 (otras sesiones instalaron después su `Arsilus_Power` y un `Widgets.lua` de la
+  rama `claude/buffs-tab-layout`), solo se volvió a copiar `Arsilus_Power/Core/Database.lua` de esta rama. Copia anterior:
+  `Interface\Arsilus_Power-Database.lua.backup-2026-12-10-groups2`.
 
 ### 2026-12-10 — Textos de las opciones que se pisaban (rama `claude/buffs-tab-layout`)
 

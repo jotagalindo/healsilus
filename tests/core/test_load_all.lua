@@ -4,7 +4,7 @@ local Stubs = require("wow_stubs")
 local describe, it = Harness.describe, Harness.it
 local assertEquals, assertTrue, assertFalse = Harness.assertEquals, Harness.assertTrue, Harness.assertFalse
 
--- Los seis addons del repositorio cargados y arrancados juntos como en el juego (tests/lib/game_world.lua).
+-- Los siete addons del repositorio cargados y arrancados juntos como en el juego (tests/lib/game_world.lua).
 
 -- Globales que pueden escribir: los suyos (sin contar los marcos con nombre nuevos). HealsilusDB no: solo se lee.
 local OWN_GLOBALS = {
@@ -62,9 +62,9 @@ local function FileExists(path)
   return false
 end
 
-describe("The six addons together", function()
+describe("The seven addons together", function()
   it("declare the dependencies the client loads them by, and their saved data", function()
-    for _, folder in ipairs({ "Arsilus_Healing", "Arsilus_Tank", "Arsilus_Bags", "Arsilus_Power" }) do
+    for _, folder in ipairs({ "Arsilus_Healing", "Arsilus_Tank", "Arsilus_Bags", "Arsilus_Power", "Arsilus_Groups" }) do
       local required, optional = GameWorld.Dependencies(folder)
       assertEquals({ required, optional }, { { "Arsilus" }, {} }, folder)
     end
@@ -72,16 +72,17 @@ describe("The six addons together", function()
     assertEquals({ GameWorld.Dependencies("Healsilus") }, { {}, {} })
     -- Alfabético salvo por las dependencias: Healsilus antes que el núcleo, y el núcleo antes que los módulos.
     assertEquals(GameWorld.LoadOrder(GameWorld.FOLDERS),
-      { "Healsilus", "Arsilus", "Arsilus_Bags", "Arsilus_Healing", "Arsilus_Power", "Arsilus_Tank" })
+      { "Healsilus", "Arsilus", "Arsilus_Bags", "Arsilus_Groups", "Arsilus_Healing", "Arsilus_Power", "Arsilus_Tank" })
     -- El otro orden que el cliente puede elegir: las dependencias siguen delante.
     assertEquals(GameWorld.LoadOrder(GameWorld.FOLDERS, true),
-      { "Healsilus", "Arsilus", "Arsilus_Tank", "Arsilus_Power", "Arsilus_Healing", "Arsilus_Bags" })
+      { "Healsilus", "Arsilus", "Arsilus_Tank", "Arsilus_Power", "Arsilus_Healing", "Arsilus_Groups", "Arsilus_Bags" })
     local saved = {}
     for _, folder in ipairs(GameWorld.FOLDERS) do
       saved[folder] = GameWorld.SavedVariableNames(folder)
     end
     assertEquals(saved, {
-      Arsilus = { "ArsilusDB" }, Arsilus_Bags = { "ArsilusBagsDB" }, Arsilus_Healing = {}, Arsilus_Power = {},
+      Arsilus = { "ArsilusDB" }, Arsilus_Bags = { "ArsilusBagsDB" }, Arsilus_Groups = {}, Arsilus_Healing = {},
+      Arsilus_Power = {},
       Arsilus_Tank = {}, Healsilus = { "HealsilusDB" },
     })
   end)
@@ -113,8 +114,9 @@ describe("The six addons together", function()
       Has(addons.tank, { "Database", "NamePlateThreat", "TabPlates", "TankDiagnostics" })
       Has(addons.bags, { "Database", "Inventory", "BagWindow", "BlizzardBags", "Bags" })
       Has(addons.power, { "Database", "PowerBars", "TabPower", "PowerDiagnostics" })
-      assertEquals(AsSet(addons.core.Modules.KeyList()), AsSet({ "healing", "tank", "bags", "power" }))
-      assertEquals(AsSet(addons.core.Database.sectionOrder), AsSet({ "healing", "tank", "power" }))
+      Has(addons.groups, { "Database", "GroupFinder", "FinderBar", "TabGroups", "GroupsDiagnostics" })
+      assertEquals(AsSet(addons.core.Modules.KeyList()), AsSet({ "healing", "tank", "bags", "power", "groups" }))
+      assertEquals(AsSet(addons.core.Database.sectionOrder), AsSet({ "healing", "tank", "power", "groups" }))
       assertEquals(environment.ArsilusDB.legacyImported, { healing = true, tank = true })
       -- Las cabeceras nacen ocultas (SecureGroupHeaderTemplate): la curación las muestra y antes crea todos sus
       -- botones, para no tener que crearlos en combate.
@@ -184,15 +186,49 @@ describe("The six addons together", function()
     assertEquals(game:Unreviewed(), {})
   end)
 
-  it("group the settings tabs by module: healing, tank, bags, power, then the general ones", function()
+  it("group the settings tabs by module: healing, tank, bags, power, groups, then the general ones", function()
     local _, addons = StartAll()
     assertEquals(Tabs(addons.core.Config:SidebarRows()), {
       "[Healing]", "clicks", "frames", "appearance", "auras", "debuffs", "buffs", "styles",
       "[Tank]", "plates",
       "[Bags]", "bags",
       "[Power]", "power",
+      "[Groups]", "groups",
       "[General]", "modules", "profiles", "theme",
     })
+  end)
+
+  it("filter the group finder that Blizzard loads in the middle of the session, from the bar under its list", function()
+    local game, addons = StartAll()
+    local finder = game.groupFinder
+    finder.results = {
+      [1] = { members = { "WARRIOR", "DRUID" } }, [2] = { members = { "MAGE" } }, [3] = { members = { "DRUID" } },
+    }
+    finder.order = { 1, 2, 3 }
+    local groups = addons.groups
+    assertFalse(groups.GroupFinder.installed)
+    finder:Load()
+    assertTrue(groups.GroupFinder.installed)
+    -- De serie, el filtro apagado: la lista tal cual y la barra a la vista.
+    assertEquals(finder:Shown(), { 1, 2, 3 })
+    local bar = groups.FinderBar
+    assertTrue(bar.frame:IsShown())
+    assertEquals(bar.classButton.text, "Druid")
+    bar.checkbox:SetChecked(true)
+    bar.checkbox:Click()
+    assertEquals(finder:Shown(), { 2 })
+    assertEquals(bar.count.text, "2 hidden")
+    bar.mode.buttons[2]:Click()
+    assertEquals(finder:Shown(), { 1, 2, 3 })
+    assertEquals({ finder.rows[1].alpha, finder.rows[2].alpha }, { 0.45, 1 })
+    assertEquals(addons.core.Profiles.active.groups.finder, { filter = true, class = "PLAYER", mode = "MARK" })
+    -- Apagado en este personaje: la lista vuelve a ser la de Blizzard y la barra se esconde.
+    game:Command("off groups")
+    assertEquals(finder.rows[1].alpha, 1)
+    assertFalse(bar.frame:IsShown())
+    game:Command("diag")
+    assertEquals(game:Errors(), {})
+    assertEquals(game:Unreviewed(), {})
   end)
 
   it("have a file for every tab icon, the logo and each icon of the addon list", function()

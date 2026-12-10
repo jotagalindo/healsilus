@@ -147,6 +147,11 @@ function Methods:IsShown()
   return self.shown
 end
 
+-- Como el cliente: a la vista si él y todos sus padres se ven.
+function Methods:IsVisible()
+  return IsVisible(self)
+end
+
 function Methods:SetAlpha(alpha)
   self.alpha = alpha
 end

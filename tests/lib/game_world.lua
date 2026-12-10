@@ -11,13 +11,16 @@ local Loader = require("loader")
 local BagsWorld = require("bags_world")
 local SavedData = require("saved_data")
 local FakeFrames = require("fake_frames")
+local GroupFinderWorld = require("group_finder_world")
 local PlayerFrameFake = require("player_frame")
 
 local GameWorld = {}
 
 -- Carpetas de los addons del repositorio. Las de un addon que no está instalado no se cargan, y sus datos
 -- guardados no existen.
-GameWorld.FOLDERS = { "Arsilus", "Arsilus_Bags", "Arsilus_Healing", "Arsilus_Power", "Arsilus_Tank", "Healsilus" }
+GameWorld.FOLDERS = {
+  "Arsilus", "Arsilus_Bags", "Arsilus_Groups", "Arsilus_Healing", "Arsilus_Power", "Arsilus_Tank", "Healsilus",
+}
 
 -- Rutas dentro de Interface/AddOns de la rama forever de wow-ui-source (GitHub Gethe/wow-ui-source).
 local API_DOCS = "Blizzard_APIDocumentationGenerated/"
@@ -323,6 +326,8 @@ function GameWorld.New()
   environment.NUM_TOTAL_EQUIPPED_BAG_SLOTS = environment.NUM_BAG_SLOTS
   AddCombinedBags(environment)
   AddPlayerFrame(game)
+  -- La ventana de Buscar grupo (tests/lib/group_finder_world.lua), sin cargar hasta game.groupFinder:Load().
+  game.groupFinder = GroupFinderWorld.Install(environment)
   environment.CreateFrame("Frame", "Minimap", environment.UIParent):SetSize(140, 140)
   environment.AnchorUtil = { FlowDirection = { Left = -1, Right = 1, Up = 1, Down = -1 } }
   for _, folder in ipairs(GameWorld.FOLDERS) do

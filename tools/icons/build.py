@@ -18,6 +18,7 @@ TAB_ICONS = {
     "Arsilus_Healing": ["clicks", "frames", "appearance", "auras", "debuffs", "buffs", "styles"],
     "Arsilus_Tank": ["plates"],
     "Arsilus_Power": ["power"],
+    "Arsilus_Groups": ["groups"],
 }
 
 

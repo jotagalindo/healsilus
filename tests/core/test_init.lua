@@ -307,7 +307,8 @@ describe("Init", function()
   it("matches the version of every TOC", function()
     local ns = LoadInit()
     for _, toc in ipairs({ "Arsilus/Arsilus.toc", "Arsilus_Healing/Arsilus_Healing.toc", "Arsilus_Tank/Arsilus_Tank.toc",
-      "Arsilus_Bags/Arsilus_Bags.toc", "Arsilus_Power/Arsilus_Power.toc", "Healsilus/Healsilus.toc" }) do
+      "Arsilus_Bags/Arsilus_Bags.toc", "Arsilus_Power/Arsilus_Power.toc", "Arsilus_Groups/Arsilus_Groups.toc",
+      "Healsilus/Healsilus.toc" }) do
       assertEquals(Loader.TocFields(toc).Version, ns.version, toc)
     end
   end)

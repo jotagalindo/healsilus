@@ -364,6 +364,20 @@ describe("Database (core)", function()
     assertEquals(#fixes, 3)
   end)
 
+  it("removes fields that no longer exist, inside tables too, and names each one in the fixes", function()
+    local core = Load(nil)
+    local fixes = {}
+    local values = { mode = "A", ghost = 1, nested = { flag = true, color = "red", deeper = { size = 3, old = 2 } } }
+    core.Database.RemoveUnknownFields(values, { mode = "A", nested = { flag = true, deeper = { size = 1 } } },
+      "finder", fixes)
+    assertEquals(values, { mode = "A", nested = { flag = true, deeper = { size = 3 } } })
+    assertEquals(Sorted(fixes), { "finder.ghost", "finder.nested.color", "finder.nested.deeper.old" })
+    local rootFixes = {}
+    local root = { kept = {}, gone = true }
+    core.Database.RemoveUnknownFields(root, { kept = {} }, "", rootFixes)
+    assertEquals({ root, rootFixes }, { { kept = {} }, { "gone" } })
+  end)
+
   it("checks imported fields strictly: known names, the default's type, allowed values, inside tables too", function()
     local core = Load(nil)
     local defaults = { list = { 1 }, mode = "A", nested = { flag = true, size = 10 } }
