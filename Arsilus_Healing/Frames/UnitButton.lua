@@ -43,21 +43,6 @@ local POWER_GAP = 1
 -- Opacidad del fondo de la barra de maná/energía (su mismo color, apagado).
 local POWER_BACKGROUND_ALPHA = 0.25
 
--- Maná más claro que el azul puro de Blizzard (0, 0, 1), que sobre el fondo oscuro apenas contrasta.
--- Gana siempre a PowerBarColor.
-UnitButton.MANA_COLOR = { r = 0.3, g = 0.55, b = 1 }
-
--- Colores por tipo de recurso si el cliente no trae PowerBarColor (los mismos que usa Blizzard, salvo
--- el maná).
-UnitButton.POWER_COLORS = {
-  MANA = UnitButton.MANA_COLOR,
-  RAGE = { r = 1, g = 0, b = 0 },
-  FOCUS = { r = 1, g = 0.5, b = 0.25 },
-  ENERGY = { r = 1, g = 1, b = 0 },
-  RUNIC_POWER = { r = 0, g = 0.82, b = 1 },
-  LUNAR_POWER = { r = 0.3, g = 0.52, b = 0.9 },
-}
-
 local AGGRO_COLOR = { 0.89, 0.29, 0.29 }
 local MISSING_COLOR = { 0.94, 0.62, 0.15 }
 
@@ -364,17 +349,9 @@ function UnitButton.WantsPowerType(style, token)
   return types[key] == true
 end
 
--- token: "MANA", "RAGE", "ENERGY"… o nil si no se sabe (entonces, color de maná).
-function UnitButton.PowerColor(token)
-  if token == nil or token == "MANA" then
-    return UnitButton.MANA_COLOR
-  end
-  local color = (PowerBarColor and PowerBarColor[token]) or UnitButton.POWER_COLORS[token]
-  return color or UnitButton.MANA_COLOR
-end
-
+-- token: "MANA", "RAGE", "ENERGY"… o nil si no se sabe (entonces, color de maná, como Media.PowerColor).
 function UnitButton.PaintPower(visual, token)
-  local color = UnitButton.PowerColor(token)
+  local color = ns.Media.PowerColor(token)
   visual.powerColor = color
   local alpha = visual.fadeAlpha or 1
   visual.powerBar:GetStatusBarTexture():SetVertexColor(color.r, color.g, color.b, alpha)

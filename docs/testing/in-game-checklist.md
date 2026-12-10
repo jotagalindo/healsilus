@@ -450,7 +450,55 @@ Con el cliente en inglés, los textos citados salen en inglés ("Module Healing:
 - [ ] Con el nombre apagado (pestaña Aggro), sigue saliendo el "0%" en esos mobs.
 - [ ] Un mob que no pelea con nadie del grupo no lleva nada.
 
-## 63. Estilo general: plano y vanilla (pestaña General → Apariencia)
+## 60. Buffs de otro jugador que no faltan aunque se acaben
+- [ ] Con "Avisar si al tuyo le quedan menos de estos minutos" en 1 o 2 (pestaña Buffs): a quien lleva Espinas o la Marca que le puso otro druida no le sale el aviso aunque le quede menos de ese tiempo; solo cuando se le acaba del todo.
+- [ ] Caso de la mazmorra: si el juego te dice que ya tiene un hechizo más poderoso al ponerle Espinas, su barra no tiene el aviso de Espinas.
+- [ ] Lo que pusiste tú sigue avisando cuando le quedan menos de esos minutos, y el clic lo vuelve a poner.
+- [ ] El Don de lo Salvaje de otro druida cuenta como la Marca: sin aviso en quien lo lleva.
+
+## 61. Bolsas: lo nuevo brilla hasta pasar el ratón, y vender al mercader
+- [ ] Despojar algo: brilla en las bolsas. Cerrar y abrir las bolsas (B, X o Esc): sigue brillando. Pasar el ratón por encima: se apaga y no vuelve al cerrar y abrir.
+- [ ] Con algo brillando sin mirar, `/reload`: al abrir las bolsas sigue brillando. Moverlo a otro hueco o venderlo: ese hueco deja de brillar.
+- [ ] Los grises llevan la moneda dorada arriba a la izquierda en la ventana de bolsas (no en la del banco).
+- [ ] Botón de la moneda, a la derecha del buscador (tooltip "Modo vender"): al pulsarlo se enciende; un clic (izquierdo o derecho) en un objeto le pone o le quita la moneda, a él y a todos los iguales; con un gris, se la quita para quedárselo. Ningún clic usa ni coge el objeto. Al cerrar las bolsas, el modo se apaga.
+- [ ] La piedra de hogar (u otro objeto sin precio) no se marca: el chat dice que los mercaderes no lo compran.
+- [ ] Abrir un mercader: se vende solo todo lo que lleva la moneda (por tandas, en uno o dos segundos) y el chat dice "Vendidos N objetos marcados por X". Lo marcado sigue marcado para la próxima vez (también lo que llegue después, del mismo objeto).
+- [ ] Cerrar el mercader a mitad: la venta se para y el chat dice lo vendido. Con las bolsas apagadas (`/ars off bags`) no se vende nada.
+- [ ] En la pantalla de recompra del mercader se pueden recuperar los objetos vendidos.
+
+## 62. Recursos: tus otras barras debajo del marco de jugador (Arsilus_Power)
+- [ ] **Lo primero, que el maná se mueve en forma de gato.** De druida, gasta maná en forma normal (unas curas), pasa a
+  gato y escribe `/ars diag` dos veces con unos segundos entre medias: la línea "Barras de recurso del jugador" dice
+  "Maná se ve, N / M" y N sube entre una y otra (regeneración). Si N no cambia o sale 0, el cliente no da el maná del
+  druida en forma con `UnitPower("player", 0)`: parar aquí y avisar.
+- [ ] Forma normal: no sale ninguna barra nueva (el maná ya está en el marco de Blizzard).
+- [ ] Gato: una barra azul fina debajo del marco de jugador y debajo de los puntos de combo, sin taparlos, con
+  "35% 1884" (tu % y tu maná) que cambia con la regeneración. Oso: la misma barra de maná.
+- [ ] En combate, en gato u oso: la barra y el texto siguen cambiando; `/ars diag` sin errores "PowerBars:".
+- [ ] Pestaña Recursos (grupo Recursos de `/ars`): marcar Ira en "Siempre" la pone debajo del maná en gato y sola en
+  forma normal; Energía en "Siempre" sale también en gato (con la de Blizzard). Desmarcar Maná la quita.
+- [ ] El alto de las barras (de 4 a 20) cambia al momento; sin "Texto con el % y el valor" no sale texto.
+- [ ] Mover el marco de jugador con el modo de edición: las barras se mueven con él.
+- [ ] `/ars off power` las esconde al momento (también en combate) y `/ars on power` las devuelve; el interruptor de la
+  pestaña Módulos y el menú del minimapa hacen lo mismo.
+- [ ] Con otro personaje sin maná (guerrero o pícaro), el maná en "Siempre" no saca ninguna barra.
+- [ ] Con un perfil por especialización, cada especialización guarda sus barras.
+- [ ] Barras suaves (de serie, encendido): en gato, con el maná subiendo, la barra se desliza en cada tic en vez de
+  saltar; al desmarcar "Barras suaves" vuelve a saltar. Al salir de forma normal a gato, la barra sale ya en su valor
+  (no se desliza desde otro).
+- [ ] Posición: los deslizadores "Horizontal (X)" y "Vertical (Y)" mueven las barras al momento (también en combate)
+  desde su sitio debajo de los puntos de combo; con 0 y 0 vuelven a él. `/reload` las deja donde estaban.
+
+## 63. Nombres rusos (cirílico) en las barras y en las placas
+(El 60 es de la PR #15 y el 61 de la PR #17.)
+- [ ] Vista previa de un grupo de 5 (`/ars preview` o la pestaña Marcos): el cuarto se llama "Всеслав" y se lee entero, con la fuente de serie del estilo ("Friz Quadrata").
+- [ ] Pestaña Aspecto: en la vista de ejemplo, "Всеслав" también se lee; al cambiar la fuente a Arial Narrow, Morpheus y Skurri, se sigue leyendo con cada una, y los nombres con tildes o "ñ" (de la gente del grupo) también.
+- [ ] Con un compañero de nombre ruso en el grupo o la banda: su nombre sale entero en su barra (sin cuadros ni huecos), y en mazmorra y banda (nombres secretos) también.
+- [ ] Placas del tanque: el "» Nombre" de un compañero ruso al que pega un mob se lee entero.
+- [ ] La letra de los nombres de siempre se ve igual que antes (la gemela _CYR es el mismo tipo de letra).
+- [ ] Pestaña Estilos: copiar un estilo de nombre largo con "ñ" o letras rusas da un nombre bien escrito (sin letras rotas al final).
+
+## 64. Estilo general: plano y vanilla (pestaña General → Apariencia)
 - [ ] Sin tocar nada, todo se ve como antes (estilo "Plano"): ventana de opciones, bolsas, banco, texto de importar y barra de "Mover marcos".
 - [ ] General → Apariencia → "Vanilla": al momento, sin `/reload`, la ventana de opciones pasa al marco de diálogo de la vanilla (borde de piedra, fondo negro y la cabecera dorada con "Arsilus" arriba en el centro), con botones rojos, casillas de Blizzard con su visto amarillo, deslizadores de las opciones de la vanilla, desplegables con el marco de la creación de personaje (texto blanco a la derecha y la flecha del chat) y textos dorados y blancos. La colocación es la de siempre.
 - [ ] La cabecera dorada no tapa la línea del perfil activo (arriba, a la derecha de la barra lateral) y la barra lateral queda dentro del borde de piedra, sin pisar la tarjeta. Si la cabecera no sale (solo el título dorado encima del borde), anotarlo: Forever no tendría `UI-DialogBox-Header`.

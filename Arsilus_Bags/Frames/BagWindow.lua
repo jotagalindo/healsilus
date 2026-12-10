@@ -1,4 +1,4 @@
--- Ventanas de bolsas y de banco: cabecera (título, buscador, personajes, banco, Limpiar y cerrar), los objetos en
+-- Ventanas de bolsas y de banco: cabecera (título, buscador, modo vender, personajes, banco, Limpiar y cerrar), los objetos en
 -- apartados (apilados, o uno al lado de otro si caben con "Compactar los apartados"), el apartado Libres (las
 -- bolsas normales y, aparte, cada bolsa de profesión), las monedas que sigues en la mochila (CurrencyRow, solo en la de
 -- bolsas) y el pie (huecos de bolsa: BagSlots en la de bolsas y BankSlots en la del banco; huecos libres y
@@ -8,14 +8,16 @@
 -- abrirse o justo antes de entrar en combate, para abrirse ya hechas en combate.
 -- En combate no se crean ni se mueven botones: cada uno se repinta en su sitio con lo que haya en su
 -- hueco y todo se reordena al salir (Core.CombatQueue).
--- Lo que el cliente marca como nuevo brilla en su sitio (ItemButton.PaintNew) hasta pasar el ratón o cerrar la
--- ventana.
+-- Lo que el cliente marca como nuevo brilla en su sitio (ItemButton.PaintNew) hasta pasar el ratón, aunque se cierre
+-- la ventana. En la de bolsas, el botón de la moneda (al lado del buscador) enciende el modo vender: un clic en un
+-- objeto lo marca o lo desmarca para venderlo al abrir un mercader (Junk), y se apaga al cerrar la ventana.
 -- Cada ventana se mueve arrastrando cualquier parte que no sea un botón, un objeto o el buscador (el
 -- cursor lo avisa), también en combate: la plantilla de los botones de objeto no es protegida.
 local _, ns = ...
 local L = ns.L
 
-local BagWindow = {}
+-- all: las ventanas creadas (una marca para vender cambia la moneda en todas).
+local BagWindow = { all = {} }
 ns.BagWindow = BagWindow
 
 BagWindow.PADDING = 10
@@ -35,6 +37,10 @@ BagWindow.FOOTER_TEXT_BOTTOM = 11
 BagWindow.FOOTER_GAP = 6
 BagWindow.MESSAGE_HEIGHT = 30
 BagWindow.MIN_WIDTH = 300
+-- Botón del modo vender, a la derecha del buscador, y su moneda.
+BagWindow.SELL_BUTTON_SIZE = 22
+BagWindow.SELL_ICON_SIZE = 14
+BagWindow.SELL_ATLAS = "bags-junkcoin"
 BagWindow.FRAME_NAMES = { bags = "HealsilusBagsFrame", bank = "HealsilusBankFrame" }
 
 -- sections: los de Inventory.Sections. free: el de FreeSection (nil: sin apartado Libres). options: { columns, size,
@@ -182,9 +188,10 @@ function BagWindow.New(kind, options)
   local window = setmetatable({
     kind = kind, options = options or {}, characterKey = nil, query = "", holders = {}, liveButtons = {},
     liveCount = 0, savedButtons = {}, sectionTitles = {}, freeOverlays = {}, showingLive = false, dirty = true,
-    stale = {}, moving = false,
+    stale = {}, moving = false, marking = false,
   }, Window)
   window:Build()
+  BagWindow.all[#BagWindow.all + 1] = window
   return window
 end
 
@@ -246,6 +253,7 @@ function Window:Build()
     end)
     self.bankButton:SetPoint("RIGHT", self.charactersButton, "LEFT", -4, 0)
     self:BuildCleanup()
+    self:BuildSellToggle()
   end
   self:BuildSearch()
 
@@ -308,6 +316,67 @@ function BagWindow.Cleanup()
   C_Container.SortBags()
 end
 
+-- Modo vender (solo en la de bolsas): botón con la moneda de Blizzard a la derecha del buscador. Encendido, se pinta
+-- como un botón principal.
+function Window:BuildSellToggle()
+  local size = BagWindow.SELL_BUTTON_SIZE
+  local button = ns.Widgets.Button(self.frame, "", size, function()
+    self:SetMarking(not self.marking)
+  end)
+  button:SetPoint("TOPRIGHT", self.frame, "TOPRIGHT", -BagWindow.PADDING, -BagWindow.SEARCH_TOP)
+  local icon = button:CreateTexture(nil, "ARTWORK")
+  icon:SetAtlas(BagWindow.SELL_ATLAS)
+  icon:SetSize(BagWindow.SELL_ICON_SIZE, BagWindow.SELL_ICON_SIZE)
+  icon:SetPoint("CENTER", button, "CENTER", 0, 0)
+  button:HookScript("OnEnter", function(owner)
+    GameTooltip:SetOwner(owner, "ANCHOR_BOTTOM")
+    GameTooltip:SetText(L.SELL_MODE_TITLE)
+    GameTooltip:AddLine(L.SELL_MODE_TOOLTIP, 1, 1, 1, true)
+    GameTooltip:Show()
+  end)
+  button:HookScript("OnLeave", function()
+    GameTooltip:Hide()
+  end)
+  self.sellButton = button
+end
+
+-- Enciende o apaga el modo vender: la capa de cada objeto se queda los clics (ItemButton.AddMarker).
+function Window:SetMarking(marking)
+  if self.marking == marking then
+    return
+  end
+  self.marking = marking
+  for _, button in pairs(self.liveButtons) do
+    ns.ItemButton.SetMarking(button, marking)
+  end
+  if self.sellButton then
+    self.sellButton:SetVariant(marking and "primary" or "normal")
+  end
+end
+
+-- Un clic en el modo vender: marca o desmarca el objeto y todos los iguales, y la moneda cambia en todas las ventanas.
+-- Un objeto que el mercader no compra no se marca: lo dice el chat.
+function Window:ToggleJunk(button)
+  local item = button.healsilusItem
+  if item == nil then
+    return
+  end
+  if ns.Junk.Toggle(item) == nil then
+    ns.Print(L.JUNK_NO_VALUE)
+    return
+  end
+  for _, window in ipairs(BagWindow.all) do
+    window:RepaintJunk()
+  end
+end
+
+-- La moneda de lo que se vende, en los objetos de ahora de la ventana.
+function Window:RepaintJunk()
+  for _, button in pairs(self.liveButtons) do
+    ns.ItemButton.UpdateJunk(button)
+  end
+end
+
 -- Ancho de un título de apartado: su nombre, el hueco y su recuento.
 function Window:TitleWidth(key, count)
   self.measureName:SetText(ns.Categories.Label(key))
@@ -338,7 +407,11 @@ function Window:BuildSearch()
   local box = CreateFrame("EditBox", nil, self.frame, "BackdropTemplate")
   box:SetHeight(22)
   box:SetPoint("TOPLEFT", self.frame, "TOPLEFT", padding, -BagWindow.SEARCH_TOP)
-  box:SetPoint("TOPRIGHT", self.frame, "TOPRIGHT", -padding, -BagWindow.SEARCH_TOP)
+  if self.sellButton then
+    box:SetPoint("TOPRIGHT", self.sellButton, "TOPLEFT", -4, 0)
+  else
+    box:SetPoint("TOPRIGHT", self.frame, "TOPRIGHT", -padding, -BagWindow.SEARCH_TOP)
+  end
   box:SetAutoFocus(false)
   box:SetFontObject("GameFontHighlightSmall")
   box:SetTextInsets(8, 8, 0, 0)
@@ -472,13 +545,13 @@ function Window:ApplyStale()
   end
 end
 
--- Cerrada a mitad de arrastre (Esc), se suelta donde esté. Lo nuevo que se veía deja de serlo. Si mostraba otro
--- personaje, al abrirse vuelve al actual.
+-- Cerrada a mitad de arrastre (Esc), se suelta donde esté, y el modo vender se apaga. Lo nuevo sigue brillando hasta
+-- pasar el ratón. Si mostraba otro personaje, al abrirse vuelve al actual.
 function Window:OnClosed()
   if self.moving then
     self:StopMoving()
   end
-  self:ForgetNewItems()
+  self:SetMarking(false)
   self:ReleaseBagSlots()
   if self.characterKey ~= nil then
     self.dirty = true
@@ -673,18 +746,6 @@ function Window:RepaintNewItems()
   end
 end
 
--- Al cerrarse: lo que brillaba a la vista deja de ser nuevo. Un botón escondido (la ventana enseñaba otro personaje)
--- solo se apaga: lo suyo no se ha visto y sigue nuevo para cuando vuelva a verse.
-function Window:ForgetNewItems()
-  for _, button in pairs(self.liveButtons) do
-    if button:IsShown() then
-      ns.ItemButton.ForgetNew(button)
-    elseif button.healsilusNew then
-      ns.ItemButton.PaintNew(button, false)
-    end
-  end
-end
-
 -- Los huecos del pie van detrás de las bolsas equipadas cuando se ven.
 function Window:PlaceFooterText(withBagSlots)
   local left = BagWindow.PADDING
@@ -797,6 +858,12 @@ function Window:LiveButton(bag, slot)
     ns.ItemButton.HookMove(button, function(clicked)
       self:OpenMoveMenu(clicked)
     end)
+    if self.sellButton then
+      ns.ItemButton.AddMarker(button, function(clicked)
+        self:ToggleJunk(clicked)
+      end)
+      ns.ItemButton.SetMarking(button, self.marking)
+    end
     button:Hide()
     self.liveButtons[key] = button
     self.liveCount = self.liveCount + 1

@@ -13,12 +13,23 @@ Media.TEXTURES = {
 }
 Media.TEXTURE_ORDER = { "BLIZZARD", "RAID", "FLAT" }
 
-Media.DEFAULT_FONT = "Fonts\\FRIZQT__.TTF"
+-- Fuentes con letras latinas y cirílicas, para ver los nombres de los jugadores rusos. En un cliente que no es ruso,
+-- FRIZQT__, MORPHEUS y SKURRI no traen el cirílico: lo traen sus gemelas _CYR (las que usa Blizzard para el alfabeto
+-- "russian" en Blizzard_Fonts_Shared de Forever), que son el mismo tipo de letra y también traen tildes y "ñ".
+-- ARIALN trae los dos alfabetos.
+Media.DEFAULT_FONT = "Fonts\\FRIZQT___CYR.TTF"
 Media.FONTS = {
-  FRIZQT = "Fonts\\FRIZQT__.TTF",
+  FRIZQT = "Fonts\\FRIZQT___CYR.TTF",
   ARIALN = "Fonts\\ARIALN.TTF",
-  MORPHEUS = "Fonts\\MORPHEUS.TTF",
-  SKURRI = "Fonts\\SKURRI.TTF",
+  MORPHEUS = "Fonts\\MORPHEUS_CYR.TTF",
+  SKURRI = "Fonts\\SKURRI_CYR.TTF",
+}
+-- Gemela con cirílico de cada fuente del juego que no lo trae, por su ruta en minúsculas (el cliente no distingue
+-- mayúsculas en las rutas): LibSharedMedia da "Friz Quadrata TT" como Fonts\FRIZQT__.TTF en un cliente que no es ruso.
+Media.CYRILLIC_TWINS = {
+  ["fonts\\frizqt__.ttf"] = "Fonts\\FRIZQT___CYR.TTF",
+  ["fonts\\morpheus.ttf"] = "Fonts\\MORPHEUS_CYR.TTF",
+  ["fonts\\skurri.ttf"] = "Fonts\\SKURRI_CYR.TTF",
 }
 Media.FONT_ORDER = { "FRIZQT", "ARIALN", "MORPHEUS", "SKURRI" }
 
@@ -42,8 +53,11 @@ function Media.Texture(key)
   return Media.TEXTURES[key] or FromSharedMedia("statusbar", key) or Media.TEXTURES.BLIZZARD
 end
 
+-- Ruta de la fuente elegida. Una del juego sin cirílico pasa a su gemela con cirílico; las de otros addons (de
+-- LibSharedMedia) se quedan como son.
 function Media.Font(key)
-  return Media.FONTS[key] or FromSharedMedia("font", key) or Media.DEFAULT_FONT
+  local path = Media.FONTS[key] or FromSharedMedia("font", key) or Media.DEFAULT_FONT
+  return Media.CYRILLIC_TWINS[string.lower(path)] or path
 end
 
 -- Opciones para los desplegables: primero las propias (con nombre traducido) y luego las de LibSharedMedia.
@@ -104,4 +118,29 @@ function Media.ClassColor(classToken)
   end
   local fallback = Media.FALLBACK_COLOR
   return fallback.r, fallback.g, fallback.b
+end
+
+-- Maná más claro que el azul puro de Blizzard (0, 0, 1), que sobre el fondo oscuro apenas contrasta.
+-- Gana siempre a PowerBarColor.
+Media.MANA_COLOR = { r = 0.3, g = 0.55, b = 1 }
+
+-- Colores por tipo de recurso si el cliente no trae PowerBarColor (Mainline/PowerBarColorUtil.lua de
+-- Blizzard_UnitFrame): los mismos que usa Blizzard, salvo el maná.
+Media.POWER_COLORS = {
+  MANA = Media.MANA_COLOR,
+  RAGE = { r = 1, g = 0, b = 0 },
+  FOCUS = { r = 1, g = 0.5, b = 0.25 },
+  ENERGY = { r = 1, g = 1, b = 0 },
+  RUNIC_POWER = { r = 0, g = 0.82, b = 1 },
+  LUNAR_POWER = { r = 0.3, g = 0.52, b = 0.9 },
+}
+
+-- Color de una barra de recurso ({ r, g, b }) para las barras de la curación y las del jugador. token: "MANA",
+-- "RAGE", "ENERGY"… o nil si no se sabe (entonces, color de maná).
+function Media.PowerColor(token)
+  if token == nil or token == "MANA" then
+    return Media.MANA_COLOR
+  end
+  local color = (PowerBarColor and PowerBarColor[token]) or Media.POWER_COLORS[token]
+  return color or Media.MANA_COLOR
 end

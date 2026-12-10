@@ -65,12 +65,18 @@ local TEST_FILES = {
   "tests/bags/test_inventory.lua",
   "tests/bags/test_character_store.lua",
   "tests/bags/test_search.lua",
+  "tests/bags/test_junk.lua",
   "tests/bags/test_tooltip_counts.lua",
   "tests/bags/test_item_button.lua",
   "tests/bags/test_bag_window.lua",
   "tests/bags/test_blizzard_bags.lua",
   "tests/bags/test_tab_bags.lua",
   "tests/bags/test_bootstrap.lua",
+  "tests/power/test_power_database.lua",
+  "tests/power/test_power_bars.lua",
+  "tests/power/test_tab_power.lua",
+  "tests/power/test_power_diagnostics.lua",
+  "tests/power/test_power_bootstrap.lua",
 }
 
 local matched = 0

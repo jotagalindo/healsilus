@@ -6,7 +6,7 @@ local assertEquals, assertTrue, assertFalse = Harness.assertEquals, Harness.asse
 local FILES = {
   "Arsilus_Bags/Core/Init.lua", "Arsilus_Bags/Locales/enUS.lua", "Arsilus_Bags/Core/Categories.lua",
   "Arsilus_Bags/Core/Database.lua", "Arsilus_Bags/Core/Inventory.lua", "Arsilus_Bags/Core/CharacterStore.lua",
-  "Arsilus_Bags/Core/Search.lua", "Arsilus_Bags/Frames/ItemButton.lua", "Arsilus_Bags/Frames/BagSlots.lua",
+  "Arsilus_Bags/Core/Search.lua", "Arsilus_Bags/Core/Junk.lua", "Arsilus_Bags/Frames/ItemButton.lua", "Arsilus_Bags/Frames/BagSlots.lua",
   "Arsilus_Bags/Frames/BankSlots.lua", "Arsilus_Bags/Frames/CurrencyRow.lua",
   "Arsilus_Bags/Frames/BagWindow.lua",
   "Arsilus_Bags/Frames/BlizzardBags.lua",

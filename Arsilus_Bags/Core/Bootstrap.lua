@@ -10,8 +10,8 @@
 -- Las ventanas cerradas solo se rehacen (al abrirse o al entrar en combate: PLAYER_REGEN_DISABLED llega antes del
 -- bloqueo) si se movió algún objeto; lo demás (oro, enfriamientos, marcas, candados, monedas) lo apuntan
 -- (Window:MarkStale) y lo repintan al abrirse. Ese mismo evento quita el botón seguro de comprar huecos del banco
--- (BankSlots), que vuelve con PLAYER_REGEN_ENABLED. Tiene su propio marco de eventos y cada manejador
--- va protegido (ns.Protect).
+-- (BankSlots), que vuelve con PLAYER_REGEN_ENABLED. Al abrir un mercader (MERCHANT_SHOW) se vende lo marcado
+-- (Junk), con el módulo encendido. Tiene su propio marco de eventos y cada manejador va protegido (ns.Protect).
 local _, ns = ...
 local L = ns.L
 
@@ -468,6 +468,8 @@ function Bags:OnEvent(event, ...)
     self:CombatEnded()
   elseif event == "AUCTION_HOUSE_SHOW" or event == "AUCTION_HOUSE_CLOSED" then
     self.auctionOpen = event == "AUCTION_HOUSE_SHOW"
+  elseif event == "MERCHANT_SHOW" or event == "MERCHANT_CLOSED" then
+    ns.Junk:MerchantChanged(event == "MERCHANT_SHOW", ns.IsEnabled())
   elseif event == "UNIT_QUEST_LOG_CHANGED" and not IsPlayerUnit(...) then
     -- Las misiones de los demás no cambian tus marcas.
     return
@@ -489,7 +491,7 @@ local eventFrame = CreateFrame("Frame")
 Bags.eventFrame = eventFrame
 local events = {
   "ADDON_LOADED", "BANKFRAME_OPENED", "BANKFRAME_CLOSED", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED",
-  "GET_ITEM_INFO_RECEIVED", "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED",
+  "GET_ITEM_INFO_RECEIVED", "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED", "MERCHANT_SHOW", "MERCHANT_CLOSED",
 }
 for event in pairs(Bags.EVENT_WORK) do
   events[#events + 1] = event
