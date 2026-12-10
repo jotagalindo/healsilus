@@ -1,6 +1,6 @@
 -- Pestaña Recursos: qué barras de recurso del jugador se ven debajo de su marco (Frames/PowerBars.lua). Un recuadro
--- por recurso (maná, energía, ira) con si se ve y cuándo, y uno de aspecto con el alto y el texto. Edita el perfil
--- elegido (perfil → playerBars).
+-- por recurso (maná, energía, ira) con si se ve y cuándo, uno de aspecto (alto, texto y barras suaves) y uno de
+-- posición (X e Y desde su sitio de serie). Edita el perfil elegido (perfil → playerBars).
 local _, ns = ...
 local L = ns.L
 local Widgets = ns.Widgets
@@ -26,7 +26,6 @@ local SECTION_WIDTH = 240
 local DROPDOWN_WIDTH = 220
 local CHECKBOX_HEIGHT, DROPDOWN_HEIGHT, SLIDER_HEIGHT = 26, 50, 46
 local LOOK_TOP = -150
-local NOTE_WIDTH = 500
 
 -- Controles que editan el apartado (los del núcleo): Getter("playerBars", { "mana", "show" }) lee playerBars.mana.show
 -- del perfil editado y Setter lo cambia y avisa "playerBars".
@@ -45,17 +44,36 @@ local function BuildBarSection(panel, column, entry)
     DROPDOWN_HEIGHT)
 end
 
+-- Deslizador de un campo numérico de playerBars con su rango de Database.RANGES, de píxel en píxel.
+local function AddSlider(section, text, field)
+  local range = ns.Database.RANGES[field]
+  section:Add(Widgets.Slider(section.frame, text, range[1], range[2], 1,
+    TabPower.Getter("playerBars", field), TabPower.Setter("playerBars", field)), SLIDER_HEIGHT)
+end
+
+local function AddCheckbox(section, text, field)
+  section:Add(Widgets.Checkbox(section.frame, text, TabPower.Getter("playerBars", field),
+    TabPower.Setter("playerBars", field)), CHECKBOX_HEIGHT)
+end
+
 local function BuildLookSection(panel)
   local column = Widgets.Column(panel, COLUMN_X[1], LOOK_TOP, 12)
   local section = column:Next(Widgets.Section(panel, L.POWER_LOOK_TITLE, SECTION_WIDTH))
-  local range = ns.Database.RANGES.height
-  section:Add(Widgets.Slider(section.frame, L.POWER_HEIGHT, range[1], range[2], 1,
-    TabPower.Getter("playerBars", "height"), TabPower.Setter("playerBars", "height")), SLIDER_HEIGHT)
-  section:Add(Widgets.Checkbox(section.frame, L.POWER_TEXT, TabPower.Getter("playerBars", "text"),
-    TabPower.Setter("playerBars", "text")), CHECKBOX_HEIGHT)
+  AddSlider(section, L.POWER_HEIGHT, "height")
+  AddCheckbox(section, L.POWER_TEXT, "text")
+  AddCheckbox(section, L.POWER_SMOOTH, "smooth")
+  return column
+end
+
+-- Posición: cuánto se mueven las barras desde su sitio de serie, con la nota de dónde está ese sitio al lado.
+local function BuildPositionSection(panel)
+  local column = Widgets.Column(panel, COLUMN_X[2], LOOK_TOP, 12)
+  local section = column:Next(Widgets.Section(panel, L.POWER_POSITION_TITLE, SECTION_WIDTH))
+  AddSlider(section, L.POWER_OFFSET_X, "offsetX")
+  AddSlider(section, L.POWER_OFFSET_Y, "offsetY")
   local note = Widgets.Label(panel, L.POWER_NOTE, "GameFontDisableSmall")
-  note:SetPoint("TOPLEFT", panel, "TOPLEFT", COLUMN_X[2], LOOK_TOP - 10)
-  note:SetWidth(NOTE_WIDTH)
+  note:SetPoint("TOPLEFT", panel, "TOPLEFT", COLUMN_X[3], LOOK_TOP - 10)
+  note:SetWidth(SECTION_WIDTH)
   note:SetWordWrap(true)
   return column
 end
@@ -67,6 +85,7 @@ function TabPower.Build(panel)
     BuildBarSection(panel, columns[position], entry)
   end
   columns[#columns + 1] = BuildLookSection(panel)
+  columns[#columns + 1] = BuildPositionSection(panel)
   TabPower.stacks = columns
 end
 

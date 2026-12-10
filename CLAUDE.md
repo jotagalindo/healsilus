@@ -868,3 +868,12 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   `PlayerBottomManagedFrameContainer`, `PowerBarColor` y las funciones de recurso de Forever), los scripts de
   empaquetado y enlace, `build.py` (icono `power`), el README y el workflow de release. 956 pruebas OK. Checklist 61
   (el 60 es del PR #15).
+- Después, a petición del usuario ("más fluidas" y mover X e Y):
+  - barras suaves (`smooth`, de serie encendido): las que ya se veían van con
+    `SetValue(valor, Enum.StatusBarInterpolation.ExponentialEaseOut)` (existe en Forever y acepta secretos); una barra
+    que aparece, al momento. El aviso pasa a `UNIT_POWER_FREQUENT` (con cada cambio). El maná y la energía suben a tics:
+    lo que suaviza es la interpolación. El marco de jugador de Blizzard no usa ningún aviso: lee en cada fotograma;
+  - `offsetX`/`offsetY` (de −300 a 300, de serie 0) se suman al sitio de serie (`PowerBars:PlaceHolder`, que solo
+    vuelve a anclar si cambian), con un recuadro Posición en la pestaña. Los perfiles guardados los reciben de serie
+    (`FillDefaults`), sin subir la versión del apartado;
+  - 961 pruebas OK; checklist 61, dos líneas nuevas.

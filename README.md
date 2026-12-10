@@ -85,8 +85,8 @@ Arsilus es la continuación de **Healsilus** (hasta la v0.0.5): tu configuració
 - Barras finas debajo del marco de jugador de Blizzard con tus otros recursos y su texto ("35% 1884"): en Forever,
   el marco de jugador solo enseña el recurso de ahora, así que un druida en forma de gato u oso no ve su maná. En la
   pestaña **Recursos** eliges maná, energía e ira, cada una "solo cuando no es mi recurso de ahora" o "siempre", el
-  alto y el texto; se guarda en el perfil. De serie, solo el maná cuando no es el de ahora. Van debajo de los puntos
-  de combo y siguen al marco si lo mueves.
+  alto, el texto, si se deslizan suaves hasta el valor nuevo y su posición (X e Y); se guarda en el perfil. De serie,
+  solo el maná cuando no es el de ahora, y suaves. Van debajo de los puntos de combo y siguen al marco si lo mueves.
 
 ## Normas de Blizzard
 

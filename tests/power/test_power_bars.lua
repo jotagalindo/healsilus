@@ -1,5 +1,6 @@
 -- Barras de recurso del jugador debajo de su marco (Arsilus_Power/Frames/PowerBars.lua): qué barras se ven en cada
--- forma del druida, dónde se anclan, sus valores (también secretos), su texto, sus avisos y el interruptor.
+-- forma del druida, dónde se anclan y cuánto se mueven, sus valores (también secretos) y cómo se deslizan, su texto,
+-- sus avisos y el interruptor.
 local Harness = require("harness")
 local Stubs = require("wow_stubs")
 local Loader = require("loader")
@@ -9,11 +10,13 @@ local assertEquals, assertTrue, assertFalse = Harness.assertEquals, Harness.asse
 
 local FILES = { "Arsilus_Power/Core/Database.lua", "Arsilus_Power/Frames/PowerBars.lua" }
 
--- Enum.PowerType de Forever.
+-- Enum.PowerType de Forever y Enum.StatusBarInterpolation.ExponentialEaseOut.
 local MANA, RAGE, ENERGY = 0, 1, 3
+local SMOOTH = 1
 
 -- Un druida en forma normal con marcos falsos. options.noPlayerFrame: sin PlayerFrame; options.noContainer: sin
--- PlayerBottomManagedFrameContainer; options.curves: con la API de curvas (para el %). world.power: currentType y, por
+-- PlayerBottomManagedFrameContainer; options.curves: con la API de curvas (para el %); options.noInterpolation: un
+-- cliente sin Enum.StatusBarInterpolation. world.power: currentType y, por
 -- tipo, { valor, máximo }; world.reads cuenta las llamadas a UnitPower por tipo. El módulo, encendido (world.enabled)
 -- y con su apartado listo y el perfil de serie, ya ha entrado al mundo (PLAYER_ENTERING_WORLD: primer repaso).
 local function LoadBars(options)
@@ -24,6 +27,9 @@ local function LoadBars(options)
     return FakeFrames.New(state, kind, name, parent, template)
   end
   environment.UIParent = FakeFrames.New(state, "Frame", "UIParent")
+  if not options.noInterpolation then
+    environment.Enum = { StatusBarInterpolation = { Immediate = 0, ExponentialEaseOut = SMOOTH } }
+  end
   if not options.noPlayerFrame then
     environment.PlayerFrame = FakeFrames.New(state, "Frame", "PlayerFrame", environment.UIParent)
     if not options.noContainer then
@@ -184,7 +190,7 @@ describe("PowerBars with secret values", function()
       formatted[#formatted + 1] = { pattern, Stubs.IsSecret(first), Stubs.IsSecret(second) }
     end
     ns.PowerBars:Refresh()
-    environment.__fireEvent("UNIT_POWER_UPDATE", "player", "MANA")
+    environment.__fireEvent("UNIT_POWER_FREQUENT", "player", "MANA")
     local errors = environment.__addons.Arsilus.Diagnostics.errors
     assertEquals(#errors, 1)
     assertEquals(errors[1].context, "PowerBars:Text")
@@ -252,12 +258,86 @@ describe("PowerBars anchor", function()
     assertEquals(ns.PowerBars.anchor, "player")
   end)
 
+  it("moves the bars by the profile's X and Y from their spot, and only re-anchors when they change", function()
+    local ns, environment, world = LoadBars()
+    local settings = ns.Profiles.active.playerBars
+    settings.offsetX, settings.offsetY = 12, -8
+    Shift(environment, world, ENERGY)
+    local holder = ns.PowerBars.holder
+    AssertPoint(holder, "TOP", environment.PlayerBottomManagedFrameContainer, "BOTTOM", 12, -8)
+    local cleared = 0
+    local clearAllPoints = holder.ClearAllPoints
+    holder.ClearAllPoints = function(frame)
+      cleared = cleared + 1
+      return clearAllPoints(frame)
+    end
+    environment.__fireEvent("UNIT_MAXPOWER", "player", "MANA")
+    assertEquals(cleared, 0)
+    settings.offsetY = 40
+    ns.Events:Fire("SETTINGS_CHANGED", "playerBars")
+    assertEquals(cleared, 1)
+    AssertPoint(holder, "TOP", environment.PlayerBottomManagedFrameContainer, "BOTTOM", 12, 40)
+  end)
+
+  it("adds X and Y to Blizzard's spot when the client has no such container", function()
+    local ns, environment, world = LoadBars({ noContainer = true })
+    local settings = ns.Profiles.active.playerBars
+    settings.offsetX, settings.offsetY = -50, 10
+    Shift(environment, world, ENERGY)
+    AssertPoint(ns.PowerBars.holder, "TOP", environment.PlayerFrame, "BOTTOM", -20, 35)
+  end)
+
   it("shows nothing and says so without a player frame", function()
     local ns, environment, world = LoadBars({ noPlayerFrame = true })
     Shift(environment, world, ENERGY)
     assertEquals(ns.PowerBars.holder, nil)
     assertEquals(ns.PowerBars.anchor, "none")
     assertEquals(environment.__addons.Arsilus.Diagnostics.errors, {})
+  end)
+end)
+
+describe("PowerBars smooth bars", function()
+  it("slides a bar that was already shown to its new value and puts a bar that appears at once", function()
+    local ns, environment, world = LoadBars()
+    Shift(environment, world, ENERGY)
+    local mana = ns.PowerBars.bars.mana
+    assertEquals(mana.interpolation, nil)
+    world.power[MANA][1] = 2000
+    environment.__fireEvent("UNIT_POWER_FREQUENT", "player", "MANA")
+    assertEquals(mana:GetValue(), 2000)
+    assertEquals(mana.interpolation, SMOOTH)
+    -- Rehacer las barras (otro máximo, otra forma con el maná a la vista) no la pone de golpe.
+    mana.interpolation = nil
+    Shift(environment, world, RAGE, "UPDATE_SHAPESHIFT_FORM")
+    assertEquals(mana.interpolation, SMOOTH)
+    -- Escondida en forma normal: al volver a salir, su valor de ahora al momento.
+    Shift(environment, world, MANA)
+    world.power[MANA][1] = 4000
+    Shift(environment, world, ENERGY)
+    assertEquals(mana:GetValue(), 4000)
+    assertEquals(mana.interpolation, nil)
+  end)
+
+  it("slides every shown bar when the power update comes without a readable power", function()
+    local ns, environment, world = LoadBars()
+    ns.Profiles.active.playerBars.rage.show = true
+    Shift(environment, world, ENERGY)
+    environment.__fireEvent("UNIT_POWER_FREQUENT", "player", Stubs.MakeSecret())
+    assertEquals(ns.PowerBars.bars.mana.interpolation, SMOOTH)
+    assertEquals(ns.PowerBars.bars.rage.interpolation, SMOOTH)
+  end)
+
+  it("puts the value at once with smooth bars off or a client without interpolation", function()
+    local ns, environment, world = LoadBars()
+    ns.Profiles.active.playerBars.smooth = false
+    Shift(environment, world, ENERGY)
+    environment.__fireEvent("UNIT_POWER_FREQUENT", "player", "MANA")
+    assertEquals(ns.PowerBars.bars.mana.interpolation, nil)
+    local other, otherEnvironment, otherWorld = LoadBars({ noInterpolation = true })
+    Shift(otherEnvironment, otherWorld, ENERGY)
+    otherEnvironment.__fireEvent("UNIT_POWER_FREQUENT", "player", "MANA")
+    assertEquals(other.PowerBars.bars.mana.interpolation, nil)
+    assertEquals(otherEnvironment.__addons.Arsilus.Diagnostics.errors, {})
   end)
 end)
 
@@ -268,20 +348,20 @@ describe("PowerBars events", function()
     settings.rage.show = true
     Shift(environment, world, ENERGY)
     local frame = ns.PowerBars.eventFrame
-    assertEquals(frame.events.UNIT_POWER_UPDATE, { "player" })
+    assertEquals(frame.events.UNIT_POWER_FREQUENT, { "player" })
     assertEquals(frame.events.UNIT_MAXPOWER, { "player" })
     assertEquals(frame.events.UNIT_DISPLAYPOWER, { "player" })
     assertTrue(frame.events.UPDATE_SHAPESHIFT_FORM)
     world.reads = {}
     world.power[MANA][1] = 1500
-    environment.__fireEvent("UNIT_POWER_UPDATE", "player", "MANA")
+    environment.__fireEvent("UNIT_POWER_FREQUENT", "player", "MANA")
     assertEquals(ns.PowerBars.bars.mana:GetValue(), 1500)
     assertEquals(world.reads, { [MANA] = 1 })
-    environment.__fireEvent("UNIT_POWER_UPDATE", "player", "ENERGY")
-    environment.__fireEvent("UNIT_POWER_UPDATE", "target", "MANA")
+    environment.__fireEvent("UNIT_POWER_FREQUENT", "player", "ENERGY")
+    environment.__fireEvent("UNIT_POWER_FREQUENT", "target", "MANA")
     assertEquals(world.reads, { [MANA] = 1 })
     world.reads = {}
-    environment.__fireEvent("UNIT_POWER_UPDATE", "player", Stubs.MakeSecret())
+    environment.__fireEvent("UNIT_POWER_FREQUENT", "player", Stubs.MakeSecret())
     assertEquals(world.reads, { [MANA] = 1, [RAGE] = 1 })
   end)
 
@@ -325,13 +405,13 @@ describe("PowerBars switch", function()
     world.enabled = false
     ns.PowerBars:ApplyEnabled(false)
     assertFalse(ns.PowerBars.holder:IsShown())
-    assertEquals(frame.events.UNIT_POWER_UPDATE, nil)
+    assertEquals(frame.events.UNIT_POWER_FREQUENT, nil)
     assertEquals(frame.events.UPDATE_SHAPESHIFT_FORM, nil)
     assertTrue(frame.events.PLAYER_ENTERING_WORLD)
     world.enabled = true
     ns.PowerBars:ApplyEnabled(true)
     assertTrue(ns.PowerBars.holder:IsShown())
-    assertEquals(frame.events.UNIT_POWER_UPDATE, { "player" })
+    assertEquals(frame.events.UNIT_POWER_FREQUENT, { "player" })
   end)
 
   it("tells /ars diag where it anchored, the current power and each ticked bar as the client gives it", function()

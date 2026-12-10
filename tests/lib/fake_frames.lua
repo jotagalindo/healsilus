@@ -269,8 +269,10 @@ function Methods:GetChecked()
   return self.checked
 end
 
-function Methods:SetValue(value)
+-- interpolation: la de una barra de estado (Enum.StatusBarInterpolation), que se guarda tal cual (nil: al momento).
+function Methods:SetValue(value, interpolation)
   self.value = value
+  self.interpolation = interpolation
   self:RunScript("OnValueChanged", value)
 end
 

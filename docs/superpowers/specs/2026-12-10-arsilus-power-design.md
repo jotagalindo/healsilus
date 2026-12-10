@@ -24,8 +24,10 @@ quiere, cualquier otro recurso en cualquier forma.
 - `UnitPowerPercent(unidad, tipo, sinModificar, curva)`: existe, con curva.
 - `UnitPowerType(unidad)`: sin marca de secreto.
 - `Enum.PowerType` (`PowerTypeConstantsDocumentation.lua`): Mana 0, Rage 1, Energy 3.
-- Eventos: `UNIT_POWER_UPDATE`, `UNIT_MAXPOWER` y `UNIT_DISPLAYPOWER` (`UnitDocumentation.lua`);
+- Eventos: `UNIT_POWER_FREQUENT`, `UNIT_MAXPOWER` y `UNIT_DISPLAYPOWER` (`UnitDocumentation.lua`);
   `UPDATE_SHAPESHIFT_FORM` (`SpellBookDocumentation.lua`).
+- `StatusBar:SetValue(valor, interpolación)` (`SimpleStatusBarAPIDocumentation.lua`, acepta valores secretos) y
+  `Enum.StatusBarInterpolation` (`SimpleStatusBarConstantsDocumentation.lua`): Immediate 0, ExponentialEaseOut 1.
 - Debajo del marco de jugador: `PlayerBottomManagedFrameContainer` (`Mainline/PlayerFrame.xml`, cargado también en
   Forever), anclado con TOP al BOTTOM de `PlayerFrame` (+30, +25). Ahí pone Blizzard los puntos de combo del druida
   en forma de gato (`Camelot/DruidComboPointBar.xml`, `ClassResourceBarTemplate`). Las barras van debajo de ese
@@ -62,12 +64,16 @@ curación) pasan al núcleo (`Media.POWER_COLORS`, `Media.PowerColor`) y los usa
     rage = { show = false, when = "NOT_CURRENT" },
     height = 10,   -- alto de cada barra, de 4 a 20
     text = true,   -- texto "35% 1884" en cada barra
+    smooth = true, -- la barra se desliza hasta el valor nuevo
+    offsetX = 0,   -- desplazamiento desde su sitio de serie, de -300 a 300 (a la derecha)
+    offsetY = 0,   -- de -300 a 300 (hacia arriba)
   },
 }
 ```
 
 `when` es `NOT_CURRENT` (solo cuando no es el recurso de ahora) o `ALWAYS`. Sin datos de Healsilus que traer (sin
-`legacy`). La parte que se avisa al cambiar es `playerBars` (`SETTINGS_CHANGED`).
+`legacy`). `smooth`, `offsetX` y `offsetY` llegaron después de la primera versión: un perfil guardado sin ellos los
+recibe con su valor de serie (`FillDefaults`), sin subir la versión del apartado. La parte que se avisa al cambiar es `playerBars` (`SETTINGS_CHANGED`).
 
 ### Qué barra se ve
 
@@ -94,14 +100,22 @@ el valor. Cada forma que el cliente rechace se anota una vez en `/ars diag` y no
 El marco de las barras es hijo de `PlayerFrame` (sigue su escala y se esconde con él) y su TOP va al BOTTOM de
 `PlayerBottomManagedFrameContainer`; si ese contenedor no existe, al BOTTOM de `PlayerFrame` con el mismo
 desplazamiento que Blizzard da al contenedor (+30, +25). Sin `PlayerFrame` no se coloca ni se enseña nada y
-`/ars diag` lo dice. Nada de esto es protegido: se enseña y se esconde también en combate.
+`/ars diag` lo dice. `offsetX` y `offsetY` se suman a ese sitio; el marco solo se vuelve a anclar si cambian. Nada de
+esto es protegido: se enseña, se esconde y se recoloca también en combate.
+
+### Barras suaves
+
+Con `smooth`, el valor de una barra que ya se veía va con `SetValue(valor, Enum.StatusBarInterpolation.ExponentialEaseOut)`:
+el maná y la energía suben a tics y la barra se desliza de uno a otro. Una barra que aparece toma su valor al momento
+(si no, se deslizaría desde el que tenía al esconderse). Sin `smooth` o sin `Enum.StatusBarInterpolation`, al
+momento.
 
 ### Eventos
 
 Un marco propio del módulo:
 
-- `UNIT_POWER_UPDATE` ("player", `RegisterUnitEvent`): solo el valor y el texto de la barra de ese recurso (segundo
-  argumento: "MANA", "ENERGY", "RAGE").
+- `UNIT_POWER_FREQUENT` ("player", `RegisterUnitEvent`): solo el valor y el texto de la barra de ese recurso (segundo
+  argumento: "MANA", "ENERGY", "RAGE"). Llega con cada cambio; `UNIT_POWER_UPDATE` es la versión no frecuente.
 - `UNIT_MAXPOWER` ("player"): la barra entera (el máximo puede llegar a 0 y cambiar qué se ve).
 - `UNIT_DISPLAYPOWER` ("player") y `UPDATE_SHAPESHIFT_FORM`: qué barras se ven.
 - `PLAYER_ENTERING_WORLD`: todo.

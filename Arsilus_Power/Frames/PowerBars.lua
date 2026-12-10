@@ -4,7 +4,8 @@
 -- % y el valor ("35% 1884").
 -- Los valores pueden llegar secretos en combate (UnitPower: SecretWhenUnitPowerRestricted): van directos a la barra
 -- (SetValue) y al texto (string.format del cliente), sin compararlos. Nada de esto es protegido: se enseña, se
--- esconde y se recoloca también en combate.
+-- esconde y se recoloca también en combate. Con "barras suaves", la barra se desliza hasta el valor nuevo
+-- (Enum.StatusBarInterpolation.ExponentialEaseOut del cliente, SimpleStatusBarConstantsDocumentation.lua).
 local _, ns = ...
 
 local PowerBars = {
@@ -15,6 +16,14 @@ local PowerBars = {
   -- Dónde se ancló el marco: "container" (debajo de PlayerBottomManagedFrameContainer), "player" (debajo de
   -- PlayerFrame), "none" (no hay PlayerFrame) o nil (aún no se ha intentado).
   anchor = nil,
+  -- Marco y punto de serie del ancla, y desplazamiento con que se colocó (para no recolocar si no cambia).
+  anchorFrame = nil,
+  baseX = 0,
+  baseY = 0,
+  placedX = nil,
+  placedY = nil,
+  -- Interpolación con la que se pone el valor de las barras que ya se veían (nil: al momento).
+  interpolation = nil,
   -- Formas de escribir el texto que el cliente rechazó (se anotan una vez y no se vuelven a intentar).
   formatFailed = false,
   formattedFailed = false,
@@ -23,7 +32,7 @@ local PowerBars = {
 ns.PowerBars = PowerBars
 
 -- Tipo de recurso de cada barra (Enum.PowerType de Forever, PowerTypeConstantsDocumentation.lua: Mana 0, Rage 1,
--- Energy 3) y su nombre en PowerBarColor y en UNIT_POWER_UPDATE.
+-- Energy 3) y su nombre en PowerBarColor y en UNIT_POWER_FREQUENT.
 PowerBars.TYPES = {
   mana = { powerType = 0, token = "MANA" },
   energy = { powerType = 3, token = "ENERGY" },
@@ -46,8 +55,12 @@ PowerBars.TEXT_SIZE = 10
 -- PlayerFrame, +30, +25).
 PowerBars.CONTAINER_OFFSET_X, PowerBars.CONTAINER_OFFSET_Y = 30, 25
 
--- Avisos del jugador que escucha el marco mientras el módulo está encendido.
-PowerBars.UNIT_EVENTS = { "UNIT_POWER_UPDATE", "UNIT_MAXPOWER", "UNIT_DISPLAYPOWER" }
+-- Avisos del jugador que escucha el marco mientras el módulo está encendido. UNIT_POWER_FREQUENT llega con cada cambio
+-- del recurso; UNIT_POWER_UPDATE, el que usa la curación, es la versión no frecuente (el marco de jugador de Blizzard,
+-- con frequentUpdates, no la usa: lee en cada fotograma). El maná y la energía suben a tics: la interpolación desliza la
+-- barra entre uno y otro.
+PowerBars.POWER_EVENT = "UNIT_POWER_FREQUENT"
+PowerBars.UNIT_EVENTS = { PowerBars.POWER_EVENT, "UNIT_MAXPOWER", "UNIT_DISPLAYPOWER" }
 PowerBars.FORM_EVENT = "UPDATE_SHAPESHIFT_FORM"
 
 -- Ajustes de las barras, o nil si no se ve ninguna: módulo apagado en este personaje, apartado sin preparar o sin
@@ -68,6 +81,15 @@ function PowerBars.CurrentType()
     return nil
   end
   return powerType
+end
+
+-- Interpolación para las barras suaves, o nil (al momento) si están apagadas o el cliente no la tiene.
+function PowerBars.Interpolation(settings)
+  local interpolations = Enum and Enum.StatusBarInterpolation
+  if not settings.smooth or not interpolations then
+    return nil
+  end
+  return interpolations.ExponentialEaseOut
 end
 
 -- ¿Se ve la barra key? Marcada, el personaje tiene ese recurso (máximo mayor que 0; secreto cuenta como que sí) y, con
@@ -112,7 +134,7 @@ end
 
 -- El marco de las barras, hijo de PlayerFrame (sigue su escala y se esconde con él) y debajo de la zona que Blizzard
 -- deja bajo el marco de jugador (los puntos de combo del druida en gato van ahí): así no los tapa. Se crea la primera
--- vez que hace falta; sin PlayerFrame, nil (y se vuelve a intentar la próxima vez).
+-- vez que hace falta; sin PlayerFrame, nil (y se vuelve a intentar la próxima vez). Lo coloca PlaceHolder.
 function PowerBars:EnsureHolder()
   if self.holder then
     return self.holder
@@ -126,10 +148,10 @@ function PowerBars:EnsureHolder()
   holder:SetSize(PowerBars.WIDTH, 1)
   local container = PlayerBottomManagedFrameContainer
   if container then
-    holder:SetPoint("TOP", container, "BOTTOM", 0, 0)
+    self.anchorFrame, self.baseX, self.baseY = container, 0, 0
     self.anchor = "container"
   else
-    holder:SetPoint("TOP", playerFrame, "BOTTOM", PowerBars.CONTAINER_OFFSET_X, PowerBars.CONTAINER_OFFSET_Y)
+    self.anchorFrame, self.baseX, self.baseY = playerFrame, PowerBars.CONTAINER_OFFSET_X, PowerBars.CONTAINER_OFFSET_Y
     self.anchor = "player"
   end
   for _, key in ipairs(ns.Database.BAR_KEYS) do
@@ -138,6 +160,17 @@ function PowerBars:EnsureHolder()
   holder:Hide()
   self.holder = holder
   return holder
+end
+
+-- Coloca el marco en su sitio de serie más el desplazamiento del perfil; si no cambió, no lo toca.
+function PowerBars:PlaceHolder(settings)
+  local x, y = self.baseX + settings.offsetX, self.baseY + settings.offsetY
+  if self.placedX == x and self.placedY == y then
+    return
+  end
+  self.holder:ClearAllPoints()
+  self.holder:SetPoint("TOP", self.anchorFrame, "BOTTOM", x, y)
+  self.placedX, self.placedY = x, y
 end
 
 -- Lo que lleva el texto: el patrón y sus valores, el % (con la curva del núcleo, de 0 a 100) y el valor, o solo el valor
@@ -179,12 +212,17 @@ function PowerBars:WriteText(text, powerType, value)
   return false
 end
 
--- Valor y texto de una barra que se ve, con una sola lectura (UNIT_POWER_UPDATE llega con cada tic de recurso).
-function PowerBars:UpdateValue(key)
+-- Valor y texto de una barra que se ve, con una sola lectura (UNIT_POWER_FREQUENT llega con cada cambio del recurso).
+-- interpolation: la de las barras suaves, o nil para ponerlo al momento.
+function PowerBars:UpdateValue(key, interpolation)
   local bar = self.bars[key]
   local powerType = PowerBars.TYPES[key].powerType
   local value = UnitPower("player", powerType)
-  bar:SetValue(value)
+  if interpolation then
+    bar:SetValue(value, interpolation)
+  else
+    bar:SetValue(value)
+  end
   if bar.text:IsShown() then
     self:WriteText(bar.text, powerType, value)
   end
@@ -216,10 +254,12 @@ function PowerBars:SetListening(listening)
 end
 
 -- Qué barras se ven, su sitio (una debajo de otra, en el orden de Database.BAR_KEYS), su alto, su texto, su máximo y
--- su valor. Sin ajustes (módulo apagado o sin perfil) se esconde todo y se deja de escuchar.
+-- su valor. Sin ajustes (módulo apagado o sin perfil) se esconde todo y se deja de escuchar. Una barra que aparece
+-- toma su valor al momento (si no, se deslizaría desde el que tenía al esconderse); las que ya se veían, suaves.
 function PowerBars:Refresh()
   local settings = Settings()
   self:SetListening(settings ~= nil)
+  local before = self.shown
   self.shown = {}
   if not settings then
     if self.holder then
@@ -231,6 +271,8 @@ function PowerBars:Refresh()
   if not holder then
     return
   end
+  self:PlaceHolder(settings)
+  self.interpolation = PowerBars.Interpolation(settings)
   local currentType = PowerBars.CurrentType()
   local offset = 0
   for _, key in ipairs(ns.Database.BAR_KEYS) do
@@ -244,7 +286,7 @@ function PowerBars:Refresh()
       bar:SetSize(PowerBars.WIDTH, settings.height)
       bar.text:SetShown(settings.text)
       bar:SetMinMaxValues(0, UnitPowerMax("player", PowerBars.TYPES[key].powerType))
-      self:UpdateValue(key)
+      self:UpdateValue(key, before[key] and self.interpolation or nil)
       offset = offset + settings.height + PowerBars.GAP
     end
   end
@@ -252,19 +294,19 @@ function PowerBars:Refresh()
   holder:SetShown(offset > 0)
 end
 
--- Avisos del marco. UNIT_POWER_UPDATE solo pone al día la barra de ese recurso (si llega secreto o sin recurso, todas
+-- Avisos del marco. UNIT_POWER_FREQUENT solo pone al día la barra de ese recurso (si llega secreto o sin recurso, todas
 -- las que se ven); el máximo, el recurso de ahora y la forma pueden cambiar qué barras se ven: todo.
 function PowerBars:OnEvent(event, _, token)
-  if event == "UNIT_POWER_UPDATE" then
+  if event == PowerBars.POWER_EVENT then
     if not ns.IsSecret(token) and token ~= nil then
       local key = PowerBars.KEY_BY_TOKEN[token]
       if key and self.shown[key] then
-        self:UpdateValue(key)
+        self:UpdateValue(key, self.interpolation)
       end
       return
     end
     for key in pairs(self.shown) do
-      self:UpdateValue(key)
+      self:UpdateValue(key, self.interpolation)
     end
     return
   end
@@ -298,7 +340,7 @@ function PowerBars:Summary()
 end
 
 -- Marco propio: los avisos del jugador (SetListening) y la entrada al mundo, cada uno protegido (un fallo se anota
--- una vez en /ars diag; UNIT_POWER_UPDATE llega con cada tic).
+-- una vez en /ars diag; UNIT_POWER_FREQUENT llega con cada cambio del recurso).
 local eventFrame = CreateFrame("Frame")
 PowerBars.eventFrame = eventFrame
 eventFrame:RegisterEvent("PLAYER_ENTERING_WORLD")

@@ -1,5 +1,5 @@
--- Pestaña Recursos (Arsilus_Power/UI/TabPower.lua): un recuadro por barra con si se ve y cuándo, y el de aspecto con
--- el alto y el texto. Edita el perfil elegido y avisa "playerBars".
+-- Pestaña Recursos (Arsilus_Power/UI/TabPower.lua): un recuadro por barra con si se ve y cuándo, el de aspecto con
+-- el alto, el texto y las barras suaves, y el de posición con X e Y. Edita el perfil elegido y avisa "playerBars".
 local Harness = require("harness")
 local Stubs = require("wow_stubs")
 local Loader = require("loader")
@@ -78,6 +78,17 @@ describe("TabPower", function()
     assertEquals(bars.height, 16)
     assertFalse(bars.text)
     assertEquals(announced, { "playerBars", "playerBars", "playerBars", "playerBars" })
+    local smooth = controls["Smooth bars (they slide to the new value)"][1]
+    assertTrue(smooth.getValue())
+    smooth.setValue(false)
+    assertFalse(bars.smooth)
+    assertEquals(controls["Horizontal (X)"][1].range, { -300, 300, 1 })
+    assertEquals(controls["Vertical (Y)"][1].range, { -300, 300, 1 })
+    controls["Horizontal (X)"][1].setValue(-40)
+    controls["Vertical (Y)"][1].setValue(15)
+    assertEquals({ bars.offsetX, bars.offsetY }, { -40, 15 })
+    assertEquals(controls["Vertical (Y)"][1].getValue(), 15)
+    assertEquals(#announced, 7)
     ns.TabPower.Refresh()
     for _, list in pairs(controls) do
       for _, entry in ipairs(list) do

@@ -14,8 +14,8 @@ Database.BAR_KEYS = { "mana", "energy", "rage" }
 Database.WHEN = { NOT_CURRENT = true, ALWAYS = true }
 
 Database.ENUMS = { when = Database.WHEN }
--- Alto de cada barra en píxeles.
-Database.RANGES = { height = { 4, 20 } }
+-- Alto de cada barra y desplazamiento de las barras desde su sitio de serie, en píxeles.
+Database.RANGES = { height = { 4, 20 }, offsetX = { -300, 300 }, offsetY = { -300, 300 } }
 
 -- Reglas de FillDefaults del núcleo para este apartado.
 Database.RULES = {
@@ -26,7 +26,9 @@ Database.RULES = {
 }
 
 -- De serie solo el maná, cuando no es el recurso de ahora: es lo que falta en el marco de Blizzard (Forever no carga
--- AlternatePowerBar). height: alto de cada barra; text: el % y el valor encima ("35% 1884").
+-- AlternatePowerBar). height: alto de cada barra; text: el % y el valor encima ("35% 1884"); smooth: la barra se
+-- desliza hasta el valor nuevo en vez de saltar; offsetX/offsetY: cuánto se mueven las barras desde su sitio de serie
+-- (debajo del marco de jugador y de los puntos de combo; X a la derecha, Y hacia arriba).
 function Database.DefaultPlayerBars()
   return {
     mana = { show = true, when = "NOT_CURRENT" },
@@ -34,6 +36,9 @@ function Database.DefaultPlayerBars()
     rage = { show = false, when = "NOT_CURRENT" },
     height = 10,
     text = true,
+    smooth = true,
+    offsetX = 0,
+    offsetY = 0,
   }
 end
 

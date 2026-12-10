@@ -78,7 +78,8 @@ GameWorld.FOREVER_EVENTS = {
   UNIT_FLAGS = "UnitDocumentation.lua", UNIT_HEALTH = "UnitDocumentation.lua",
   UNIT_HEAL_PREDICTION = "UnitDocumentation.lua", UNIT_IN_RANGE_UPDATE = "UnitDocumentation.lua",
   UNIT_MAXHEALTH = "UnitDocumentation.lua", UNIT_MAXPOWER = "UnitDocumentation.lua",
-  UNIT_NAME_UPDATE = "UnitDocumentation.lua", UNIT_POWER_UPDATE = "UnitDocumentation.lua",
+  UNIT_NAME_UPDATE = "UnitDocumentation.lua", UNIT_POWER_FREQUENT = "UnitDocumentation.lua",
+  UNIT_POWER_UPDATE = "UnitDocumentation.lua",
   UNIT_QUEST_LOG_CHANGED = "UnitDocumentation.lua", UNIT_TARGET = "UnitDocumentation.lua",
   UNIT_THREAT_LIST_UPDATE = "UnitDocumentation.lua", UNIT_THREAT_SITUATION_UPDATE = "UnitDocumentation.lua",
   UPDATE_SHAPESHIFT_FORM = "SpellBookDocumentation.lua",
@@ -251,9 +252,11 @@ end
 -- UnitPowerMax y UnitPowerPercent; Enum.PowerType: Mana 0, Rage 1, Energy 3). game.power: currentType, el recurso de
 -- ahora, y por tipo { value, maximum }; para cambiar de forma se cambia y se avisa UNIT_DISPLAYPOWER. Los colores de
 -- cada recurso (PowerBarColor, de Mainline/PowerBarColorUtil.lua: se carga en la familia mainline, que incluye Forever;
--- los ficheros que Forever no carga llevan ExcludeLoadGameType camelot).
+-- los ficheros que Forever no carga llevan ExcludeLoadGameType camelot). Las barras de estado se pueden deslizar hasta
+-- su valor (Enum.StatusBarInterpolation, SimpleStatusBarConstantsDocumentation.lua).
 local function AddPlayerFrame(game)
   local environment = game.environment
+  environment.Enum.StatusBarInterpolation = { Immediate = 0, ExponentialEaseOut = 1 }
   environment.PowerBarColor = {
     MANA = { r = 0, g = 0, b = 1 }, RAGE = { r = 1, g = 0, b = 0 }, ENERGY = { r = 1, g = 1, b = 0 },
   }

@@ -15,7 +15,11 @@ L.POWER_WHEN_ALWAYS = "Always"
 L.POWER_LOOK_TITLE = "Look"
 L.POWER_HEIGHT = "Bar height"
 L.POWER_TEXT = "Text with the % and the value"
-L.POWER_NOTE = "The bars go under Blizzard's player frame (and under the druid's combo points) and follow it if you move it. A bar only shows if your character has that power: a druid in cat or bear form sees its mana."
+L.POWER_SMOOTH = "Smooth bars (they slide to the new value)"
+L.POWER_POSITION_TITLE = "Position"
+L.POWER_OFFSET_X = "Horizontal (X)"
+L.POWER_OFFSET_Y = "Vertical (Y)"
+L.POWER_NOTE = "The bars go under Blizzard's player frame (and under the druid's combo points) and follow it if you move it; X and Y move them from that spot. A bar only shows if your character has that power: a druid in cat or bear form sees its mana."
 
 -- Diagnóstico de las barras (/ars diag)
 L.DIAG_POWER = "Player power bars: %s · anchored %s · current power: %s · %s"

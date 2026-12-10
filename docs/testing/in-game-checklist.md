@@ -467,3 +467,8 @@ Con el cliente en inglés, los textos citados salen en inglés ("Module Healing:
   pestaña Módulos y el menú del minimapa hacen lo mismo.
 - [ ] Con otro personaje sin maná (guerrero o pícaro), el maná en "Siempre" no saca ninguna barra.
 - [ ] Con un perfil por especialización, cada especialización guarda sus barras.
+- [ ] Barras suaves (de serie, encendido): en gato, con el maná subiendo, la barra se desliza en cada tic en vez de
+  saltar; al desmarcar "Barras suaves" vuelve a saltar. Al salir de forma normal a gato, la barra sale ya en su valor
+  (no se desliza desde otro).
+- [ ] Posición: los deslizadores "Horizontal (X)" y "Vertical (Y)" mueven las barras al momento (también en combate)
+  desde su sitio debajo de los puntos de combo; con 0 y 0 vuelven a él. `/reload` las deja donde estaban.

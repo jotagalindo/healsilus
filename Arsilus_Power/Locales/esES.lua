@@ -20,7 +20,11 @@ L.POWER_WHEN_ALWAYS = "Siempre"
 L.POWER_LOOK_TITLE = "Aspecto"
 L.POWER_HEIGHT = "Alto de las barras"
 L.POWER_TEXT = "Texto con el % y el valor"
-L.POWER_NOTE = "Las barras van debajo del marco de jugador de Blizzard (y debajo de los puntos de combo del druida) y lo siguen si lo mueves. Una barra solo sale si tu personaje tiene ese recurso: un druida en forma de gato u oso ve su maná."
+L.POWER_SMOOTH = "Barras suaves (se deslizan hasta el valor nuevo)"
+L.POWER_POSITION_TITLE = "Posición"
+L.POWER_OFFSET_X = "Horizontal (X)"
+L.POWER_OFFSET_Y = "Vertical (Y)"
+L.POWER_NOTE = "Las barras van debajo del marco de jugador de Blizzard (y debajo de los puntos de combo del druida) y lo siguen si lo mueves; X e Y las mueven desde ese sitio. Una barra solo sale si tu personaje tiene ese recurso: un druida en forma de gato u oso ve su maná."
 
 -- Diagnóstico de las barras (/ars diag)
 L.DIAG_POWER = "Barras de recurso del jugador: %s · ancladas %s · recurso de ahora: %s · %s"
