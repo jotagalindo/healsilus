@@ -5,10 +5,21 @@ local _, ns = ...
 local L = ns.L
 local Widgets = ns.Widgets
 
-local TabBuffs = { options = nil, pool = nil, overrideCheckbox = nil, clickButtons = {} }
+local TabBuffs = {
+  options = nil, clicks = nil, help = nil, pool = nil, overrideCheckbox = nil, clickButtons = {}, clickLabels = {},
+  listTitle = nil, listTop = nil,
+}
 ns.TabBuffs = TabBuffs
 
-local LIST_TOP, ROW_HEIGHT = -170, 26
+-- Dos columnas: a la izquierda los avisos, el color y los minutos; a la derecha la nota, la opción de cualquier clic y
+-- los dos clics. Cada una baja lo que ocupen sus textos (Widgets.Stack con ancho: las casillas y la nota se parten en
+-- líneas) y la lista de buffs empieza debajo de la más larga, así ningún texto pisa otro en ningún idioma.
+TabBuffs.LEFT_WIDTH, TabBuffs.RIGHT_X = 310, 330
+local CLICK_LABEL_WIDTH, CLICK_BUTTON_WIDTH, CLICK_GAP = 200, 200, 8
+local OVERRIDE_ROW_HEIGHT, CLICK_ROW_HEIGHT, SWATCH_ROW_HEIGHT = 32, 28, 30
+-- La lista: separación de las columnas, alto de su título (con el botón de añadir al lado) y de cada fila (24 px y
+-- uno de hueco: las 12 filas que caben, Widgets.MAX_LIST_ROWS, entran en el panel aunque las columnas bajen).
+local LIST_GAP, LIST_HEADER_HEIGHT, ROW_HEIGHT = 6, 28, 25
 
 TabBuffs.TARGET_LABELS = {
   ALL = L.TARGETS_ALL,
@@ -153,45 +164,65 @@ local function PaintRow(row, item)
   end
 end
 
-function TabBuffs.Build(panel)
-  local options = Widgets.Stack(panel, 0, 0)
-  options:Add(Widgets.Checkbox(panel, L.BUFFS_ENABLED, Widgets.SectionGetter("buffs", "enabled"), Widgets.SectionSetter("buffs", "enabled")), 28)
-  options:Add(Widgets.Checkbox(panel, L.BUFFS_COLOR_BAR, Widgets.SectionGetter("buffs", "colorBar"), Widgets.SectionSetter("buffs", "colorBar")), 28)
+-- Cuadrado del color con su texto al lado, partido en líneas si no cabe en la columna; la fila crece con él.
+local function BuildSwatchRow(panel)
   local swatch = Widgets.ColorSwatch(panel, Widgets.SectionGetter("buffs", "barColor"), function(red, green, blue)
     Widgets.Debounce("buffs:barColor", function()
       Widgets.SectionSetter("buffs", "barColor")({ r = red, g = green, b = blue })
     end)
   end)
   local swatchLabel = Widgets.Label(panel, L.BUFFS_BAR_COLOR)
-  swatchLabel:SetPoint("LEFT", swatch, "RIGHT", 8, 0)
-  options:Add(swatch, 30)
+  swatchLabel:SetPoint("LEFT", swatch, "RIGHT", CLICK_GAP, 0)
+  swatchLabel:SetWidth(TabBuffs.LEFT_WIDTH - Widgets.SWATCH_SIZE - CLICK_GAP)
+  swatchLabel:SetWordWrap(true)
+  swatch.label = swatchLabel
+  swatch.RowHeight = function(_, minimum)
+    return minimum + Widgets.ExtraLinesHeight(swatchLabel)
+  end
+  return swatch
+end
+
+-- Columna de la izquierda: avisar, colorear, el color y los minutos.
+local function BuildOptions(panel)
+  local options = Widgets.Stack(panel, 0, 0, TabBuffs.LEFT_WIDTH)
+  options:Add(Widgets.Checkbox(panel, L.BUFFS_ENABLED, Widgets.SectionGetter("buffs", "enabled"), Widgets.SectionSetter("buffs", "enabled")), 28)
+  options:Add(Widgets.Checkbox(panel, L.BUFFS_COLOR_BAR, Widgets.SectionGetter("buffs", "colorBar"), Widgets.SectionSetter("buffs", "colorBar")), 28)
+  options:Add(BuildSwatchRow(panel), SWATCH_ROW_HEIGHT)
   local range = ns.Database.RANGES.refreshBelow
   options:Add(Widgets.Slider(panel, L.BUFFS_REFRESH_BELOW, range[1], range[2], 1,
     Widgets.SectionGetter("buffs", "refreshBelow"), Widgets.SectionSetter("buffs", "refreshBelow")), 48)
-  TabBuffs.options = options
-  local help = Widgets.Label(panel, L.BUFFS_HELP, "GameFontHighlightSmall")
-  help:SetPoint("TOPLEFT", panel, "TOPLEFT", 330, -4)
-  help:SetPoint("RIGHT", panel, "RIGHT", 0, 0)
+  return options
+end
+
+-- Columna de la derecha: la nota, cualquier clic pone el buff y el clic de cada versión, cada texto con su alto.
+local function BuildClicks(panel)
+  local width = ns.Config.SIZE.content[1] - TabBuffs.RIGHT_X
+  local clicks = Widgets.Stack(panel, TabBuffs.RIGHT_X, -4, width)
+  TabBuffs.help = clicks:Add(Widgets.Note(panel, L.BUFFS_HELP, width), Widgets.LINE_HEIGHT)
   -- Misma opción que en la pestaña Clics: fuera de combate, cualquier clic pone el buff que falta.
-  local override = Widgets.Checkbox(panel, L.CLICKS_BUFF_OVERRIDE, Widgets.SectionGetter("clicks", "buffOverride"),
-    Widgets.SectionSetter("clicks", "buffOverride"))
-  override:SetPoint("TOPLEFT", help, "BOTTOMLEFT", 0, -8)
-  TabBuffs.overrideCheckbox = override
-  TabBuffs.clickButtons = {}
-  local previous = override
+  TabBuffs.overrideCheckbox = clicks:Add(Widgets.Checkbox(panel, L.CLICKS_BUFF_OVERRIDE,
+    Widgets.SectionGetter("clicks", "buffOverride"), Widgets.SectionSetter("clicks", "buffOverride")), OVERRIDE_ROW_HEIGHT)
+  TabBuffs.clickButtons, TabBuffs.clickLabels = {}, {}
   for _, spec in ipairs(TabBuffs.CLICK_KINDS) do
-    local label = Widgets.Label(panel, spec.label, "GameFontHighlightSmall")
-    label:SetPoint("TOPLEFT", previous, "BOTTOMLEFT", 0, -14)
-    label:SetWidth(200)
-    local button = Widgets.Button(panel, "", 200, function(self)
+    local label = clicks:Add(Widgets.Note(panel, spec.label, CLICK_LABEL_WIDTH), CLICK_ROW_HEIGHT)
+    local button = Widgets.Button(panel, "", CLICK_BUTTON_WIDTH, function(self)
       OpenKeyChoices(self, spec.kind)
     end)
-    button:SetPoint("LEFT", label, "RIGHT", 8, 0)
-    TabBuffs.clickButtons[spec.kind] = button
-    previous = label
+    button:SetPoint("LEFT", label, "RIGHT", CLICK_GAP, 0)
+    TabBuffs.clickButtons[spec.kind], TabBuffs.clickLabels[spec.kind] = button, label
   end
+  return clicks
+end
+
+function TabBuffs.Build(panel)
+  TabBuffs.options = BuildOptions(panel)
+  TabBuffs.clicks = BuildClicks(panel)
+  -- La lista, debajo de la columna que más baje: su título con el botón de añadir al lado y las filas debajo.
+  local top = math.min(TabBuffs.options.y, TabBuffs.clicks.y) - LIST_GAP
+  TabBuffs.listTop = top - LIST_HEADER_HEIGHT
   local title = Widgets.Label(panel, L.BUFFS_LIST, "GameFontNormal")
-  title:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -122)
+  title:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, top - 4)
+  TabBuffs.listTitle = title
   local add = Widgets.Button(panel, L.ADD_SPELL, 140, function(self)
     if #Watched() >= Widgets.MAX_LIST_ROWS then
       ns.Print(L.LIST_FULL)
@@ -203,18 +234,18 @@ function TabBuffs.Build(panel)
       ns.Config:Changed("buffs")
     end)
   end)
-  add:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -142)
+  add:SetPoint("LEFT", title, "RIGHT", 12, 0)
   TabBuffs.pool = Widgets.RowPool(panel, CreateBuffRow)
 end
 
 function TabBuffs.Refresh()
   TabBuffs.options:Refresh()
-  TabBuffs.overrideCheckbox:Refresh()
+  TabBuffs.clicks:Refresh()
   for kind, button in pairs(TabBuffs.clickButtons) do
     local key = TabBuffs.KeyFor(kind)
     button:SetText(key and ns.TabClicks.KeyLabel(key) or L.NONE)
   end
-  TabBuffs.pool:Render(TabBuffs.Items(), PaintRow, 0, LIST_TOP, ROW_HEIGHT)
+  TabBuffs.pool:Render(TabBuffs.Items(), PaintRow, 0, TabBuffs.listTop, ROW_HEIGHT)
 end
 
 ns.RegisterTab("buffs", L.TAB_BUFFS, TabBuffs.Build, TabBuffs.Refresh)

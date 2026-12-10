@@ -189,9 +189,8 @@ local function CreateCell(panel, key, title)
 end
 
 function TabClicks.Build(panel)
-  local help = Widgets.Label(panel, L.CLICKS_HELP, "GameFontHighlightSmall")
+  local help = Widgets.Note(panel, L.CLICKS_HELP, ns.Config.SIZE.content[1])
   help:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, 0)
-  help:SetPoint("RIGHT", panel, "RIGHT", 0, 0)
   for column, button in ipairs(ns.MOUSE_BUTTONS) do
     local header = Widgets.Label(panel, BUTTON_LABELS[button], "GameFontNormalSmall")
     header:SetPoint("TOPLEFT", panel, "TOPLEFT", LABEL_WIDTH + (column - 1) * CELL_WIDTH, GRID_TOP + 16)

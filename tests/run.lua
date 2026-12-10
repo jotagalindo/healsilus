@@ -41,6 +41,7 @@ local TEST_FILES = {
   "tests/healing/test_tab_clicks.lua",
   "tests/healing/test_tab_frames.lua",
   "tests/healing/test_tab_lists.lua",
+  "tests/healing/test_tab_layout.lua",
   "tests/core/test_diagnostics_commands.lua",
   "tests/core/test_bootstrap.lua",
   "tests/core/test_handover_flow.lua",

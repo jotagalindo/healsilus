@@ -145,11 +145,16 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   versión nueva. Instalada en el juego. Checklist 68 sin probar.
 - Recursos dentro del marco de jugador, como su tercera barra (el marco de Blizzard con hueco para ella): PR #25 (rama
   `claude/power-bars-border`), fusionada en `main` con squash el 2026-12-10 porque el usuario pidió la release.
-  Checklist 69 sin probar; a mirar sobre todo que el marco con tercera barra de Forever encaje con el suyo.
+  Instalada en el juego. Checklist 69 sin probar; a mirar sobre todo que el marco con tercera barra de Forever encaje
+  con el suyo.
 - Recursos con varias barras, una debajo de otra (la primera dentro del marco y las demás debajo): rama
-  `claude/power-bars-stack`, para la release. Checklist 72 sin probar.
-- Grupos (`Arsilus_Groups`, filtro de clases en Buscar grupo): PR #23, de otra sesión, sin fusionar; choca con `main`
-  desde que se fusionó la #24. Su checklist es la 67.
+  `claude/power-bars-stack`, para la release. Instalada en el juego (`AddOns\Arsilus_Power`, basta `/reload`).
+  Checklist 72 sin probar.
+- Grupos (`Arsilus_Groups`, filtro de clases en Buscar grupo): PR #23, de otra sesión, sin fusionar. Su checklist es la
+  67.
+- Textos de las opciones que se pisaban (pestaña Buffs: la etiqueta larga de la izquierda sobre la nota, y la casilla de
+  debajo de la nota encima de su última línea): PR #26 (rama `claude/buffs-tab-layout`), fusionada en `main` con squash
+  el 2026-12-10 porque el usuario pidió la release. Instalada en el juego. Checklist 70 sin probar.
 
 ## Registro
 
@@ -1049,6 +1054,32 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
 - `tests/lib/player_frame.lua` (nuevo): el marco de jugador de Forever con esas piezas, para las pruebas de Recursos y el
   mundo falso. Los marcos falsos tienen máscaras y recuerdan si una textura toma el tamaño de su atlas. 1005 pruebas OK.
   Checklist 69.
+
+### 2026-12-10 — Textos de las opciones que se pisaban (rama `claude/buffs-tab-layout`)
+
+- Queja (captura de Curación → Buffs en español): "Colorear la barra de quien no tenga un buff (fuera de combate)" se
+  montaba sobre la nota de la derecha, y la casilla "Fuera de combate, cualquier clic pone el buff…" sobre la última
+  línea de la nota.
+- Causas: la etiqueta de una casilla no tenía ancho (sale entera en una línea, pase por donde pase); y la nota estaba
+  anclada por dos puntos (`TOPLEFT` y `RIGHT` del panel), así que su alto no era el de sus líneas y lo anclado a su
+  borde de abajo quedaba encima del texto. Lo mismo en Debuffs (la casilla de quitar debuffs debajo de la columna de
+  la derecha, en x = 300) y en recuadros de 240 px (Recursos: "Barras suaves…"; Bolsas: dos casillas que se salían).
+- Arreglo en el núcleo (`UI/Widgets.lua`):
+  - `Widgets.Note(padre, texto, ancho)`: nota con ancho propio y un solo punto; su alto es el de sus líneas.
+  - Las casillas tienen `FitWidth(ancho)` (parten su texto) y `RowHeight(mínimo)`; los deslizadores parten su texto
+    antes del número (`SLIDER_VALUE_SPACE`). `Widgets.Stack(…, ancho)` y `Section` ajustan las casillas a su ancho y
+    bajan lo que ocupen sus líneas de más (`ExtraLinesHeight`, con `GetNumLines`, que existe en Forever): lo que cabe
+    en una línea queda donde estaba. Los campos propios se leen con `rawget`.
+- Buffs: dos columnas (`Widgets.Stack` con ancho: 310 a la izquierda, la derecha desde x = 330 hasta el borde), la
+  nota mide su alto y empuja lo de debajo, y la lista empieza debajo de la columna más larga (título y "Añadir" en la
+  misma línea, filas de 25 px: las 12 caben). Debuffs: columna de 290 px y los tipos debajo de ella. Clics: su nota
+  también con `Widgets.Note`. Ningún texto cambia (otras sesiones tocan los de Buffs).
+- Pruebas: los textos falsos miden líneas y alto con su ancho (`GetNumLines`/`GetStringHeight` en `fake_frames`, unos
+  6,6 px por letra a 12 px y 5,2 a 10). `tests/healing/test_tab_layout.lua` abre Buffs y Debuffs en el mundo de punta a
+  punta en inglés y en español y comprueba anchos, que cada fila empiece debajo de la anterior y que la lista quepa;
+  falla con el código anterior. 1007 pruebas OK. Checklist 70.
+- Fuera de esto: en el mundo de punta a punta, la pestaña Aspecto falla al construirse (`Preview.lua:108`,
+  `AbbreviateLargeNumbers` no está en el mundo falso); la prueba nueva solo mira los fallos de su pestaña.
 
 ### 2026-12-10 — Recursos: varias barras, una debajo de otra (rama `claude/power-bars-stack`)
 
