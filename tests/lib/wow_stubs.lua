@@ -131,6 +131,45 @@ function Stubs.NewMock()
   return setmetatable({}, MockMeta)
 end
 
+-- Funciones de texto y de números del entorno restringido de Forever (RESTRICTED_FUNCTIONS_SCOPE de
+-- Blizzard_RestrictedAddOnEnvironment/RestrictedEnvironment.lua). Un fragmento seguro que use otra cosa falla aquí
+-- como en el juego.
+local RESTRICTED_FUNCTIONS = {
+  math = math, string = string, select = select, tonumber = tonumber, tostring = tostring,
+  format = string.format, gmatch = string.gmatch, gsub = string.gsub, strbyte = string.byte, strchar = string.char,
+  strfind = string.find, strlower = string.lower,
+  strlen = function(text)
+    return #text
+  end, strmatch = string.match, strrep = string.rep,
+  strrev = string.reverse, strsub = string.sub, strupper = string.upper,
+}
+
+-- Ejecuta un fragmento seguro (código restringido en texto) sobre frame, como SecureHandler_Self_Execute de Forever:
+-- self es un asa del marco que, como HANDLE en RestrictedFrames.lua, no lee atributos que empiezan por "_" y falla
+-- al escribirlos; signature nombra los argumentos que siguen a self ("name,value").
+function Stubs.RunRestricted(frame, body, signature, ...)
+  local handle = {}
+  function handle:GetAttribute(name)
+    if type(name) ~= "string" or string.match(name, "^_") then
+      return nil
+    end
+    return frame:GetAttribute(name)
+  end
+  function handle:SetAttribute(name, value)
+    if type(name) ~= "string" or string.match(name, "^_") then
+      error("Invalid attribute name", 2)
+    end
+    frame:SetAttribute(name, value)
+  end
+  local scope = {}
+  for key, entry in pairs(RESTRICTED_FUNCTIONS) do
+    scope[key] = entry
+  end
+  local chunk = assert(loadstring("local self, " .. signature .. " = ...\n" .. body, "restricted snippet"))
+  setfenv(chunk, scope)
+  return chunk(handle, ...)
+end
+
 local FrameFallback = {
   __index = function()
     return function()

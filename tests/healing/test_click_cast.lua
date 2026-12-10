@@ -73,10 +73,12 @@ describe("ClickCast.BuildAttributes", function()
     assertEquals(AsPairs(ns.ClickCast.BuildAttributes(bindings, FakeResolver, { targetOnClick = true, avoidBlueCursor = true })), {
       "type1=target", "type2=togglemenu",
       "shift-type2=macro", "shift-macrotext2=/target [@mouseover]\n/cast [@mouseover] Spell774\n/stopspelltarget",
+      "arsilus-unit-macros=shift-macrotext2",
     })
     assertEquals(AsPairs(ns.ClickCast.BuildAttributes(bindings, FakeResolver, { targetOnClick = false, avoidBlueCursor = true })), {
       "type1=target", "type2=togglemenu",
       "shift-type2=macro", "shift-macrotext2=/cast [@mouseover] Spell774\n/stopspelltarget",
+      "arsilus-unit-macros=shift-macrotext2",
     })
     assertEquals(AsPairs(ns.ClickCast.BuildAttributes(bindings, FakeResolver, { targetOnClick = false, avoidBlueCursor = false })), {
       "type1=target", "type2=togglemenu", "shift-type2=spell", "shift-spell2=Spell774",
@@ -99,18 +101,26 @@ describe("ClickCast.ResolveSpell", function()
   end)
 end)
 
-describe("ClickCast application", function()
-  local function FakeSecureFrame()
-    local frame = { attributes = {} }
-    function frame:SetAttribute(name, value)
-      self.attributes[name] = value
-    end
-    function frame:GetAttribute(name)
-      return self.attributes[name]
-    end
-    return frame
+-- Botón seguro falso; con unit, ya tiene esa unidad (la que le da la cabecera).
+local function FakeSecureFrame(unit)
+  local frame = { attributes = { unit = unit } }
+  function frame:SetAttribute(name, value)
+    self.attributes[name] = value
   end
+  function frame:GetAttribute(name)
+    return self.attributes[name]
+  end
+  return frame
+end
 
+-- La cabecera da otra unidad a la barra: el juego ejecuta su fragmento seguro (UNIT_SNIPPET) en el entorno
+-- restringido, también en combate.
+local function HandUnit(ns, button, unit)
+  button:SetAttribute("unit", unit)
+  Stubs.RunRestricted(button, ns.ClickCast.UNIT_SNIPPET, "name,value", "unit", unit)
+end
+
+describe("ClickCast application", function()
   it("clears attributes from the previous profile before writing the new ones", function()
     local ns = LoadClickCast()
     local button = FakeSecureFrame()
@@ -174,10 +184,10 @@ describe("ClickCast application", function()
     ns.ClickCast:Apply(profile)
     assertEquals(button.attributes["shift-type3"], "macro")
     assertEquals(button.attributes["shift-macrotext3"], "")
-    assertTrue(ns.ClickCast:SetBuffMacro(button, "/cast [@mouseover] Espinas"))
+    assertTrue(ns.ClickCast:SetBuffSpells(button, "Espinas"))
     assertEquals(button.attributes["shift-macrotext3"], "/cast [@mouseover] Espinas")
     environment.__state.inCombat = true
-    assertEquals(ns.ClickCast:SetBuffMacro(button, ""), false)
+    assertEquals(ns.ClickCast:SetBuffSpells(button, nil), false)
     assertEquals(button.attributes["shift-macrotext3"], "/cast [@mouseover] Espinas")
   end)
 
@@ -192,15 +202,15 @@ describe("ClickCast application", function()
     ns.ClickCast:Apply(profile)
     assertEquals(button.attributes["shift-type3"], "macro")
     assertEquals(button.attributes["shift-macrotext3"], "")
-    ns.ClickCast:SetBuffMacro(button, "/cast [@mouseover] Marca de lo Salvaje", "/cast [@mouseover] Don de lo Salvaje")
+    ns.ClickCast:SetBuffSpells(button, "Marca de lo Salvaje", "Don de lo Salvaje")
     assertEquals(button.attributes.macrotext3, "/cast [@mouseover] Marca de lo Salvaje")
     assertEquals(button.attributes["shift-macrotext3"], "/cast [@mouseover] Don de lo Salvaje")
     -- Sin macro de grupo, el clic de grupo pone lo mismo que el normal.
-    ns.ClickCast:SetBuffMacro(button, "")
+    ns.ClickCast:SetBuffSpells(button, nil)
     assertEquals(button.attributes["shift-macrotext3"], "")
     -- Si solo cambia la macro de grupo, se reescribe aunque la normal sea la misma.
-    ns.ClickCast:SetBuffMacro(button, "/cast [@mouseover] Marca de lo Salvaje", "/cast [@mouseover] Don de lo Salvaje")
-    ns.ClickCast:SetBuffMacro(button, "/cast [@mouseover] Marca de lo Salvaje", "/cast [@mouseover] Dones")
+    ns.ClickCast:SetBuffSpells(button, "Marca de lo Salvaje", "Don de lo Salvaje")
+    ns.ClickCast:SetBuffSpells(button, "Marca de lo Salvaje", "Dones")
     assertEquals(button.attributes["shift-macrotext3"], "/cast [@mouseover] Dones")
   end)
 
@@ -227,28 +237,28 @@ describe("ClickCast application", function()
     ns.ClickCast:Apply(profile)
     assertEquals(writes, 0)
     -- La misma macro de buff tampoco se vuelve a escribir.
-    ns.ClickCast:SetBuffMacro(button, "/cast [@mouseover] Espinas")
+    ns.ClickCast:SetBuffSpells(button, "Espinas")
     writes = 0
-    ns.ClickCast:SetBuffMacro(button, "/cast [@mouseover] Espinas")
+    ns.ClickCast:SetBuffSpells(button, "Espinas")
     assertEquals(writes, 0)
     -- Con una macro escrita, el siguiente Apply devuelve el botón a la lista.
     ns.ClickCast:Apply(profile)
     assertEquals(button.attributes["shift-macrotext3"], "")
     -- Y la macro se vuelve a escribir (no se da por buena la de antes del Apply).
-    ns.ClickCast:SetBuffMacro(button, "/cast [@mouseover] Espinas")
+    ns.ClickCast:SetBuffSpells(button, "Espinas")
     assertEquals(button.attributes["shift-macrotext3"], "/cast [@mouseover] Espinas")
     -- Lo mismo al terminar un override de clics.
     ns.Profiles = { active = profile }
     ns.ClickCast:SetDispelOverride(button, "Curar envenenamiento")
     ns.ClickCast:SetDispelOverride(button, nil)
     assertEquals(button.attributes["shift-macrotext3"], "")
-    ns.ClickCast:SetBuffMacro(button, "/cast [@mouseover] Espinas")
+    ns.ClickCast:SetBuffSpells(button, "Espinas")
     assertEquals(button.attributes["shift-macrotext3"], "/cast [@mouseover] Espinas")
     -- Un clic nuevo se escribe en el botón y en la cabecera.
     profile.bindings["4"] = { kind = "target" }
     ns.ClickCast:Apply(profile)
     assertEquals(button.attributes.type4, "target")
-    assertEquals(header.attributes["hs-attr-count"], 5)
+    assertEquals(header.attributes["hs-attr-count"], 6)
   end)
 
   it("gives a button back its normal clicks after an override", function()
@@ -262,5 +272,106 @@ describe("ClickCast application", function()
     ns.ClickCast:Apply(ns.Profiles.active)
     assertEquals(button.attributes.type1, "target")
     assertEquals(button.attributes.spell1, nil)
+  end)
+end)
+
+describe("ClickCast macros aimed at the bar's own unit", function()
+  local function TargetingProfile(ns)
+    local profile = ns.Database.DefaultProfile()
+    profile.clicks.targetOnClick = true
+    profile.clicks.avoidBlueCursor = true
+    profile.bindings["1"] = { kind = "spell", spellID = 774 }
+    profile.bindings["ctrl-3"] = { kind = "macro", text = "/cast [@mouseover] Innervate" }
+    profile.bindings["alt-1"] = { kind = "buff" }
+    profile.bindings["alt-2"] = { kind = "buffGroup" }
+    ns.Profiles = { active = profile }
+    return profile
+  end
+
+  it("targets the bar's unit by its token, so a click selects someone out of range", function()
+    local ns = LoadClickCast({ { spellID = 774, name = "Rejuvenecimiento", subName = "" } })
+    local button = FakeSecureFrame("party3")
+    ns.UnitButton.buttons[button] = true
+    ns.ClickCast:Apply(TargetingProfile(ns))
+    -- Con [@mouseover], fuera de alcance /target no lo seleccionaba; con el token, sí (y /cast dice "fuera de alcance").
+    assertEquals(button.attributes.macrotext1, "/target [@party3]\n/cast [@party3] Rejuvenecimiento\n/stopspelltarget")
+    -- La macro que escribe el jugador se queda como la escribió.
+    assertEquals(button.attributes["ctrl-macrotext3"], "/cast [@mouseover] Innervate")
+    assertEquals(button.attributes["arsilus-unit-macros"], "macrotext1,alt-macrotext1,alt-macrotext2")
+  end)
+
+  it("lets the header store the macros aimed at the mouse, for the snippet to aim them at each new bar", function()
+    local ns = LoadClickCast({ { spellID = 774, name = "Rejuvenecimiento", subName = "" } })
+    local header = FakeSecureFrame()
+    ns.Headers.list[1] = header
+    ns.ClickCast:Apply(TargetingProfile(ns))
+    local stored = {}
+    for position = 1, header.attributes["hs-attr-count"] do
+      stored[header.attributes["hs-attr-name-" .. position]] = header.attributes["hs-attr-value-" .. position]
+    end
+    assertEquals(stored.macrotext1, "/target [@mouseover]\n/cast [@mouseover] Rejuvenecimiento\n/stopspelltarget")
+    assertEquals(stored["arsilus-unit-macros"], "macrotext1,alt-macrotext1,alt-macrotext2")
+  end)
+
+  it("aims the macros at the new unit in the secure snippet when the header hands the bar another one in combat", function()
+    local ns, environment = LoadClickCast({ { spellID = 774, name = "Rejuvenecimiento", subName = "" } })
+    local button = FakeSecureFrame("party1")
+    ns.UnitButton.buttons[button] = true
+    ns.ClickCast:Apply(TargetingProfile(ns))
+    ns.ClickCast:SetBuffSpells(button, "Marca de lo Salvaje", "Don de lo Salvaje")
+    environment.__state.inCombat = true
+    HandUnit(ns, button, "raid12")
+    assertEquals(button.attributes.macrotext1, "/target [@raid12]\n/cast [@raid12] Rejuvenecimiento\n/stopspelltarget")
+    assertEquals(button.attributes["alt-macrotext1"], "/target [@raid12]\n/cast [@raid12] Marca de lo Salvaje\n/stopspelltarget")
+    assertEquals(button.attributes["alt-macrotext2"], "/target [@raid12]\n/cast [@raid12] Don de lo Salvaje\n/stopspelltarget")
+    assertEquals(button.attributes["ctrl-macrotext3"], "/cast [@mouseover] Innervate")
+    -- Sin unidad (la cabecera esconde la barra), vuelven a apuntar al ratón.
+    HandUnit(ns, button, nil)
+    assertEquals(button.attributes.macrotext1, "/target [@mouseover]\n/cast [@mouseover] Rejuvenecimiento\n/stopspelltarget")
+    -- Cualquier otro atributo no toca las macros.
+    Stubs.RunRestricted(button, ns.ClickCast.UNIT_SNIPPET, "name,value", "type1", "macro")
+    assertEquals(button.attributes.macrotext1, "/target [@mouseover]\n/cast [@mouseover] Rejuvenecimiento\n/stopspelltarget")
+  end)
+
+  it("aims the snippet and the addon code the same way", function()
+    local ns = LoadClickCast()
+    local macro = ns.ClickCast.SpellMacro("Toque de sanación(Rango 4)", { targetOnClick = true, avoidBlueCursor = true })
+    for _, unit in ipairs({ "player", "party4", "raid40", "partypet2", "target", "focus" }) do
+      local button = FakeSecureFrame()
+      button.attributes.macrotext1 = macro
+      button.attributes["arsilus-unit-macros"] = "macrotext1"
+      HandUnit(ns, button, unit)
+      assertEquals(button.attributes.macrotext1, ns.ClickCast.ForUnit(macro, unit), unit)
+    end
+  end)
+
+  it("makes the buff clicks target and avoid the blue cursor like the other clicks", function()
+    local ns = LoadClickCast()
+    local button = FakeSecureFrame("party2")
+    ns.UnitButton.buttons[button] = true
+    ns.ClickCast:Apply(TargetingProfile(ns))
+    ns.ClickCast:SetBuffSpells(button, "Espinas")
+    assertEquals(button.attributes["alt-macrotext1"], "/target [@party2]\n/cast [@party2] Espinas\n/stopspelltarget")
+    -- Espinas no tiene versión de grupo: el clic de grupo pone la normal.
+    assertEquals(button.attributes["alt-macrotext2"], "/target [@party2]\n/cast [@party2] Espinas\n/stopspelltarget")
+    ns.ClickCast:SetBuffSpells(button, nil)
+    assertEquals(button.attributes["alt-macrotext1"], "")
+  end)
+
+  it("aims the click override (cure, buff or resurrection) at the bar's unit", function()
+    local ns = LoadClickCast()
+    local button = FakeSecureFrame("party1")
+    ns.UnitButton.buttons[button] = true
+    ns.ClickCast:Apply(TargetingProfile(ns))
+    ns.ClickCast:SetDispelOverride(button, "Revivir")
+    assertEquals(button.attributes["shift-macrotext2"], "/target [@party1]\n/cast [@party1] Revivir\n/stopspelltarget")
+    -- Todos los clics son del override, también el de la macro del jugador.
+    assertEquals(button.attributes["ctrl-macrotext3"], "/target [@party1]\n/cast [@party1] Revivir\n/stopspelltarget")
+    HandUnit(ns, button, "party4")
+    assertEquals(button.attributes["shift-macrotext2"], "/target [@party4]\n/cast [@party4] Revivir\n/stopspelltarget")
+    -- Al acabar el override, la macro del jugador vuelve tal cual.
+    ns.ClickCast:SetDispelOverride(button, nil)
+    assertEquals(button.attributes["ctrl-macrotext3"], "/cast [@mouseover] Innervate")
+    assertEquals(button.attributes.macrotext1, "/target [@party4]\n/cast [@party4] Rejuvenecimiento\n/stopspelltarget")
   end)
 end)

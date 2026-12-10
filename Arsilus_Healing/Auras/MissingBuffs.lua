@@ -157,7 +157,7 @@ end
 -- en todas las barras a la vista y un contenedor nativo dibuja encima la Marca de quien la lleva, así que
 -- solo se ve en quien no la tiene. El módulo no sabe a quién le falta: no hay color de barra, ni tooltip,
 -- ni override de clics (cualquier clic pondría la Marca a todos y no se podría curar). Los clics propios
--- "Poner el buff que falta" y "su versión de grupo" sí la ponen en cualquier barra (ver NativeMacros).
+-- "Poner el buff que falta" y "su versión de grupo" sí la ponen en cualquier barra (ver NativeSpells).
 function MissingBuffs:NativeMode()
   if self.cover == nil or MissingBuffs.InCombat() then
     return false
@@ -176,12 +176,10 @@ local function UpdateOverride(button)
   ns.DispelOverride:Evaluate(button)
 end
 
--- Macro del clic "Poner el buff que falta": el primer buff que le falta, sobre la barra pulsada.
-function MissingBuffs.BuffMacro(missing)
-  if missing and missing[1] then
-    return "/cast [@mouseover] " .. missing[1]
-  end
-  return ""
+-- Hechizo del clic "Poner el buff que falta" (y del override de buff): el primer buff que le falta. nil si
+-- no le falta ninguno. La macro la arma ClickCast con las opciones de clic.
+function MissingBuffs.BuffSpellFor(missing)
+  return missing and missing[1] or nil
 end
 
 -- Hechizo del clic "Poner la versión de grupo": la versión de grupo del primer buff que le falta (el Don
@@ -193,20 +191,10 @@ function MissingBuffs.GroupSpellFor(missing)
   return MissingBuffs:GroupNameOf(missing[1]) or missing[1]
 end
 
--- Macro del clic "Poner la versión de grupo", sobre la barra pulsada.
-function MissingBuffs.GroupBuffMacro(missing)
-  local spell = MissingBuffs.GroupSpellFor(missing)
-  if spell then
-    return "/cast [@mouseover] " .. spell
-  end
-  return ""
-end
-
--- Macros de los clics de buff con la marca nativa: el módulo no sabe a quién le falta, así que en todas las
+-- Hechizos de los clics de buff con la marca nativa: el módulo no sabe a quién le falta, así que en todas las
 -- barras con la marca el clic normal pone el buff vigilado (la Marca) y el de grupo su versión de grupo.
-function MissingBuffs.NativeMacros(cover)
-  local groupLabel = cover.groupLabel or cover.label
-  return "/cast [@mouseover] " .. cover.label, "/cast [@mouseover] " .. groupLabel
+function MissingBuffs.NativeSpells(cover)
+  return cover.label, cover.groupLabel or cover.label
 end
 
 -- Los buffs solo se vigilan fuera de combate: en combate no hay marca, ni color, ni línea en el tooltip.
@@ -228,9 +216,9 @@ function MissingBuffs:Render(button)
   ns.UnitButton.ShowMissing(button.healsilus, shown, icon, native)
   ns.Containers:ShowCover(button, native)
   if native then
-    ns.ClickCast:SetBuffMacro(button, MissingBuffs.NativeMacros(self.cover))
+    ns.ClickCast:SetBuffSpells(button, MissingBuffs.NativeSpells(self.cover))
   else
-    ns.ClickCast:SetBuffMacro(button, MissingBuffs.BuffMacro(missing), MissingBuffs.GroupBuffMacro(missing))
+    ns.ClickCast:SetBuffSpells(button, MissingBuffs.BuffSpellFor(missing), MissingBuffs.GroupSpellFor(missing))
   end
   if button.unit then
     ns.UnitButton:UpdateColor(button)

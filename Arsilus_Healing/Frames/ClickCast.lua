@@ -14,18 +14,73 @@ function ClickCast.ResolveSpell(binding)
   return (ns.Spells:CastString(spellID, binding.rank))
 end
 
--- "Seleccionar al lanzar" y "evitar el cursor azul" (técnica de HealBot, HealBot_Action.lua:5855) con
--- [@mouseover]: apunta a la barra pulsada aunque la cabecera le cambie la unidad en combate.
+-- Las macros del módulo se guardan apuntando a [@mouseover] y cada barra las lleva con su propia unidad
+-- ([@party1]), como HealBot para Forever (/target y /cast con el token de la barra, HealBot_Action.lua:5970).
+-- Con [@mouseover], el clic sobre alguien fuera de alcance no lo seleccionaba; con el token de la barra,
+-- /target lo selecciona esté donde esté y /cast dice "fuera de alcance". La cabecera cambia la unidad de una
+-- barra también en combate: UNIT_SNIPPET reescribe entonces sus macros en el entorno seguro.
+ClickCast.ANY_UNIT = "[@mouseover]"
+-- Atributo de cada barra con los nombres de sus macros del módulo, separados por comas. Las macros que escribe
+-- el jugador (clic "Macro") no están: se quedan como las escribió.
+ClickCast.UNIT_MACROS = "arsilus-unit-macros"
+-- Cualquier "[@...]" de una macro del módulo (la unidad de un /target o un /cast).
+local UNIT_PATTERN = "%[@[^%]]*%]"
+
+-- Fragmento seguro (SecureHandlerAttributeTemplate, "_onattributechanged"): al cambiar la unidad de la barra,
+-- sus macros del módulo pasan a apuntar a ella; sin unidad, vuelven a [@mouseover]. Solo usa funciones del
+-- entorno restringido de Forever (gmatch, gsub). Si fallara en el juego, las macros siguen con [@mouseover].
+ClickCast.UNIT_SNIPPET = string.format([[
+  if name ~= "unit" then
+    return
+  end
+  local names = self:GetAttribute("%s")
+  if not names then
+    return
+  end
+  local target = value and ("[@" .. value .. "]") or "%s"
+  for attribute in gmatch(names, "[^,]+") do
+    local macro = self:GetAttribute(attribute)
+    if macro then
+      local rewritten = gsub(macro, "%s", target)
+      if rewritten ~= macro then
+        self:SetAttribute(attribute, rewritten)
+      end
+    end
+  end
+]], ClickCast.UNIT_MACROS, ClickCast.ANY_UNIT, UNIT_PATTERN)
+
+-- Lo mismo que UNIT_SNIPPET, desde el código del addon (fuera de combate): la macro apuntando a la unidad.
+function ClickCast.ForUnit(macro, unit)
+  local target = unit and ("[@" .. unit .. "]") or ClickCast.ANY_UNIT
+  return (string.gsub(macro, UNIT_PATTERN, target))
+end
+
+-- "Seleccionar al lanzar" y "evitar el cursor azul" (técnica de HealBot, HealBot_Action.lua:5855).
 function ClickCast.SpellMacro(castString, options)
   local lines = {}
   if options.targetOnClick then
-    lines[#lines + 1] = "/target [@mouseover]"
+    lines[#lines + 1] = "/target " .. ClickCast.ANY_UNIT
   end
-  lines[#lines + 1] = "/cast [@mouseover] " .. castString
+  lines[#lines + 1] = "/cast " .. ClickCast.ANY_UNIT .. " " .. castString
   if options.avoidBlueCursor then
     lines[#lines + 1] = "/stopspelltarget"
   end
   return table.concat(lines, "\n")
+end
+
+-- Opciones de clic del perfil activo (vacías si aún no hay perfil).
+local function ActiveClickOptions()
+  local profile = ns.Profiles and ns.Profiles.active
+  return profile and profile.clicks or {}
+end
+
+-- Cierra una lista de atributos: si lleva macros del módulo (unitMacros, sus nombres), añade el atributo con
+-- su lista para UNIT_SNIPPET.
+local function WithUnitMacros(attributes, unitMacros)
+  if #unitMacros > 0 then
+    attributes[#attributes + 1] = { name = ClickCast.UNIT_MACROS, value = table.concat(unitMacros, ",") }
+  end
+  return attributes
 end
 
 -- Lista ordenada { name, value }: prefijos en orden canónico y botones 1..5.
@@ -34,9 +89,13 @@ end
 function ClickCast.BuildAttributes(bindings, resolveSpell, options)
   options = options or {}
   local useMacro = options.targetOnClick or options.avoidBlueCursor
-  local attributes = {}
+  local attributes, unitMacros = {}, {}
   local function Add(name, value)
     attributes[#attributes + 1] = { name = name, value = value }
+  end
+  local function AddUnitMacro(name, value)
+    Add(name, value)
+    unitMacros[#unitMacros + 1] = name
   end
   for _, prefix in ipairs(ns.BINDING_PREFIXES) do
     for _, button in ipairs(ns.MOUSE_BUTTONS) do
@@ -46,7 +105,7 @@ function ClickCast.BuildAttributes(bindings, resolveSpell, options)
           local castString = resolveSpell(binding)
           if castString and useMacro then
             Add(prefix .. "type" .. button, "macro")
-            Add(prefix .. "macrotext" .. button, ClickCast.SpellMacro(castString, options))
+            AddUnitMacro(prefix .. "macrotext" .. button, ClickCast.SpellMacro(castString, options))
           elseif castString then
             Add(prefix .. "type" .. button, "spell")
             Add(prefix .. "spell" .. button, castString)
@@ -62,7 +121,7 @@ function ClickCast.BuildAttributes(bindings, resolveSpell, options)
           -- Macro vacía: MissingBuffs la rellena en cada barra, fuera de combate, con el buff que falta
           -- (buffGroup: su versión de grupo, como el Don de lo Salvaje en vez de la Marca).
           Add(prefix .. "type" .. button, "macro")
-          Add(prefix .. "macrotext" .. button, "")
+          AddUnitMacro(prefix .. "macrotext" .. button, "")
         end
       elseif prefix == "" and button == "1" then
         Add("type1", "target")
@@ -71,7 +130,7 @@ function ClickCast.BuildAttributes(bindings, resolveSpell, options)
       end
     end
   end
-  return attributes
+  return WithUnitMacros(attributes, unitMacros)
 end
 
 -- Huella de una lista de atributos: un botón que ya tiene la misma lista no se reescribe (cada cambio
@@ -84,15 +143,34 @@ function ClickCast.Signature(attributes)
   return table.concat(parts, "\0")
 end
 
+-- Nombres de las macros del módulo de una lista de atributos, como conjunto (nombre → true).
+local function UnitMacroSet(attributes)
+  local set = {}
+  for _, attribute in ipairs(attributes) do
+    if attribute.name == ClickCast.UNIT_MACROS then
+      for name in string.gmatch(attribute.value, "[^,]+") do
+        set[name] = true
+      end
+    end
+  end
+  return set
+end
+
 -- signature (opcional): la huella de attributes, para no volver a escribirlos si no cambian. Sin ella
--- (override de clics) el botón se reescribirá en el próximo Apply.
+-- (override de clics) el botón se reescribirá en el próximo Apply. Las macros del módulo se escriben ya con
+-- la unidad de la barra.
 function ClickCast.ApplyToButton(button, attributes, signature)
   for _, name in ipairs(button.healsilusAttributeNames or {}) do
     button:SetAttribute(name, nil)
   end
+  local unitMacros, unit = UnitMacroSet(attributes), button:GetAttribute("unit")
   local names = {}
   for _, attribute in ipairs(attributes) do
-    button:SetAttribute(attribute.name, attribute.value)
+    local value = attribute.value
+    if unitMacros[attribute.name] then
+      value = ClickCast.ForUnit(value, unit)
+    end
+    button:SetAttribute(attribute.name, value)
     names[#names + 1] = attribute.name
   end
   button.healsilusAttributeNames = names
@@ -151,9 +229,18 @@ function ClickCast:Apply(profile)
   ns.Events:Fire("CLICKS_APPLIED")
 end
 
--- Escribe en una barra la macro de sus clics "Poner el buff que falta" y la de sus clics "Poner la
--- versión de grupo" (groupMacro; sin ella, la misma que la normal). Solo fuera de combate.
-function ClickCast:SetBuffMacro(button, macro, groupMacro)
+-- Macro de un clic de buff: lanza spell con las opciones de clic del perfil (selecciona y evita el cursor azul
+-- como los demás clics). Sin hechizo, vacía: el clic no hace nada.
+function ClickCast.BuffMacro(spell, options)
+  if not spell then
+    return ""
+  end
+  return ClickCast.SpellMacro(spell, options)
+end
+
+-- Escribe en una barra la macro de sus clics "Poner el buff que falta" (spell) y la de sus clics "Poner la
+-- versión de grupo" (groupSpell; sin él, la misma que la normal). Solo fuera de combate.
+function ClickCast:SetBuffSpells(button, spell, groupSpell)
   if InCombatLockdown() then
     return false
   end
@@ -161,17 +248,21 @@ function ClickCast:SetBuffMacro(button, macro, groupMacro)
   if button.healsilusOverride then
     return true
   end
-  groupMacro = groupMacro or macro
-  -- Se pide en cada repaso de buffs de cada barra: si las macros ya son esas, no se reescriben.
+  local options = ActiveClickOptions()
+  local macro = ClickCast.BuffMacro(spell, options)
+  local groupMacro = ClickCast.BuffMacro(groupSpell or spell, options)
+  -- Se pide en cada repaso de buffs de cada barra: si las macros ya son esas, no se reescriben (si la barra
+  -- cambia de unidad, UNIT_SNIPPET ya las ha puesto al día).
   local wanted = macro .. "\0" .. groupMacro
   if button.healsilusBuffMacro == wanted then
     return true
   end
+  local unit = button:GetAttribute("unit")
   for _, name in ipairs(self.buffAttributes or {}) do
-    button:SetAttribute(name, macro)
+    button:SetAttribute(name, ClickCast.ForUnit(macro, unit))
   end
   for _, name in ipairs(self.buffGroupAttributes or {}) do
-    button:SetAttribute(name, groupMacro)
+    button:SetAttribute(name, ClickCast.ForUnit(groupMacro, unit))
   end
   button.healsilusBuffMacro = wanted
   -- Con una macro escrita, sus atributos ya no son los de la lista: el próximo Apply los reescribe.
@@ -191,10 +282,10 @@ function ClickCast:SetDispelOverride(button, castString, groupCastString)
   end
   if castString then
     local profile = ns.Profiles.active
-    local options = profile and profile.clicks or {}
+    local options = ActiveClickOptions()
     local bindings = profile and profile.bindings or {}
     local useMacro = options.targetOnClick or options.avoidBlueCursor
-    local attributes = {}
+    local attributes, unitMacros = {}, {}
     for _, prefix in ipairs(ns.BINDING_PREFIXES) do
       for _, mouseButton in ipairs(ns.MOUSE_BUTTONS) do
         local binding = bindings[prefix .. mouseButton]
@@ -203,15 +294,17 @@ function ClickCast:SetDispelOverride(button, castString, groupCastString)
           cast = groupCastString
         end
         if useMacro then
+          local macroName = prefix .. "macrotext" .. mouseButton
           attributes[#attributes + 1] = { name = prefix .. "type" .. mouseButton, value = "macro" }
-          attributes[#attributes + 1] = { name = prefix .. "macrotext" .. mouseButton, value = ClickCast.SpellMacro(cast, options) }
+          attributes[#attributes + 1] = { name = macroName, value = ClickCast.SpellMacro(cast, options) }
+          unitMacros[#unitMacros + 1] = macroName
         else
           attributes[#attributes + 1] = { name = prefix .. "type" .. mouseButton, value = "spell" }
           attributes[#attributes + 1] = { name = prefix .. "spell" .. mouseButton, value = cast }
         end
       end
     end
-    ClickCast.ApplyToButton(button, attributes)
+    ClickCast.ApplyToButton(button, WithUnitMacros(attributes, unitMacros))
     button.healsilusOverride = castString
     button.healsilusOverrideGroup = groupCastString
     return true

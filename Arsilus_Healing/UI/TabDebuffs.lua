@@ -8,6 +8,12 @@ local TabDebuffs = { stack = nil, rows = {} }
 ns.TabDebuffs = TabDebuffs
 
 local ROWS_TOP, ROW_HEIGHT, COLOR_APPLY_DELAY = -150, 56, 0.4
+-- Columna de la derecha (cómo marcar y colocar iconos) y ancho de la de la izquierda, que acaba antes: sus casillas se
+-- parten en líneas para no meterse debajo de la derecha. ROWS_TITLE_GAP: lo que sube el título de los tipos sobre
+-- sus filas; como mucho llega a TITLE_OVER_STACK por encima del final de la columna de la izquierda (el hueco
+-- vacío de debajo del último deslizador).
+local APPEARANCE_X, COLUMN_GAP = 300, 10
+local ROWS_TITLE_GAP, TITLE_OVER_STACK = 26, 14
 
 -- Hechizo y clic elegidos en cada fila antes de pulsar "Asignar".
 TabDebuffs.choices = {}
@@ -156,8 +162,8 @@ local function OpenKeyChoices(owner, dispelType)
   end)
 end
 
-local function CreateTypeRow(panel, dispelType, position)
-  local top = ROWS_TOP - (position - 1) * ROW_HEIGHT
+local function CreateTypeRow(panel, dispelType, position, rowsTop)
+  local top = rowsTop - (position - 1) * ROW_HEIGHT
   local swatch = Widgets.ColorSwatch(panel, function()
     return Look().dispelColors[dispelType]
   end, function(red, green, blue)
@@ -189,7 +195,7 @@ local function CreateTypeRow(panel, dispelType, position)
 end
 
 function TabDebuffs.Build(panel)
-  local stack = Widgets.Stack(panel, 0, 0)
+  local stack = Widgets.Stack(panel, 0, 0, APPEARANCE_X - COLUMN_GAP)
   for _, spec in ipairs(TabDebuffs.CHECKBOXES) do
     stack:Add(Widgets.Checkbox(panel, spec.label, Widgets.SectionGetter("auras", spec.key), Widgets.SectionSetter("auras", spec.key)), 30)
   end
@@ -201,7 +207,7 @@ function TabDebuffs.Build(panel)
       Widgets.SectionGetter("auras", spec.key), Widgets.SectionSetter("auras", spec.key)), 48)
   end
   TabDebuffs.stack = stack
-  local appearance = Widgets.Stack(panel, 300, 0)
+  local appearance = Widgets.Stack(panel, APPEARANCE_X, 0)
   appearance:Add(Widgets.Dropdown(panel, L.DISPEL_MODE, 200, function()
     return TabDebuffs.MODE_OPTIONS
   end, Widgets.StyleGetter("auras", "dispelMode"), Widgets.StyleSetter("auras", "dispelMode")), 50)
@@ -210,18 +216,22 @@ function TabDebuffs.Build(panel)
   end), 32)
   TabDebuffs.appearance = appearance
 
+  -- Los tipos, debajo de la columna de la izquierda aunque sus textos ocupen más líneas.
+  local titleTop = math.min(ROWS_TOP + ROWS_TITLE_GAP, stack.y + TITLE_OVER_STACK)
+  local rowsTop = titleTop - ROWS_TITLE_GAP
+  TabDebuffs.rowsTop = rowsTop
   local title = Widgets.Label(panel, L.DEBUFFS_COLORS_TITLE, "GameFontNormal")
-  title:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, ROWS_TOP + 26)
+  title:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, titleTop)
   local reset = Widgets.Button(panel, L.DEBUFFS_RESET_COLORS, 160, function()
     TabDebuffs.ResetColors()
   end)
-  reset:SetPoint("TOPRIGHT", panel, "TOPRIGHT", 0, ROWS_TOP + 30)
+  reset:SetPoint("TOPRIGHT", panel, "TOPRIGHT", 0, titleTop + 4)
   for position, dispelType in ipairs(ns.Database.DISPEL_TYPES) do
-    TabDebuffs.rows[dispelType] = CreateTypeRow(panel, dispelType, position)
+    TabDebuffs.rows[dispelType] = CreateTypeRow(panel, dispelType, position, rowsTop)
   end
-  local help = Widgets.Label(panel, L.DEBUFFS_HELP, "GameFontDisableSmall")
-  help:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, ROWS_TOP - #ns.Database.DISPEL_TYPES * ROW_HEIGHT - 10)
-  help:SetPoint("RIGHT", panel, "RIGHT", 0, 0)
+  local help = Widgets.Note(panel, L.DEBUFFS_HELP, ns.Config.SIZE.content[1], "GameFontDisableSmall")
+  help:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, rowsTop - #ns.Database.DISPEL_TYPES * ROW_HEIGHT - 10)
+  TabDebuffs.help = help
 end
 
 function TabDebuffs.Refresh()

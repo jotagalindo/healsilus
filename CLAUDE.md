@@ -119,39 +119,33 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
 
 ## Estado actual (2026-12-10)
 
-- Versión publicada: **0.2.0** (beta), PR #21 (rama `claude/release-0.2.0`), fusionada en `main` el 2026-12-10 porque
-  el usuario pidió la release; `release.yml` publica `Arsilus-0.2.0.zip` (seis carpetas, con `Arsilus_Power`) con las
-  notas de `docs/releases/v0.2.0.md`. Lleva las PR #14 a #20, fusionadas en `main` con squash el 2026-12-09 (#14) y el
-  2026-12-10 (#15 a #20) porque el usuario lo pidió:
-  - #14 tu % en los mobs que pegan a otro del grupo (checklist 59);
-  - #15 buffs de otro jugador que no faltan aunque se acaben (60);
-  - #16 bolsas: lo nuevo brilla hasta pasar el ratón y venta automática al mercader (61);
-  - #17 módulo nuevo `Arsilus_Power` ("Recursos"): tus otras barras de recurso debajo del marco de jugador (62);
-  - #18 nombres rusos (cirílico) en las barras y en las placas (63);
-  - #19 estilo general de las ventanas, plano o vanilla (64);
-  - #20 barra lateral de opciones que cabe, la mochila en el pie de las bolsas y su tooltip al lado (65).
-- Antes: 0.1.0 (PR #12, el rework de Healsilus a Arsilus; plan `docs/superpowers/plans/2026-12-06-arsilus-core-rework.md`)
-  y 0.1.1 (PR #13, pasada de rendimiento y arreglos vistos en el juego).
-- En el juego: la 0.2.0 de `main` (seis carpetas copiadas de `main` con `robocopy /MIR`, sin `AddOns\Healsilus_Bags`).
-  Copias de lo instalado antes: `Interface\<carpeta>-backup-2026-12-10-release`. `ArsilusBagsDB` se hizo a mano el
+- Versión publicada: **0.2.1** (beta), PR de la release (rama `claude/release-0.2.1`), fusionada en `main` el 2026-12-10
+  porque el usuario pidió la release; `release.yml` publica `Arsilus-0.2.1.zip` con las notas de
+  `docs/releases/v0.2.1.md`. Lleva las PR #22 y #24 a #29, fusionadas en `main` con squash el 2026-12-10 (#25 a #29
+  porque el usuario pidió la release):
+  - #22 la cabecera dorada del estilo vanilla ya no tapa la línea del perfil (checklist 66);
+  - #24 barras de Recursos como las del marco de jugador (68);
+  - #25 la barra de Recursos dentro del marco de jugador, como su tercera barra (69);
+  - #26 textos de las opciones que ya no se pisan en Buffs y Debuffs (70);
+  - #27 el clic de curación selecciona aunque el compañero esté fuera de alcance (71);
+  - #28 el clic de resucitar funciona con quien ya liberó el espíritu (73);
+  - #29 varias barras de Recursos, una debajo de otra, y las pruebas sin el JIT (72).
+- Antes: 0.1.0 (PR #12, el rework de Healsilus a Arsilus; plan `docs/superpowers/plans/2026-12-06-arsilus-core-rework.md`),
+  0.1.1 (PR #13, pasada de rendimiento y arreglos vistos en el juego) y 0.2.0 (PR #21, las PR #14 a #20, con el módulo
+  `Arsilus_Power`).
+- En el juego: la 0.2.1 de `main` (seis carpetas copiadas de `main` con `robocopy /MIR`, sin `AddOns\Healsilus_Bags`).
+  Copias de lo instalado antes: `Interface\<carpeta>-backup-2026-12-10-release021`. `ArsilusBagsDB` se hizo a mano el
   2026-12-07 desde `Healsilus_Bags.lua` (copias para volver a Healsilus: `Interface\Healsilus-backup-2026-12-07-arsilus`,
   `Interface\Healsilus_Bags-backup-2026-12-07-arsilus` y `Healsilus*.lua.backup-2026-12-07-arsilus` en `SavedVariables`).
 - El usuario tiene tu % de amenaza en "encima del nivel" con fondo (perfil activo, `plates.threat`).
-- Abierta: PR #23, módulo nuevo `Arsilus_Groups` ("Grupos": filtra Buscar grupo por clase, checklist 67), rama
-  `claude/group-finder-filter`; instalada en el juego.
-- Pendiente de probar en el juego: los apartados 33 a 69 de la checklist.
+- Pendiente de probar en el juego: los apartados 33 a 66 y 68 a 73 de la checklist; en el 69, sobre todo que el marco
+  con tercera barra de Forever encaje con el suyo.
 - Pendiente del plan: renombrar el repo a `jotagalindo/arsilus` (tarea 19), cuando el usuario lo pida.
-- La cabecera dorada del estilo vanilla tapaba la línea del perfil en `/ars`: PR #22 (rama
-  `claude/config-header-clear`), fusionada en `main` con squash el 2026-12-10 porque el usuario lo pidió; sin versión
-  nueva. Instalada en el juego. Checklist 66 sin probar.
-- Recursos con barras como las del marco de jugador (textura de Blizzard, % a la izquierda y total a la derecha): PR #24
-  (rama `claude/power-bars-original`), fusionada en `main` con squash el 2026-12-10 porque el usuario lo pidió; sin
-  versión nueva. Instalada en el juego. Checklist 68 sin probar.
-- Recursos dentro del marco de jugador, como su tercera barra (el marco de Blizzard con hueco para ella): PR #25 (rama
-  `claude/power-bars-border`), fusionada en `main`. Instalada en el juego (`AddOns\Arsilus_Power`, basta `/reload`). Checklist 69
-  sin probar; a mirar sobre todo que el marco con tercera barra de Forever encaje con el suyo.
-- Prueba que falló una vez en el CI de la PR #20 y pasó al repetirla (en local no falla):
-  `tests/power/test_power_bars.lua` "redoes the bars when a maximum changes…" (el máximo del maná se quedó en 5000).
+- Grupos (`Arsilus_Groups`, filtro de clases en Buscar grupo): PR #23 (rama `claude/group-finder-filter`), fusionada en
+  `main` con squash el 2026-12-10 porque el usuario lo pidió, para la 0.2.2. Checklist 67 sin probar.
+- Espinas que sigue saliendo como que falta en quien ya tiene "un hechizo más poderoso" (captura en mazmorra, barras de
+  "Mala"): en otra sesión (rama `claude/exciting-herschel-0e6cb3`), sin código todavía; espera dos `/run` del juego con
+  los buffs del objetivo.
 
 ## Registro
 
@@ -1082,3 +1076,106 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
 - Tras fusionar `main` con las PR #24 y #25 (otras sesiones instalaron después su `Arsilus_Power` y un `Widgets.lua` de la
   rama `claude/buffs-tab-layout`), solo se volvió a copiar `Arsilus_Power/Core/Database.lua` de esta rama. Copia anterior:
   `Interface\Arsilus_Power-Database.lua.backup-2026-12-10-groups2`.
+
+### 2026-12-10 — Textos de las opciones que se pisaban (rama `claude/buffs-tab-layout`)
+
+- Queja (captura de Curación → Buffs en español): "Colorear la barra de quien no tenga un buff (fuera de combate)" se
+  montaba sobre la nota de la derecha, y la casilla "Fuera de combate, cualquier clic pone el buff…" sobre la última
+  línea de la nota.
+- Causas: la etiqueta de una casilla no tenía ancho (sale entera en una línea, pase por donde pase); y la nota estaba
+  anclada por dos puntos (`TOPLEFT` y `RIGHT` del panel), así que su alto no era el de sus líneas y lo anclado a su
+  borde de abajo quedaba encima del texto. Lo mismo en Debuffs (la casilla de quitar debuffs debajo de la columna de
+  la derecha, en x = 300) y en recuadros de 240 px (Recursos: "Barras suaves…"; Bolsas: dos casillas que se salían).
+- Arreglo en el núcleo (`UI/Widgets.lua`):
+  - `Widgets.Note(padre, texto, ancho)`: nota con ancho propio y un solo punto; su alto es el de sus líneas.
+  - Las casillas tienen `FitWidth(ancho)` (parten su texto) y `RowHeight(mínimo)`; los deslizadores parten su texto
+    antes del número (`SLIDER_VALUE_SPACE`). `Widgets.Stack(…, ancho)` y `Section` ajustan las casillas a su ancho y
+    bajan lo que ocupen sus líneas de más (`ExtraLinesHeight`, con `GetNumLines`, que existe en Forever): lo que cabe
+    en una línea queda donde estaba. Los campos propios se leen con `rawget`.
+- Buffs: dos columnas (`Widgets.Stack` con ancho: 310 a la izquierda, la derecha desde x = 330 hasta el borde), la
+  nota mide su alto y empuja lo de debajo, y la lista empieza debajo de la columna más larga (título y "Añadir" en la
+  misma línea, filas de 25 px: las 12 caben). Debuffs: columna de 290 px y los tipos debajo de ella. Clics: su nota
+  también con `Widgets.Note`. Ningún texto cambia (otras sesiones tocan los de Buffs).
+- Pruebas: los textos falsos miden líneas y alto con su ancho (`GetNumLines`/`GetStringHeight` en `fake_frames`, unos
+  6,6 px por letra a 12 px y 5,2 a 10). `tests/healing/test_tab_layout.lua` abre Buffs y Debuffs en el mundo de punta a
+  punta en inglés y en español y comprueba anchos, que cada fila empiece debajo de la anterior y que la lista quepa;
+  falla con el código anterior. 1007 pruebas OK. Checklist 70.
+- Fuera de esto: en el mundo de punta a punta, la pestaña Aspecto falla al construirse (`Preview.lua:108`,
+  `AbbreviateLargeNumbers` no está en el mundo falso); la prueba nueva solo mira los fallos de su pestaña.
+
+### 2026-12-10 — Recursos: varias barras, una debajo de otra (rama `claude/power-bars-stack`)
+
+- Queja del usuario con la PR #25 instalada (captura de la pestaña Recursos con las tres en "Siempre"): en forma normal
+  solo salía el maná (repetido debajo del suyo) y ni la energía ni la ira; quiere que salgan "una debajo de otra".
+- La primera barra que toca sigue dentro del marco, en el hueco de la tercera barra. Las demás van debajo del marco, en
+  el X de la tercera barra: la primera 1 px por debajo de donde Blizzard pone los puntos de combo con tercera barra
+  (+15 respecto al pie de `PlayerFrame`, donde acaba el marco) y cada una 1 px debajo de la anterior, con el hueco oscuro
+  propio (ahí no hay marco que lo traiga). Los puntos de combo bajan debajo de la última (`PowerBars.ComboY`), también
+  tras `PlayerFrame_ToPlayerArt`. Cada barra recuerda su sitio (`bar.slot`) y solo se vuelve a anclar si cambia.
+- `PowerBars.Pick` devuelve la lista de las que se ven; `shown[clave]` es su sitio. Prueba nueva (falla con el código
+  anterior) y tres que vuelven a esperar varias barras. Checklist 72; la nota de la pestaña ya no dice que solo cabe una.
+- Con el maná en "Siempre" en forma normal, el maná sale también como tercera barra, repetido: es lo que pide esa opción.
+- Las pruebas de Recursos que fallaban a ratos en el CI (PR #20 y #27, en local nunca): era el compilador JIT del
+  LuaJIT 2.1.0-beta3 de Debian (la imagen de `tools/Dockerfile`). Reproducido en esa imagen: 10 de 80 pasadas fallaban,
+  siempre un aviso de "player" que no llegaba al marco apuntado para "player" (`Wants` del mundo falso daba falso), y
+  ninguna con `-joff`. `tests/run.lua` apaga el JIT (`jit.off()`), como el Lua del cliente, que no lo tiene: 0 de 40
+  con todas las pruebas.
+
+### 2026-12-10 — Curación: el clic selecciona aunque el compañero esté fuera de alcance (rama `claude/target-out-of-range`, PR #27)
+
+- Petición: "si hago click en un pj me lo haga target aunque no esté a mi rango". El usuario tiene "Seleccionar al
+  lanzar" y "Evitar el cursor azul" en sus tres perfiles; confirmó que dentro de alcance el clic sí selecciona y fuera
+  no, y que quiere el "Fuera de alcance" y además que lo seleccione.
+- Cómo era: con esas opciones, cada clic de hechizo es la macro `/target [@mouseover]` + `/cast [@mouseover] …`
+  (+ `/stopspelltarget`). El `/target` de Forever (`SlashCommands.lua`) es `TargetUnit(unidad)` sin mirar el alcance,
+  así que lo que falla fuera de alcance es la unidad `mouseover` de la barra (sin confirmar en el juego por qué).
+  Los clics de buff (`MissingBuffs.BuffMacro`) ni siquiera llevaban `/target`.
+- Arreglo, el patrón de HealBot para Forever (`HealBot_Action.lua:5970`: `/target party1` y `/cast [@party1]`, con el
+  token de la barra, sin ratón):
+  - `ClickCast` guarda las macros apuntando a `[@mouseover]` (lo que copia la cabecera) y cada barra las lleva con su
+    unidad (`ClickCast.ForUnit`, al escribirlas fuera de combate). El atributo `arsilus-unit-macros` dice cuáles son
+    del módulo: la macro propia del jugador (clic "Macro") no se toca.
+  - La cabecera cambia la unidad de una barra también en combate: cada barra lleva `SecureHandlerAttributeTemplate`
+    y el fragmento seguro `ClickCast.UNIT_SNIPPET` en `_onattributechanged`, que con cada `unit` nuevo reescribe esas
+    macros (`gmatch`/`gsub`, del entorno restringido de Forever). El código restringido de `initialConfigFunction`
+    no puede poner atributos con "_": se los copia la cabecera con `_initialAttributeNames` /
+    `_initialAttribute-_onattributechanged` (`SecureGroupHeaders.lua` de Forever), antes de darles unidad. Objetivo
+    y foco lo llevan desde `Headers:CreateSingle`. Si el fragmento fallara en el juego, las macros se quedan con
+    `[@mouseover]` (como antes).
+  - Clics de buff: `MissingBuffs` da hechizos (`BuffSpellFor`, `GroupSpellFor`, `NativeSpells`) y
+    `ClickCast:SetBuffSpells` arma la macro con las opciones de clic (seleccionan y evitan el cursor azul como los
+    demás). `DispelOverride.BuffFor` se quita: el override de buff usa `MissingBuffs.BuffSpellFor`.
+- Pruebas: `Stubs.RunRestricted` ejecuta un fragmento seguro con solo las funciones del entorno restringido y un asa
+  que no toca atributos con "_"; los marcos falsos con `SecureHandlerAttributeTemplate` lo ejecutan con cada atributo
+  y las cabeceras falsas copian `_initialAttributeNames`. Pruebas nuevas en `test_click_cast.lua` y una de punta a
+  punta en `test_load_all.lua` (fallan con el código anterior). 1011 pruebas OK. Checklist 71 (67, 69 y 70 son de
+  las PR #23, #25 y #26).
+
+### 2026-12-10 — Resucitar a quien ya liberó el espíritu (rama `claude/ghost-resurrect`)
+
+- Queja: con HealBot, un clic sobre la barra de un compañero que había liberado el espíritu lo resucitaba; con
+  Arsilus, el clic de resucitar ("cualquier clic sobre alguien muerto lo resucita", el druida con Revivir) no salía.
+- Lo que encaja (sin confirmar en el juego): `UnitIsDeadOrGhost` ya cuenta a los fantasmas, no es secreta en Forever, y
+  el override de clics solo mira `healsilusState == "DEAD"`. Pero ser fantasma es una **bandera de jugador**: al
+  liberar, la vida del compañero llega antes que ella (`UNIT_HEALTH` lo lee vivo un momento y el override se quita) y
+  la bandera llega con `PLAYER_FLAGS_CHANGED`, que la barra no escuchaba: se quedaba "viva" y sin el clic de resucitar
+  hasta otro aviso. Los marcos de banda de Blizzard de Forever releen su texto de muerto justo con ese aviso
+  (`CompactUnitFrame.lua`, `RegisterUnitEvent("PLAYER_FLAGS_CHANGED", …)`); el marco de grupo y HealBot lo miran en un
+  repaso continuo (HealBot, cada 0,5–2 s, y decide el clic en su PreClick). El juego deja resucitar a un fantasma desde
+  su marco (el `ResurrectableIndicator` del marco de grupo sale con muerto o fantasma).
+- Arreglo: `PLAYER_FLAGS_CHANGED` entre los avisos de cada barra (`RegisterUnitEvent` con su unidad) y con el mismo
+  manejo que `UNIT_FLAGS` (`UpdateStatusEvent`: solo hace algo si cambia el estado, así que ausente o no molestar no
+  cuestan nada). Al volver a estar muerta, la barra pide el override (`DispelOverride:MarkDirty`) y recupera el clic de
+  resucitar. El mundo falso de las pruebas conoce el aviso (`FOREVER_EVENTS`). Prueba nueva, que falla sin el cambio.
+  1016 pruebas OK (con `main` fusionado). Checklist 73.
+- No choca con la PR #27 (macros con el token de la barra): esa no toca `UnitButton.lua`.
+- PR #28. Instalada (solo `Arsilus_Healing/Frames/UnitButton.lua`: la copia instalada lleva ficheros de las PR #26 y
+  #27), basta `/reload`. Copia anterior: `Interface\Arsilus_Healing-backup-2026-12-10-ghost`.
+
+### 2026-12-10 — Release 0.2.1 (rama `claude/release-0.2.1`)
+
+- El usuario pidió una release "con todo esto". Se fusionaron en `main` (squash) la #25, la #26, la #29, la #27 y la
+  #28, cada una con `main` dentro y su CI en verde; solo chocaban CLAUDE.md y la checklist. La #23 (Grupos) no entra.
+- Versión 0.2.1 en las seis TOC y en `Arsilus/Core/Init.lua`, notas en `docs/releases/v0.2.1.md`. Ningún TOC tiene
+  ficheros nuevos desde la 0.2.0: con el juego abierto basta `/reload`.
+
