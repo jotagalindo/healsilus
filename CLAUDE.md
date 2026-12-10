@@ -139,10 +139,14 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
 - El usuario tiene tu % de amenaza en "encima del nivel" con fondo (perfil activo, `plates.threat`).
 - Abierta: PR #23, módulo nuevo `Arsilus_Groups` ("Grupos": filtra Buscar grupo por clase, checklist 67), rama
   `claude/group-finder-filter`; instalada en el juego.
-- Pendiente de probar en el juego: los apartados 33 a 67 de la checklist.
+- Pendiente de probar en el juego: los apartados 33 a 68 de la checklist.
 - Pendiente del plan: renombrar el repo a `jotagalindo/arsilus` (tarea 19), cuando el usuario lo pida.
-- La cabecera dorada del estilo vanilla tapaba la línea del perfil en `/ars`: PR #22, fusionada en
-  `main`. Instalada en el juego (`AddOns\Arsilus`, basta `/reload`). Checklist 66 sin probar.
+- La cabecera dorada del estilo vanilla tapaba la línea del perfil en `/ars`: PR #22 (rama
+  `claude/config-header-clear`), fusionada en `main` con squash el 2026-12-10 porque el usuario lo pidió; sin versión
+  nueva. Instalada en el juego. Checklist 66 sin probar.
+- Recursos con barras como las del marco de jugador (textura de Blizzard, % a la izquierda y total a la derecha): PR #24
+  (rama `claude/power-bars-original`), fusionada en `main`. Instalada en el juego (`AddOns\Arsilus_Power`, basta `/reload`).
+  Checklist 68 sin probar.
 - Prueba que falló una vez en el CI de la PR #20 y pasó al repetirla (en local no falla):
   `tests/power/test_power_bars.lua` "redoes the bars when a maximum changes…" (el máximo del maná se quedó en 5000).
 
@@ -1005,6 +1009,22 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   ventana de 646 a 660) para que quepan la línea del perfil editado o de pendientes y su botón; los botones de los
   módulos bajan a 26 px, centrados en la línea. Igual en los dos estilos. Con más alto, las pestañas de la barra lateral
   con todos los módulos miden 31 px. Prueba nueva (falla con el código anterior). 1002 pruebas OK. Checklist 66.
+
+### 2026-12-10 — Recursos: barras como las del marco de jugador (rama `claude/power-bars-original`)
+
+- Petición (captura del marco de jugador con la barra de maná de Recursos debajo): que las barras sean más fieles a las
+  originales, con el % en un extremo y el total en el otro, como la vida y la energía del marco de jugador.
+- Como lo hace Forever (rama `forever`): el relleno es la textura de la barra de ese recurso en el marco de jugador
+  (`UI-HUD-UnitFrame-Player-PortraitOn-Bar-Mana`, `-Energy`, `-Rage`: `UnitFrameManaBar_UpdateType` de
+  `Mainline/UnitFrame.lua` con `PowerBarColor[token].atlasElementName`), sin teñir; los textos, `LeftText` y `RightText`
+  con la fuente `TextStatusBarText` a 2 px de cada extremo (`AlternatePowerBarBase.xml`); y, como el texto de estado
+  "ambos" de `TextStatusBar.lua`, el % solo en el maná (energía e ira: solo el valor). Fondo negro y un borde negro de
+  1 px. Si el cliente no tiene la textura (`C_Texture.GetAtlasInfo`), la barra lisa teñida de antes.
+- `PowerBars.TYPES` gana `atlasElement` y `percent`; `bar.text` pasa a `bar.leftText` (el %) y `bar.rightText` (el
+  valor); `WriteText(texto, parts, argumento)` escribe cada uno con el mismo paso de `string.format` a
+  `SetFormattedText`. El mundo falso tiene `C_Texture.GetAtlasInfo` con esas tres texturas, y los textos falsos
+  recuerdan su plantilla de fuente. Seis pruebas nuevas o cambiadas (fallan con el código anterior). 1004 pruebas OK.
+  Checklist 68.
 
 ### 2026-12-10 — Grupos: filtrar Buscar grupo por clase (rama `claude/group-finder-filter`, PR #23)
 

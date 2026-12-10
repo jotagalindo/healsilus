@@ -531,3 +531,9 @@ Con el cliente en inglés, los textos citados salen en inglés ("Module Healing:
 - [ ] Apuntarse a un grupo, invitar y el resto de botones de Buscar grupo funcionan con el filtro puesto y sin errores de "acción bloqueada" ni taint de Arsilus_Groups en `/ars diag` (el filtro reescribe la lista de Blizzard: es lo que hay que vigilar).
 - [ ] Dentro de una mazmorra o banda, con Buscar grupo abierto: las entradas que no se pueden leer se quedan como están y el recuento dice "N sin leer".
 - [ ] `/ars off groups` quita el filtro y la barra al momento; `/ars on groups` los devuelve. Tras `/reload` sigue lo elegido (va en el perfil).
+
+## 68. Recursos: barras como las del marco de jugador
+- [ ] En forma de gato u oso, la barra de maná de debajo del marco de jugador tiene la misma textura que las barras de Blizzard (el azul brillante del maná), con un borde negro fino y el fondo oscuro.
+- [ ] Su texto va como en el marco de jugador: el % a la izquierda ("100%") y el total a la derecha ("5764"), con la misma letra que los números de las barras de vida y energía.
+- [ ] Con la energía o la ira en "Siempre", su barra lleva la textura amarilla o roja de Blizzard y solo el valor, a la derecha.
+- [ ] Desmarcar "Texto con el % y el valor" quita los dos textos. En combate (valores secretos) los textos siguen poniéndose al día y `/ars diag` no anota errores "PowerBars:…".

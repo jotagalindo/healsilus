@@ -26,7 +26,7 @@ Database.RULES = {
 }
 
 -- De serie solo el maná, cuando no es el recurso de ahora: es lo que falta en el marco de Blizzard (Forever no carga
--- AlternatePowerBar). height: alto de cada barra; text: el % y el valor encima ("35% 1884"); smooth: la barra se
+-- AlternatePowerBar). height: alto de cada barra; text: el % y el valor en sus extremos ("35%" y "1884"); smooth: la barra se
 -- desliza hasta el valor nuevo en vez de saltar; offsetX/offsetY: cuánto se mueven las barras desde su sitio de serie
 -- (debajo del marco de jugador y de los puntos de combo; X a la derecha, Y hacia arriba).
 function Database.DefaultPlayerBars()

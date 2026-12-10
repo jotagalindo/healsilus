@@ -16,7 +16,8 @@ local SMOOTH = 1
 
 -- Un druida en forma normal con marcos falsos. options.noPlayerFrame: sin PlayerFrame; options.noContainer: sin
 -- PlayerBottomManagedFrameContainer; options.curves: con la API de curvas (para el %); options.noInterpolation: un
--- cliente sin Enum.StatusBarInterpolation. world.power: currentType y, por
+-- cliente sin Enum.StatusBarInterpolation; options.noAtlases: un cliente sin las barras del marco de jugador
+-- (C_Texture.GetAtlasInfo no las conoce). world.power: currentType y, por
 -- tipo, { valor, máximo }; world.reads cuenta las llamadas a UnitPower por tipo. El módulo, encendido (world.enabled)
 -- y con su apartado listo y el perfil de serie, ya ha entrado al mundo (PLAYER_ENTERING_WORLD: primer repaso).
 local function LoadBars(options)
@@ -30,6 +31,15 @@ local function LoadBars(options)
   if not options.noInterpolation then
     environment.Enum = { StatusBarInterpolation = { Immediate = 0, ExponentialEaseOut = SMOOTH } }
   end
+  -- Las barras del marco de jugador de Forever (Mainline/PlayerFrame.xml y UnitFrame.lua las usan).
+  environment.C_Texture = {
+    GetAtlasInfo = function(atlas)
+      if options.noAtlases or not string.find(atlas, "^UI%-HUD%-UnitFrame%-Player%-PortraitOn%-Bar%-") then
+        return nil
+      end
+      return { width = 124, height = 10 }
+    end,
+  }
   if not options.noPlayerFrame then
     environment.PlayerFrame = FakeFrames.New(state, "Frame", "PlayerFrame", environment.UIParent)
     if not options.noContainer then
@@ -126,13 +136,33 @@ describe("PowerBars in each druid form", function()
     assertEquals(environment.__addons.Arsilus.Diagnostics.errors, {})
   end)
 
-  it("paints each bar in its power's color: the lighter mana, yellow energy and red rage", function()
+  it("paints each bar with the player frame's own bar of its power, on a dark background with a thin dark edge", function()
     local ns = LoadBars()
+    ns.PowerBars:Refresh()
+    local bars = ns.PowerBars.bars
+    for key, element in pairs({ mana = "Mana", energy = "Energy", rage = "Rage" }) do
+      local fill = bars[key]:GetStatusBarTexture()
+      assertEquals(fill.texture, "UI-HUD-UnitFrame-Player-PortraitOn-Bar-" .. element, key)
+      assertEquals(fill.vertexColor, nil, key .. " untinted")
+      assertFalse(bars[key].background:IsShown(), key .. " without the tinted background")
+      assertEquals(bars[key].shade.colorTexture, { 0, 0, 0, 0.7 }, key)
+      -- El borde: un recuadro negro 1 px más grande que la barra por cada lado, debajo de todo.
+      local edge = bars[key].edge
+      assertEquals(edge.colorTexture, { 0, 0, 0, 0.9 }, key)
+      assertEquals(edge.drawLayer, { "BACKGROUND", -1 }, key)
+      assertEquals({ edge.points[1].point, edge.points[1].x, edge.points[1].y }, { "TOPLEFT", -1, 1 }, key)
+      assertEquals({ edge.points[2].point, edge.points[2].x, edge.points[2].y }, { "BOTTOMRIGHT", 1, -1 }, key)
+    end
+  end)
+
+  it("falls back to a flat bar in its power's color when the client lacks the player frame's bars", function()
+    local ns = LoadBars({ noAtlases = true })
     ns.PowerBars:Refresh()
     local bars = ns.PowerBars.bars
     assertEquals(bars.mana:GetStatusBarTexture().vertexColor, { 0.3, 0.55, 1, 1 })
     assertEquals(bars.energy:GetStatusBarTexture().vertexColor, { 1, 1, 0, 1 })
     assertEquals(bars.rage:GetStatusBarTexture().vertexColor, { 1, 0, 0, 1 })
+    assertTrue(bars.rage.background:IsShown())
     assertEquals(bars.rage.background.colorTexture, { 1, 0, 0, 0.25 })
   end)
 
@@ -186,8 +216,10 @@ describe("PowerBars with secret values", function()
     local formatted = {}
     Shift(environment, world, ENERGY)
     local mana = ns.PowerBars.bars.mana
-    mana.text.SetFormattedText = function(_, pattern, first, second)
-      formatted[#formatted + 1] = { pattern, Stubs.IsSecret(first), Stubs.IsSecret(second) }
+    for side, text in pairs({ left = mana.leftText, right = mana.rightText }) do
+      text.SetFormattedText = function(_, pattern, value)
+        formatted[#formatted + 1] = { side, pattern, Stubs.IsSecret(value) }
+      end
     end
     ns.PowerBars:Refresh()
     environment.__fireEvent("UNIT_POWER_FREQUENT", "player", "MANA")
@@ -195,16 +227,20 @@ describe("PowerBars with secret values", function()
     assertEquals(#errors, 1)
     assertEquals(errors[1].context, "PowerBars:Text")
     assertTrue(ns.PowerBars.formatFailed)
-    assertEquals(formatted, { { "%.0f%% %.0f", true, true }, { "%.0f%% %.0f", true, true } })
+    assertEquals(formatted, {
+      { "right", "%.0f", true }, { "left", "%.0f%%", true }, { "right", "%.0f", true }, { "left", "%.0f%%", true },
+    })
   end)
 
   it("leaves the bar without text when the client refuses both ways of writing it", function()
-    local ns, environment, world = LoadBars()
+    local ns, environment, world = LoadBars({ curves = true })
     world.power[MANA] = { Stubs.MakeSecret(), 5000 }
     Shift(environment, world, ENERGY)
     local mana = ns.PowerBars.bars.mana
-    mana.text.SetFormattedText = function()
-      error("refused")
+    for _, text in ipairs({ mana.leftText, mana.rightText }) do
+      text.SetFormattedText = function()
+        error("refused")
+      end
     end
     ns.PowerBars:Refresh()
     ns.PowerBars:Refresh()
@@ -213,31 +249,56 @@ describe("PowerBars with secret values", function()
       contexts[#contexts + 1] = entry.context
     end
     assertEquals(contexts, { "PowerBars:Text", "PowerBars:TextFormatted" })
-    assertEquals(mana.text:GetText(), "")
+    assertEquals(mana.leftText:GetText(), "")
+    assertEquals(mana.rightText:GetText(), "")
   end)
 end)
 
+-- Como el marco de jugador con "Texto de estado: ambos" (TextStatusBar.lua de Forever): el % a la izquierda y el valor
+-- a la derecha, con la fuente TextStatusBarText; el % solo en el maná.
 describe("PowerBars text", function()
-  it("writes the % and the value with the percent curve, and only the value without curves", function()
+  it("writes the % at the left end and the value at the right end of the mana bar, in the status bar font", function()
     local ns, environment, world = LoadBars({ curves = true })
     Shift(environment, world, ENERGY)
-    assertEquals(ns.PowerBars.bars.mana.text:GetText(), "38% 1884")
+    local mana = ns.PowerBars.bars.mana
+    assertEquals(mana.leftText:GetText(), "38%")
+    assertEquals(mana.rightText:GetText(), "1884")
     assertEquals(world.percentArguments, { MANA, false, true })
+    AssertPoint(mana.leftText, "LEFT", mana, "LEFT", 2, 0)
+    AssertPoint(mana.rightText, "RIGHT", mana, "RIGHT", -2, 0)
+    assertEquals(mana.leftText.fontTemplate, "TextStatusBarText")
+    assertEquals(mana.rightText.fontTemplate, "TextStatusBarText")
+  end)
+
+  it("writes only the value, at the right end, on the energy and rage bars", function()
+    local ns, environment, world = LoadBars({ curves = true })
+    local settings = ns.Profiles.active.playerBars
+    settings.energy.show, settings.energy.when = true, "ALWAYS"
+    Shift(environment, world, ENERGY)
+    local energy = ns.PowerBars.bars.energy
+    assertTrue(energy:IsShown())
+    assertFalse(energy.leftText:IsShown())
+    assertEquals(energy.leftText:GetText(), nil)
+    assertEquals(energy.rightText:GetText(), "100")
   end)
 
   it("writes only the value when the client has no curves", function()
     local ns, environment, world = LoadBars()
     Shift(environment, world, ENERGY)
-    assertEquals(ns.PowerBars.bars.mana.text:GetText(), "1884")
+    local mana = ns.PowerBars.bars.mana
+    assertFalse(mana.leftText:IsShown())
+    assertEquals(mana.rightText:GetText(), "1884")
   end)
 
   it("hides the text and does not write it when the text is off", function()
-    local ns, environment, world = LoadBars()
+    local ns, environment, world = LoadBars({ curves = true })
     ns.Profiles.active.playerBars.text = false
     Shift(environment, world, ENERGY)
-    local text = ns.PowerBars.bars.mana.text
-    assertFalse(text:IsShown())
-    assertEquals(text:GetText(), nil)
+    local mana = ns.PowerBars.bars.mana
+    for _, text in ipairs({ mana.leftText, mana.rightText }) do
+      assertFalse(text:IsShown())
+      assertEquals(text:GetText(), nil)
+    end
   end)
 end)
 
