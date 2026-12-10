@@ -465,3 +465,26 @@ Con el cliente en inglés, los textos citados salen en inglés ("Module Healing:
 - [ ] Abrir un mercader: se vende solo todo lo que lleva la moneda (por tandas, en uno o dos segundos) y el chat dice "Vendidos N objetos marcados por X". Lo marcado sigue marcado para la próxima vez (también lo que llegue después, del mismo objeto).
 - [ ] Cerrar el mercader a mitad: la venta se para y el chat dice lo vendido. Con las bolsas apagadas (`/ars off bags`) no se vende nada.
 - [ ] En la pantalla de recompra del mercader se pueden recuperar los objetos vendidos.
+
+## 62. Recursos: tus otras barras debajo del marco de jugador (Arsilus_Power)
+- [ ] **Lo primero, que el maná se mueve en forma de gato.** De druida, gasta maná en forma normal (unas curas), pasa a
+  gato y escribe `/ars diag` dos veces con unos segundos entre medias: la línea "Barras de recurso del jugador" dice
+  "Maná se ve, N / M" y N sube entre una y otra (regeneración). Si N no cambia o sale 0, el cliente no da el maná del
+  druida en forma con `UnitPower("player", 0)`: parar aquí y avisar.
+- [ ] Forma normal: no sale ninguna barra nueva (el maná ya está en el marco de Blizzard).
+- [ ] Gato: una barra azul fina debajo del marco de jugador y debajo de los puntos de combo, sin taparlos, con
+  "35% 1884" (tu % y tu maná) que cambia con la regeneración. Oso: la misma barra de maná.
+- [ ] En combate, en gato u oso: la barra y el texto siguen cambiando; `/ars diag` sin errores "PowerBars:".
+- [ ] Pestaña Recursos (grupo Recursos de `/ars`): marcar Ira en "Siempre" la pone debajo del maná en gato y sola en
+  forma normal; Energía en "Siempre" sale también en gato (con la de Blizzard). Desmarcar Maná la quita.
+- [ ] El alto de las barras (de 4 a 20) cambia al momento; sin "Texto con el % y el valor" no sale texto.
+- [ ] Mover el marco de jugador con el modo de edición: las barras se mueven con él.
+- [ ] `/ars off power` las esconde al momento (también en combate) y `/ars on power` las devuelve; el interruptor de la
+  pestaña Módulos y el menú del minimapa hacen lo mismo.
+- [ ] Con otro personaje sin maná (guerrero o pícaro), el maná en "Siempre" no saca ninguna barra.
+- [ ] Con un perfil por especialización, cada especialización guarda sus barras.
+- [ ] Barras suaves (de serie, encendido): en gato, con el maná subiendo, la barra se desliza en cada tic en vez de
+  saltar; al desmarcar "Barras suaves" vuelve a saltar. Al salir de forma normal a gato, la barra sale ya en su valor
+  (no se desliza desde otro).
+- [ ] Posición: los deslizadores "Horizontal (X)" y "Vertical (Y)" mueven las barras al momento (también en combate)
+  desde su sitio debajo de los puntos de combo; con 0 y 0 vuelven a él. `/reload` las deja donde estaban.

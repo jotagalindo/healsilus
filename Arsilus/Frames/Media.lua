@@ -105,3 +105,28 @@ function Media.ClassColor(classToken)
   local fallback = Media.FALLBACK_COLOR
   return fallback.r, fallback.g, fallback.b
 end
+
+-- Maná más claro que el azul puro de Blizzard (0, 0, 1), que sobre el fondo oscuro apenas contrasta.
+-- Gana siempre a PowerBarColor.
+Media.MANA_COLOR = { r = 0.3, g = 0.55, b = 1 }
+
+-- Colores por tipo de recurso si el cliente no trae PowerBarColor (Mainline/PowerBarColorUtil.lua de
+-- Blizzard_UnitFrame): los mismos que usa Blizzard, salvo el maná.
+Media.POWER_COLORS = {
+  MANA = Media.MANA_COLOR,
+  RAGE = { r = 1, g = 0, b = 0 },
+  FOCUS = { r = 1, g = 0.5, b = 0.25 },
+  ENERGY = { r = 1, g = 1, b = 0 },
+  RUNIC_POWER = { r = 0, g = 0.82, b = 1 },
+  LUNAR_POWER = { r = 0.3, g = 0.52, b = 0.9 },
+}
+
+-- Color de una barra de recurso ({ r, g, b }) para las barras de la curación y las del jugador. token: "MANA",
+-- "RAGE", "ENERGY"… o nil si no se sabe (entonces, color de maná).
+function Media.PowerColor(token)
+  if token == nil or token == "MANA" then
+    return Media.MANA_COLOR
+  end
+  local color = (PowerBarColor and PowerBarColor[token]) or Media.POWER_COLORS[token]
+  return color or Media.MANA_COLOR
+end
