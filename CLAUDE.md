@@ -154,7 +154,7 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
 - El brillo de los objetos nuevos en las bolsas (hecho en la rama `claude/bags-new-items-9a35e9`) ya está en la del
   PR #12 e instalado en el juego; apartado 48 de la checklist sin probar.
 - Módulo nuevo `Arsilus_Power` ("Recursos"): tus otras barras de recurso (maná, energía, ira) debajo del marco de
-  jugador, por ejemplo el maná en forma de gato u oso. Rama `claude/arsilus-power`, sin fusionar (solo cuando el
+  jugador, por ejemplo el maná en forma de gato u oso. PR #17 (rama `claude/arsilus-power`), sin fusionar (solo cuando el
   usuario lo pida). Instalado en el juego; checklist 61 sin probar.
 
 ## Registro
@@ -842,7 +842,7 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
 - PR #14, fusionada en `main` con squash el 2026-12-09 porque el usuario lo pidió. Instalada (`AddOns\Arsilus_Tank`),
   basta `/reload`. Copia anterior: `Interface\Arsilus_Tank-backup-2026-12-09-offlist`.
 
-### 2026-12-10 — Recursos: el maná del druida en forma de gato y oso (rama `claude/arsilus-power`)
+### 2026-12-10 — Recursos: el maná del druida en forma de gato y oso (rama `claude/arsilus-power`, PR #17)
 
 - Petición: enseñar las otras barras de recurso del jugador (el maná en gato u oso; en cualquier forma, las que se
   elijan). Diseño acordado con el usuario: `docs/superpowers/specs/2026-12-10-arsilus-power-design.md`. Eligió las
