@@ -117,62 +117,28 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
 
 ## Estado actual (2026-12-10)
 
-- Rework a Arsilus (núcleo + Healing, Tank, Bags + Healsilus de transición), versión 0.1.0: PR #12 (rama
-  `claude/arsiulus-core-rework-4daa8a`, worktree `.claude/worktrees/arsiulus-core-rework-4daa8a`), fusionada en
-  `main` con squash el 2026-12-08 porque el usuario lo pidió, con el título
-  `feat: split Healsilus into the Arsilus core with Healing, Tank and Bags modules (v0.1.0)`. Al llegar a `main`,
-  `release.yml` publica la release beta 0.1.0 (`Arsilus-0.1.0.zip`). Plan:
-  `docs/superpowers/plans/2026-12-06-arsilus-core-rework.md`. 894 pruebas OK.
-- Lo último de la rama (2026-12-08): monedas de la mochila en las bolsas, bolsas quietas con la subasta abierta, el
-  llavero, el buscador que apaga la casilla entera, valores de serie del tanque, perfiles guardados por clase, bolsas
-  de profesión aparte, botón Limpiar, apartados compactos, estilo "Healsilus" de serie, perfil propio para la otra
-  especialización, nombre de la rama de talentos en cada especialización y editar otro perfil sin dejar el activo.
+- Versión publicada: **0.2.0** (beta), PR #21 (rama `claude/release-0.2.0`), fusionada en `main` el 2026-12-10 porque
+  el usuario pidió la release; `release.yml` publica `Arsilus-0.2.0.zip` (seis carpetas, con `Arsilus_Power`) con las
+  notas de `docs/releases/v0.2.0.md`. Lleva las PR #14 a #20, fusionadas en `main` con squash el 2026-12-09 (#14) y el
+  2026-12-10 (#15 a #20) porque el usuario lo pidió:
+  - #14 tu % en los mobs que pegan a otro del grupo (checklist 59);
+  - #15 buffs de otro jugador que no faltan aunque se acaben (60);
+  - #16 bolsas: lo nuevo brilla hasta pasar el ratón y venta automática al mercader (61);
+  - #17 módulo nuevo `Arsilus_Power` ("Recursos"): tus otras barras de recurso debajo del marco de jugador (62);
+  - #18 nombres rusos (cirílico) en las barras y en las placas (63);
+  - #19 estilo general de las ventanas, plano o vanilla (64);
+  - #20 barra lateral de opciones que cabe, la mochila en el pie de las bolsas y su tooltip al lado (65).
+- Antes: 0.1.0 (PR #12, el rework de Healsilus a Arsilus; plan `docs/superpowers/plans/2026-12-06-arsilus-core-rework.md`)
+  y 0.1.1 (PR #13, pasada de rendimiento y arreglos vistos en el juego).
+- En el juego: la 0.2.0 de `main` (seis carpetas copiadas de `main` con `robocopy /MIR`, sin `AddOns\Healsilus_Bags`).
+  Copias de lo instalado antes: `Interface\<carpeta>-backup-2026-12-10-release`. `ArsilusBagsDB` se hizo a mano el
+  2026-12-07 desde `Healsilus_Bags.lua` (copias para volver a Healsilus: `Interface\Healsilus-backup-2026-12-07-arsilus`,
+  `Interface\Healsilus_Bags-backup-2026-12-07-arsilus` y `Healsilus*.lua.backup-2026-12-07-arsilus` en `SavedVariables`).
+- El usuario tiene tu % de amenaza en "encima del nivel" con fondo (perfil activo, `plates.threat`).
+- Pendiente de probar en el juego: los apartados 33 a 65 de la checklist.
 - Pendiente del plan: renombrar el repo a `jotagalindo/arsilus` (tarea 19), cuando el usuario lo pida.
-- Nombres rusos (cirílico) en las barras y en las placas: PR #18 (rama `claude/cyrillic-names`), sin fusionar.
-  Instalada (parcheada sobre la copia con las PR #15 y #17); checklist 63 sin probar.
-- Versión 0.1.1 (beta): PR #13 (rama `claude/hot-path-optimizations`), fusionada en `main` con squash el 2026-12-09
-  porque el usuario lo pidió; `release.yml` publica `Arsilus-0.1.1.zip` con las notas de `docs/releases/v0.1.1.md`.
-  Lleva la pasada de rendimiento (bolsas, placas y marcos de curación), la opacidad a vida llena con la vida predicha,
-  los errores de máscaras de la tapa del buff, la línea "Amenaza ahora" de `/ars diag` y tu % de amenaza junto a la
-  barra cuando el recuadro del nivel no tiene sitio. Instalada en el juego; checklist 55 a 58 sin probar.
-- Tu % en los mobs que pegan a otro del grupo (0 %, o 100 % si van a por ti): PR #14 (rama
-  `claude/offlist-threat-group`), fusionada en `main` con squash el 2026-12-09 porque el usuario lo pidió; sin versión
-  nueva (sale en la próxima release). Instalada en el juego; checklist 59 sin probar.
-- Bolsas: lo nuevo brilla hasta pasar el ratón (aunque se cierren las bolsas o se haga `/reload`) y objetos marcados
-  para vender, que se venden solos al abrir un mercader: PR #16 (rama `claude/bags-junk-and-new`), sin fusionar.
-  Instalada (`AddOns\Arsilus_Bags`, fichero nuevo en el TOC: hay que reiniciar el juego). Checklist 61 sin probar.
-- En el juego, desde el 2026-12-10: las PR #15 a #19 juntas (rama local `local/combined-pr15-19`, sin subir, sobre
-  `main`; solo chocaban CLAUDE.md, la checklist, `ns.SHARED_NAMES` de `Arsilus/Core/Init.lua` y la lista de pestañas
-  de `tests/core/test_load_all.lua`). check.lua OK y 997 pruebas OK. Seis carpetas con `Arsilus_Power`. Copias:
-  `Interface\<carpeta>-backup-2026-12-10-combined`. Al fusionar: la checklist tiene dos apartados 61 (Bolsas y Recursos).
-  Encima, la PR #20 (rama `claude/sidebar-fit`: barra lateral que cabe, la mochila en el pie de las bolsas y su tooltip al
-  lado; al juntarla con la #19 choca `BagSlots.lua`: se quedan los colores del estilo general). 1001 pruebas OK.
-  Copias: `Interface\Arsilus-backup-2026-12-10-sidebar` y `Interface\Arsilus_Bags-backup-2026-12-10-sidebar`.
-- Buffs de otro jugador que salían como que faltaban al quedarles poco (Espinas de rango más alto de otro druida):
-  rama `claude/other-caster-buffs`, PR sin fusionar. Instalado en el juego; checklist 60 sin probar.
-- En el juego, desde el 2026-12-07, la 0.1.0 de la rama (zip de `tools/package.ps1`): las cinco carpetas, sin
-  `AddOns\Healsilus_Bags`, y `WTF\...\SavedVariables\Arsilus_Bags.lua` (`ArsilusBagsDB`) hecho a mano desde
-  `Healsilus_Bags.lua`, que se borró (el cliente lo escribe con un salto de línea delante de `HealsilusBagsDB = {`).
-  Aún sin abrir el juego: el traspaso de `HealsilusDB` se hará en el primer arranque. Copias para volver atrás:
-  `Interface\Healsilus-backup-2026-12-07-arsilus`, `Interface\Healsilus_Bags-backup-2026-12-07-arsilus` y
-  `Healsilus*.lua.backup-2026-12-07-arsilus` en `SavedVariables` (con el juego cerrado: borrar las cinco carpetas,
-  devolver las dos copias a `AddOns` con su nombre, restaurar los dos `.lua` y borrar `Arsilus.lua` y
-  `Arsilus_Bags.lua`).
-- El usuario tiene tu % de amenaza en "encima del nivel" con fondo (perfil activo, `plates.threat`): tras el
-  traspaso debe seguir igual.
-- Pendiente de probar en el juego: los apartados 42 a 46 de la checklist (traspaso, módulos e interruptor, monedas,
-  subasta, llavero y buscador), 47 (a quién se nombra en las placas), 48 (objetos nuevos), 49 (valores de serie del
-  tanque), 50 (perfiles guardados), 51 (bolsas de profesión, Limpiar y apartados compactos), 52 (estilo de serie), 53
-  (perfil de la segunda especialización), 54 (nombre de cada especialización y editar otro perfil) y, de antes, los
-  33 a 41.
-- El brillo de los objetos nuevos en las bolsas (hecho en la rama `claude/bags-new-items-9a35e9`) ya está en la del
-  PR #12 e instalado en el juego; apartado 48 de la checklist sin probar.
-- Estilo general de las ventanas (plano de serie y vanilla), pestaña General → Apariencia: PR #19 (rama
-  `claude/musing-gauss-42189d`), abierta contra `main`, sin fusionar. Instalada en el juego (hay que reiniciar el
-  juego: ficheros nuevos en el TOC del núcleo); checklist 64 sin probar.
-- Módulo nuevo `Arsilus_Power` ("Recursos"): tus otras barras de recurso (maná, energía, ira) debajo del marco de
-  jugador, por ejemplo el maná en forma de gato u oso. PR #17 (rama `claude/arsilus-power`), sin fusionar (solo cuando el
-  usuario lo pida). Instalado en el juego; checklist 62 sin probar.
+- Prueba que falló una vez en el CI de la PR #20 y pasó al repetirla (en local no falla):
+  `tests/power/test_power_bars.lua` "redoes the bars when a maximum changes…" (el máximo del maná se quedó en 5000).
 
 ## Registro
 
@@ -1012,3 +978,13 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   de estos minutos". Dos pruebas nuevas (fallan con el código anterior). 922 pruebas OK. Checklist 60.
 - Instalado (`AddOns\Arsilus_Healing`), basta `/reload`. Copia anterior:
   `Interface\Arsilus_Healing-backup-2026-12-09-otherbuffs`.
+
+### 2026-12-10 — Release 0.2.0 (rama `claude/release-0.2.0`)
+
+- El usuario pidió la release tras instalar juntas las PR #15 a #20. Se fusionaron en `main` una a una (squash), cada
+  una con `main` fusionado antes y su CI en verde: solo chocaban CLAUDE.md, la checklist (apartados renumerados del 60
+  al 65, uno por PR), `ns.SHARED_NAMES` de `Arsilus/Core/Init.lua`, la lista de pestañas de
+  `tests/core/test_load_all.lua` y `Arsilus_Bags/Frames/BagSlots.lua` (la #20 sobre los colores del estilo general).
+- La PR #20 se fusionó con un fallo en el CI de las pruebas de Recursos que no sale en local (30 pasadas) y que pasó al
+  repetir el trabajo; el CI de `main` con ese código salió bien. Queda anotado en "Estado actual".
+- Versión 0.2.0 en las seis TOC y en `Arsilus/Core/Init.lua`, notas en `docs/releases/v0.2.0.md`.
