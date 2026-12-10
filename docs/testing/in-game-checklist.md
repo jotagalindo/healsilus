@@ -520,3 +520,9 @@ Con el cliente en inglés, los textos citados salen en inglés ("Module Healing:
 - [ ] Con el estilo vanilla, en `/ars` la línea "Perfil activo: … · estilo: …" sale entera debajo de la cabecera dorada "Arsilus", sin que el marco dorado le pise las letras.
 - [ ] Editando otro perfil ("Editando: …" con su botón "Volver al que usas") o con cambios pendientes, esa segunda línea y su botón quedan encima de la raya de la cabecera, sin pisarla.
 - [ ] El botón "Mover marcos" de arriba a la derecha queda a la altura de la línea del perfil. Con el estilo plano se ve igual de bien.
+
+## 68. Recursos: barras como las del marco de jugador
+- [ ] En forma de gato u oso, la barra de maná de debajo del marco de jugador tiene la misma textura que las barras de Blizzard (el azul brillante del maná), con un borde negro fino y el fondo oscuro.
+- [ ] Su texto va como en el marco de jugador: el % a la izquierda ("100%") y el total a la derecha ("5764"), con la misma letra que los números de las barras de vida y energía.
+- [ ] Con la energía o la ira en "Siempre", su barra lleva la textura amarilla o roja de Blizzard y solo el valor, a la derecha.
+- [ ] Desmarcar "Texto con el % y el valor" quita los dos textos. En combate (valores secretos) los textos siguen poniéndose al día y `/ars diag` no anota errores "PowerBars:…".

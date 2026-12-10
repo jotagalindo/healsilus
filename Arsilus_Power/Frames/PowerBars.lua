@@ -1,7 +1,8 @@
 -- Barras de recurso del jugador debajo del marco de jugador de Blizzard: maná, energía e ira, cada una si está
 -- marcada, si el personaje tiene ese recurso y, con "solo cuando no es mi recurso de ahora", si no es el de su forma
--- (el maná del druida en gato u oso: Forever no carga AlternatePowerBar y Blizzard no lo enseña). Cada barra lleva el
--- % y el valor ("35% 1884").
+-- (el maná del druida en gato u oso: Forever no carga AlternatePowerBar y Blizzard no lo enseña). Cada barra se
+-- pinta como las del marco de jugador de Forever: su textura de ese recurso, el % en un extremo y el valor en el otro
+-- (solo el valor en la energía y la ira, como el texto de estado "ambos" de Blizzard).
 -- Los valores pueden llegar secretos en combate (UnitPower: SecretWhenUnitPowerRestricted): van directos a la barra
 -- (SetValue) y al texto (string.format del cliente), sin compararlos. Nada de esto es protegido: se enseña, se
 -- esconde y se recoloca también en combate. Con "barras suaves", la barra se desliza hasta el valor nuevo
@@ -32,11 +33,13 @@ local PowerBars = {
 ns.PowerBars = PowerBars
 
 -- Tipo de recurso de cada barra (Enum.PowerType de Forever, PowerTypeConstantsDocumentation.lua: Mana 0, Rage 1,
--- Energy 3) y su nombre en PowerBarColor y en UNIT_POWER_FREQUENT.
+-- Energy 3), su nombre en PowerBarColor y en UNIT_POWER_FREQUENT, el final de su textura en el marco de jugador
+-- (PowerBarColor[token].atlasElementName de Mainline/PowerBarColorUtil.lua) y si lleva el %: TextStatusBar.lua de
+-- Forever, con el texto "ambos", solo lo pone en el maná.
 PowerBars.TYPES = {
-  mana = { powerType = 0, token = "MANA" },
-  energy = { powerType = 3, token = "ENERGY" },
-  rage = { powerType = 1, token = "RAGE" },
+  mana = { powerType = 0, token = "MANA", atlasElement = "Mana", percent = true },
+  energy = { powerType = 3, token = "ENERGY", atlasElement = "Energy", percent = false },
+  rage = { powerType = 1, token = "RAGE", atlasElement = "Rage", percent = false },
 }
 PowerBars.KEY_BY_TOKEN = {}
 for key, entry in pairs(PowerBars.TYPES) do
@@ -47,10 +50,17 @@ end
 -- PlayerFrame_UpdateManaBarVisuals) y hueco entre barras.
 PowerBars.WIDTH = 124
 PowerBars.GAP = 1
--- Fondo de cada barra: su color, apagado, sobre un negro casi opaco.
-PowerBars.BACKGROUND_ALPHA = 0.25
+-- Textura de la barra de cada recurso en el marco de jugador (UnitFrameManaBar_UpdateType de Mainline/UnitFrame.lua:
+-- "UI-HUD-UnitFrame-" .. "Player" .. "-" .. "PortraitOn" .. "-Bar-" .. atlasElementName).
+PowerBars.ATLAS_PREFIX = "UI-HUD-UnitFrame-Player-PortraitOn-Bar-"
+-- Fondo de cada barra: un negro casi opaco, como el del marco de jugador detrás de sus barras, y un borde negro de 1 px
+-- alrededor. Sin las texturas de Blizzard, la barra lisa lleva además su color apagado de fondo.
 PowerBars.SHADE_COLOR = { 0, 0, 0, 0.7 }
-PowerBars.TEXT_SIZE = 10
+PowerBars.EDGE_COLOR = { 0, 0, 0, 0.9 }
+PowerBars.BACKGROUND_ALPHA = 0.25
+-- Textos de las barras de Blizzard (TextStatusBar, AlternatePowerBarBase.xml): su fuente y a 2 px de cada extremo.
+PowerBars.TEXT_FONT = "TextStatusBarText"
+PowerBars.TEXT_INSET = 2
 -- Sin PlayerBottomManagedFrameContainer, el sitio que le da Blizzard (Mainline/PlayerFrame.xml: TOP al BOTTOM de
 -- PlayerFrame, +30, +25).
 PowerBars.CONTAINER_OFFSET_X, PowerBars.CONTAINER_OFFSET_Y = 30, 25
@@ -110,24 +120,58 @@ function PowerBars.Wants(settings, key, currentType)
   return currentType ~= powerType
 end
 
-local function CreateBar(holder, key)
+-- Textura de la barra del recurso key en el marco de jugador, o nil si el cliente no la tiene.
+function PowerBars.Atlas(key)
+  local atlas = PowerBars.ATLAS_PREFIX .. PowerBars.TYPES[key].atlasElement
+  if C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(atlas) then
+    return atlas
+  end
+  return nil
+end
+
+local function ColorTexture(texture, color)
+  texture:SetColorTexture(color[1], color[2], color[3], color[4])
+end
+
+-- Relleno de la barra: la textura de Blizzard de ese recurso (ya lleva su color) o, si no está, la lisa teñida con su
+-- color y su color apagado de fondo.
+local function PaintFill(bar, key)
+  local atlas = PowerBars.Atlas(key)
+  if atlas then
+    bar:SetStatusBarTexture(atlas)
+    bar.background:Hide()
+    return
+  end
   local color = ns.Media.PowerColor(PowerBars.TYPES[key].token)
-  local bar = CreateFrame("StatusBar", nil, holder)
   bar:SetStatusBarTexture(ns.Media.Texture("BLIZZARD"))
   bar:GetStatusBarTexture():SetVertexColor(color.r, color.g, color.b, 1)
+  bar.background:SetColorTexture(color.r, color.g, color.b, PowerBars.BACKGROUND_ALPHA)
+  bar.background:Show()
+end
+
+local function CreateText(bar, point, x)
+  local text = bar:CreateFontString(nil, "OVERLAY", PowerBars.TEXT_FONT)
+  text:SetPoint(point, bar, point, x, 0)
+  return text
+end
+
+local function CreateBar(holder, key)
+  local bar = CreateFrame("StatusBar", nil, holder)
   bar:SetMinMaxValues(0, 1)
   bar:SetValue(0)
+  local edge = bar:CreateTexture(nil, "BACKGROUND", nil, -1)
+  edge:SetPoint("TOPLEFT", bar, "TOPLEFT", -1, 1)
+  edge:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", 1, -1)
+  ColorTexture(edge, PowerBars.EDGE_COLOR)
   local shade = bar:CreateTexture(nil, "BACKGROUND", nil, 0)
   shade:SetAllPoints(bar)
-  local shadeColor = PowerBars.SHADE_COLOR
-  shade:SetColorTexture(shadeColor[1], shadeColor[2], shadeColor[3], shadeColor[4])
+  ColorTexture(shade, PowerBars.SHADE_COLOR)
   local background = bar:CreateTexture(nil, "BACKGROUND", nil, 1)
   background:SetAllPoints(bar)
-  background:SetColorTexture(color.r, color.g, color.b, PowerBars.BACKGROUND_ALPHA)
-  local text = bar:CreateFontString(nil, "OVERLAY")
-  text:SetFont(ns.Media.DEFAULT_FONT, PowerBars.TEXT_SIZE, "OUTLINE")
-  text:SetPoint("CENTER", bar, "CENTER", 0, 0)
-  bar.shade, bar.background, bar.text = shade, background, text
+  bar.edge, bar.shade, bar.background = edge, shade, background
+  bar.leftText = CreateText(bar, "LEFT", PowerBars.TEXT_INSET)
+  bar.rightText = CreateText(bar, "RIGHT", -PowerBars.TEXT_INSET)
+  PaintFill(bar, key)
   bar:Hide()
   return bar
 end
@@ -173,37 +217,43 @@ function PowerBars:PlaceHolder(settings)
   self.placedX, self.placedY = x, y
 end
 
--- Lo que lleva el texto: el patrón y sus valores, el % (con la curva del núcleo, de 0 a 100) y el valor, o solo el valor
--- si el cliente no tiene curvas. El % se lee aquí, dentro de la llamada protegida: un fallo del cliente al darlo
+-- Lo que lleva cada texto: el patrón y su valor. A la derecha, el valor que ya tiene la barra; a la izquierda, el %
+-- (con la curva del núcleo, de 0 a 100), leído aquí, dentro de la llamada protegida: un fallo del cliente al darlo
 -- también se anota.
-local function TextParts(powerType, value)
-  if ns.Curves.IsSupported() and UnitPowerPercent then
-    return "%.0f%% %.0f", UnitPowerPercent("player", powerType, false, ns.Curves:Percent()), value
-  end
+local function ValueParts(value)
   return "%.0f", value
 end
 
+local function PercentParts(powerType)
+  return "%.0f%%", UnitPowerPercent("player", powerType, false, ns.Curves:Percent())
+end
+
+-- ¿Lleva el % la barra key? El texto encendido, un recurso con % (el maná) y un cliente con curvas.
+local function ShowsPercent(settings, key)
+  return settings.text and PowerBars.TYPES[key].percent and ns.Curves.IsSupported() and UnitPowerPercent ~= nil
+end
+
 -- Con valores secretos, string.format del cliente da un texto secreto que SetText acepta.
-local function FormatText(text, powerType, value)
-  text:SetText(string.format(TextParts(powerType, value)))
+local function FormatText(text, parts, argument)
+  text:SetText(string.format(parts(argument)))
 end
 
-local function FormattedText(text, powerType, value)
-  text:SetFormattedText(TextParts(powerType, value))
+local function FormattedText(text, parts, argument)
+  text:SetFormattedText(parts(argument))
 end
 
--- Texto de la barra con value (lo que ya tiene la barra): primero string.format; si el cliente lo rechaza,
+-- Un texto de la barra con lo que da parts(argument): primero string.format; si el cliente lo rechaza,
 -- FontString:SetFormattedText, que formatea dentro del cliente. Cada forma que falla se anota una vez en /ars diag y
 -- no se vuelve a intentar; sin ninguna, sin texto.
-function PowerBars:WriteText(text, powerType, value)
+function PowerBars:WriteText(text, parts, argument)
   if not self.formatFailed then
-    if ns.Protect("PowerBars:Text", FormatText, text, powerType, value) then
+    if ns.Protect("PowerBars:Text", FormatText, text, parts, argument) then
       return true
     end
     self.formatFailed = true
   end
   if not self.formattedFailed and text.SetFormattedText then
-    if ns.Protect("PowerBars:TextFormatted", FormattedText, text, powerType, value) then
+    if ns.Protect("PowerBars:TextFormatted", FormattedText, text, parts, argument) then
       return true
     end
     self.formattedFailed = true
@@ -212,8 +262,8 @@ function PowerBars:WriteText(text, powerType, value)
   return false
 end
 
--- Valor y texto de una barra que se ve, con una sola lectura (UNIT_POWER_FREQUENT llega con cada cambio del recurso).
--- interpolation: la de las barras suaves, o nil para ponerlo al momento.
+-- Valor y textos de una barra que se ve, con una sola lectura (UNIT_POWER_FREQUENT llega con cada cambio del
+-- recurso). interpolation: la de las barras suaves, o nil para ponerlo al momento.
 function PowerBars:UpdateValue(key, interpolation)
   local bar = self.bars[key]
   local powerType = PowerBars.TYPES[key].powerType
@@ -223,8 +273,11 @@ function PowerBars:UpdateValue(key, interpolation)
   else
     bar:SetValue(value)
   end
-  if bar.text:IsShown() then
-    self:WriteText(bar.text, powerType, value)
+  if bar.rightText:IsShown() then
+    self:WriteText(bar.rightText, ValueParts, value)
+  end
+  if bar.leftText:IsShown() then
+    self:WriteText(bar.leftText, PercentParts, powerType)
   end
 end
 
@@ -284,7 +337,8 @@ function PowerBars:Refresh()
       bar:ClearAllPoints()
       bar:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, -offset)
       bar:SetSize(PowerBars.WIDTH, settings.height)
-      bar.text:SetShown(settings.text)
+      bar.rightText:SetShown(settings.text)
+      bar.leftText:SetShown(ShowsPercent(settings, key))
       bar:SetMinMaxValues(0, UnitPowerMax("player", PowerBars.TYPES[key].powerType))
       self:UpdateValue(key, before[key] and self.interpolation or nil)
       offset = offset + settings.height + PowerBars.GAP

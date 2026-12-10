@@ -254,10 +254,25 @@ end
 -- ahora, y por tipo { value, maximum }; para cambiar de forma se cambia y se avisa UNIT_DISPLAYPOWER. Los colores de
 -- cada recurso (PowerBarColor, de Mainline/PowerBarColorUtil.lua: se carga en la familia mainline, que incluye Forever;
 -- los ficheros que Forever no carga llevan ExcludeLoadGameType camelot). Las barras de estado se pueden deslizar hasta
--- su valor (Enum.StatusBarInterpolation, SimpleStatusBarConstantsDocumentation.lua).
+-- su valor (Enum.StatusBarInterpolation, SimpleStatusBarConstantsDocumentation.lua). C_Texture.GetAtlasInfo
+-- (TextureUtilsDocumentation.lua) conoce las texturas de las barras del marco de jugador ("UI-HUD-UnitFrame-Player-
+-- PortraitOn-Bar-" con Mana, Energy o Rage, las que pone UnitFrameManaBar_UpdateType de Mainline/UnitFrame.lua).
+local PLAYER_FRAME_BAR_ATLASES = {
+  ["UI-HUD-UnitFrame-Player-PortraitOn-Bar-Mana"] = true, ["UI-HUD-UnitFrame-Player-PortraitOn-Bar-Energy"] = true,
+  ["UI-HUD-UnitFrame-Player-PortraitOn-Bar-Rage"] = true,
+}
+
 local function AddPlayerFrame(game)
   local environment = game.environment
   environment.Enum.StatusBarInterpolation = { Immediate = 0, ExponentialEaseOut = 1 }
+  environment.C_Texture = {
+    GetAtlasInfo = function(atlas)
+      if PLAYER_FRAME_BAR_ATLASES[atlas] then
+        return { width = 124, height = 10 }
+      end
+      return nil
+    end,
+  }
   environment.PowerBarColor = {
     MANA = { r = 0, g = 0, b = 1 }, RAGE = { r = 1, g = 0, b = 0 }, ENERGY = { r = 1, g = 1, b = 0 },
   }
