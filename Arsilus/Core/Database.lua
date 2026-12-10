@@ -8,6 +8,9 @@ local Database = { CURRENT_VERSION = 1, sections = {}, sectionOrder = {}, failed
 ns.Database = Database
 
 Database.DEFAULT_MINIMAP_ANGLE = 225
+-- Estilos generales de las ventanas (UI/Theme.lua registra uno por clave) y el de serie.
+Database.THEME_KEYS = { flat = true, vanilla = true }
+Database.DEFAULT_THEME = "flat"
 
 -- Los nueve puntos de un marco y, para lo que se coloca fuera de él (iconos de auras, textos de las placas),
 -- sus cuatro lados.
@@ -324,8 +327,9 @@ function Database.NormalizeCharacter(character, fixes)
   end
 end
 
--- Lo del núcleo en la cuenta: el botón del minimapa (ángulo y si está oculto) y la depuración.
-local function NormalizeCore(global)
+-- Lo del núcleo en la cuenta: el botón del minimapa (ángulo y si está oculto), la depuración y el estilo general. Un
+-- estilo que no existe (de una versión más nueva, o escrito a mano) vuelve al de serie y se anota.
+local function NormalizeCore(global, fixes)
   if type(global.core) ~= "table" then
     global.core = {}
   end
@@ -341,6 +345,12 @@ local function NormalizeCore(global)
   end
   if type(core.debug) ~= "boolean" then
     core.debug = false
+  end
+  if not Database.THEME_KEYS[core.theme] then
+    if core.theme ~= nil then
+      fixes[#fixes + 1] = "core.theme"
+    end
+    core.theme = Database.DEFAULT_THEME
   end
 end
 
@@ -385,7 +395,7 @@ function Database:Initialize()
       fixes[#fixes + 1] = "sectionVersions." .. tostring(name)
     end
   end
-  NormalizeCore(db.global)
+  NormalizeCore(db.global, fixes)
   self.db = db
   for _, name in ipairs(self.sectionOrder) do
     self:InitializeSection(name)

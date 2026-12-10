@@ -9,8 +9,8 @@ local assertEquals, assertTrue, assertFalse = Harness.assertEquals, Harness.asse
 local ALL = GameWorld.FOLDERS
 -- Sin el módulo del tanque ni el de bolsas: el tanque se activa en una sesión posterior.
 local WITHOUT_TANK = { "Healsilus", "Arsilus", "Arsilus_Healing" }
--- Los cuatro de Arsilus, con la carpeta de Healsilus ya quitada.
-local WITHOUT_HEALSILUS = { "Arsilus", "Arsilus_Healing", "Arsilus_Tank", "Arsilus_Bags" }
+-- Los cinco de Arsilus, con la carpeta de Healsilus ya quitada.
+local WITHOUT_HEALSILUS = { "Arsilus", "Arsilus_Healing", "Arsilus_Tank", "Arsilus_Bags", "Arsilus_Power" }
 
 -- Campos de un perfil de Healsilus que pasan a cada apartado (el diseño, "Traspaso desde Healsilus").
 local HEALING_FIELDS = { "bindings", "clicks", "frames", "auras", "buffs", "styleRules" }
@@ -179,8 +179,9 @@ describe("Handover from Healsilus, end to end", function()
       local game, addons = Session(ALL, { HealsilusDB = HealsilusV8() }, reverse)
       local stored = game.environment.ArsilusDB
       assertEquals(stored.migratedFrom, "HealsilusDB")
+      -- Recursos no existía en Healsilus: su apartado empieza con lo de serie, sin nada que traer.
       assertEquals(stored.legacyImported, { healing = true, tank = true })
-      assertEquals(stored.sectionVersions, { healing = 1, tank = 1 })
+      assertEquals(stored.sectionVersions, { healing = 1, tank = 1, power = 1 })
       assertEquals(addons.core.Database.fixes, {})
       local legacy = HealsilusV8()
       EachProfilePair(legacy, stored, function(profile, target, name)
@@ -190,7 +191,7 @@ describe("Handover from Healsilus, end to end", function()
         assertEquals(target.tank.frames, nil, name)
       end)
       AssertCarried(Part(legacy, HEALING_GLOBAL_FIELDS), stored.global.healing, "global healing")
-      assertEquals(stored.global.core, { minimap = { angle = 202.5, hide = true }, debug = true })
+      assertEquals(stored.global.core, { minimap = { angle = 202.5, hide = true }, debug = true, theme = "flat" })
       assertEquals(stored.characters["Arsilus-Bah"].disabledModules, {})
       assertTrue(stored.characters["Arsilus-Bah"].useSpecProfiles)
       assertEquals(stored.characters["Otro-Bah"].disabledModules, { healing = true })
@@ -263,7 +264,7 @@ describe("Handover from Healsilus, end to end", function()
     assertEquals(addons.tank.Profiles.active, defaults)
     assertEquals(stored.classProfiles.DRUID.tank, defaults)
     assertEquals(stored.legacyImported, { healing = true })
-    assertEquals(stored.sectionVersions, { healing = 1, tank = 1 })
+    assertEquals(stored.sectionVersions, { healing = 1, tank = 1, power = 1 })
     assertEquals(addons.core.Database.fixes, { TANK_NOT_BROUGHT })
     AssertDiag(second, {
       string.format(HANDOVER_DONE, "healing"), "|cff33ff99Arsilus:|r Saved data corrected: " .. TANK_NOT_BROUGHT, NO_ERRORS,
@@ -283,7 +284,7 @@ describe("Handover from Healsilus, end to end", function()
       local stored = game.environment.ArsilusDB
       assertEquals(stored.migratedFrom, nil, name)
       assertEquals(stored.legacyImported, {}, name)
-      assertEquals(stored.sectionVersions, { healing = 1, tank = 1 }, name)
+      assertEquals(stored.sectionVersions, { healing = 1, tank = 1, power = 1 }, name)
       assertEquals(addons.core.Database.fixes, {}, name)
       assertEquals(addons.healing.Profiles.active.bindings["1"], { kind = "spell", spellID = 5185 }, name)
       assertEquals(addons.tank.Profiles.active, { plates = addons.tank.Database.DefaultPlates() }, name)
@@ -416,7 +417,7 @@ local function ImportHealsilusText(game, addons, flat)
   game:AcceptConfirmation()
 end
 
--- Textos de perfil de Healsilus pegados en la pestaña Perfiles, con los cinco addons cargados y los marcos ya
+-- Textos de perfil de Healsilus pegados en la pestaña Perfiles, con los seis addons cargados y los marcos ya
 -- creados: HS2 como los exportaban la 0.0.2 (datos de la versión 6), la 0.0.5 (versión 8) y sus compilaciones de
 -- desarrollo (casillas de las placas aún en frames), y HS1 de la 0.0.1, que ya no se puede importar.
 describe("Healsilus profile texts, end to end", function()

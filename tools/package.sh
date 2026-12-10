@@ -1,6 +1,6 @@
 #!/bin/sh
-# Empaqueta los addons en <dist>/Arsilus-<versión>.zip con sus cinco carpetas (Healsilus, Arsilus,
-# Arsilus_Healing, Arsilus_Tank y Arsilus_Bags), listas para descomprimir en Interface\AddOns.
+# Empaqueta los addons en <dist>/Arsilus-<versión>.zip con sus seis carpetas (Healsilus, Arsilus,
+# Arsilus_Healing, Arsilus_Tank, Arsilus_Bags y Arsilus_Power), listas para descomprimir en Interface\AddOns.
 #
 # Uso: tools/package.sh [versión esperada]
 #   Si se pasa una versión (la etiqueta "v1.2.0" o "1.2.0"), debe coincidir con "## Version:" de Arsilus.toc.
@@ -15,7 +15,7 @@ set -eu
 root_directory=$(cd "$(dirname "$0")/.." && pwd)
 dist_directory=${DIST_DIRECTORY:-"$root_directory/dist"}
 # Cada addon es una carpeta con su <carpeta>.toc dentro, en el orden en que los carga el cliente.
-addons="Healsilus Arsilus Arsilus_Healing Arsilus_Tank Arsilus_Bags"
+addons="Healsilus Arsilus Arsilus_Healing Arsilus_Tank Arsilus_Bags Arsilus_Power"
 core_toc="$root_directory/Arsilus/Arsilus.toc"
 
 # Versión de "## Version:" de un TOC (vacía si no la tiene).

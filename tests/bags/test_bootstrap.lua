@@ -1003,7 +1003,10 @@ describe("Bags new items", function()
     assertEquals(world.core.Diagnostics.errors, {})
   end)
 
-  it("forgets what was new when the bags close, and opens again without the glow", function()
+  -- Lo pidió el usuario (2026-12-09): abrir y cerrar la bolsa apagaba lo nuevo sin haberlo mirado. Las bolsas de
+  -- Blizzard, escondidas, lo quitan al cliente al cerrarse (UpdateNewItemList): aquí se recuerda hasta pasar el ratón,
+  -- también tras /reload (en los datos del personaje).
+  it("keeps a new item glowing after closing and opening the bags until the mouse goes over it", function()
     local ns, world = Load(nil, NewKnife)
     local environment = world.environment
     local window = ns.Bags.windows.bags
@@ -1012,21 +1015,37 @@ describe("Bags new items", function()
     assertTrue(knife.NewItemTexture:IsShown())
     environment.ToggleAllBags()
     assertFalse(window:IsOpen())
-    assertEquals(world.newItems, {})
-    assertFalse(knife.NewItemTexture:IsShown())
-    assertFalse(knife.healsilusNewBoost:IsShown())
-    assertFalse(knife.newitemglowAnim:IsPlaying())
-    environment.ToggleAllBags()
-    assertFalse(knife.NewItemTexture:IsShown())
-
-    -- Cerrar con nuestra X (o Esc) también lo olvida.
-    world.newItems["0:1"] = true
+    -- Como las bolsas de Blizzard al cerrarse: el cliente lo deja de marcar.
+    world.newItems = {}
     world:Fire("BAG_NEW_ITEMS_UPDATED")
     world:RunTimers()
+    environment.ToggleAllBags()
     assertTrue(knife.NewItemTexture:IsShown())
+    assertTrue(knife.healsilusNewBoost:IsShown())
+    assertEquals(ns.db.characters["Arsilus-Bah"].newItems, { ["0:1"] = 2140 })
     window:Close()
-    assertEquals(world.newItems, {})
+    window:Open()
+    assertTrue(knife.NewItemTexture:IsShown())
+    knife:RunScript("OnEnter")
     assertFalse(knife.NewItemTexture:IsShown())
+    assertEquals(ns.db.characters["Arsilus-Bah"].newItems, {})
+    window:Close()
+    window:Open()
+    assertFalse(knife.NewItemTexture:IsShown())
+    assertEquals(world.core.Diagnostics.errors, {})
+  end)
+
+  it("glows after a reload what was new and not looked at, and nothing that changed slot", function()
+    local ns, world = Load({
+      characters = { ["Arsilus-Bah"] = { class = "DRUID", bags = {}, newItems = { ["0:1"] = 2140, ["0:2"] = 2140 } } },
+    }, NewKnife)
+    world.newItems = {}
+    local window = ns.Bags.windows.bags
+    window:Open()
+    assertTrue(window.liveButtons["0:1"].NewItemTexture:IsShown())
+    -- En 0:2 hay tela, no el cuchillo que se recordaba: no brilla y se olvida.
+    assertFalse(window.liveButtons["0:2"].NewItemTexture:IsShown())
+    assertEquals(ns.db.characters["Arsilus-Bah"].newItems, { ["0:1"] = 2140 })
   end)
 
   it("opens with the glow of what became new while it was closed, without laying out again", function()

@@ -26,20 +26,12 @@ BagSlots.LOCK_ATLAS = "bankslot-icon-lock"
 BagSlots.BACKPACK_ICON = "Interface\\Icons\\INV_Misc_Bag_08"
 -- Separación entre la ventana y el tooltip de un hueco.
 BagSlots.TOOLTIP_GAP = 4
-local WHITE = "Interface\\Buttons\\WHITE8X8"
-local SLOT_BACKDROP = { bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 }
 local ICON_CROP = 0.08
 
-local function Theme()
-  return ns.Widgets.THEME
-end
-
--- Borde de color con el ratón encima o si el hueco se puede comprar.
+-- Fondo y borde los pone el estilo general (papel bagSlot): el borde se enciende con el ratón encima o si el hueco
+-- se puede comprar (healsilusHovered, healsilusBuyable).
 local function Paint(button)
-  local control, border = Theme().control, Theme().border
-  local edge = (button.healsilusHovered or button.healsilusBuyable) and Theme().accent or border
-  button:SetBackdropColor(control[1], control[2], control[3], control[4])
-  button:SetBackdropBorderColor(edge[1], edge[2], edge[3])
+  ns.Theme:Paint(button)
 end
 
 -- texture: icono de la bolsa (nil: el del hueco vacío). grey: cogida o sin comprar. size: casillas (0: nada).
@@ -179,7 +171,6 @@ end
 local function CreateSlot(row, parent)
   local button = CreateFrame("Button", nil, parent, "BackdropTemplate")
   button:SetSize(BagSlots.SIZE, BagSlots.SIZE)
-  button:SetBackdrop(SLOT_BACKDROP)
   button.icon = button:CreateTexture(nil, "ARTWORK")
   button.icon:SetPoint("TOPLEFT", button, "TOPLEFT", 1, -1)
   button.icon:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -1, 1)
@@ -212,7 +203,7 @@ local function CreateSlot(row, parent)
       row.onFocus(nil)
     end
   end)
-  Paint(button)
+  ns.Theme:Skin(button, "bagSlot", { icon = button.icon })
   return button
 end
 

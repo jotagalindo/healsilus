@@ -32,6 +32,7 @@ local function LoadBootstrap()
     end
   end
   ns.Database = { Initialize = Spy("Database:Initialize") }
+  ns.Theme = { Load = Spy("Theme:Load") }
   ns.Profiles = { Initialize = Spy("Profiles:Initialize"), Refresh = Spy("Profiles:Refresh") }
   ns.Config = { RegisterSettingsCategory = Spy("Config:RegisterSettingsCategory") }
   ns.MinimapButton = { Initialize = Spy("MinimapButton:Initialize") }
@@ -47,7 +48,7 @@ describe("Bootstrap", function()
     environment.__fireEvent("ADDON_LOADED", "Arsilus_Healing")
     environment.__fireEvent("ADDON_LOADED", "Arsilus")
     environment.__fireEvent("PLAYER_LOGIN")
-    local expected = { "Database:Initialize" }
+    local expected = { "Database:Initialize", "Theme:Load" }
     for _, step in ipairs(LOGIN_STEPS) do
       expected[#expected + 1] = step
     end

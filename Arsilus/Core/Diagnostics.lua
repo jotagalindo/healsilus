@@ -126,6 +126,7 @@ function Diagnostics:Run()
     ns.Print(handoverLine)
   end
   ns.Print(string.format(L.DIAG_PROFILE, tostring(ns.Profiles.source), ns.CombatQueue:Count()))
+  ns.Print(string.format(L.DIAG_THEME, ns.Theme:Active().label, ns.Theme:Key(), #ns.Theme.registry))
   self:RunProviders()
   -- Separadas con "; ": algunas correcciones son frases con comas (los avisos del traspaso de cada apartado).
   if #ns.Database.fixes > 0 then

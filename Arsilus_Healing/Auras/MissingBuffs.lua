@@ -302,6 +302,15 @@ function MissingBuffs.IsVisible(unit)
   return ns.IsSet(UnitIsVisible(unit))
 end
 
+-- El aviso de que un buff se acaba solo vale para uno que pusiste tú. El de otro jugador puede ser de un rango
+-- más alto que el tuyo o de su versión de grupo, y el juego no deja ponerle el tuyo encima ("ya tiene un hechizo
+-- más poderoso"): mientras lo lleve, no le falta, le quede lo que le quede. Como HealBot en vanilla, que solo
+-- mira el tiempo de los buffs del jugador. Si el cliente da secreto quién lo puso, cuenta como de otro.
+function MissingBuffs.IsOwnAura(aura)
+  local own = aura.isFromPlayerOrPlayerPet
+  return not ns.IsSecret(own) and own == true
+end
+
 -- Cómo acabó el último intento de leer los buffs de cada barra, para /ars diag (HealingDiagnostics.AuraReadsLine):
 -- READ (leídos), FAR (unidad fuera de la vista), SECRET (el cliente devolvió un aura secreta), BLOCKED (no
 -- se podía leer: combate, auras secretas o estado secreto), NATIVE (marca nativa en una partida PvP, ver
@@ -353,7 +362,8 @@ function MissingBuffs:Evaluate(button)
     return
   end
   -- Fuera de combate los datos de auras suelen ser legibles: se puede mirar cuánto le queda al buff.
-  -- Si el cliente aun así devuelve un secreto, el resultado anterior se queda como estaba.
+  -- Si el cliente aun así devuelve un secreto, el resultado anterior se queda como estaba. Se busca por nombre:
+  -- vale cualquier rango, sea de quien sea (cada rango tiene su ID, pero todos se llaman igual).
   local refreshSeconds = ns.Profiles.active.buffs.refreshBelow * 60
   local unreadable = false
   local function AuraPresent(name)
@@ -366,7 +376,8 @@ function MissingBuffs:Evaluate(button)
       return false
     end
     local expirationTime = aura.expirationTime
-    if refreshSeconds <= 0 or ns.IsSecret(expirationTime) or not expirationTime or expirationTime == 0 then
+    if refreshSeconds <= 0 or not MissingBuffs.IsOwnAura(aura) or ns.IsSecret(expirationTime) or not expirationTime
+      or expirationTime == 0 then
       return true
     end
     return expirationTime - GetTime() > refreshSeconds

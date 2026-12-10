@@ -5,7 +5,8 @@
 -- plantilla saca la bolsa del ID del padre; nunca se escribe button.bagID). Se les quitan OnEvent y
 -- OnShow: los repinta el módulo. Estilo de Arsilus: fondo del tema, borde de 1 px del color de la
 -- calidad (dorado en los objetos de misión) y sin el marco ni el borde de calidad de Blizzard; las marcas
--- de misión sí, las de Blizzard. Lo que el cliente marca como nuevo (C_NewItems) brilla como en sus bolsas.
+-- de misión sí, las de Blizzard. Lo que el cliente marca como nuevo (C_NewItems) brilla como en sus bolsas, hasta
+-- pasar el ratón por encima. Lo que se venderá al abrir un mercader (Junk) lleva la moneda de Blizzard.
 -- De solo lectura: botones propios para lo guardado (otros personajes, tu banco lejos del banquero):
 -- icono, borde, número, marca de misión y tooltip del enlace. No se usan ni se arrastran.
 -- Nuestros campos en los botones llevan el prefijo healsilus.
@@ -16,8 +17,6 @@ ns.ItemButton = ItemButton
 
 ItemButton.TEMPLATE = "ContainerFrameItemButtonTemplate"
 ItemButton.DIMMED_ALPHA = 0.25
-local WHITE = "Interface\\Buttons\\WHITE8X8"
-local BORDER_BACKDROP = { edgeFile = WHITE, edgeSize = 1 }
 local COMMON_QUALITY = 1
 -- Recorte del icono para quitarle el borde que ya trae la textura.
 local ICON_CROP = 0.08
@@ -74,24 +73,38 @@ function ItemButton.BorderColor(quality, questMark)
   return border[1], border[2], border[3]
 end
 
--- questMark: el de Inventory ("bang", "border" o nil).
-function ItemButton.PaintBorder(button, quality, questMark)
-  button.healsilusBorder:SetBackdropBorderColor(ItemButton.BorderColor(quality, questMark))
+-- Si el borde lleva color propio (misión o calidad mejor que común); si no, es el gris del estilo (el vanilla no lo
+-- pinta).
+function ItemButton.HasBorderColor(quality, questMark)
+  return questMark ~= nil or (type(quality) == "number" and quality > COMMON_QUALITY)
 end
 
--- Fondo del tema debajo del icono y borde de 1 px por encima.
+-- questMark: el de Inventory ("bang", "border" o nil). Se guardan en el botón: el estilo general vuelve a pintar el
+-- borde al cambiar (el gris de lo común es del estilo).
+function ItemButton.PaintBorder(button, quality, questMark)
+  button.healsilusQuality, button.healsilusQuestMark = quality, questMark
+  ns.Theme:Paint(button)
+end
+
+-- Fondo debajo del icono y borde por encima, con la piel del estilo general (papel itemSlot): el borde lleva el color
+-- de BorderColor con la calidad y la marca de misión guardadas en el botón.
 local function AddStyle(button)
-  local control = Theme().control
   local background = button:CreateTexture(nil, "BACKGROUND", nil, -8)
   background:SetAllPoints(button)
-  background:SetColorTexture(control[1], control[2], control[3], control[4])
   local border = CreateFrame("Frame", nil, button, "BackdropTemplate")
   border:SetAllPoints(button)
   border:SetFrameLevel(button:GetFrameLevel() + 2)
-  border:SetBackdrop(BORDER_BACKDROP)
   button.healsilusBackground = background
   button.healsilusBorder = border
-  ItemButton.PaintBorder(button, nil)
+  ns.Theme:Skin(button, "itemSlot", {
+    background = background, border = border, icon = button.icon,
+    borderColor = function()
+      return ItemButton.BorderColor(button.healsilusQuality, button.healsilusQuestMark)
+    end,
+    colored = function()
+      return ItemButton.HasBorderColor(button.healsilusQuality, button.healsilusQuestMark)
+    end,
+  })
 end
 
 local function FitIcon(button)
@@ -106,7 +119,7 @@ end
 -- Mainline/ContainerFrame.lua de Forever): el brillo de la plantilla (NewItemTexture) con el atlas de la calidad
 -- (ColorManager; blanco si el cliente aún no la sabe), que parpadea (newitemglowAnim) tras un destello (flash y
 -- flashAnim). Pasar el ratón lo olvida: el OnEnter de la plantilla, que no se quita, llama a
--- C_NewItems.RemoveNewItem y apaga el brillo. Cerrar la ventana lo olvida también (ForgetNew).
+-- C_NewItems.RemoveNewItem y apaga el brillo. Cerrar la ventana no lo olvida (RememberedNew).
 -- Más brillo que en las de Blizzard: encima va una segunda capa del mismo atlas que suma luz (ADD) y no parpadea
 -- (healsilusNewBoost). El parpadeo de la plantilla baja al 20 % cada medio segundo; con la capa fija, lo nuevo
 -- nunca se apaga y en lo más alto brilla el doble.
@@ -126,6 +139,75 @@ function ItemButton.IsNew(bag, slot)
   end
   local isNew = C_NewItems.IsNewItem(bag, slot)
   return not ns.IsSecret(isNew) and isNew == true
+end
+
+-- Lo que se vio nuevo y aún no ha tenido el ratón encima: { ["bolsa:hueco"] = itemID }. El cliente deja de marcarlo
+-- al cerrar las bolsas: las de Blizzard, escondidas, se abren y se cierran con las nuestras, y al cerrarse lo quitan
+-- (CloseBag y ContainerFrame_OnHide → UpdateNewItemList en Mainline/ContainerFrame.lua de Forever). Al usuario no le
+-- gustaba que lo nuevo se apagara solo con abrir y cerrar la bolsa: aquí sigue hasta pasar el ratón. Se guarda en el
+-- personaje (ArsilusBagsDB.characters[PJ].newItems, solo si alguna vez hubo algo) para que dure tras /reload o salir
+-- del juego; sin datos guardados del personaje aún, en sessionNew, que pasa al personaje en cuanto lo hay.
+ItemButton.sessionNew = {}
+-- Los datos guardados del personaje, buscados una vez (el personaje no cambia en la sesión).
+local savedCharacter = nil
+
+-- La tabla de lo recordado. create: se va a escribir (se le crea al personaje si no la tiene). Sin crear y sin nada
+-- recordado, nil.
+function ItemButton.RememberedNew(create)
+  if not savedCharacter then
+    savedCharacter = ns.db and ns.db.characters[ns.CharacterKey()]
+    if not savedCharacter then
+      return ItemButton.sessionNew
+    end
+  end
+  local pending = next(ItemButton.sessionNew) ~= nil
+  local remembered = savedCharacter.newItems
+  if remembered == nil and (create or pending) then
+    remembered = {}
+    savedCharacter.newItems = remembered
+  end
+  if pending then
+    for key, itemID in pairs(ItemButton.sessionNew) do
+      remembered[key] = remembered[key] or itemID
+    end
+    ItemButton.sessionNew = {}
+  end
+  return remembered
+end
+
+local function ForgetRemembered(key)
+  local remembered = ItemButton.RememberedNew(false)
+  if remembered then
+    remembered[key] = nil
+  end
+end
+
+-- ¿Brilla el objeto del botón? Si el cliente lo marca como nuevo, se recuerda; si no, brilla si se recuerda ese mismo
+-- objeto en su hueco. Otro objeto en el hueco (o el hueco vacío) lo olvida; uno cuyo número llega secreto (itemID
+-- nil) no cambia lo recordado.
+local function ShowsNew(button, item)
+  local key = button.healsilusSlotKey
+  if item == nil then
+    ForgetRemembered(key)
+    return false
+  end
+  local itemID = item.itemID
+  if ItemButton.IsNew(button.healsilusBag, button:GetID()) then
+    if itemID ~= nil then
+      ItemButton.RememberedNew(true)[key] = itemID
+    end
+    return true
+  end
+  local remembered = ItemButton.RememberedNew(false)
+  local kept = remembered and remembered[key]
+  if kept == nil or itemID == nil then
+    return false
+  end
+  if kept == itemID then
+    return true
+  end
+  remembered[key] = nil
+  return false
 end
 
 -- Enciende o apaga el brillo (healsilusNew dice cómo quedó). Solo pinta: vale en combate.
@@ -157,29 +239,25 @@ function ItemButton.PaintNew(button, isNew, quality)
   end
 end
 
--- El brillo según lo que diga ahora el cliente del objeto del botón (healsilusItem, el que pintó UpdateLive).
+-- El brillo del objeto del botón (healsilusItem, el que pintó UpdateLive): lo que diga el cliente o lo recordado.
 function ItemButton.UpdateNew(button)
   local item = button.healsilusItem
-  local isNew = item ~= nil and ItemButton.IsNew(button.healsilusBag, button:GetID())
-  ItemButton.PaintNew(button, isNew, item and item.quality)
+  ItemButton.PaintNew(button, ShowsNew(button, item), item and item.quality)
 end
 
--- Al cerrar la ventana: lo que brillaba deja de ser nuevo para el cliente (como UpdateNewItemList al cerrar las
--- bolsas de Blizzard) y se apaga.
-function ItemButton.ForgetNew(button)
-  if not button.healsilusNew then
-    return
-  end
+-- El ratón pasó por encima: deja de ser nuevo, para el cliente y para lo recordado, y se apaga.
+function ItemButton.Seen(button)
+  ForgetRemembered(button.healsilusSlotKey)
   if C_NewItems and C_NewItems.RemoveNewItem then
     C_NewItems.RemoveNewItem(button.healsilusBag, button:GetID())
   end
-  ItemButton.PaintNew(button, false)
+  ItemButton.UpdateNew(button)
 end
 
 -- El brillo y su destello, del tamaño del botón: la plantilla les da el del atlas (para su botón de 37 px) y el
 -- nuestro cambia de tamaño con la opción. Con la capa fija que lo refuerza, del mismo tamaño. Apagado hasta que haya
--- algo nuevo. El OnEnter de la plantilla solo apaga su brillo: el gancho, que corre después, apaga la capa fija con
--- lo que diga ya el cliente.
+-- algo nuevo. El OnEnter de la plantilla solo apaga su brillo: el gancho, que corre después, lo olvida también en
+-- lo recordado y apaga la capa fija (Seen).
 local function FitNewItemGlow(button)
   if not button.NewItemTexture then
     return
@@ -196,7 +274,7 @@ local function FitNewItemGlow(button)
   boost:SetAllPoints(button)
   button.healsilusNewBoost = boost
   ItemButton.PaintNew(button, false)
-  button:HookScript("OnEnter", ItemButton.UpdateNew)
+  button:HookScript("OnEnter", ItemButton.Seen)
 end
 
 -- holder: marco de la bolsa (su ID es el número de la bolsa). Solo fuera de combate.
@@ -208,6 +286,7 @@ function ItemButton.CreateLive(holder, slot, size)
   button:SetScript("OnEvent", nil)
   button:SetScript("OnShow", nil)
   button.healsilusBag = holder:GetID()
+  button.healsilusSlotKey = button.healsilusBag .. ":" .. slot
   button.healsilusCooldown = button.Cooldown or _G[button:GetName() .. "Cooldown"]
   if button.ClearNormalTexture then
     button:ClearNormalTexture()
@@ -276,7 +355,59 @@ function ItemButton.UpdateLive(button, item)
     ItemButton.PaintBorder(button, item and item.quality, item and item.questMark)
     ItemButton.PaintQuest(button, item and item.questMark)
   end
+  ItemButton.UpdateJunk(button)
   ItemButton.UpdateNew(button)
+end
+
+-- La moneda de Blizzard (JunkIcon de la plantilla: atlas bags-junkcoin, arriba a la izquierda) en lo que se vende al
+-- abrir un mercader (Junk.WillSell). Las bolsas de Blizzard solo la ponen en los grises y con el mercader abierto;
+-- aquí sale siempre, para ver antes lo que se venderá. Solo en la ventana de bolsas (los botones con la capa del modo
+-- vender): lo del banco no se vende. Solo cambia si cambia la respuesta (healsilusJunk).
+function ItemButton.UpdateJunk(button)
+  ItemButton.PaintJunk(button, button.healsilusMarker ~= nil and ns.Junk.WillSell(button.healsilusItem))
+end
+
+function ItemButton.PaintJunk(button, marked)
+  local icon = button.JunkIcon
+  if not icon or button.healsilusJunk == marked then
+    return
+  end
+  button.healsilusJunk = marked
+  icon:SetShown(marked)
+end
+
+-- Modo vender: una capa encima del botón (healsilusMarker) se queda los clics, izquierdo o derecho, y llama a
+-- onMark(botón) en vez de usar o coger el objeto. Con el ratón encima, el tooltip del objeto y deja de ser nuevo, como
+-- en el botón. Escondida hasta que se enciende el modo (SetMarking). No es protegida: vale en combate.
+function ItemButton.AddMarker(button, onMark)
+  local marker = CreateFrame("Button", nil, button)
+  marker:SetAllPoints(button)
+  marker:SetFrameLevel(button:GetFrameLevel() + 4)
+  marker:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+  marker:SetScript("OnClick", function()
+    onMark(button)
+  end)
+  marker:SetScript("OnEnter", function()
+    local onEnter = button:GetScript("OnEnter")
+    if onEnter then
+      onEnter(button)
+    end
+    ItemButton.Seen(button)
+  end)
+  marker:SetScript("OnLeave", function()
+    local onLeave = button:GetScript("OnLeave")
+    if onLeave then
+      onLeave(button)
+    end
+  end)
+  marker:Hide()
+  button.healsilusMarker = marker
+end
+
+function ItemButton.SetMarking(button, marking)
+  if button.healsilusMarker then
+    button.healsilusMarker:SetShown(marking)
+  end
 end
 
 -- Los objetos que no coinciden con el buscador se apagan enteros (icono, número, fondo, borde, marca de misión y

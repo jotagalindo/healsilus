@@ -50,6 +50,17 @@ describe("Preview", function()
     assertEquals(ns.Preview.HealthText("CURRENT_PERCENT", 0.5), "4000 · 50%")
   end)
 
+  -- Compañeros rusos (2026-12-10): la vista previa de un grupo y la de la pestaña Aspecto llevan un nombre ruso,
+  -- para ver en el juego que la fuente del estilo lo enseña.
+  it("shows a member with a Russian name in a party and in the Appearance tab sample", function()
+    local ns = LoadPreview()
+    local frames = ns.Database.DefaultProfile().frames
+    local party = ns.Preview.Blocks(frames, 5)[1].members
+    local russian = party[4].name
+    assertEquals(russian, "Всеслав")
+    assertEquals(ns.Preview.SAMPLE_MEMBERS[4].name, russian)
+  end)
+
   it("refuses to open in combat", function()
     local ns, environment = LoadPreview()
     environment.__state.inCombat = true

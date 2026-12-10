@@ -64,6 +64,45 @@ function Stubs.InstallCurveApi(environment, options)
   return created
 end
 
+-- Ficheros de fuente de Forever y qué letras traen, en un cliente que no es ruso (la tabla de LibSharedMedia-3.0 de
+-- DBM-Core instalado y las familias de Blizzard_Fonts_Shared de la rama forever, cuyo miembro "russian" usa las
+-- _CYR y ARIALN). Rutas en minúsculas: el cliente no distingue mayúsculas en las rutas.
+Stubs.FONT_ALPHABETS = {
+  ["fonts\\frizqt__.ttf"] = { latin = true },
+  ["fonts\\frizqt___cyr.ttf"] = { latin = true, cyrillic = true },
+  ["fonts\\arialn.ttf"] = { latin = true, cyrillic = true },
+  ["fonts\\morpheus.ttf"] = { latin = true },
+  ["fonts\\morpheus_cyr.ttf"] = { latin = true, cyrillic = true },
+  ["fonts\\skurri.ttf"] = { latin = true },
+  ["fonts\\skurri_cyr.ttf"] = { latin = true, cyrillic = true },
+}
+
+-- Alfabeto de un carácter UTF-8 por su primer byte: ASCII y Latin-1 (U+0000-U+00FF, primer byte hasta 0xC3) son
+-- "latin"; U+0400-U+04FF (primer byte 0xD0-0xD3), "cyrillic"; lo demás, "other".
+local function Alphabet(firstByte)
+  if firstByte <= 0xC3 then
+    return "latin"
+  end
+  if firstByte >= 0xD0 and firstByte <= 0xD3 then
+    return "cyrillic"
+  end
+  return "other"
+end
+
+-- ¿Se ven todas las letras de text con el fichero de fuente fontPath? Falso si el fichero no existe en Forever.
+function Stubs.FontShows(fontPath, text)
+  local alphabets = type(fontPath) == "string" and Stubs.FONT_ALPHABETS[string.lower(fontPath)]
+  if not alphabets or type(text) ~= "string" then
+    return false
+  end
+  for character in string.gmatch(text, "[%z\1-\127\194-\244][\128-\191]*") do
+    if not alphabets[Alphabet(string.byte(character))] then
+      return false
+    end
+  end
+  return true
+end
+
 -- Objeto permisivo: cualquier método existe y devuelve otro objeto permisivo.
 local MockMeta = {}
 MockMeta.__index = function(mock, key)
@@ -137,6 +176,17 @@ local function NewFrame(state, frameType, name, parent)
   end
   function frame:GetAttribute(key)
     return self.attributes[key]
+  end
+  -- Textos: como FontString:SetFont del cliente, da falso si el fichero de fuente no existe en Forever.
+  function frame:SetFont(fontPath, size, flags)
+    self.font = { fontPath, size, flags }
+    return type(fontPath) == "string" and Stubs.FONT_ALPHABETS[string.lower(fontPath)] ~= nil
+  end
+  function frame:SetText(text)
+    self.text = text
+  end
+  function frame:GetText()
+    return self.text
   end
   function frame:Show()
     self.shown = true

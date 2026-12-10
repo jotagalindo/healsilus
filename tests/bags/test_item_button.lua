@@ -9,7 +9,7 @@ local function Load()
   local world = BagsWorld.New()
   local ns = world:LoadModule({
     "Arsilus_Bags/Core/Init.lua", "Arsilus_Bags/Locales/enUS.lua", "Arsilus_Bags/Core/Categories.lua",
-    "Arsilus_Bags/Core/Inventory.lua", "Arsilus_Bags/Frames/ItemButton.lua",
+    "Arsilus_Bags/Core/Inventory.lua", "Arsilus_Bags/Core/Junk.lua", "Arsilus_Bags/Frames/ItemButton.lua",
   })
   return ns, world
 end
@@ -259,13 +259,21 @@ describe("Bags item buttons", function()
     assertEquals(glow.atlas, "bags-glow-orange")
     assertEquals(boost.atlas, "bags-glow-orange")
 
+    -- El cliente lo deja de marcar sin que pase el ratón (las bolsas de Blizzard lo quitan al cerrarse): sigue
+    -- brillando. Otro objeto en el hueco ya no es nuevo.
     world.newItems["0:1"] = nil
+    ns.ItemButton.UpdateLive(button, ns.Inventory.ReadSlot(0, 1))
+    assertTrue(glow:IsShown())
+    world:Put(0, 1, 2589, 1)
     ns.ItemButton.UpdateLive(button, ns.Inventory.ReadSlot(0, 1))
     assertFalse(glow:IsShown())
     assertFalse(boost:IsShown())
     assertFalse(button.newitemglowAnim:IsPlaying())
     assertFalse(button.flashAnim:IsPlaying())
     assertFalse(button.healsilusNew)
+    world:Put(0, 1, 19019, 1)
+    ns.ItemButton.UpdateLive(button, ns.Inventory.ReadSlot(0, 1))
+    assertFalse(glow:IsShown())
   end)
 
   it("glows white when the client does not know the quality yet, and never on an empty slot", function()
@@ -296,16 +304,59 @@ describe("Bags item buttons", function()
     assertEquals(#world.core.Diagnostics.errors, 0)
   end)
 
-  it("forgets a new item it showed, for the client and on the button", function()
+  it("shows the coin only on a button of the bags window and only on what a merchant buys", function()
+    local ns, world = Load()
+    ns.db = { junk = {}, keep = {}, characters = {} }
+    local bank = NewLive(ns, world, 0, 1)
+    local bags = NewLive(ns, world, 0, 2)
+    ns.ItemButton.AddMarker(bags, function() end)
+    world:Put(0, 1, 5374, 1)
+    world:Put(0, 2, 5374, 1)
+    ns.ItemButton.UpdateLive(bank, ns.Inventory.ReadSlot(0, 1))
+    ns.ItemButton.UpdateLive(bags, ns.Inventory.ReadSlot(0, 2))
+    assertFalse(bank.JunkIcon:IsShown())
+    assertTrue(bags.JunkIcon:IsShown())
+    ns.db.junk[6948] = true
+    world:Put(0, 2, 6948, 1)
+    ns.ItemButton.UpdateLive(bags, ns.Inventory.ReadSlot(0, 2))
+    assertFalse(bags.JunkIcon:IsShown())
+  end)
+
+  it("forgets a new item when the mouse goes over it, for the client and for what it remembers", function()
     local ns, world = Load()
     local button = NewLive(ns, world, 0, 1)
     world:Put(0, 1, 2140, 1)
     world.newItems["0:1"] = true
     ns.ItemButton.UpdateLive(button, ns.Inventory.ReadSlot(0, 1))
-    ns.ItemButton.ForgetNew(button)
+    assertEquals(ns.ItemButton.sessionNew, { ["0:1"] = 2140 })
+    button:RunScript("OnEnter")
     assertNil(world.newItems["0:1"])
+    assertEquals(ns.ItemButton.sessionNew, {})
     assertFalse(button.NewItemTexture:IsShown())
+    assertFalse(button.healsilusNewBoost:IsShown())
     assertFalse(button.newitemglowAnim:IsPlaying())
     assertFalse(button.healsilusNew)
+    ns.ItemButton.UpdateLive(button, ns.Inventory.ReadSlot(0, 1))
+    assertFalse(button.NewItemTexture:IsShown())
+  end)
+
+  it("keeps remembering an item whose number comes secret, and forgets an emptied slot", function()
+    local ns, world = Load()
+    local button = NewLive(ns, world, 0, 1)
+    world:Put(0, 1, 2140, 1)
+    world.newItems["0:1"] = true
+    ns.ItemButton.UpdateLive(button, ns.Inventory.ReadSlot(0, 1))
+    world.newItems["0:1"] = nil
+    world:Put(0, 1, 2140, 1, { secret = true })
+    ns.ItemButton.UpdateLive(button, ns.Inventory.ReadSlot(0, 1))
+    assertFalse(button.NewItemTexture:IsShown())
+    assertEquals(ns.ItemButton.sessionNew, { ["0:1"] = 2140 })
+    world:Put(0, 1, 2140, 1)
+    ns.ItemButton.UpdateLive(button, ns.Inventory.ReadSlot(0, 1))
+    assertTrue(button.NewItemTexture:IsShown())
+    world:Clear(0, 1)
+    ns.ItemButton.UpdateLive(button, nil)
+    assertEquals(ns.ItemButton.sessionNew, {})
+    assertEquals(#world.core.Diagnostics.errors, 0)
   end)
 end)

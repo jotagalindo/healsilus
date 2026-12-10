@@ -97,7 +97,7 @@ describe("Handover", function()
     })
     assertEquals(db.characters["Gone-Bah"].disabledModules, { healing = true })
     assertEquals(db.characters["Other-Bah"], nil)
-    assertEquals(db.global.core, { minimap = { angle = 90, hide = true }, debug = true })
+    assertEquals(db.global.core, { minimap = { angle = 90, hide = true }, debug = true, theme = "flat" })
   end)
 
   it("brings each module's part of every profile the first time it loads, then migrates it", function()

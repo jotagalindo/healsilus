@@ -4,7 +4,7 @@ local Loader = require("loader")
 local describe, it = Harness.describe, Harness.it
 local assertEquals, assertTrue = Harness.assertEquals, Harness.assertTrue
 
-local FILES = { "Arsilus/Core/Handover.lua", "Arsilus/Core/Database.lua", "Arsilus/UI/Widgets.lua" }
+local FILES = { "Arsilus/Core/Handover.lua", "Arsilus/Core/Database.lua", "Arsilus/UI/Theme.lua", "Arsilus/UI/Themes/Flat.lua", "Arsilus/UI/Themes/Vanilla.lua", "Arsilus/UI/Widgets.lua" }
 
 -- Marcos permisivos que guardan sus scripts para poder lanzarlos a mano.
 local function LoadWidgets()

@@ -58,11 +58,17 @@ local function LoadMissingBuffs(options)
       if units[unit].visible == false then
         return nil
       end
+      -- true: lo lleva sin fin; un número: lo pusiste tú y se acaba entonces; una tabla: los campos del aura
+      -- (sin isFromPlayerOrPlayerPet, lo puso otro).
       local aura = units[unit].auras[name]
       if not aura then
         return nil
       end
-      return { name = name, expirationTime = type(aura) == "number" and aura or 0 }
+      if type(aura) == "table" then
+        return { name = name, spellId = aura.spellId, expirationTime = aura.expirationTime,
+          isFromPlayerOrPlayerPet = aura.isFromPlayerOrPlayerPet or false }
+      end
+      return { name = name, expirationTime = type(aura) == "number" and aura or 0, isFromPlayerOrPlayerPet = true }
     end,
   }
   environment.GetTime = function()
@@ -328,6 +334,42 @@ describe("MissingBuffs", function()
     units.party2.auras = { ["Marca de lo Salvaje"] = 1000 + 600 }
     ns.MissingBuffs:Evaluate(damager)
     assertEquals(damager.healsilusMissing, {})
+  end)
+
+  -- Caso del usuario en una mazmorra: otro druida había puesto al tanque un rango de Espinas más alto que el
+  -- tuyo, y el juego no te dejaba ponerle el tuyo ("ya tiene un hechizo más poderoso"), pero como le quedaba
+  -- poco salía que le faltaba. Lo de otro jugador nunca falta mientras lo lleve, le quede lo que le quede.
+  it("never warns about a buff someone else put on, whatever its rank and time left", function()
+    local ns, _, units = LoadMissingBuffs()
+    ns.Profiles.active.buffs.refreshBelow = 5
+    units.party1.auras = {
+      ["Marca de lo Salvaje"] = { spellId = 9885, expirationTime = 1000 + 30 },
+      ["Espinas"] = { spellId = 9910, expirationTime = 1000 + 30 },
+    }
+    units.party2.auras = { ["Don de lo Salvaje"] = { spellId = 21850, expirationTime = 1000 + 30 } }
+    local tank, damager = FakeButton("party1"), FakeButton("party2")
+    ns.MissingBuffs:Evaluate(tank)
+    ns.MissingBuffs:Evaluate(damager)
+    assertEquals(tank.healsilusMissing, {})
+    assertFalse(tank.healsilus.missingMark.shown)
+    assertEquals(damager.healsilusMissing, {})
+    -- El tuyo sí avisa antes de que se acabe: lo puedes volver a poner.
+    units.party1.auras["Espinas"] = { spellId = 9910, expirationTime = 1000 + 30, isFromPlayerOrPlayerPet = true }
+    ns.MissingBuffs:Evaluate(tank)
+    assertEquals(tank.healsilusMissing, { "Espinas" })
+  end)
+
+  it("treats a buff whose caster is secret as someone else's", function()
+    local ns, _, units = LoadMissingBuffs()
+    ns.Profiles.active.buffs.refreshBelow = 5
+    units.party1.auras = {
+      ["Marca de lo Salvaje"] = { expirationTime = 1000 + 30, isFromPlayerOrPlayerPet = Stubs.MakeSecret() },
+      ["Espinas"] = true,
+    }
+    local tank = FakeButton("party1")
+    ns.MissingBuffs:Evaluate(tank)
+    assertEquals(tank.healsilusMissing, {})
+    assertEquals(tank.healsilusBuffRead, "READ")
   end)
 
   it("groups aura changes into one delayed evaluation", function()
