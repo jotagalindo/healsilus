@@ -325,6 +325,47 @@ function Methods:GetStringWidth()
   return 50
 end
 
+-- Líneas y alto del texto como en el cliente (GetNumLines, GetStringHeight): una línea de FakeFrames.LINE_HEIGHT si no
+-- tiene ancho (SetWidth) o no se parte, y si no, tantas como pida su largo con el ancho de letra de su plantilla
+-- (FakeFrames.CharacterWidth; las "Small", más estrechas). Las cuentas se acercan a lo medido en el juego (Friz Quadrata: unos 6,6 px por letra a 12 px y 5,2 a 10).
+FakeFrames.LINE_HEIGHT = 12
+function FakeFrames.CharacterWidth(template)
+  if type(template) == "string" and string.find(template, "Small", 1, true) then
+    return 5.2
+  end
+  return 6.6
+end
+
+function FakeFrames.TextWidth(fontString)
+  local text = fontString.text
+  if type(text) ~= "string" then
+    return 0
+  end
+  local letters = 0
+  for _ in string.gmatch(text, "[%z\1-\127\194-\244][\128-\191]*") do
+    letters = letters + 1
+  end
+  return letters * FakeFrames.CharacterWidth(fontString.fontTemplate)
+end
+
+function Methods:SetWordWrap(wrap)
+  self.wordWrap = wrap
+end
+
+function Methods:GetNumLines()
+  if type(self.text) ~= "string" or self.text == "" then
+    return 0
+  end
+  if not self.width or self.width <= 0 or self.wordWrap == false then
+    return 1
+  end
+  return math.max(1, math.ceil(FakeFrames.TextWidth(self) / self.width))
+end
+
+function Methods:GetStringHeight()
+  return self:GetNumLines() * FakeFrames.LINE_HEIGHT
+end
+
 -- Barra de estado: como en el cliente, siempre tiene una textura de relleno que se puede teñir.
 function Methods:GetStatusBarTexture()
   if not self.statusBarTexture then
