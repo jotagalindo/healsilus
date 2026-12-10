@@ -358,8 +358,11 @@ function Methods:CreateTexture(_, layer, _, sublevel)
   return texture
 end
 
-function Methods:CreateFontString()
-  return FakeFrames.New(self.state, "FontString", nil, self)
+-- Recuerda su plantilla de fuente (fontTemplate), como el objeto de fuente que hereda en el cliente.
+function Methods:CreateFontString(_, _, template)
+  local fontString = FakeFrames.New(self.state, "FontString", nil, self)
+  fontString.fontTemplate = template
+  return fontString
 end
 
 -- Clic de ratón: OnClick y después PostClick, como el cliente.

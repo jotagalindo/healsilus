@@ -136,6 +136,8 @@ describe("The six addons together", function()
       environment.__fireEvent("UNIT_DISPLAYPOWER", "player")
       assertTrue(powerBars.holder:IsShown())
       assertEquals(powerBars.bars.mana:GetValue(), 1884)
+      assertEquals(powerBars.bars.mana:GetStatusBarTexture().texture, "UI-HUD-UnitFrame-Player-PortraitOn-Bar-Mana")
+      assertEquals(powerBars.bars.mana.rightText:GetText(), "1884")
       game.power.currentType = 0
       environment.__fireEvent("UPDATE_SHAPESHIFT_FORM")
       assertFalse(powerBars.holder:IsShown())
