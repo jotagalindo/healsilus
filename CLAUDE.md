@@ -117,51 +117,33 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
 
 ## Estado actual (2026-12-10)
 
-- Versión publicada: **0.2.0** (beta), PR #21 (rama `claude/release-0.2.0`), fusionada en `main` el 2026-12-10 porque
-  el usuario pidió la release; `release.yml` publica `Arsilus-0.2.0.zip` (seis carpetas, con `Arsilus_Power`) con las
-  notas de `docs/releases/v0.2.0.md`. Lleva las PR #14 a #20, fusionadas en `main` con squash el 2026-12-09 (#14) y el
-  2026-12-10 (#15 a #20) porque el usuario lo pidió:
-  - #14 tu % en los mobs que pegan a otro del grupo (checklist 59);
-  - #15 buffs de otro jugador que no faltan aunque se acaben (60);
-  - #16 bolsas: lo nuevo brilla hasta pasar el ratón y venta automática al mercader (61);
-  - #17 módulo nuevo `Arsilus_Power` ("Recursos"): tus otras barras de recurso debajo del marco de jugador (62);
-  - #18 nombres rusos (cirílico) en las barras y en las placas (63);
-  - #19 estilo general de las ventanas, plano o vanilla (64);
-  - #20 barra lateral de opciones que cabe, la mochila en el pie de las bolsas y su tooltip al lado (65).
-- Antes: 0.1.0 (PR #12, el rework de Healsilus a Arsilus; plan `docs/superpowers/plans/2026-12-06-arsilus-core-rework.md`)
-  y 0.1.1 (PR #13, pasada de rendimiento y arreglos vistos en el juego).
-- En el juego: la 0.2.0 de `main` (seis carpetas copiadas de `main` con `robocopy /MIR`, sin `AddOns\Healsilus_Bags`).
-  Copias de lo instalado antes: `Interface\<carpeta>-backup-2026-12-10-release`. `ArsilusBagsDB` se hizo a mano el
+- Versión publicada: **0.2.1** (beta), PR de la release (rama `claude/release-0.2.1`), fusionada en `main` el 2026-12-10
+  porque el usuario pidió la release; `release.yml` publica `Arsilus-0.2.1.zip` con las notas de
+  `docs/releases/v0.2.1.md`. Lleva las PR #22 y #24 a #29, fusionadas en `main` con squash el 2026-12-10 (#25 a #29
+  porque el usuario pidió la release):
+  - #22 la cabecera dorada del estilo vanilla ya no tapa la línea del perfil (checklist 66);
+  - #24 barras de Recursos como las del marco de jugador (68);
+  - #25 la barra de Recursos dentro del marco de jugador, como su tercera barra (69);
+  - #26 textos de las opciones que ya no se pisan en Buffs y Debuffs (70);
+  - #27 el clic de curación selecciona aunque el compañero esté fuera de alcance (71);
+  - #28 el clic de resucitar funciona con quien ya liberó el espíritu (73);
+  - #29 varias barras de Recursos, una debajo de otra, y las pruebas sin el JIT (72).
+- Antes: 0.1.0 (PR #12, el rework de Healsilus a Arsilus; plan `docs/superpowers/plans/2026-12-06-arsilus-core-rework.md`),
+  0.1.1 (PR #13, pasada de rendimiento y arreglos vistos en el juego) y 0.2.0 (PR #21, las PR #14 a #20, con el módulo
+  `Arsilus_Power`).
+- En el juego: la 0.2.1 de `main` (seis carpetas copiadas de `main` con `robocopy /MIR`, sin `AddOns\Healsilus_Bags`).
+  Copias de lo instalado antes: `Interface\<carpeta>-backup-2026-12-10-release021`. `ArsilusBagsDB` se hizo a mano el
   2026-12-07 desde `Healsilus_Bags.lua` (copias para volver a Healsilus: `Interface\Healsilus-backup-2026-12-07-arsilus`,
   `Interface\Healsilus_Bags-backup-2026-12-07-arsilus` y `Healsilus*.lua.backup-2026-12-07-arsilus` en `SavedVariables`).
 - El usuario tiene tu % de amenaza en "encima del nivel" con fondo (perfil activo, `plates.threat`).
-- Pendiente de probar en el juego: los apartados 33 a 65 de la checklist.
+- Pendiente de probar en el juego: los apartados 33 a 66 y 68 a 73 de la checklist; en el 69, sobre todo que el marco
+  con tercera barra de Forever encaje con el suyo.
 - Pendiente del plan: renombrar el repo a `jotagalindo/arsilus` (tarea 19), cuando el usuario lo pida.
-- La cabecera dorada del estilo vanilla tapaba la línea del perfil en `/ars`: PR #22 (rama
-  `claude/config-header-clear`), fusionada en `main` con squash el 2026-12-10 porque el usuario lo pidió; sin versión
-  nueva. Instalada en el juego. Checklist 66 sin probar.
-- Recursos con barras como las del marco de jugador (textura de Blizzard, % a la izquierda y total a la derecha): PR #24
-  (rama `claude/power-bars-original`), fusionada en `main` con squash el 2026-12-10 porque el usuario lo pidió; sin
-  versión nueva. Instalada en el juego. Checklist 68 sin probar.
-- Recursos dentro del marco de jugador, como su tercera barra (el marco de Blizzard con hueco para ella): PR #25 (rama
-  `claude/power-bars-border`), fusionada en `main` con squash el 2026-12-10 porque el usuario pidió la release.
-  Instalada en el juego. Checklist 69 sin probar; a mirar sobre todo que el marco con tercera barra de Forever encaje
-  con el suyo.
-- Recursos con varias barras, una debajo de otra (la primera dentro del marco y las demás debajo): rama
-  `claude/power-bars-stack`, para la release. Instalada en el juego (`AddOns\Arsilus_Power`, basta `/reload`).
-  Checklist 72 sin probar.
-- Grupos (`Arsilus_Groups`, filtro de clases en Buscar grupo): PR #23, de otra sesión, sin fusionar. Su checklist es la
-  67.
-- Textos de las opciones que se pisaban (pestaña Buffs: la etiqueta larga de la izquierda sobre la nota, y la casilla de
-  debajo de la nota encima de su última línea): PR #26 (rama `claude/buffs-tab-layout`), fusionada en `main` con squash
-  el 2026-12-10 porque el usuario pidió la release. Instalada en el juego. Checklist 70 sin probar.
-- Clic de curación que selecciona aunque el compañero esté fuera de alcance (macros con el token de la barra y un
-  fragmento seguro por barra): PR #27 (rama `claude/target-out-of-range`), fusionada en `main` con squash el 2026-12-10
-  porque el usuario pidió la release. Instalada en el juego (solo sus cinco ficheros de `Arsilus_Healing`). Checklist 71
-  sin probar.
-- Resucitar a quien ya liberó el espíritu (la barra escucha `PLAYER_FLAGS_CHANGED`): PR #28 (rama
-  `claude/ghost-resurrect`), sin fusionar. Instalada en el juego (solo `Frames/UnitButton.lua`, basta `/reload`; copia
-  anterior: `Interface\Arsilus_Healing-backup-2026-12-10-ghost`). Checklist 73 sin probar.
+- Grupos (`Arsilus_Groups`, filtro de clases en Buscar grupo): PR #23, de otra sesión, sin fusionar ni en la 0.2.1. Su
+  checklist es la 67.
+- Espinas que sigue saliendo como que falta en quien ya tiene "un hechizo más poderoso" (captura en mazmorra, barras de
+  "Mala"): en otra sesión (rama `claude/exciting-herschel-0e6cb3`), sin código todavía; espera dos `/run` del juego con
+  los buffs del objetivo.
 
 ## Registro
 
@@ -1156,3 +1138,11 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
 - No choca con la PR #27 (macros con el token de la barra): esa no toca `UnitButton.lua`.
 - PR #28. Instalada (solo `Arsilus_Healing/Frames/UnitButton.lua`: la copia instalada lleva ficheros de las PR #26 y
   #27), basta `/reload`. Copia anterior: `Interface\Arsilus_Healing-backup-2026-12-10-ghost`.
+
+### 2026-12-10 — Release 0.2.1 (rama `claude/release-0.2.1`)
+
+- El usuario pidió una release "con todo esto". Se fusionaron en `main` (squash) la #25, la #26, la #29, la #27 y la
+  #28, cada una con `main` dentro y su CI en verde; solo chocaban CLAUDE.md y la checklist. La #23 (Grupos) no entra.
+- Versión 0.2.1 en las seis TOC y en `Arsilus/Core/Init.lua`, notas en `docs/releases/v0.2.1.md`. Ningún TOC tiene
+  ficheros nuevos desde la 0.2.0: con el juego abierto basta `/reload`.
+
