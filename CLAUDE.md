@@ -137,10 +137,12 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   2026-12-07 desde `Healsilus_Bags.lua` (copias para volver a Healsilus: `Interface\Healsilus-backup-2026-12-07-arsilus`,
   `Interface\Healsilus_Bags-backup-2026-12-07-arsilus` y `Healsilus*.lua.backup-2026-12-07-arsilus` en `SavedVariables`).
 - El usuario tiene tu % de amenaza en "encima del nivel" con fondo (perfil activo, `plates.threat`).
-- Abierta: PR del módulo nuevo `Arsilus_Groups` ("Grupos": filtra Buscar grupo por clase, checklist 66), rama
+- Abierta: PR del módulo nuevo `Arsilus_Groups` ("Grupos": filtra Buscar grupo por clase, checklist 67), rama
   `claude/group-finder-filter`; instalada en el juego.
-- Pendiente de probar en el juego: los apartados 33 a 66 de la checklist.
+- Pendiente de probar en el juego: los apartados 33 a 67 de la checklist.
 - Pendiente del plan: renombrar el repo a `jotagalindo/arsilus` (tarea 19), cuando el usuario lo pida.
+- La cabecera dorada del estilo vanilla tapaba la línea del perfil en `/ars`: PR #22, fusionada en
+  `main`. Instalada en el juego (`AddOns\Arsilus`, basta `/reload`). Checklist 66 sin probar.
 - Prueba que falló una vez en el CI de la PR #20 y pasó al repetirla (en local no falla):
   `tests/power/test_power_bars.lua` "redoes the bars when a maximum changes…" (el máximo del maná se quedó en 5000).
 
@@ -993,6 +995,17 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   repetir el trabajo; el CI de `main` con ese código salió bien. Queda anotado en "Estado actual".
 - Versión 0.2.0 en las seis TOC y en `Arsilus/Core/Init.lua`, notas en `docs/releases/v0.2.0.md`.
 
+### 2026-12-10 — La cabecera dorada tapaba la línea del perfil (rama `claude/config-header-clear`)
+
+- Síntoma (captura, estilo vanilla): en `/ars`, la cabecera dorada "Arsilus" (`UI-DialogBox-Header`, 64 px desde 12 px
+  por encima del borde, en el centro de la ventana) pisaba la línea "Perfil activo: … · estilo: Healsilus", que empezaba
+  a 18 px del borde de arriba. La misma captura llevaba "v0.1.1": el juego aún no había hecho `/reload` tras instalar la 0.2.0.
+- Arreglo: la línea del perfil empieza a 32 px (`HEADER_LINE_TOP`: donde empieza su contenido `ColorPickerFrame` de
+  Classic, debajo de la misma cabecera); la cabecera pasa de 60 a 74 px (raya a 70, la tarjeta 14 px más abajo y la
+  ventana de 646 a 660) para que quepan la línea del perfil editado o de pendientes y su botón; los botones de los
+  módulos bajan a 26 px, centrados en la línea. Igual en los dos estilos. Con más alto, las pestañas de la barra lateral
+  con todos los módulos miden 31 px. Prueba nueva (falla con el código anterior). 1002 pruebas OK. Checklist 66.
+
 ### 2026-12-10 — Grupos: filtrar Buscar grupo por clase (rama `claude/group-finder-filter`)
 
 - Petición: "intento ser el único druida en los grupos y tengo que buscar cuáles no tienen druida". El usuario eligió:
@@ -1016,4 +1029,5 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
 - Las listas de siete carpetas: check.lua, `tests/lib/loader.lua`, `saved_data.lua` y `game_world.lua` (con
   `tests/lib/group_finder_world.lua`: `C_AddOns`, `C_LFGList` y la ventana de Blizzard que se carga a mitad de sesión),
   los scripts de empaquetado y enlace, `build.py` (icono `groups`), el README y el workflow de release.
-- Sin probar en el juego: que reescribir la lista de Blizzard no deje taint al apuntarse o invitar. Checklist 66.
+- Con el grupo Grupos (seis grupos y catorce pestañas), las pestañas de la barra lateral de `/ars` miden 27 px.
+- Sin probar en el juego: que reescribir la lista de Blizzard no deje taint al apuntarse o invitar. Checklist 67.

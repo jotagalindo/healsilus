@@ -516,7 +516,12 @@ Con el cliente en inglés, los textos citados salen en inglés ("Module Healing:
 - [ ] Soltar un objeto en la mochila lo guarda en ella; arrastrarla no la coge y Mayús + clic no enlaza nada.
 - [ ] El tooltip de cualquier casilla de bolsa (también las del banco) sale al lado de la ventana, por el lado con más sitio, y no tapa los objetos.
 
-## 66. Grupos: filtrar Buscar grupo por clase (módulo nuevo `Arsilus_Groups`)
+## 66. La cabecera dorada ya no tapa la línea del perfil
+- [ ] Con el estilo vanilla, en `/ars` la línea "Perfil activo: … · estilo: …" sale entera debajo de la cabecera dorada "Arsilus", sin que el marco dorado le pise las letras.
+- [ ] Editando otro perfil ("Editando: …" con su botón "Volver al que usas") o con cambios pendientes, esa segunda línea y su botón quedan encima de la raya de la cabecera, sin pisarla.
+- [ ] El botón "Mover marcos" de arriba a la derecha queda a la altura de la línea del perfil. Con el estilo plano se ve igual de bien.
+
+## 67. Grupos: filtrar Buscar grupo por clase (módulo nuevo `Arsilus_Groups`)
 - [ ] Tras cerrar y abrir el juego, `Arsilus_Groups` sale en la lista de addons y en `/ars` hay un grupo "Grupos" con la pestaña "Buscar grupo"; `/ars diag` lleva "Buscar grupo: módulo encendido · filtro apagado · … · ventana aún sin cargar" y, tras abrir Buscar grupo, "ventana enganchada".
 - [ ] Abrir Buscar grupo (lista de grupos y jugadores): debajo de la ventana sale una barra con la casilla "Sin", el botón de clase ("Mi clase (Druida)"), Ocultar | Marcar y el recuento. No tapa nada de la ventana de Blizzard ni su tooltip.
 - [ ] Marcar "Sin" con Ocultar: los grupos con algún druida y los druidas sueltos desaparecen de la lista al momento, sin volver a buscar; el recuento dice "N ocultos". Desmarcar devuelve la lista entera.
