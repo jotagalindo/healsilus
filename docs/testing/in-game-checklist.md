@@ -544,6 +544,19 @@ Con el cliente en inglés, los textos citados salen en inglés ("Module Healing:
 - [ ] Recursos: "Barras suaves (se deslizan hasta el valor nuevo)" y Bolsas: "Cuántos tienen tus personajes en los tooltips de objeto" se parten dentro de su recuadro en vez de salirse por la derecha; el recuadro crece con ellas.
 - [ ] Las demás pestañas (Marcos, Aspecto, Aggro, Perfiles, Módulos) se ven como antes: lo que cabía en una línea sigue en su sitio.
 
+## 71. Curación: el clic selecciona al compañero aunque esté fuera de alcance
+Con "Seleccionar al lanzar" marcado en Curación → Clics:
+- [ ] Clic con un hechizo sobre la barra de alguien a más de 40 m (barra atenuada): sale "Fuera de alcance" y queda seleccionado (su marco de objetivo arriba).
+- [ ] Lo mismo con alguien muy lejos (otra zona o lejos en un campo de batalla): queda seleccionado.
+- [ ] Dentro de alcance, el clic sigue curando a quien se pulsa y lo selecciona, como antes.
+- [ ] En combate, con alguien que entra o sale del grupo o de la banda (las barras se reordenan): el clic sobre una barra cura y selecciona a quien enseña esa barra, no a quien estaba antes en ella.
+- [ ] Los clics "Poner el buff que falta" y "su versión de grupo" también seleccionan, y no dejan el cursor azul si "Evitar el cursor azul" está marcado.
+- [ ] Fuera de combate, con alguien muerto, cualquier clic lanza Revivir sobre él y lo selecciona; nunca Renacer.
+- [ ] Una macro propia (clic "Macro" con `[@mouseover]`) sigue haciendo exactamente lo que se escribió.
+- [ ] Con "Seleccionar al lanzar" desmarcado, curar a alguien no cambia tu objetivo (puedes seguir con el enemigo).
+- [ ] Bloques de objetivo y foco: el clic lanza sobre tu objetivo o tu foco.
+- [ ] Si un clic deja de curar a quien se pulsa o sale un error de Lua con `_onattributechanged`, anotarlo: el fragmento seguro de cada barra no funcionaría en Forever.
+
 ## 72. Recursos: varias barras, una debajo de otra
 - [ ] Con maná, energía e ira marcadas en "Siempre", en forma normal salen las tres: el maná dentro del marco de jugador (en el hueco de la tercera barra) y la energía y la ira debajo del marco, una debajo de otra, alineadas con la de dentro y sin pisarse.
 - [ ] Las de debajo del marco llevan la textura de su recurso, la misma forma que la de dentro y un fondo oscuro donde la barra está vacía.
