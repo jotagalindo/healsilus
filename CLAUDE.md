@@ -837,3 +837,17 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   anterior. 920 pruebas OK. Checklist 59.
 - PR #14, fusionada en `main` con squash el 2026-12-09 porque el usuario lo pidió. Instalada (`AddOns\Arsilus_Tank`),
   basta `/reload`. Copia anterior: `Interface\Arsilus_Tank-backup-2026-12-09-offlist`.
+
+### 2026-12-10 — Barra lateral que cabe y la mochila en el pie de las bolsas (rama `claude/sidebar-fit`)
+
+- Quejas tras instalar juntas las PR #15 a #19 (capturas): en `/ars` la última pestaña (Apariencia) salía cortada
+  encima de la versión (cinco grupos y trece pestañas no caben); en las bolsas faltaba la mochila en la fila del pie y
+  el tooltip de una casilla de bolsa tapaba la ventana.
+- Barra lateral: `Config.SidebarOffsets` encoge las pestañas lo justo para acabar encima de la versión (nunca por
+  debajo de 22 px) y devuelve su alto y lo que falte; `LayoutSidebar` les pone ese alto y, si ni así caben, la ventana
+  crece por abajo.
+- Bolsas: `BagSlots.EQUIPPED` empieza por la mochila (icono `INV_Misc_Bag_08`, sus casillas, enciende sus objetos);
+  como el botón de Blizzard de Forever, soltar un objeto la usa con `PutItemInBackpack` y no se coge ni se enlaza.
+  `BagSlots.ShowTooltip` pone el tooltip al lado de la ventana, abajo, por el lado de la pantalla con más sitio (también
+  en el banco). El botón falso tiene `GetCenter`/`GetEffectiveScale` y el mundo falso `PutItemInBackpack`.
+- 924 pruebas OK. Checklist 64.

@@ -107,7 +107,7 @@ function BagsWorld.New(options)
     -- Llavero: shown (C_ActionBar.ShouldShowKeyring) y has (HasKey). Sus huecos, con SetBag(BagsWorld.KEYRING, n).
     keyring = { shown = true, has = true },
     -- equipped[hueco de inventario] = { itemID, locked }; cursorItem: lo que lleva el cursor;
-    -- bagActions: PutItemInBag y PickupBagFromSlot por orden ({ "put", hueco }).
+    -- bagActions: PutItemInBag, PutItemInBackpack y PickupBagFromSlot por orden ({ "put", hueco }, { "backpack" }).
     equipped = {}, cursorItem = nil, bagActions = {},
     -- Pestañas del banco: max (las que puede haber), purchased (compradas, la 1 incluida), cost de la
     -- siguiente y bags[pestaña] = { itemID, locked } con la bolsa que lleva cada una.
@@ -247,6 +247,10 @@ function BagsWorld.New(options)
   end
   environment.PutItemInBag = function(inventorySlot)
     world.bagActions[#world.bagActions + 1] = { "put", inventorySlot }
+    return true
+  end
+  environment.PutItemInBackpack = function()
+    world.bagActions[#world.bagActions + 1] = { "backpack" }
     return true
   end
   environment.PickupBagFromSlot = function(inventorySlot)

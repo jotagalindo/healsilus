@@ -24,6 +24,10 @@ local CARD_HEIGHT = CONTENT_HEIGHT + CARD_TITLE_HEIGHT + 2 * CARD_PADDING
 local WIDTH = SIDEBAR_WIDTH + MARGIN + CARD_WIDTH + MARGIN
 local HEIGHT = HEADER_HEIGHT + CARD_HEIGHT + MARGIN
 local TAB_HEIGHT, TAB_GAP, TABS_TOP, GROUP_HEIGHT = 32, 4, -70, 20
+-- Las filas de la barra lateral acaban encima de la versión (abajo, a 12 px del borde) y las pestañas se encogen
+-- hasta MIN_TAB_HEIGHT si no caben; la barra va de 3 px bajo el borde de arriba a 1 px sobre el de abajo.
+local SIDEBAR_FOOTER, MIN_TAB_HEIGHT = 30, 22
+local SIDEBAR_ROOM = HEIGHT - 4 + TABS_TOP - SIDEBAR_FOOTER
 Config.SIZE = { width = WIDTH, height = HEIGHT, content = { CONTENT_WIDTH, CONTENT_HEIGHT } }
 
 -- Logo e iconos propios (Media/, generados desde tools/icons con build.py). Los de las pestañas son
@@ -137,21 +141,39 @@ function Config:SidebarRows()
 end
 
 -- Desplazamiento desde arriba de cada fila: un título de grupo ocupa GROUP_HEIGHT; una pestaña, su alto y el hueco.
+-- Si con TAB_HEIGHT no caben encima de la versión, las pestañas se encogen lo justo (nunca por debajo de
+-- MIN_TAB_HEIGHT). Devuelve también el alto de cada pestaña y cuánto falta aún de sitio (0 si cabe): la ventana
+-- crece eso.
 function Config.SidebarOffsets(rows)
+  local groupCount, tabCount = 0, 0
+  for _, row in ipairs(rows) do
+    if row.kind == "group" then
+      groupCount = groupCount + 1
+    else
+      tabCount = tabCount + 1
+    end
+  end
+  local tabHeight = TAB_HEIGHT
+  local tabRoom = SIDEBAR_ROOM - groupCount * GROUP_HEIGHT
+  if tabCount > 0 and tabCount * (TAB_HEIGHT + TAB_GAP) > tabRoom then
+    tabHeight = math.max(MIN_TAB_HEIGHT, math.floor(tabRoom / tabCount) - TAB_GAP)
+  end
   local offsets, y = {}, TABS_TOP
   for position, row in ipairs(rows) do
     offsets[position] = y
-    y = y - (row.kind == "group" and GROUP_HEIGHT or (TAB_HEIGHT + TAB_GAP))
+    y = y - (row.kind == "group" and GROUP_HEIGHT or (tabHeight + TAB_GAP))
   end
-  return offsets
+  return offsets, tabHeight, math.max(0, TABS_TOP - y - SIDEBAR_ROOM)
 end
 
 -- Coloca los títulos de grupo y los botones de las pestañas (también tras añadir una pestaña o un grupo tarde).
 -- Un título ya creado toma de nuevo su nombre: el de un grupo que llega después que sus pestañas deja de ser la
--- clave. Ningún título se queda sin pestañas: las pestañas no se quitan ni cambian de grupo.
+-- clave. Ningún título se queda sin pestañas: las pestañas no se quitan ni cambian de grupo. Con tantas pestañas
+-- que ni encogidas caben, la ventana crece por abajo (la tarjeta del contenido sigue arriba).
 function Config:LayoutSidebar()
   local rows = self:SidebarRows()
-  local offsets = Config.SidebarOffsets(rows)
+  local offsets, tabHeight, overflow = Config.SidebarOffsets(rows)
+  self.frame:SetHeight(HEIGHT + overflow)
   for position, row in ipairs(rows) do
     if row.kind == "group" then
       local label = self.groupLabels[row.key]
@@ -165,6 +187,7 @@ function Config:LayoutSidebar()
       label:SetPoint("TOPLEFT", self.sidebar, "TOPLEFT", 14, offsets[position] - 4)
     else
       local button = self.tabs[row.key].button
+      button:SetHeight(tabHeight)
       button:ClearAllPoints()
       button:SetPoint("TOPLEFT", self.sidebar, "TOPLEFT", 8, offsets[position])
     end

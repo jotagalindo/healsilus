@@ -94,6 +94,16 @@ function Methods:GetHeight()
   return self.height
 end
 
+-- Centro horizontal en pantalla (center, que pone la prueba; nil si no está colocado) y escala efectiva (1 si no
+-- se dice otra).
+function Methods:GetCenter()
+  return self.center
+end
+
+function Methods:GetEffectiveScale()
+  return self.effectiveScale or 1
+end
+
 function Methods:RunScript(kind, ...)
   local handler = self.scripts[kind]
   if handler then

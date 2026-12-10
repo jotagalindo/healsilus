@@ -125,7 +125,7 @@ describe("Bags start", function()
     world:RunTimers()
     local cloth = window.liveButtons["0:1"]
     assertEquals(cloth.desaturated, true)
-    local bagSlot = window.bagSlots.buttons[1]
+    local bagSlot = window.bagSlots.buttons[2]
     assertEquals(bagSlot.icon.texture, 133654)
     assertEquals(bagSlot.icon.desaturated, true)
     assertEquals(cloth.Cooldown.cooldownSet, { 10, 30, 1 })
