@@ -130,9 +130,10 @@ describe("The seven addons together", function()
       assertEquals(buttons, { party = 40, tanks = 8, pets = 20 })
       assertEquals(addons.tank.Profiles.active.plates, addons.tank.Database.DefaultPlates())
       -- El druida en forma normal: su maná es el recurso de ahora y la barra de serie (solo el maná, cuando no es el
-      -- recurso de ahora) no sale; al pasar a gato, sale debajo del marco de jugador con su valor.
+      -- recurso de ahora) no sale; al pasar a gato, sale dentro del marco de jugador con su valor, y el marco cambia
+      -- al que tiene hueco para ella. Rehacer el marco de Blizzard pasa por el gancho del módulo sin fallar.
       local powerBars = addons.power.PowerBars
-      assertEquals(powerBars.anchor, "container")
+      assertEquals(powerBars.place, "art")
       assertFalse(powerBars.holder:IsShown())
       game.power.currentType = 3
       environment.__fireEvent("UNIT_DISPLAYPOWER", "player")
@@ -140,9 +141,14 @@ describe("The seven addons together", function()
       assertEquals(powerBars.bars.mana:GetValue(), 1884)
       assertEquals(powerBars.bars.mana:GetStatusBarTexture().texture, "UI-HUD-UnitFrame-Player-PortraitOn-Bar-Mana")
       assertEquals(powerBars.bars.mana.rightText:GetText(), "1884")
+      local playerFrameContainer = environment.PlayerFrame.PlayerFrameContainer
+      environment.PlayerFrame_ToPlayerArt()
+      assertTrue(playerFrameContainer.AlternatePowerFrameTexture:IsShown())
+      assertFalse(playerFrameContainer.FrameTexture:IsShown())
       game.power.currentType = 0
       environment.__fireEvent("UPDATE_SHAPESHIFT_FORM")
       assertFalse(powerBars.holder:IsShown())
+      assertTrue(playerFrameContainer.FrameTexture:IsShown())
       -- Las bolsas de Blizzard, en el marco oculto; la ventana propia, cerrada hasta abrir una bolsa.
       local blizzardBags = addons.bags.BlizzardBags
       assertTrue(addons.bags.Bags.started)
