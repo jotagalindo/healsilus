@@ -146,9 +146,9 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
 - Recursos dentro del marco de jugador, como su tercera barra (el marco de Blizzard con hueco para ella): PR #25 (rama
   `claude/power-bars-border`), sin fusionar. Instalada en el juego (`AddOns\Arsilus_Power`, basta `/reload`). Checklist 69
   sin probar; a mirar sobre todo que el marco con tercera barra de Forever encaje con el suyo.
-- Resucitar a quien ya liberó el espíritu (la barra escucha `PLAYER_FLAGS_CHANGED`): PR de la rama
-  `claude/ghost-resurrect`, sin fusionar. Instalada en el juego (solo `Frames/UnitButton.lua`, basta `/reload`).
-  Checklist 72 sin probar.
+- Resucitar a quien ya liberó el espíritu (la barra escucha `PLAYER_FLAGS_CHANGED`): PR #28 (rama
+  `claude/ghost-resurrect`), sin fusionar. Instalada en el juego (solo `Frames/UnitButton.lua`, basta `/reload`; copia
+  anterior: `Interface\Arsilus_Healing-backup-2026-12-10-ghost`). Checklist 72 sin probar.
 - Grupos (`Arsilus_Groups`, filtro de clases en Buscar grupo): PR #23, de otra sesión, sin fusionar; choca con `main`
   desde que se fusionó la #24. Su checklist es la 67.
 - Prueba que falló una vez en el CI de la PR #20 y pasó al repetirla (en local no falla):
@@ -1071,3 +1071,5 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   resucitar. El mundo falso de las pruebas conoce el aviso (`FOREVER_EVENTS`). Prueba nueva, que falla sin el cambio.
   1006 pruebas OK. Checklist 72.
 - No choca con la PR #27 (macros con el token de la barra): esa no toca `UnitButton.lua`.
+- PR #28. Instalada (solo `Arsilus_Healing/Frames/UnitButton.lua`: la copia instalada lleva ficheros de las PR #26 y
+  #27), basta `/reload`. Copia anterior: `Interface\Arsilus_Healing-backup-2026-12-10-ghost`.
