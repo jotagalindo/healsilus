@@ -136,7 +136,7 @@ describe("PowerBars in each druid form", function()
     assertEquals(environment.__addons.Arsilus.Diagnostics.errors, {})
   end)
 
-  it("paints each bar with the player frame's own bar of its power, on a dark background with a thin dark edge", function()
+  it("paints each bar with the player frame's own bar of its power, with nothing dark around it", function()
     local ns = LoadBars()
     ns.PowerBars:Refresh()
     local bars = ns.PowerBars.bars
@@ -145,14 +145,47 @@ describe("PowerBars in each druid form", function()
       assertEquals(fill.texture, "UI-HUD-UnitFrame-Player-PortraitOn-Bar-" .. element, key)
       assertEquals(fill.vertexColor, nil, key .. " untinted")
       assertFalse(bars[key].background:IsShown(), key .. " without the tinted background")
+      -- El hueco oscuro va dentro de la barra, nunca por fuera.
       assertEquals(bars[key].shade.colorTexture, { 0, 0, 0, 0.7 }, key)
-      -- El borde: un recuadro negro 1 px más grande que la barra por cada lado, debajo de todo.
-      local edge = bars[key].edge
-      assertEquals(edge.colorTexture, { 0, 0, 0, 0.9 }, key)
-      assertEquals(edge.drawLayer, { "BACKGROUND", -1 }, key)
-      assertEquals({ edge.points[1].point, edge.points[1].x, edge.points[1].y }, { "TOPLEFT", -1, 1 }, key)
-      assertEquals({ edge.points[2].point, edge.points[2].x, edge.points[2].y }, { "BOTTOMRIGHT", 1, -1 }, key)
+      local shadePoints = bars[key].shade.points
+      assertEquals(#shadePoints, 1, key)
+      assertTrue(shadePoints[1].point == "ALL" and shadePoints[1].relativeTo == bars[key], key .. " shade on the bar")
+      assertEquals(bars[key].edge, nil, key .. " without the black edge")
     end
+  end)
+
+  it("puts the player frame's gold frame around the bars, with a gold line between two of them", function()
+    local ns, environment, world = LoadBars()
+    local settings = ns.Profiles.active.playerBars
+    settings.energy.show, settings.energy.when = true, "ALWAYS"
+    Shift(environment, world, ENERGY)
+    local holder = ns.PowerBars.holder
+    -- De fuera adentro: 1 px oscuro, 3 px dorados y 1 px marrón pegado a las barras.
+    local expected = {
+      { 5, { 0.05, 0.03, 0.01, 1 } }, { 4, { 0.71, 0.59, 0.42, 1 } }, { 1, { 0.29, 0.21, 0.12, 1 } },
+    }
+    for position, layer in ipairs(expected) do
+      local texture = holder.frameLayers[position]
+      local inset, color = layer[1], layer[2]
+      assertEquals(texture.colorTexture, color, "layer " .. position)
+      assertEquals(texture.drawLayer, { "BACKGROUND", position - 4 }, "layer " .. position)
+      assertTrue(texture.points[1].relativeTo == holder and texture.points[2].relativeTo == holder)
+      assertEquals({ texture.points[1].point, texture.points[1].x, texture.points[1].y }, { "TOPLEFT", -inset, inset })
+      assertEquals({ texture.points[2].point, texture.points[2].x, texture.points[2].y },
+        { "BOTTOMRIGHT", inset, -inset })
+    end
+    -- La raya de 2 px en medio del hueco de 4 entre el maná y la energía, del ancho del dorado de los lados; la barra
+    -- de arriba no la lleva.
+    local bars = ns.PowerBars.bars
+    assertFalse(bars.mana.separator:IsShown())
+    local separator = bars.energy.separator
+    assertTrue(separator:IsShown())
+    assertEquals(separator.colorTexture, { 0.71, 0.59, 0.42, 1 })
+    assertEquals({ separator.points[1].point, separator.points[1].relativePoint, separator.points[1].x,
+      separator.points[1].y }, { "TOPLEFT", "TOPLEFT", -4, 3 })
+    assertEquals({ separator.points[2].point, separator.points[2].relativePoint, separator.points[2].x,
+      separator.points[2].y }, { "BOTTOMRIGHT", "TOPRIGHT", 4, 1 })
+    AssertPoint(bars.energy, "TOPLEFT", holder, "TOPLEFT", 0, -14)
   end)
 
   it("falls back to a flat bar in its power's color when the client lacks the player frame's bars", function()
@@ -176,10 +209,10 @@ describe("PowerBars in each druid form", function()
     assertEquals(Shown(ns), { "mana", "energy", "rage" })
     local bars = ns.PowerBars.bars
     AssertPoint(bars.mana, "TOPLEFT", ns.PowerBars.holder, "TOPLEFT", 0, 0)
-    AssertPoint(bars.energy, "TOPLEFT", ns.PowerBars.holder, "TOPLEFT", 0, -15)
-    AssertPoint(bars.rage, "TOPLEFT", ns.PowerBars.holder, "TOPLEFT", 0, -30)
+    AssertPoint(bars.energy, "TOPLEFT", ns.PowerBars.holder, "TOPLEFT", 0, -18)
+    AssertPoint(bars.rage, "TOPLEFT", ns.PowerBars.holder, "TOPLEFT", 0, -36)
     assertEquals(bars.rage.height, 14)
-    assertEquals(ns.PowerBars.holder.height, 44)
+    assertEquals(ns.PowerBars.holder.height, 50)
     -- En forma normal el maná es el de ahora y no está en "siempre": las otras dos suben.
     Shift(environment, world, MANA)
     assertEquals(Shown(ns), { "energy", "rage" })
@@ -308,14 +341,15 @@ describe("PowerBars anchor", function()
     ns.PowerBars:Refresh()
     local holder = ns.PowerBars.holder
     assertTrue(holder:GetParent() == environment.PlayerFrame)
-    AssertPoint(holder, "TOP", environment.PlayerBottomManagedFrameContainer, "BOTTOM", 0, 0)
+    -- 5 px más abajo: lo que mide el marco dorado, que va por fuera de las barras.
+    AssertPoint(holder, "TOP", environment.PlayerBottomManagedFrameContainer, "BOTTOM", 0, -5)
     assertEquals(ns.PowerBars.anchor, "container")
   end)
 
   it("goes where Blizzard puts that area when the client has no such container", function()
     local ns, environment = LoadBars({ noContainer = true })
     ns.PowerBars:Refresh()
-    AssertPoint(ns.PowerBars.holder, "TOP", environment.PlayerFrame, "BOTTOM", 30, 25)
+    AssertPoint(ns.PowerBars.holder, "TOP", environment.PlayerFrame, "BOTTOM", 30, 20)
     assertEquals(ns.PowerBars.anchor, "player")
   end)
 
@@ -325,7 +359,7 @@ describe("PowerBars anchor", function()
     settings.offsetX, settings.offsetY = 12, -8
     Shift(environment, world, ENERGY)
     local holder = ns.PowerBars.holder
-    AssertPoint(holder, "TOP", environment.PlayerBottomManagedFrameContainer, "BOTTOM", 12, -8)
+    AssertPoint(holder, "TOP", environment.PlayerBottomManagedFrameContainer, "BOTTOM", 12, -13)
     local cleared = 0
     local clearAllPoints = holder.ClearAllPoints
     holder.ClearAllPoints = function(frame)
@@ -337,7 +371,7 @@ describe("PowerBars anchor", function()
     settings.offsetY = 40
     ns.Events:Fire("SETTINGS_CHANGED", "playerBars")
     assertEquals(cleared, 1)
-    AssertPoint(holder, "TOP", environment.PlayerBottomManagedFrameContainer, "BOTTOM", 12, 40)
+    AssertPoint(holder, "TOP", environment.PlayerBottomManagedFrameContainer, "BOTTOM", 12, 35)
   end)
 
   it("adds X and Y to Blizzard's spot when the client has no such container", function()
@@ -345,7 +379,7 @@ describe("PowerBars anchor", function()
     local settings = ns.Profiles.active.playerBars
     settings.offsetX, settings.offsetY = -50, 10
     Shift(environment, world, ENERGY)
-    AssertPoint(ns.PowerBars.holder, "TOP", environment.PlayerFrame, "BOTTOM", -20, 35)
+    AssertPoint(ns.PowerBars.holder, "TOP", environment.PlayerFrame, "BOTTOM", -20, 30)
   end)
 
   it("shows nothing and says so without a player frame", function()

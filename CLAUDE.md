@@ -140,9 +140,13 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
 - La cabecera dorada del estilo vanilla tapaba la línea del perfil en `/ars`: PR #22 (rama
   `claude/config-header-clear`), fusionada en `main` con squash el 2026-12-10 porque el usuario lo pidió; sin versión
   nueva. Instalada en el juego. Checklist 66 sin probar.
-- Recursos con barras como las del marco de jugador (textura de Blizzard, % a la izquierda y total a la derecha): rama
-  `claude/power-bars-original`, PR sin fusionar. Instalada en el juego (`AddOns\Arsilus_Power`, basta `/reload`).
-  Checklist 68 sin probar.
+- Recursos con barras como las del marco de jugador (textura de Blizzard, % a la izquierda y total a la derecha): PR #24
+  (rama `claude/power-bars-original`), fusionada en `main` con squash el 2026-12-10 porque el usuario lo pidió; sin
+  versión nueva. Instalada en el juego. Checklist 68 sin probar.
+- Recursos con el marco dorado del marco de jugador en vez del borde negro: rama `claude/power-bars-border`, PR sin
+  fusionar. Instalada en el juego (`AddOns\Arsilus_Power`, basta `/reload`). Checklist 69 sin probar.
+- Grupos (`Arsilus_Groups`, filtro de clases en Buscar grupo): PR #23, de otra sesión, sin fusionar; choca con `main`
+  desde que se fusionó la #24. Su checklist es la 67.
 - Prueba que falló una vez en el CI de la PR #20 y pasó al repetirla (en local no falla):
   `tests/power/test_power_bars.lua` "redoes the bars when a maximum changes…" (el máximo del maná se quedó en 5000).
 
@@ -1021,3 +1025,16 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   `SetFormattedText`. El mundo falso tiene `C_Texture.GetAtlasInfo` con esas tres texturas, y los textos falsos
   recuerdan su plantilla de fuente. Seis pruebas nuevas o cambiadas (fallan con el código anterior). 1004 pruebas OK.
   Checklist 68.
+
+### 2026-12-10 — Recursos: el marco dorado en vez del borde negro (rama `claude/power-bars-border`)
+
+- Petición (captura con la PR #24 instalada): añadir el borde del marco de jugador alrededor de la barra de maná y quitar
+  "ese shadow negro", el borde negro de 1 px que se le puso en la PR #24 (con la escala de la interfaz se veía como un
+  recuadro negro de 2 a 4 px alrededor de la barra).
+- El marco dorado del marco de jugador es parte de su textura (`UI-HUD-UnitFrame-Player-PortraitOn`) y no hay una suelta
+  para una barra; se imita con tres recuadros de color medidos en la captura, en el marco de las barras
+  (`holder.frameLayers`, `PowerBars.FRAME_LAYERS`): de fuera adentro, 1 px oscuro, 3 px dorados y 1 px marrón. Entre
+  dos barras, como entre la vida y el recurso de Blizzard, 1 px marrón, 2 px dorados (`bar.separator`) y 1 px marrón:
+  `GAP` pasa de 1 a 4. Las barras bajan 5 px (`FRAME_SIZE`) para que el marco no pise los puntos de combo. El hueco
+  oscuro (`shade`) sigue solo dentro de la barra.
+- Siete pruebas cambiadas o nuevas (fallan con el código anterior). 1005 pruebas OK. Checklist 69.

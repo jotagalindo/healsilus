@@ -2,7 +2,8 @@
 -- marcada, si el personaje tiene ese recurso y, con "solo cuando no es mi recurso de ahora", si no es el de su forma
 -- (el maná del druida en gato u oso: Forever no carga AlternatePowerBar y Blizzard no lo enseña). Cada barra se
 -- pinta como las del marco de jugador de Forever: su textura de ese recurso, el % en un extremo y el valor en el otro
--- (solo el valor en la energía y la ira, como el texto de estado "ambos" de Blizzard).
+-- (solo el valor en la energía y la ira, como el texto de estado "ambos" de Blizzard), dentro de un marco dorado como el
+-- que rodea su vida y su recurso.
 -- Los valores pueden llegar secretos en combate (UnitPower: SecretWhenUnitPowerRestricted): van directos a la barra
 -- (SetValue) y al texto (string.format del cliente), sin compararlos. Nada de esto es protegido: se enseña, se
 -- esconde y se recoloca también en combate. Con "barras suaves", la barra se desliza hasta el valor nuevo
@@ -47,16 +48,25 @@ for key, entry in pairs(PowerBars.TYPES) do
 end
 
 -- Ancho de la barra de maná de Blizzard en el marco de jugador (Camelot/PlayerFrame.lua,
--- PlayerFrame_UpdateManaBarVisuals) y hueco entre barras.
+-- PlayerFrame_UpdateManaBarVisuals).
 PowerBars.WIDTH = 124
-PowerBars.GAP = 1
 -- Textura de la barra de cada recurso en el marco de jugador (UnitFrameManaBar_UpdateType de Mainline/UnitFrame.lua:
 -- "UI-HUD-UnitFrame-" .. "Player" .. "-" .. "PortraitOn" .. "-Bar-" .. atlasElementName).
 PowerBars.ATLAS_PREFIX = "UI-HUD-UnitFrame-Player-PortraitOn-Bar-"
--- Fondo de cada barra: un negro casi opaco, como el del marco de jugador detrás de sus barras, y un borde negro de 1 px
--- alrededor. Sin las texturas de Blizzard, la barra lisa lleva además su color apagado de fondo.
+-- Marco dorado alrededor de las barras, como el del marco de jugador alrededor de su vida y su recurso (colores medidos
+-- en una captura del juego): de fuera adentro, 1 px oscuro, 3 px dorados y 1 px marrón pegado a las barras. Entre dos
+-- barras, como entre la vida y el recurso de Blizzard: 1 px marrón, 2 px dorados y 1 px marrón (GAP).
+PowerBars.FRAME_LAYERS = {
+  { inset = 5, color = { 0.05, 0.03, 0.01, 1 } },
+  { inset = 4, color = { 0.71, 0.59, 0.42, 1 } },
+  { inset = 1, color = { 0.29, 0.21, 0.12, 1 } },
+}
+PowerBars.FRAME_SIZE = PowerBars.FRAME_LAYERS[1].inset
+PowerBars.SEPARATOR_COLOR = PowerBars.FRAME_LAYERS[2].color
+PowerBars.GAP = 4
+-- Hueco de cada barra (lo que no llena el recurso): oscuro, como dentro del marco de jugador. Sin las texturas de
+-- Blizzard, la barra lisa lleva además su color apagado de fondo.
 PowerBars.SHADE_COLOR = { 0, 0, 0, 0.7 }
-PowerBars.EDGE_COLOR = { 0, 0, 0, 0.9 }
 PowerBars.BACKGROUND_ALPHA = 0.25
 -- Textos de las barras de Blizzard (TextStatusBar, AlternatePowerBarBase.xml): su fuente y a 2 px de cada extremo.
 PowerBars.TEXT_FONT = "TextStatusBarText"
@@ -155,20 +165,28 @@ local function CreateText(bar, point, x)
   return text
 end
 
+-- Raya dorada encima de la barra, en el hueco que la separa de la de arriba (solo se ve si hay otra encima): del ancho
+-- del marco, para unirse a sus lados dorados.
+local function CreateSeparator(bar)
+  local gold = PowerBars.FRAME_LAYERS[2].inset
+  local separator = bar:CreateTexture(nil, "BACKGROUND", nil, -1)
+  separator:SetPoint("TOPLEFT", bar, "TOPLEFT", -gold, PowerBars.GAP - 1)
+  separator:SetPoint("BOTTOMRIGHT", bar, "TOPRIGHT", gold, 1)
+  ColorTexture(separator, PowerBars.SEPARATOR_COLOR)
+  separator:Hide()
+  return separator
+end
+
 local function CreateBar(holder, key)
   local bar = CreateFrame("StatusBar", nil, holder)
   bar:SetMinMaxValues(0, 1)
   bar:SetValue(0)
-  local edge = bar:CreateTexture(nil, "BACKGROUND", nil, -1)
-  edge:SetPoint("TOPLEFT", bar, "TOPLEFT", -1, 1)
-  edge:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", 1, -1)
-  ColorTexture(edge, PowerBars.EDGE_COLOR)
   local shade = bar:CreateTexture(nil, "BACKGROUND", nil, 0)
   shade:SetAllPoints(bar)
   ColorTexture(shade, PowerBars.SHADE_COLOR)
   local background = bar:CreateTexture(nil, "BACKGROUND", nil, 1)
   background:SetAllPoints(bar)
-  bar.edge, bar.shade, bar.background = edge, shade, background
+  bar.shade, bar.background, bar.separator = shade, background, CreateSeparator(bar)
   bar.leftText = CreateText(bar, "LEFT", PowerBars.TEXT_INSET)
   bar.rightText = CreateText(bar, "RIGHT", -PowerBars.TEXT_INSET)
   PaintFill(bar, key)
@@ -190,6 +208,15 @@ function PowerBars:EnsureHolder()
   end
   local holder = CreateFrame("Frame", nil, playerFrame)
   holder:SetSize(PowerBars.WIDTH, 1)
+  -- El marco dorado: un recuadro de color por capa, cada uno más adentro y encima del anterior.
+  holder.frameLayers = {}
+  for position, layer in ipairs(PowerBars.FRAME_LAYERS) do
+    local texture = holder:CreateTexture(nil, "BACKGROUND", nil, position - 4)
+    texture:SetPoint("TOPLEFT", holder, "TOPLEFT", -layer.inset, layer.inset)
+    texture:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", layer.inset, -layer.inset)
+    ColorTexture(texture, layer.color)
+    holder.frameLayers[position] = texture
+  end
   local container = PlayerBottomManagedFrameContainer
   if container then
     self.anchorFrame, self.baseX, self.baseY = container, 0, 0
@@ -206,9 +233,10 @@ function PowerBars:EnsureHolder()
   return holder
 end
 
--- Coloca el marco en su sitio de serie más el desplazamiento del perfil; si no cambió, no lo toca.
+-- Coloca el marco en su sitio de serie más el desplazamiento del perfil, bajado lo que mide el marco dorado (que va por
+-- fuera y si no pisaría lo de encima); si no cambió, no lo toca.
 function PowerBars:PlaceHolder(settings)
-  local x, y = self.baseX + settings.offsetX, self.baseY + settings.offsetY
+  local x, y = self.baseX + settings.offsetX, self.baseY + settings.offsetY - PowerBars.FRAME_SIZE
   if self.placedX == x and self.placedY == y then
     return
   end
@@ -337,6 +365,7 @@ function PowerBars:Refresh()
       bar:ClearAllPoints()
       bar:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, -offset)
       bar:SetSize(PowerBars.WIDTH, settings.height)
+      bar.separator:SetShown(offset > 0)
       bar.rightText:SetShown(settings.text)
       bar.leftText:SetShown(ShowsPercent(settings, key))
       bar:SetMinMaxValues(0, UnitPowerMax("player", PowerBars.TYPES[key].powerType))

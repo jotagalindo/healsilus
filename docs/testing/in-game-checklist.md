@@ -526,3 +526,9 @@ Con el cliente en inglés, los textos citados salen en inglés ("Module Healing:
 - [ ] Su texto va como en el marco de jugador: el % a la izquierda ("100%") y el total a la derecha ("5764"), con la misma letra que los números de las barras de vida y energía.
 - [ ] Con la energía o la ira en "Siempre", su barra lleva la textura amarilla o roja de Blizzard y solo el valor, a la derecha.
 - [ ] Desmarcar "Texto con el % y el valor" quita los dos textos. En combate (valores secretos) los textos siguen poniéndose al día y `/ars diag` no anota errores "PowerBars:…".
+
+## 69. Recursos: marco dorado alrededor de las barras
+- [ ] En forma de gato u oso, la barra de maná lleva alrededor un marco dorado como el que rodea la vida y la energía del marco de jugador, sin el recuadro negro de antes.
+- [ ] El marco no pisa los puntos de combo ni el marco de jugador: la barra queda un poco más abajo que antes.
+- [ ] Con dos barras o más (energía o ira en "Siempre"), entre una y otra hay una raya dorada, como entre la vida y la energía de Blizzard.
+- [ ] Mover las barras con X e Y en la pestaña Recursos se lleva también el marco.
