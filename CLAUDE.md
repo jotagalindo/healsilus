@@ -142,6 +142,9 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   `main`; solo chocaban CLAUDE.md, la checklist, `ns.SHARED_NAMES` de `Arsilus/Core/Init.lua` y la lista de pestañas
   de `tests/core/test_load_all.lua`). check.lua OK y 997 pruebas OK. Seis carpetas con `Arsilus_Power`. Copias:
   `Interface\<carpeta>-backup-2026-12-10-combined`. Al fusionar: la checklist tiene dos apartados 61 (Bolsas y Recursos).
+  Encima, la PR #20 (rama `claude/sidebar-fit`: barra lateral que cabe, la mochila en el pie de las bolsas y su tooltip al
+  lado; al juntarla con la #19 choca `BagSlots.lua`: se quedan los colores del estilo general). 1001 pruebas OK.
+  Copias: `Interface\Arsilus-backup-2026-12-10-sidebar` y `Interface\Arsilus_Bags-backup-2026-12-10-sidebar`.
 - En el juego, desde el 2026-12-07, la 0.1.0 de la rama (zip de `tools/package.ps1`): las cinco carpetas, sin
   `AddOns\Healsilus_Bags`, y `WTF\...\SavedVariables\Arsilus_Bags.lua` (`ArsilusBagsDB`) hecho a mano desde
   `Healsilus_Bags.lua`, que se borró (el cliente lo escribe con un salto de línea delante de `HealsilusBagsDB = {`).
