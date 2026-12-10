@@ -1,5 +1,5 @@
--- Pestaña Recursos (Arsilus_Power/UI/TabPower.lua): un recuadro por barra con si se ve y cuándo, el de aspecto con
--- el alto, el texto y las barras suaves, y el de posición con X e Y. Edita el perfil elegido y avisa "playerBars".
+-- Pestaña Recursos (Arsilus_Power/UI/TabPower.lua): un recuadro por barra con si se ve y cuándo, y el de aspecto con
+-- el texto y las barras suaves. Edita el perfil elegido y avisa "playerBars".
 local Harness = require("harness")
 local Stubs = require("wow_stubs")
 local Loader = require("loader")
@@ -59,13 +59,12 @@ describe("TabPower", function()
     assertEquals(offered, ns.Database.WHEN)
   end)
 
-  it("builds a show box and a when menu per bar, the height and the text, all editing the profile and announcing it", function()
+  it("builds a show box and a when menu per bar, the text and the smooth bars, all editing the profile and announcing it", function()
     local ns, controls, announced = LoadTab()
     ns.TabPower.Build(Stubs.NewMock())
     assertEquals(#controls["Show the bar"], 3)
     assertEquals(#controls["When"], 3)
     assertEquals(controls["When"][1].options, ns.TabPower.WHEN_OPTIONS)
-    assertEquals(controls["Bar height"][1].range, { 4, 20, 1 })
     local bars = ns.Profiles.editing.playerBars
     -- Energía: el segundo recuadro.
     assertFalse(controls["Show the bar"][2].getValue())
@@ -73,22 +72,17 @@ describe("TabPower", function()
     controls["When"][2].setValue("ALWAYS")
     assertEquals(bars.energy, { show = true, when = "ALWAYS" })
     assertEquals(controls["When"][2].getValue(), "ALWAYS")
-    controls["Bar height"][1].setValue(16)
     controls["Text with the % and the value"][1].setValue(false)
-    assertEquals(bars.height, 16)
     assertFalse(bars.text)
-    assertEquals(announced, { "playerBars", "playerBars", "playerBars", "playerBars" })
+    assertEquals(announced, { "playerBars", "playerBars", "playerBars" })
     local smooth = controls["Smooth bars (they slide to the new value)"][1]
     assertTrue(smooth.getValue())
     smooth.setValue(false)
     assertFalse(bars.smooth)
-    assertEquals(controls["Horizontal (X)"][1].range, { -300, 300, 1 })
-    assertEquals(controls["Vertical (Y)"][1].range, { -300, 300, 1 })
-    controls["Horizontal (X)"][1].setValue(-40)
-    controls["Vertical (Y)"][1].setValue(15)
-    assertEquals({ bars.offsetX, bars.offsetY }, { -40, 15 })
-    assertEquals(controls["Vertical (Y)"][1].getValue(), 15)
-    assertEquals(#announced, 7)
+    assertEquals(#announced, 4)
+    -- Sin alto ni posición: la barra va en el hueco de Blizzard.
+    assertEquals(controls["Bar height"], nil)
+    assertEquals(controls["Horizontal (X)"], nil)
     ns.TabPower.Refresh()
     for _, list in pairs(controls) do
       for _, entry in ipairs(list) do

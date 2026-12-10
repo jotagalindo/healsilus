@@ -112,6 +112,61 @@ function Widgets.Label(parent, text, template)
   return label
 end
 
+-- Número que da el cliente sobre un texto, o nil si no da uno que se pueda usar.
+local function Measure(value)
+  if type(value) == "number" and not ns.IsSecret(value) and value > 0 then
+    return value
+  end
+  return nil
+end
+
+-- Alto de un texto tal como se ve: con ancho propio (SetWidth), todas sus líneas (GetStringHeight). fallback (o
+-- LINE_HEIGHT, una línea) si el cliente no da un número.
+Widgets.LINE_HEIGHT = 14
+function Widgets.TextHeight(text, fallback)
+  return Measure(text:GetStringHeight()) or fallback or Widgets.LINE_HEIGHT
+end
+
+-- Lo que un texto partido en líneas ocupa de más sobre la primera (GetNumLines): 0 si cabe en una. Las filas de casillas
+-- y deslizadores crecen solo esto, así lo que cabe en una línea queda donde estaba.
+function Widgets.ExtraLinesHeight(text)
+  local lines = Measure(text:GetNumLines())
+  if not lines or lines <= 1 then
+    return 0
+  end
+  local height = Widgets.TextHeight(text)
+  return height - height / lines
+end
+
+-- Nota de varias líneas con su ancho: el alto lo da el texto, así que quien la coloque debajo de otra cosa debe
+-- anclarla solo por un punto (con dos, el segundo fija también su alto y las líneas de más se salen por abajo).
+-- RowHeight(mínimo): lo que ocupa en una columna (Stack, Section), su alto y NOTE_GAP de separación.
+Widgets.NOTE_GAP = 8
+function Widgets.Note(parent, text, width, template)
+  local note = Widgets.Label(parent, text, template or "GameFontHighlightSmall")
+  note:SetWidth(width)
+  note:SetWordWrap(true)
+  note.RowHeight = function(self, minimum)
+    return math.max(minimum, Widgets.TextHeight(self) + Widgets.NOTE_GAP)
+  end
+  return note
+end
+
+-- Lo que ocupa un control en una columna de ancho width (o sin ancho, nil): si sabe ajustarse (FitWidth), se ajusta a
+-- él; si su alto depende de su texto (RowHeight), nunca menos de lo que ocupa. Un alto 0 (el siguiente va en la misma
+-- fila) se respeta. Son campos propios del control: se leen con rawget (los marcos falsos de las pruebas responden a
+-- cualquier clave con una función).
+local function FitRow(control, width, height)
+  local fitWidth, rowHeight = rawget(control, "FitWidth"), rawget(control, "RowHeight")
+  if width and fitWidth then
+    fitWidth(control, width)
+  end
+  if height > 0 and rowHeight then
+    return rowHeight(control, height)
+  end
+  return height
+end
+
 -- Tiñe un texto con un color de la paleta (clave: "badge", "accent"...), que sigue al estilo general.
 function Widgets.Tint(label, colorKey)
   local options = Theme.SkinOptions(label) or {}
@@ -191,16 +246,38 @@ function Widgets.CloseButton(parent, onClick)
   return button
 end
 
--- Casilla cuadrada que se marca al pulsarla; pulsar el texto también la cambia.
+-- Casilla cuadrada que se marca al pulsarla; pulsar el texto también la cambia. FitWidth(ancho) parte su texto en
+-- líneas para que la fila (casilla, hueco y texto) no pase de ese ancho; RowHeight(mínimo), el alto de la fila con
+-- todas sus líneas. Las columnas con ancho (Stack, Section) las usan solas.
+Widgets.CHECKBOX_SIZE = 18
+Widgets.CHECKBOX_LABEL_GAP = 8
+
 function Widgets.Checkbox(parent, text, getValue, setValue)
   local checkbox = CreateFrame("CheckButton", nil, parent, "BackdropTemplate")
-  checkbox:SetSize(18, 18)
+  checkbox:SetSize(Widgets.CHECKBOX_SIZE, Widgets.CHECKBOX_SIZE)
   local label = Widgets.Label(parent, text)
-  label:SetPoint("LEFT", checkbox, "RIGHT", 8, 0)
+  label:SetPoint("LEFT", checkbox, "RIGHT", Widgets.CHECKBOX_LABEL_GAP, 0)
   checkbox.label = label
-  local labelWidth = label:GetStringWidth()
-  if type(labelWidth) == "number" then
-    checkbox:SetHitRectInsets(0, -(labelWidth + 8), 0, 0)
+  -- Pulsar el texto también cuenta: el sitio de pulsar llega hasta donde acaba (o hasta su ancho, si se partió).
+  local function ReachLabel(maximumWidth)
+    local labelWidth = label:GetStringWidth()
+    if type(labelWidth) ~= "number" then
+      return
+    end
+    if maximumWidth then
+      labelWidth = math.min(labelWidth, maximumWidth)
+    end
+    checkbox:SetHitRectInsets(0, -(labelWidth + Widgets.CHECKBOX_LABEL_GAP), 0, 0)
+  end
+  ReachLabel(nil)
+  function checkbox:FitWidth(width)
+    local labelWidth = width - Widgets.CHECKBOX_SIZE - Widgets.CHECKBOX_LABEL_GAP
+    label:SetWidth(labelWidth)
+    label:SetWordWrap(true)
+    ReachLabel(labelWidth)
+  end
+  function checkbox:RowHeight(minimum)
+    return minimum + Widgets.ExtraLinesHeight(label)
   end
   TrackHover(checkbox)
   TrackPress(checkbox)
@@ -247,18 +324,29 @@ local function RoundToStep(value, step)
   return tonumber(string.format("%.2f", math.floor(value / step + 0.5) * step))
 end
 
+-- Deslizador con su texto encima y el valor arriba a la derecha. El texto se parte en líneas antes de llegar al valor
+-- (SLIDER_VALUE_SPACE) y el control crece con ellas; RowHeight(mínimo) da lo que ocupa en una columna.
+Widgets.SLIDER_WIDTH = 220
+Widgets.SLIDER_VALUE_SPACE = 36
+local SLIDER_BAR_HEIGHT, SLIDER_LABEL_GAP, SLIDER_HEIGHT = 16, 4, 40
+
 function Widgets.Slider(parent, text, minimum, maximum, step, getValue, setValue, format)
   local container = CreateFrame("Frame", nil, parent)
-  container:SetSize(220, 40)
   local label = Widgets.Label(container, text, "GameFontNormalSmall")
   label:SetPoint("TOPLEFT", container, "TOPLEFT", 0, 0)
+  label:SetWidth(Widgets.SLIDER_WIDTH - Widgets.SLIDER_VALUE_SPACE)
+  label:SetWordWrap(true)
+  container:SetSize(Widgets.SLIDER_WIDTH, SLIDER_HEIGHT + Widgets.ExtraLinesHeight(label))
+  container.RowHeight = function(_, minimumHeight)
+    return minimumHeight + Widgets.ExtraLinesHeight(label)
+  end
   local valueText = Widgets.Label(container, "", "GameFontHighlightSmall")
   valueText:SetPoint("TOPRIGHT", container, "TOPRIGHT", 0, 0)
   Widgets.Tint(valueText, "heading")
   local slider = CreateFrame("Slider", nil, container, "BackdropTemplate")
   slider:SetOrientation("HORIZONTAL")
-  slider:SetSize(220, 16)
-  slider:SetPoint("TOPLEFT", label, "BOTTOMLEFT", 0, -4)
+  slider:SetSize(Widgets.SLIDER_WIDTH, SLIDER_BAR_HEIGHT)
+  slider:SetPoint("TOPLEFT", label, "BOTTOMLEFT", 0, -SLIDER_LABEL_GAP)
   Theme:Skin(slider, "slider")
   slider:SetMinMaxValues(minimum, maximum)
   slider:SetValueStep(step)
@@ -411,12 +499,13 @@ function Widgets.SectionControls(moduleNs)
   return Getter, Setter
 end
 
--- Columna de controles: cada Add coloca el control debajo del anterior.
-function Widgets.Stack(parent, x, y)
-  local stack = { parent = parent, x = x, y = y, controls = {} }
+-- Columna de controles: cada Add coloca el control debajo del anterior y baja height (o lo que ocupe de verdad, si su
+-- texto da para más: RowHeight). width (opcional): el ancho de la columna, al que se ajustan las casillas (FitWidth).
+function Widgets.Stack(parent, x, y, width)
+  local stack = { parent = parent, x = x, y = y, width = width, controls = {} }
   function stack:Add(control, height)
     control:SetPoint("TOPLEFT", self.parent, "TOPLEFT", self.x, self.y)
-    self.y = self.y - height
+    self.y = self.y - FitRow(control, self.width, height)
     self.controls[#self.controls + 1] = control
     return control
   end
@@ -438,14 +527,16 @@ local SECTION_TITLE_HEIGHT = 30
 
 function Widgets.Section(parent, title, width)
   local frame = CreateFrame("Frame", nil, parent, "BackdropTemplate")
-  frame:SetSize(width or Widgets.SECTION_WIDTH, SECTION_TITLE_HEIGHT)
+  local sectionWidth = width or Widgets.SECTION_WIDTH
+  frame:SetSize(sectionWidth, SECTION_TITLE_HEIGHT)
   local heading = Widgets.Label(frame, title, "GameFontNormal")
   heading:SetPoint("TOPLEFT", frame, "TOPLEFT", Widgets.SECTION_PADDING, -10)
   Theme:Skin(frame, "section", { heading = heading, headingPoints = SavedPoints(heading) })
-  local section = { frame = frame, heading = heading, y = -SECTION_TITLE_HEIGHT, controls = {} }
+  local section = { frame = frame, heading = heading, width = sectionWidth, y = -SECTION_TITLE_HEIGHT, controls = {} }
+  -- Las casillas se ajustan al recuadro (sin su margen ni el sangrado) y la fila baja lo que ocupen sus líneas.
   function section:Add(control, height, indent)
     control:SetPoint("TOPLEFT", self.frame, "TOPLEFT", Widgets.SECTION_PADDING + (indent or 0), self.y)
-    self.y = self.y - height
+    self.y = self.y - FitRow(control, self.width - 2 * Widgets.SECTION_PADDING - (indent or 0), height)
     self.frame:SetHeight(-self.y + 4)
     self.controls[#self.controls + 1] = control
     return control
@@ -678,9 +769,10 @@ function Widgets.OpenColorPicker(color, setColor)
 end
 
 -- Cuadrado de color: muestra el color actual y al pulsarlo abre el selector.
+Widgets.SWATCH_SIZE = 22
 function Widgets.ColorSwatch(parent, getColor, setColor)
   local swatch = CreateFrame("Button", nil, parent, "BackdropTemplate")
-  swatch:SetSize(22, 22)
+  swatch:SetSize(Widgets.SWATCH_SIZE, Widgets.SWATCH_SIZE)
   TrackHover(swatch)
   Theme:Skin(swatch, "swatch")
   swatch.fill = swatch:CreateTexture(nil, "ARTWORK")
