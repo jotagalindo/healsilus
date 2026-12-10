@@ -113,3 +113,70 @@ describe("Spells", function()
     assertEquals(ns.Spells.PreferredSpellID(ns.Spells.byName["Forma felina"]), 768)
   end)
 end)
+
+-- Toque de sanación con los niveles de vanilla a los que se aprende cada rango (1, 8, 14 y 20).
+local LEVELED_SPELLS = {
+  [5185] = { name = "Toque de sanación", level = 1 },
+  [5186] = { name = "Toque de sanación", level = 8 },
+  [5187] = { name = "Toque de sanación", level = 14 },
+  [5188] = { name = "Toque de sanación", level = 20 },
+  [768] = { name = "Forma felina", level = 20 },
+}
+
+local LEVELED_BOOK = {
+  { spellID = 5185, name = "Toque de sanación", subName = "Rango 1" },
+  { spellID = 5186, name = "Toque de sanación", subName = "Rango 2" },
+  { spellID = 5187, name = "Toque de sanación", subName = "Rango 3" },
+  { spellID = 5188, name = "Toque de sanación", subName = "Rango 4" },
+  { spellID = 768, name = "Forma felina", subName = "" },
+}
+
+local function LoadLeveledSpells(spells)
+  local environment = Stubs.NewEnvironment({ spells = spells or LEVELED_SPELLS, spellbook = LEVELED_BOOK })
+  local ns = Loader.LoadAddons(environment, { "Arsilus/Core/Init.lua", "Arsilus/Locales/enUS.lua", "Arsilus_Healing/Data/Spells.lua" }).healing
+  ns.Spells:Scan()
+  return ns
+end
+
+describe("Spells ranks by level", function()
+  it("reads the level each rank is learned at", function()
+    local ns = LoadLeveledSpells()
+    local entry = ns.Spells.byName["Toque de sanación"]
+    assertEquals(entry.ranks[1], { spellID = 5185, subName = "Rango 1", level = 1 })
+    assertEquals(entry.ranks[3].level, 14)
+  end)
+
+  it("finds the rank of a spell ID and its spell", function()
+    local ns = LoadLeveledSpells()
+    local rank, entry = ns.Spells:RankOf(5187)
+    assertEquals(rank, 3)
+    assertEquals(entry.name, "Toque de sanación")
+    assertNil(ns.Spells:RankOf(768))
+    assertNil(ns.Spells:RankOf(424242))
+  end)
+
+  it("picks the highest rank a caster of the target's level would have", function()
+    local ns = LoadLeveledSpells()
+    assertEquals(ns.Spells:RankForLevel(5188, 13), 2)
+    assertEquals(ns.Spells:RankForLevel(5185, 14), 3)
+    -- Por debajo del nivel del rango 1, el más bajo.
+    assertEquals(ns.Spells:RankForLevel(5185, 0.5), 1)
+    -- El rango más alto se lanza por el nombre: nil, como sin rango fijo.
+    assertNil(ns.Spells:RankForLevel(5185, 20))
+    assertNil(ns.Spells:RankForLevel(5185, 60))
+    -- Sin nivel del objetivo, o un hechizo sin rangos: el más alto.
+    assertNil(ns.Spells:RankForLevel(5185, nil))
+    assertNil(ns.Spells:RankForLevel(768, 5))
+  end)
+
+  it("casts the highest rank when the client does not say the level of some rank", function()
+    local spells = {}
+    for spellID, spell in pairs(LEVELED_SPELLS) do
+      spells[spellID] = { name = spell.name, level = spell.level }
+    end
+    spells[5187].level = nil
+    local ns = LoadLeveledSpells(spells)
+    assertNil(ns.Spells.byName["Toque de sanación"].ranks[3].level)
+    assertNil(ns.Spells:RankForLevel(5185, 10))
+  end)
+end)

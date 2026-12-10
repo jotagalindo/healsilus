@@ -271,7 +271,8 @@ local STANDARD_GLOBALS = {
   "string", "table", "math",
 }
 
--- options: locale, classToken, spells ({[id] = {name=, icon=}}), spellbook ({ {spellID=, name=, subName=} }), permissive
+-- options: locale, classToken, spells ({[id] = {name=, icon=, level=}}: level, el nivel al que se aprende),
+-- spellbook ({ {spellID=, name=, subName=} }), unitLevels ({[unidad] = nivel}), permissive
 function Stubs.NewEnvironment(options)
   options = options or {}
   local environment = {}
@@ -279,7 +280,8 @@ function Stubs.NewEnvironment(options)
     inCombat = false, locale = options.locale or "enUS", playerName = "Arsilus", realm = "Bah",
     classToken = options.classToken or "DRUID", specGroup = 1, specGroupCount = 1, talents = {},
     spells = options.spells or {},
-    spellbook = options.spellbook or {}, printed = {}, frames = {}, timers = {}, environment = environment,
+    spellbook = options.spellbook or {}, unitLevels = options.unitLevels or {}, printed = {}, frames = {}, timers = {},
+    environment = environment,
   }
   for _, name in ipairs(STANDARD_GLOBALS) do
     environment[name] = _G[name]
@@ -320,6 +322,10 @@ function Stubs.NewEnvironment(options)
   end
   environment.GetNormalizedRealmName = function()
     return state.realm
+  end
+  -- Como en el juego: 0 para una unidad que no existe.
+  environment.UnitLevel = function(unit)
+    return state.unitLevels[unit] or 0
   end
   environment.UnitClass = function(unit)
     if unit == "player" then
@@ -365,6 +371,11 @@ function Stubs.NewEnvironment(options)
         return nil
       end
       return { name = spell.name, spellID = spellID, iconID = spell.icon or 136041 }
+    end,
+    -- Un hechizo sin nivel en state.spells da 0, como uno que el cliente no conoce.
+    GetSpellLevelLearned = function(spellID)
+      local spell = state.spells[spellID]
+      return spell and spell.level or 0
     end,
   }
   environment.Enum = {
