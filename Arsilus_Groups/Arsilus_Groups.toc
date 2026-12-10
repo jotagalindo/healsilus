@@ -4,7 +4,7 @@
 ## Notes-esES: Filtra Buscar grupo por clase: oculta o marca los grupos que ya llevan una clase, como otro druida.
 ## Notes-esMX: Filtra Buscar grupo por clase: oculta o marca los grupos que ya llevan una clase, como otro druida.
 ## Author: jotagalindo
-## Version: 0.2.1
+## Version: 0.2.2
 ## Dependencies: Arsilus
 ## IconTexture: Interface\AddOns\Arsilus\Media\Logo
 
