@@ -488,3 +488,12 @@ Con el cliente en inglés, los textos citados salen en inglés ("Module Healing:
   (no se desliza desde otro).
 - [ ] Posición: los deslizadores "Horizontal (X)" y "Vertical (Y)" mueven las barras al momento (también en combate)
   desde su sitio debajo de los puntos de combo; con 0 y 0 vuelven a él. `/reload` las deja donde estaban.
+
+## 63. Nombres rusos (cirílico) en las barras y en las placas
+(El 60 es de la PR #15 y el 61 de la PR #17.)
+- [ ] Vista previa de un grupo de 5 (`/ars preview` o la pestaña Marcos): el cuarto se llama "Всеслав" y se lee entero, con la fuente de serie del estilo ("Friz Quadrata").
+- [ ] Pestaña Aspecto: en la vista de ejemplo, "Всеслав" también se lee; al cambiar la fuente a Arial Narrow, Morpheus y Skurri, se sigue leyendo con cada una, y los nombres con tildes o "ñ" (de la gente del grupo) también.
+- [ ] Con un compañero de nombre ruso en el grupo o la banda: su nombre sale entero en su barra (sin cuadros ni huecos), y en mazmorra y banda (nombres secretos) también.
+- [ ] Placas del tanque: el "» Nombre" de un compañero ruso al que pega un mob se lee entero.
+- [ ] La letra de los nombres de siempre se ve igual que antes (la gemela _CYR es el mismo tipo de letra).
+- [ ] Pestaña Estilos: copiar un estilo de nombre largo con "ñ" o letras rusas da un nombre bien escrito (sin letras rotas al final).

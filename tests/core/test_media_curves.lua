@@ -76,7 +76,40 @@ describe("Media fonts and shared media", function()
   it("resolves built-in fonts and falls back to the default font", function()
     local ns = LoadMedia()
     assertEquals(ns.Media.Font("ARIALN"), "Fonts\\ARIALN.TTF")
-    assertEquals(ns.Media.Font("Unknown"), "Fonts\\FRIZQT__.TTF")
+    assertEquals(ns.Media.Font("Unknown"), ns.Media.DEFAULT_FONT)
+  end)
+
+  -- Compañeros rusos: en un cliente que no es ruso, FRIZQT__, MORPHEUS y SKURRI no traen letras cirílicas y su
+  -- nombre no se veía. Cada fuente propia y la de serie tienen que enseñar el cirílico y las tildes y la eñe.
+  it("shows Cyrillic and Spanish letters with every built-in font and the default one", function()
+    local ns = LoadMedia()
+    for _, key in ipairs(ns.Media.FONT_ORDER) do
+      for _, name in ipairs({ "Владимир", "Íñigo", "Gromash" }) do
+        assertTrue(Stubs.FontShows(ns.Media.Font(key), name), key .. " " .. name)
+      end
+    end
+    assertTrue(Stubs.FontShows(ns.Media.DEFAULT_FONT, "Владимир"))
+    assertTrue(Stubs.FontShows(ns.Media.Font("Unknown"), "Владимир"))
+  end)
+
+  it("swaps a shared media font without Cyrillic for its Cyrillic twin and keeps any other one", function()
+    local ns, environment = LoadMedia()
+    local fonts = {
+      ["Friz Quadrata TT"] = "Fonts\\FRIZQT__.TTF",
+      ["Skurri"] = "Fonts\\skurri.ttf",
+      ["Expressway"] = "Interface\\AddOns\\Shared\\Expressway.ttf",
+    }
+    environment.LibStub = function()
+      return {
+        Fetch = function(_, _, key)
+          return fonts[key]
+        end,
+      }
+    end
+    assertEquals(ns.Media.Font("Friz Quadrata TT"), "Fonts\\FRIZQT___CYR.TTF")
+    assertEquals(ns.Media.Font("Skurri"), "Fonts\\SKURRI_CYR.TTF")
+    assertTrue(Stubs.FontShows(ns.Media.Font("Friz Quadrata TT"), "Владимир"))
+    assertEquals(ns.Media.Font("Expressway"), "Interface\\AddOns\\Shared\\Expressway.ttf")
   end)
 
   it("uses LibSharedMedia textures and fonts when another addon loaded it", function()

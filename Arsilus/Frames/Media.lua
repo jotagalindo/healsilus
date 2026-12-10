@@ -13,12 +13,23 @@ Media.TEXTURES = {
 }
 Media.TEXTURE_ORDER = { "BLIZZARD", "RAID", "FLAT" }
 
-Media.DEFAULT_FONT = "Fonts\\FRIZQT__.TTF"
+-- Fuentes con letras latinas y cirílicas, para ver los nombres de los jugadores rusos. En un cliente que no es ruso,
+-- FRIZQT__, MORPHEUS y SKURRI no traen el cirílico: lo traen sus gemelas _CYR (las que usa Blizzard para el alfabeto
+-- "russian" en Blizzard_Fonts_Shared de Forever), que son el mismo tipo de letra y también traen tildes y "ñ".
+-- ARIALN trae los dos alfabetos.
+Media.DEFAULT_FONT = "Fonts\\FRIZQT___CYR.TTF"
 Media.FONTS = {
-  FRIZQT = "Fonts\\FRIZQT__.TTF",
+  FRIZQT = "Fonts\\FRIZQT___CYR.TTF",
   ARIALN = "Fonts\\ARIALN.TTF",
-  MORPHEUS = "Fonts\\MORPHEUS.TTF",
-  SKURRI = "Fonts\\SKURRI.TTF",
+  MORPHEUS = "Fonts\\MORPHEUS_CYR.TTF",
+  SKURRI = "Fonts\\SKURRI_CYR.TTF",
+}
+-- Gemela con cirílico de cada fuente del juego que no lo trae, por su ruta en minúsculas (el cliente no distingue
+-- mayúsculas en las rutas): LibSharedMedia da "Friz Quadrata TT" como Fonts\FRIZQT__.TTF en un cliente que no es ruso.
+Media.CYRILLIC_TWINS = {
+  ["fonts\\frizqt__.ttf"] = "Fonts\\FRIZQT___CYR.TTF",
+  ["fonts\\morpheus.ttf"] = "Fonts\\MORPHEUS_CYR.TTF",
+  ["fonts\\skurri.ttf"] = "Fonts\\SKURRI_CYR.TTF",
 }
 Media.FONT_ORDER = { "FRIZQT", "ARIALN", "MORPHEUS", "SKURRI" }
 
@@ -42,8 +53,11 @@ function Media.Texture(key)
   return Media.TEXTURES[key] or FromSharedMedia("statusbar", key) or Media.TEXTURES.BLIZZARD
 end
 
+-- Ruta de la fuente elegida. Una del juego sin cirílico pasa a su gemela con cirílico; las de otros addons (de
+-- LibSharedMedia) se quedan como son.
 function Media.Font(key)
-  return Media.FONTS[key] or FromSharedMedia("font", key) or Media.DEFAULT_FONT
+  local path = Media.FONTS[key] or FromSharedMedia("font", key) or Media.DEFAULT_FONT
+  return Media.CYRILLIC_TWINS[string.lower(path)] or path
 end
 
 -- Opciones para los desplegables: primero las propias (con nombre traducido) y luego las de LibSharedMedia.

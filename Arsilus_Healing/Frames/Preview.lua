@@ -10,11 +10,13 @@ ns.Preview = Preview
 -- threat: nivel de amenaza falso (3 = tanquea, 1 = mucha amenaza) para ver el borde y los puntos.
 -- power: fracción de maná/ira/energía y powerToken, su tipo (decide el color de la barra).
 -- hots: cuántos HoTs tuyos lleva; debuff: tipo de un debuff que puedes quitar.
+-- El cuarto tiene nombre ruso (sale en un grupo de 5 y en la pestaña Aspecto): así se ve que la fuente del estilo
+-- trae el cirílico.
 local FAKE_MEMBERS = {
   { name = "Gromash", class = "WARRIOR", role = "TANK", health = 0.62, threat = 3, power = 0.45, powerToken = "RAGE", hots = 2 },
   { name = "Arsilus", class = "DRUID", role = "HEALER", health = 1, power = 0.82, powerToken = "MANA" },
   { name = "Velenna", class = "PRIEST", role = "HEALER", health = 0.48, power = 0.31, powerToken = "MANA", hots = 1, debuff = "Magic" },
-  { name = "Thrall", class = "SHAMAN", role = "DAMAGER", health = 0.85, missing = true, power = 0.9, powerToken = "MANA" },
+  { name = "Всеслав", class = "SHAMAN", role = "DAMAGER", health = 0.85, missing = true, power = 0.9, powerToken = "MANA" },
   { name = "Lejana", class = "MAGE", role = "DAMAGER", health = 0.7, outOfRange = true, power = 0.6, powerToken = "MANA" },
   { name = "Korgan", class = "ROGUE", role = "DAMAGER", health = 0, dead = true, power = 0, powerToken = "ENERGY" },
   { name = "Sylvara", class = "HUNTER", role = "DAMAGER", health = 0.93, threat = 1, power = 0.74, powerToken = "MANA" },

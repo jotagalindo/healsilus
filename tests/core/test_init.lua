@@ -35,6 +35,19 @@ local function ShareProbe(ready, registered, options)
 end
 
 describe("Init", function()
+  -- Nombres en ruso o con tildes: una letra cirílica o una "ñ" son dos bytes en UTF-8 y no se pueden partir.
+  it("counts and cuts text by UTF-8 characters, never through the middle of one", function()
+    local ns = LoadInit()
+    assertEquals(ns.Utf8Length("Владимир"), 8)
+    assertEquals(ns.Utf8Length("Íñigo"), 5)
+    assertEquals(ns.Utf8Length(""), 0)
+    assertEquals(ns.Utf8Prefix("Владимир", 3), "Вла")
+    assertEquals(ns.Utf8Prefix("Añadido", 2), "Añ")
+    assertEquals(ns.Utf8Prefix("Gromash", 3), "Gro")
+    assertEquals(ns.Utf8Prefix("Арс", 10), "Арс")
+    assertEquals(ns.Utf8Prefix("Арс", 0), "")
+  end)
+
   it("detects fake secret values", function()
     local ns = LoadInit()
     assertTrue(ns.IsSecret(Stubs.MakeSecret()))

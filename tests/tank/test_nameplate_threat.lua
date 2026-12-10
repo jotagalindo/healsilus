@@ -707,6 +707,17 @@ describe("NamePlateThreat loose mob", function()
     assertFalse(text.shown)
   end)
 
+  -- Compañeros rusos (2026-12-10): el texto lleva la fuente de serie, que tiene que traer el cirílico.
+  it("names a teammate with a Cyrillic name in a font that shows it", function()
+    local _, environment, world = LoadThreat()
+    world.names.party2 = "Владимир"
+    world.targets.nameplate1 = "party2"
+    local text = AddPlate(environment, world, "nameplate1").targetText
+    assertTrue(text.shown)
+    assertEquals(text.text, "» Владимир")
+    assertTrue(Stubs.FontShows(text.font[1], "Владимир"), tostring(text.font[1]))
+  end)
+
   it("names the tank, the others and you as each of the three options says", function()
     local ns, environment, world = LoadThreat()
     local target = ns.Profiles.active.plates.target

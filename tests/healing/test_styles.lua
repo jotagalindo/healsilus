@@ -172,6 +172,18 @@ describe("Styles management", function()
     assertTrue(ns.StyleData.IsValidName(ns.Styles:UniqueName(long)))
   end)
 
+  -- Antes se cortaba por bytes (36): un nombre con tildes, eñes o letras rusas podía quedar con media letra.
+  it("cuts a long name for a copy by letters, never through the middle of one", function()
+    local ns = LoadStyles()
+    local russian = string.rep("Ж", 40)
+    assertEquals(ns.Styles:UniqueName(russian), string.rep("Ж", 36))
+    local spanish = string.rep("x", 35) .. "ñandú"
+    assertEquals(ns.Styles:UniqueName(spanish), string.rep("x", 35) .. "ñ")
+    ns.Styles:Create(ns.Styles:UniqueName(russian), ns.Database.db.styles["Classic"])
+    assertEquals(ns.Styles:UniqueName(russian), string.rep("Ж", 36) .. " 2")
+    assertTrue(ns.StyleData.IsValidName(ns.Styles:UniqueName(russian)))
+  end)
+
   it("lists style names sorted", function()
     local ns = LoadStyles()
     assertEquals(ns.Styles:Names(), { "Classic", "Compact raid", "Healsilus", "Large party" })
