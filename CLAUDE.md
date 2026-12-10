@@ -144,12 +144,12 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   (rama `claude/power-bars-original`), fusionada en `main` con squash el 2026-12-10 porque el usuario lo pidió; sin
   versión nueva. Instalada en el juego. Checklist 68 sin probar.
 - Recursos dentro del marco de jugador, como su tercera barra (el marco de Blizzard con hueco para ella): PR #25 (rama
-  `claude/power-bars-border`), sin fusionar. Instalada en el juego (`AddOns\Arsilus_Power`, basta `/reload`). Checklist 69
-  sin probar; a mirar sobre todo que el marco con tercera barra de Forever encaje con el suyo.
+  `claude/power-bars-border`), fusionada en `main` con squash el 2026-12-10 porque el usuario pidió la release.
+  Checklist 69 sin probar; a mirar sobre todo que el marco con tercera barra de Forever encaje con el suyo.
+- Recursos con varias barras, una debajo de otra (la primera dentro del marco y las demás debajo): rama
+  `claude/power-bars-stack`, para la release. Checklist 72 sin probar.
 - Grupos (`Arsilus_Groups`, filtro de clases en Buscar grupo): PR #23, de otra sesión, sin fusionar; choca con `main`
   desde que se fusionó la #24. Su checklist es la 67.
-- Prueba que falló una vez en el CI de la PR #20 y pasó al repetirla (en local no falla):
-  `tests/power/test_power_bars.lua` "redoes the bars when a maximum changes…" (el máximo del maná se quedó en 5000).
 
 ## Registro
 
@@ -1049,3 +1049,22 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
 - `tests/lib/player_frame.lua` (nuevo): el marco de jugador de Forever con esas piezas, para las pruebas de Recursos y el
   mundo falso. Los marcos falsos tienen máscaras y recuerdan si una textura toma el tamaño de su atlas. 1005 pruebas OK.
   Checklist 69.
+
+### 2026-12-10 — Recursos: varias barras, una debajo de otra (rama `claude/power-bars-stack`)
+
+- Queja del usuario con la PR #25 instalada (captura de la pestaña Recursos con las tres en "Siempre"): en forma normal
+  solo salía el maná (repetido debajo del suyo) y ni la energía ni la ira; quiere que salgan "una debajo de otra".
+- La primera barra que toca sigue dentro del marco, en el hueco de la tercera barra. Las demás van debajo del marco, en
+  el X de la tercera barra: la primera 1 px por debajo de donde Blizzard pone los puntos de combo con tercera barra
+  (+15 respecto al pie de `PlayerFrame`, donde acaba el marco) y cada una 1 px debajo de la anterior, con el hueco oscuro
+  propio (ahí no hay marco que lo traiga). Los puntos de combo bajan debajo de la última (`PowerBars.ComboY`), también
+  tras `PlayerFrame_ToPlayerArt`. Cada barra recuerda su sitio (`bar.slot`) y solo se vuelve a anclar si cambia.
+- `PowerBars.Pick` devuelve la lista de las que se ven; `shown[clave]` es su sitio. Prueba nueva (falla con el código
+  anterior) y tres que vuelven a esperar varias barras. Checklist 72; la nota de la pestaña ya no dice que solo cabe una.
+- Con el maná en "Siempre" en forma normal, el maná sale también como tercera barra, repetido: es lo que pide esa opción.
+- Las pruebas de Recursos que fallaban a ratos en el CI (PR #20 y #27, en local nunca): era el compilador JIT del
+  LuaJIT 2.1.0-beta3 de Debian (la imagen de `tools/Dockerfile`). Reproducido en esa imagen: 10 de 80 pasadas fallaban,
+  siempre un aviso de "player" que no llegaba al marco apuntado para "player" (`Wants` del mundo falso daba falso), y
+  ninguna con `-joff`. `tests/run.lua` apaga el JIT (`jit.off()`), como el Lua del cliente, que no lo tiene: 0 de 40
+  con todas las pruebas.
+
