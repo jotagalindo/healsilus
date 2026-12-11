@@ -579,6 +579,36 @@ Con "Seleccionar al lanzar" marcado en Curación → Clics:
 - [ ] Le llega la petición de resurrección; al aceptarla vuelve con vida y la barra recupera sus clics normales.
 - [ ] Ponerse ausente o no molestar no cambia nada en las barras ni en sus clics.
 
+## 74. Curación: ver y elegir el rango de cada clic, también según el nivel del objetivo
+En Curación → Clics:
+- [ ] Cada casilla con un hechizo de varios rangos lleva a la derecha, en dorado, una marca que no se corta: "máx" (el más alto), "R3" (rango fijo) o "auto" (según el nivel del objetivo). Rapidez de la naturaleza y los hechizos de un solo rango no llevan marca.
+- [ ] Con el ratón encima de una casilla sale su tooltip: el clic ("Sin modificador + Izquierdo"), el hechizo, cómo elige el rango ("Rango más alto: ahora Rango 9", "Lanza siempre: Rango 3" o "Rango según el nivel del objetivo") y todos los rangos aprendidos con su nivel ("Rango 4 · nivel 20"), con el que lanza en verde.
+- [ ] Clic izquierdo → Hechizo → Toque de sanación: el submenú tiene "Rango máximo", "Según el nivel del objetivo" y cada rango con su nivel ("Rango 3 (nivel 14)"). Elegir uno cambia la marca.
+- [ ] En el libro de hechizos, con "Ver todos los rangos" en su menú de ajustes, arrastrar un rango bajo a una casilla deja ese rango ("R3"); arrastrar el más alto deja "máx".
+- [ ] Con un clic en "auto", fuera de combate, curar a alguien de nivel bajo lanza el rango que tendría alguien de su nivel (en el registro de combate o en la barra de lanzamiento sale el rango); a uno de nivel 60, el más alto.
+- [ ] Alguien del grupo sube de nivel: su siguiente cura con ese clic usa el rango nuevo.
+- [ ] En combate, si alguien entra o sale del grupo y las barras se reordenan, el clic "auto" sigue curando a quien enseña la barra (quizá con el rango de antes); al acabar el combate cada barra vuelve a su rango.
+- [ ] Bloques de objetivo y foco: el clic "auto" usa el nivel de tu objetivo o tu foco de ahora.
+- [ ] En Buffs y Debuffs, la lista de clics los nombra con su rango ("Shift + Izquierdo · Recrecimiento (R3)").
+## 75. Bolsas: se ve cuándo está encendido el modo vender
+- [ ] Estilo vanilla (General → Apariencia): al pulsar el botón de la moneda (a la derecha del buscador), se queda hundido y con brillo mientras dura el modo vender; al pulsarlo otra vez o cerrar la ventana vuelve a verse como los demás botones.
+- [ ] Estilo plano: encendido, el botón sale en verde, como antes.
+- [ ] En el modo vender, con el ratón encima de un objeto el cursor es la bolsa de monedas del mercader, no la mano, y sigue así aunque se quede quieto encima unos segundos (el tooltip se pone al día). Al salir del objeto vuelve la mano.
+- [ ] Fuera del modo vender, el cursor sobre los objetos es el de siempre (la mano; con un mercader abierto, el de vender de Blizzard).
+- [ ] Con un hechizo esperando objetivo (p. ej. un encantamiento sobre un objeto), el cursor sigue siendo el del hechizo.
+- [ ] Cerrar la ventana (B o Esc) con el ratón encima de un objeto en el modo vender deja la mano.
+## 76. Curación: fuera de alcance, el clic no lanza sobre ti
+Con "Seleccionar al lanzar" marcado en Curación → Clics:
+- [ ] Clic con un hechizo de curación sobre la barra de alguien a más de 40 m (barra atenuada): queda seleccionado, sale "Fuera de alcance" y no se lanza nada (ni sobre ti ni sobre nadie: sin gasto de maná ni enfriamiento).
+- [ ] Lo mismo con los clics "Poner el buff que falta" y "su versión de grupo": la Marca o el Don no caen sobre ti.
+- [ ] Dentro de alcance, el clic sigue curando a quien se pulsa y lo selecciona.
+- [ ] Clic sobre tu propia barra: te cura a ti.
+- [ ] Bloques de objetivo y foco: el clic lanza sobre tu objetivo o tu foco.
+## 77. Buffs: el de otro rango o de otra versión cuenta como puesto
+- [ ] En grupo con otro druida que pone Espinas o la Marca: quien la lleva de él no tiene el aviso de buff que falta ni la barra del color del aviso, aunque sea de otro rango que el tuyo. El clic sobre su barra hace lo normal, no lanza Espinas, y no sale "Ya está activo un hechizo más poderoso".
+- [ ] A quien no lleva Espinas ni la Marca le sigue saliendo el aviso, y el clic se la pone.
+- [ ] Lo que pusiste tú sigue avisando cuando le quedan menos de los minutos de la pestaña Buffs.
+- [ ] `/ars diag`: la línea de APIs de curación dice que existe `C_UnitAuras.GetAuraDataByIndex` y "Última lectura de buffs por barra" cuenta las barras como leídas.
 ## 78. GearScore: el GS y el nivel de objeto medio
 Antes, con el juego cerrado: instalar la carpeta nueva `Arsilus_GearScore` (hay que abrir el juego, no basta `/reload`) y
 quitar `Gearscore_Forever` de `AddOns`, si sigue ahí.

@@ -87,6 +87,7 @@ GameWorld.FOREVER_EVENTS = {
   UNIT_CONNECTION = "UnitDocumentation.lua", UNIT_DISPLAYPOWER = "UnitDocumentation.lua",
   UNIT_FLAGS = "UnitDocumentation.lua", UNIT_HEALTH = "UnitDocumentation.lua",
   UNIT_HEAL_PREDICTION = "UnitDocumentation.lua", UNIT_IN_RANGE_UPDATE = "UnitDocumentation.lua",
+  UNIT_LEVEL = "UnitDocumentation.lua",
   UNIT_MAXHEALTH = "UnitDocumentation.lua", UNIT_MAXPOWER = "UnitDocumentation.lua",
   UNIT_NAME_UPDATE = "UnitDocumentation.lua", UNIT_POWER_FREQUENT = "UnitDocumentation.lua",
   UNIT_POWER_UPDATE = "UnitDocumentation.lua",

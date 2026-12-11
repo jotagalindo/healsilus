@@ -174,3 +174,15 @@ describe("The Debuffs tab", function()
     end
   end)
 end)
+
+describe("The Clicks tab", function()
+  -- La ayuda habla también de los rangos: no puede bajar hasta los títulos de los botones del ratón.
+  it("keeps the help above the mouse button headers", function()
+    for _, locale in ipairs(LOCALES) do
+      local ns = OpenTab(locale, "clicks")
+      local _, helpY = Place(ns.TabClicks.help)
+      local _, headerY = Place(ns.TabClicks.headers[1])
+      assertTrue(helpY - TextHeight(ns.TabClicks.help) > headerY, locale .. ": help above the headers")
+    end
+  end)
+end)

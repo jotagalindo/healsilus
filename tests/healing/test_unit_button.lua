@@ -49,6 +49,13 @@ local function LoadUnitButton()
   }
   -- Contenedores de auras (Auras/Containers.lua, no cargado aquí): no hacen nada.
   ns.Containers = { UpdateVisibility = function() end }
+  -- Clics (Frames/ClickCast.lua, no cargado aquí): se anota qué barras piden su rango por nivel.
+  ns.ClickCast = {
+    ranked = {},
+    UpdateRanks = function(self, button)
+      self.ranked[#self.ranked + 1] = button
+    end,
+  }
   return ns, environment, world
 end
 
@@ -1267,6 +1274,29 @@ describe("UnitButton work saved", function()
     ns.UnitButton:SetUnit(button, "raid4")
     assertEquals(button.healsilusEvents.events.UNIT_HEALTH, "raid4")
     assertEquals({ updates.calls, button.healsilusEvents.clears }, { 3, 2 })
+  end)
+
+  -- El rango por nivel de los clics es el de la persona de la barra: otra unidad, otra persona tras un cambio de
+  -- grupo u otro objetivo o foco lo cambian.
+  it("asks for the click ranks of the person behind a bar when it changes", function()
+    local ns, environment = LoadUnitButton()
+    ns.Containers.SetUnit = function() end
+    CountCalls(ns.UnitButton, "UpdateAll", function() end)
+    local party = { healsilusEvents = EventFrame() }
+    local target = { unit = "target", healsilusEvents = EventFrame() }
+    ns.UnitButton.buttons = { [party] = true, [target] = true }
+    ns.UnitButton:SetUnit(party, "raid3")
+    assertEquals(ns.ClickCast.ranked, { party })
+    ns.UnitButton:SetUnit(party, "raid3")
+    assertEquals(#ns.ClickCast.ranked, 1)
+    ns.UnitButton:Initialize()
+    ns.ClickCast.ranked = {}
+    environment.__fireEvent("PLAYER_TARGET_CHANGED")
+    assertEquals(ns.ClickCast.ranked, { target })
+    ns.ClickCast.ranked = {}
+    ns.UnitButton.buttons = { [party] = true }
+    environment.__fireEvent("GROUP_ROSTER_UPDATE")
+    assertEquals(ns.ClickCast.ranked, { party })
   end)
 
   it("repaints the bar color on a health change only when it follows the health or the state changed", function()

@@ -52,23 +52,48 @@ local function LoadMissingBuffs(options)
   environment.UnitGroupRolesAssigned = function(unit)
     return units[unit].role
   end
+  -- Auras de cada unidad: true, lo lleva sin fin; un número, lo pusiste tú y se acaba entonces; una tabla, los campos
+  -- del aura (sin isFromPlayerOrPlayerPet, lo puso otro). El cliente las da en orden, de la 1 a la última.
+  local function AuraOf(name, aura)
+    if type(aura) == "table" then
+      return { name = name, spellId = aura.spellId, expirationTime = aura.expirationTime,
+        isFromPlayerOrPlayerPet = aura.isFromPlayerOrPlayerPet or false }
+    end
+    return { name = name, expirationTime = type(aura) == "number" and aura or 0, isFromPlayerOrPlayerPet = true }
+  end
+  local function SortedNames(auras)
+    local names = {}
+    for name in pairs(auras) do
+      names[#names + 1] = name
+    end
+    table.sort(names)
+    return names
+  end
   environment.C_UnitAuras = {
-    GetAuraDataBySpellName = function(unit, name)
+    GetAuraDataByIndex = function(unit, position, filter)
+      assertEquals(filter, "HELPFUL")
       -- Como el cliente: de una unidad que no está a la vista no hay auras, lleve el buff o no.
       if units[unit].visible == false then
         return nil
       end
-      -- true: lo lleva sin fin; un número: lo pusiste tú y se acaba entonces; una tabla: los campos del aura
-      -- (sin isFromPlayerOrPlayerPet, lo puso otro).
+      local name = SortedNames(units[unit].auras)[position]
+      return name and AuraOf(name, units[unit].auras[name]) or nil
+    end,
+    -- Lo que encaja con lo visto en el juego (Mala llevaba la Espinas 9910 de otro druida y Arsilus decía que le
+    -- faltaba): la búsqueda por nombre solo encuentra el aura del hechizo que tú conoces con ese nombre, no la de
+    -- otro rango u otra versión. MissingBuffs no la usa: está para que las pruebas fallen con el código de antes.
+    GetAuraDataBySpellName = function(unit, name)
+      if units[unit].visible == false then
+        return nil
+      end
       local aura = units[unit].auras[name]
       if not aura then
         return nil
       end
-      if type(aura) == "table" then
-        return { name = name, spellId = aura.spellId, expirationTime = aura.expirationTime,
-          isFromPlayerOrPlayerPet = aura.isFromPlayerOrPlayerPet or false }
+      if type(aura) == "table" and aura.spellId and not (SPELLS[aura.spellId] and SPELLS[aura.spellId].name == name) then
+        return nil
       end
-      return { name = name, expirationTime = type(aura) == "number" and aura or 0, isFromPlayerOrPlayerPet = true }
+      return AuraOf(name, aura)
     end,
   }
   environment.GetTime = function()
@@ -256,11 +281,12 @@ describe("MissingBuffs", function()
     local tank = FakeButton("party1")
     ns.MissingBuffs:Evaluate(tank)
     units.party1.auras = { ["Marca de lo Salvaje"] = true, ["Espinas"] = true }
-    environment.C_UnitAuras.GetAuraDataBySpellName = function()
+    environment.C_UnitAuras.GetAuraDataByIndex = function()
       return Stubs.MakeSecret()
     end
     ns.MissingBuffs:Evaluate(tank)
     assertEquals(tank.healsilusMissing, { "Marca de lo Salvaje", "Espinas" })
+    assertEquals(tank.healsilusBuffRead, "SECRET")
   end)
 
   it("never compares secret roles or unit checks", function()
@@ -279,9 +305,9 @@ describe("MissingBuffs", function()
   it("treats a buff with a secret expiration time as present", function()
     local ns, environment = LoadMissingBuffs()
     ns.Profiles.active.buffs.refreshBelow = 5
-    environment.C_UnitAuras.GetAuraDataBySpellName = function(_, name)
-      if name == "Marca de lo Salvaje" then
-        return { name = name, expirationTime = Stubs.MakeSecret() }
+    environment.C_UnitAuras.GetAuraDataByIndex = function(_, position)
+      if position == 1 then
+        return { name = "Marca de lo Salvaje", expirationTime = Stubs.MakeSecret(), isFromPlayerOrPlayerPet = true }
       end
       return nil
     end
@@ -356,6 +382,56 @@ describe("MissingBuffs", function()
     units.party1.auras["Espinas"] = { spellId = 9910, expirationTime = 1000 + 30, isFromPlayerOrPlayerPet = true }
     ns.MissingBuffs:Evaluate(tank)
     assertEquals(tank.healsilusMissing, { "Espinas" })
+  end)
+
+  -- Caso del usuario en una mazmorra (captura y /run del 2026-12-11): el tanque llevaba la Espinas 9910 de otro druida,
+  -- el juego no te dejaba ponerle la tuya ("ya está activo un hechizo más poderoso") y Arsilus decía que le faltaba:
+  -- buscarla por su nombre solo daba con la del hechizo que tú conoces. Se recorren sus buffs y vale el nombre.
+  it("sees a buff another player put on with a rank or version you do not know", function()
+    local ns, _, units = LoadMissingBuffs()
+    ns.Profiles.active.buffs.refreshBelow = 1
+    ns.Profiles.active.buffs.watched[2].targets = "ALL"
+    ns.MissingBuffs:Resolve()
+    units.party1.auras = {
+      ["Espinas"] = { spellId = 9910, expirationTime = 1000 + 400 },
+      ["Don de lo Salvaje"] = { spellId = 21850, expirationTime = 1000 + 1800 },
+      ["Aura de devoción"] = { spellId = 10293, expirationTime = 0 },
+    }
+    local tank = FakeButton("party1")
+    ns.MissingBuffs:Evaluate(tank)
+    assertEquals(tank.healsilusMissing, {})
+    assertFalse(tank.healsilus.missingMark.shown)
+    assertEquals(tank.healsilusBuffRead, "READ")
+  end)
+
+  -- En español la Marca tiene dos nombres que solo cambian en una mayúscula ("Marca de lo salvaje" en sus rangos de
+  -- siempre y "Marca de lo Salvaje" en las versiones de Forever, 1291335 y 1310503): para el juego son la misma.
+  it("matches a buff name whatever its capitals", function()
+    local ns, _, units = LoadMissingBuffs()
+    units.party1.auras = {
+      ["MARCA DE LO salvaje"] = { spellId = 1291335, expirationTime = 0 },
+      ["espinas"] = { spellId = 9910, expirationTime = 0 },
+    }
+    local tank = FakeButton("party1")
+    ns.MissingBuffs:Evaluate(tank)
+    assertEquals(tank.healsilusMissing, {})
+  end)
+
+  -- Una aura de la que el cliente no deja leer el nombre puede ser cualquiera: no dice que lo lleve.
+  it("skips a buff whose name the client hides", function()
+    local ns, environment = LoadMissingBuffs()
+    environment.C_UnitAuras.GetAuraDataByIndex = function(_, position)
+      if position == 1 then
+        return { name = Stubs.MakeSecret(), spellId = Stubs.MakeSecret(), expirationTime = 0 }
+      elseif position == 2 then
+        return { name = "Don de lo Salvaje", expirationTime = 0 }
+      end
+      return nil
+    end
+    local tank = FakeButton("party1")
+    ns.MissingBuffs:Evaluate(tank)
+    assertEquals(tank.healsilusMissing, { "Espinas" })
+    assertEquals(tank.healsilusBuffRead, "READ")
   end)
 
   it("treats a buff whose caster is secret as someone else's", function()
@@ -486,13 +562,13 @@ describe("MissingBuffs in a battleground raid", function()
     ns.MissingBuffs:Evaluate(tank)
     assertEquals(tank.healsilusBuffRead, "FAR")
     units.party1.visible = true
-    local reader = environment.C_UnitAuras.GetAuraDataBySpellName
-    environment.C_UnitAuras.GetAuraDataBySpellName = function()
+    local reader = environment.C_UnitAuras.GetAuraDataByIndex
+    environment.C_UnitAuras.GetAuraDataByIndex = function()
       return Stubs.MakeSecret()
     end
     ns.MissingBuffs:Evaluate(tank)
     assertEquals(tank.healsilusBuffRead, "SECRET")
-    environment.C_UnitAuras.GetAuraDataBySpellName = reader
+    environment.C_UnitAuras.GetAuraDataByIndex = reader
     environment.__state.inCombat = true
     ns.MissingBuffs:Evaluate(tank)
     assertEquals(tank.healsilusBuffRead, "BLOCKED")
@@ -514,18 +590,20 @@ describe("MissingBuffs in a battleground raid", function()
   end)
 end)
 
--- Partida PvP en curso: las auras son secretas toda la partida, también fuera de combate, y
--- GetAuraDataBySpellName no devuelve nada de un aura secreta. Solo se leen los buffs que el juego marca
--- como nunca secretos (C_Secrets.ShouldSpellAuraBeSecret).
+-- Partida PvP en curso: las auras son secretas toda la partida, también fuera de combate, y de un aura secreta el
+-- cliente no deja leer ni el nombre. Solo se leen los buffs que el juego marca como nunca secretos
+-- (C_Secrets.ShouldSpellAuraBeSecret).
 describe("MissingBuffs during a PvP match", function()
   local function LoadPvPMatch(neverSecret)
     local ns, environment, units = LoadMissingBuffs()
-    local reader = environment.C_UnitAuras.GetAuraDataBySpellName
-    environment.C_UnitAuras.GetAuraDataBySpellName = function(unit, name)
-      if not neverSecret[name] then
-        return nil
+    local reader = environment.C_UnitAuras.GetAuraDataByIndex
+    environment.C_UnitAuras.GetAuraDataByIndex = function(unit, position, filter)
+      local aura = reader(unit, position, filter)
+      if aura and not neverSecret[aura.name] then
+        return { name = Stubs.MakeSecret(), spellId = Stubs.MakeSecret(), expirationTime = Stubs.MakeSecret(),
+          isFromPlayerOrPlayerPet = Stubs.MakeSecret() }
       end
-      return reader(unit, name)
+      return aura
     end
     environment.C_Secrets = {
       ShouldAurasBeSecret = function()
@@ -674,9 +752,9 @@ describe("MissingBuffs during a PvP match", function()
     environment.C_Secrets.ShouldAurasBeSecret = function()
       return false
     end
-    environment.C_UnitAuras.GetAuraDataBySpellName = function(_, name)
-      if name == "Don de lo Salvaje" then
-        return { name = name, expirationTime = 0 }
+    environment.C_UnitAuras.GetAuraDataByIndex = function(_, position)
+      if position == 1 then
+        return { name = "Don de lo Salvaje", expirationTime = 0 }
       end
       return nil
     end

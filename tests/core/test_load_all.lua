@@ -298,12 +298,12 @@ describe("The eight addons together", function()
     assertEquals(button:GetAttribute("_onattributechanged"), clickCast.UNIT_SNIPPET)
     clickCast.ApplyToButton(button, list)
     button:SetAttribute("unit", "party2")
-    assertEquals(button:GetAttribute("macrotext1"), "/target [@party2]\n/cast [@party2] Rejuvenecimiento")
+    assertEquals(button:GetAttribute("macrotext1"), "/target [@party2]\n/cast Rejuvenecimiento")
     -- Los bloques de objetivo y foco, que no son de una cabecera, llevan el mismo fragmento.
     local focus = environment.HealsilusUnit_focus
     assertEquals(focus:GetAttribute("_onattributechanged"), clickCast.UNIT_SNIPPET)
     clickCast.ApplyToButton(focus, list)
-    assertEquals(focus:GetAttribute("macrotext1"), "/target [@focus]\n/cast [@focus] Rejuvenecimiento")
+    assertEquals(focus:GetAttribute("macrotext1"), "/target [@focus]\n/cast Rejuvenecimiento")
     assertEquals(game:Errors(), {})
   end)
 

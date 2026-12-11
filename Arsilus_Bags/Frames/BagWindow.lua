@@ -317,7 +317,8 @@ function BagWindow.Cleanup()
 end
 
 -- Modo vender (solo en la de bolsas): botón con la moneda de Blizzard a la derecha del buscador. Encendido, se pinta
--- como un botón principal.
+-- como el elegido de un grupo (SetSelected): verde en el estilo plano y hundido y con brillo en el vanilla, que no
+-- distingue la variante primary de un botón normal.
 function Window:BuildSellToggle()
   local size = BagWindow.SELL_BUTTON_SIZE
   local button = ns.Widgets.Button(self.frame, "", size, function()
@@ -350,7 +351,7 @@ function Window:SetMarking(marking)
     ns.ItemButton.SetMarking(button, marking)
   end
   if self.sellButton then
-    self.sellButton:SetVariant(marking and "primary" or "normal")
+    self.sellButton:SetSelected(marking)
   end
 end
 

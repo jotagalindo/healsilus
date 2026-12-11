@@ -2,23 +2,42 @@
 -- Solo se escriben atributos fuera de combate; los botones creados por una cabecera los copian de ella.
 local _, ns = ...
 
-local ClickCast = { current = {} }
+-- levelAttributes: los atributos de current con rango por nivel (los que cada barra lleva con el suyo).
+local ClickCast = { current = {}, levelAttributes = {} }
 ns.ClickCast = ClickCast
 
--- Si el hechizo principal no está aprendido pero el alternativo sí, se usa el alternativo.
-function ClickCast.ResolveSpell(binding)
+-- Si el hechizo principal no está aprendido pero el alternativo sí, se usa el alternativo. Con byLevel, el rango
+-- es el que toca a una unidad de nivel level (Spells:RankForLevel); sin level, el más alto.
+function ClickCast.ResolveSpell(binding, level)
   local spellID = binding.spellID
   if binding.fallbackSpellID and not ns.Spells:IsKnown(spellID) and ns.Spells:IsKnown(binding.fallbackSpellID) then
     spellID = binding.fallbackSpellID
   end
-  return (ns.Spells:CastString(spellID, binding.rank))
+  local rank = binding.rank
+  if binding.byLevel then
+    rank = ns.Spells:RankForLevel(spellID, level)
+  end
+  return (ns.Spells:CastString(spellID, rank))
+end
+
+-- Nivel de la unidad de una barra para elegir el rango, o nil: sin unidad, secreto o desconocido (UnitLevel da 0
+-- si no existe y -1 si es "??").
+function ClickCast.UnitLevel(unit)
+  if not unit then
+    return nil
+  end
+  local level = UnitLevel(unit)
+  if ns.IsSecret(level) or type(level) ~= "number" or level <= 0 then
+    return nil
+  end
+  return level
 end
 
 -- Las macros del módulo se guardan apuntando a [@mouseover] y cada barra las lleva con su propia unidad
 -- ([@party1]), como HealBot para Forever (/target y /cast con el token de la barra, HealBot_Action.lua:5970).
 -- Con [@mouseover], el clic sobre alguien fuera de alcance no lo seleccionaba; con el token de la barra,
--- /target lo selecciona esté donde esté y /cast dice "fuera de alcance". La cabecera cambia la unidad de una
--- barra también en combate: UNIT_SNIPPET reescribe entonces sus macros en el entorno seguro.
+-- /target lo selecciona esté donde esté (y el /cast que va detrás lanza sobre él: ver SpellMacro). La
+-- cabecera cambia la unidad de una barra también en combate: UNIT_SNIPPET reescribe entonces sus macros en el entorno seguro.
 ClickCast.ANY_UNIT = "[@mouseover]"
 -- Atributo de cada barra con los nombres de sus macros del módulo, separados por comas. Las macros que escribe
 -- el jugador (clic "Macro") no están: se quedan como las escribió.
@@ -56,12 +75,18 @@ function ClickCast.ForUnit(macro, unit)
 end
 
 -- "Seleccionar al lanzar" y "evitar el cursor azul" (técnica de HealBot, HealBot_Action.lua:5855).
+-- Con "Seleccionar al lanzar", el /cast va sin unidad: lanza sobre el objetivo que el /target acaba de
+-- seleccionar, como un botón de la barra de acción con un aliado seleccionado, y fuera de alcance el juego dice
+-- "Fuera de alcance". Con la unidad escrita ([@party3]), Forever lanzaba el hechizo sobre ti si el compañero
+-- estaba fuera de alcance (el lanzamiento automático sobre uno mismo cambia una unidad que no vale por ti).
 function ClickCast.SpellMacro(castString, options)
   local lines = {}
   if options.targetOnClick then
     lines[#lines + 1] = "/target " .. ClickCast.ANY_UNIT
+    lines[#lines + 1] = "/cast " .. castString
+  else
+    lines[#lines + 1] = "/cast " .. ClickCast.ANY_UNIT .. " " .. castString
   end
-  lines[#lines + 1] = "/cast " .. ClickCast.ANY_UNIT .. " " .. castString
   if options.avoidBlueCursor then
     lines[#lines + 1] = "/stopspelltarget"
   end
@@ -91,24 +116,32 @@ function ClickCast.BuildAttributes(bindings, resolveSpell, options)
   local useMacro = options.targetOnClick or options.avoidBlueCursor
   local attributes, unitMacros = {}, {}
   local function Add(name, value)
-    attributes[#attributes + 1] = { name = name, value = value }
+    local attribute = { name = name, value = value }
+    attributes[#attributes + 1] = attribute
+    return attribute
   end
   local function AddUnitMacro(name, value)
-    Add(name, value)
     unitMacros[#unitMacros + 1] = name
+    return Add(name, value)
   end
   for _, prefix in ipairs(ns.BINDING_PREFIXES) do
     for _, button in ipairs(ns.MOUSE_BUTTONS) do
       local binding = bindings[prefix .. button]
       if binding then
         if binding.kind == "spell" then
-          local castString = resolveSpell(binding)
+          -- Con rango por nivel, la lista lleva el más alto (lo que copia la cabecera a una barra nueva) y el
+          -- atributo, su asignación: cada barra lo escribe con el rango de su unidad (LevelValue).
+          local castString, attribute = resolveSpell(binding), nil
           if castString and useMacro then
             Add(prefix .. "type" .. button, "macro")
-            AddUnitMacro(prefix .. "macrotext" .. button, ClickCast.SpellMacro(castString, options))
+            attribute = AddUnitMacro(prefix .. "macrotext" .. button, ClickCast.SpellMacro(castString, options))
           elseif castString then
             Add(prefix .. "type" .. button, "spell")
-            Add(prefix .. "spell" .. button, castString)
+            attribute = Add(prefix .. "spell" .. button, castString)
+          end
+          if attribute and binding.byLevel then
+            attribute.byLevel = binding
+            attribute.macroOptions = useMacro and options or nil
           end
         elseif binding.kind == "macro" then
           Add(prefix .. "type" .. button, "macro")
@@ -134,11 +167,12 @@ function ClickCast.BuildAttributes(bindings, resolveSpell, options)
 end
 
 -- Huella de una lista de atributos: un botón que ya tiene la misma lista no se reescribe (cada cambio
--- del libro de hechizos vuelve a aplicar los clics a todas las barras).
+-- del libro de hechizos vuelve a aplicar los clics a todas las barras). Un clic con rango por nivel lleva su marca:
+-- el mismo valor sin ella es otra lista (la barra tenía escrito el rango de su unidad y debe volver al más alto).
 function ClickCast.Signature(attributes)
   local parts = {}
   for position, attribute in ipairs(attributes) do
-    parts[position] = attribute.name .. "\1" .. tostring(attribute.value)
+    parts[position] = attribute.name .. "\1" .. tostring(attribute.value) .. (attribute.byLevel and "\1level" or "")
   end
   return table.concat(parts, "\0")
 end
@@ -156,24 +190,54 @@ local function UnitMacroSet(attributes)
   return set
 end
 
+-- Valor de un atributo con rango por nivel en la barra de unit: el hechizo con el rango de su nivel o, si es una
+-- macro, la macro con ese rango apuntando a la unidad.
+local function LevelValue(attribute, unit)
+  local castString = ClickCast.ResolveSpell(attribute.byLevel, ClickCast.UnitLevel(unit))
+  local value = attribute.value
+  if castString then
+    value = attribute.macroOptions and ClickCast.SpellMacro(castString, attribute.macroOptions) or castString
+  end
+  if attribute.macroOptions then
+    value = ClickCast.ForUnit(value, unit)
+  end
+  return value
+end
+
+-- Atributos de una lista con rango por nivel.
+local function LevelAttributes(attributes)
+  local list = {}
+  for _, attribute in ipairs(attributes) do
+    if attribute.byLevel then
+      list[#list + 1] = attribute
+    end
+  end
+  return list
+end
+
 -- signature (opcional): la huella de attributes, para no volver a escribirlos si no cambian. Sin ella
 -- (override de clics) el botón se reescribirá en el próximo Apply. Las macros del módulo se escriben ya con
--- la unidad de la barra.
+-- la unidad de la barra, y los clics con rango por nivel, con el de su nivel (healsilusRankValues recuerda lo
+-- escrito: WriteRanks solo cambia lo que difiera).
 function ClickCast.ApplyToButton(button, attributes, signature)
   for _, name in ipairs(button.healsilusAttributeNames or {}) do
     button:SetAttribute(name, nil)
   end
   local unitMacros, unit = UnitMacroSet(attributes), button:GetAttribute("unit")
-  local names = {}
+  local names, rankValues = {}, {}
   for _, attribute in ipairs(attributes) do
     local value = attribute.value
-    if unitMacros[attribute.name] then
+    if attribute.byLevel then
+      value = LevelValue(attribute, unit)
+      rankValues[attribute.name] = value
+    elseif unitMacros[attribute.name] then
       value = ClickCast.ForUnit(value, unit)
     end
     button:SetAttribute(attribute.name, value)
     names[#names + 1] = attribute.name
   end
   button.healsilusAttributeNames = names
+  button.healsilusRankValues = rankValues
   button.healsilusAttributeSignature = signature
   -- La macro de "Poner el buff que falta" ha vuelto a su valor de la lista: se reescribirá.
   button.healsilusBuffMacro = nil
@@ -206,9 +270,14 @@ function ClickCast:Apply(profile)
   end
   local attributes = ClickCast.BuildAttributes(profile.bindings, ClickCast.ResolveSpell, profile.clicks)
   local signature = ClickCast.Signature(attributes)
+  self.current, self.currentSignature = attributes, signature
+  self.levelAttributes = LevelAttributes(attributes)
   for button in pairs(ns.UnitButton.buttons) do
     if button.healsilusAttributeSignature ~= signature then
       ClickCast.ApplyToButton(button, attributes, signature)
+    else
+      -- Los mismos clics, pero el rango de una barra puede cambiar con el libro (un rango recién aprendido).
+      self:WriteRanks(button)
     end
     button.healsilusOverride = nil
     button.healsilusOverrideGroup = nil
@@ -216,7 +285,6 @@ function ClickCast:Apply(profile)
   for _, header in ipairs(ns.Headers.list) do
     ClickCast.StoreOnHeader(header, attributes)
   end
-  self.current, self.currentSignature = attributes, signature
   self.buffAttributes, self.buffGroupAttributes = {}, {}
   for key, binding in pairs(profile.bindings) do
     local list = (binding.kind == "buff" and self.buffAttributes)
@@ -321,7 +389,8 @@ function ClickCast:SetDispelOverride(button, castString, groupCastString)
 end
 
 -- Un botón recién creado por la cabecera ya copió los atributos en el entorno seguro:
--- solo hay que recordar sus nombres para poder limpiarlos en el próximo Apply.
+-- solo hay que recordar sus nombres para poder limpiarlos en el próximo Apply. Sus clics con rango por nivel
+-- llevan el más alto hasta que WriteRanks les pone el de su unidad (UnitButton lo pide al darle unidad).
 function ClickCast:AdoptButton(button)
   local names = {}
   for position, attribute in ipairs(self.current) do
@@ -329,6 +398,52 @@ function ClickCast:AdoptButton(button)
   end
   button.healsilusAttributeNames = names
   button.healsilusAttributeSignature = self.currentSignature
+  button.healsilusRankValues = nil
+end
+
+-- Pone en los clics con rango por nivel de una barra el rango que toca a su unidad ahora; solo escribe lo que
+-- cambia. Fuera de combate y sin override de clics (manda en todos; al acabar, ApplyToButton los pone).
+function ClickCast:WriteRanks(button)
+  if InCombatLockdown() then
+    return false
+  end
+  if button.healsilusOverride then
+    return true
+  end
+  local unit = button:GetAttribute("unit")
+  local written = button.healsilusRankValues or {}
+  for _, attribute in ipairs(self.levelAttributes) do
+    local value = LevelValue(attribute, unit)
+    if written[attribute.name] ~= value then
+      button:SetAttribute(attribute.name, value)
+      written[attribute.name] = value
+    end
+  end
+  button.healsilusRankValues = written
+  return true
+end
+
+-- La barra tiene otra unidad (o su unidad otra persona): su rango por nivel se pone al día, en combate al salir.
+-- En combate el fragmento seguro solo cambia la unidad de sus macros: el entorno restringido no tiene UnitLevel.
+function ClickCast:UpdateRanks(button)
+  if #self.levelAttributes == 0 then
+    return
+  end
+  ns.CombatQueue:Run("clickcast:ranks:" .. tostring(button), function()
+    ClickCast:WriteRanks(button)
+  end)
+end
+
+-- Alguien ha subido de nivel: se repasan todas las barras (solo se escribe la que cambie).
+function ClickCast:UpdateAllRanks()
+  if #self.levelAttributes == 0 then
+    return
+  end
+  ns.CombatQueue:Run("clickcast:ranks", function()
+    for button in pairs(ns.UnitButton.buttons) do
+      ClickCast:WriteRanks(button)
+    end
+  end)
 end
 
 function ClickCast:Refresh()
@@ -347,4 +462,8 @@ end)
 
 ns.Events:Register("SPELLBOOK_UPDATED", function()
   ClickCast:Refresh()
+end)
+
+ns.Events:RegisterGameEvent("UNIT_LEVEL", function()
+  ClickCast:UpdateAllRanks()
 end)

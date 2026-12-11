@@ -151,7 +151,7 @@ local function OpenKeyChoices(owner, dispelType)
         local key = prefix .. button
         local label = ns.TabClicks.KeyLabel(key)
         if bindings[key] then
-          label = label .. " · " .. (ns.TabClicks.Describe(bindings[key], key))
+          label = label .. " · " .. ns.TabClicks.Label(bindings[key], key)
         end
         root:CreateButton(label, function()
           Choice(dispelType).key = key
