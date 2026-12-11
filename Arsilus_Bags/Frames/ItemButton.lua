@@ -376,9 +376,22 @@ function ItemButton.PaintJunk(button, marked)
   icon:SetShown(marked)
 end
 
+-- Cursor del modo vender: el de comprar y vender del mercader de Blizzard (MerchantFrame de Forever lo pone con
+-- SetCursor("BUY_CURSOR")), para que se vea que un clic marca el objeto en vez de usarlo.
+ItemButton.SELL_CURSOR = "BUY_CURSOR"
+
+-- Con el ratón en la capa (healsilusHovered), el cursor de vender; con un hechizo esperando objetivo, el del hechizo,
+-- como hace la plantilla con los suyos.
+local function ShowSellCursor(marker)
+  if marker.healsilusHovered and marker:IsShown() and not SpellIsTargeting() then
+    SetCursor(ItemButton.SELL_CURSOR)
+  end
+end
+
 -- Modo vender: una capa encima del botón (healsilusMarker) se queda los clics, izquierdo o derecho, y llama a
 -- onMark(botón) en vez de usar o coger el objeto. Con el ratón encima, el tooltip del objeto y deja de ser nuevo, como
--- en el botón. Escondida hasta que se enciende el modo (SetMarking). No es protegida: vale en combate.
+-- en el botón, y el cursor es el de vender. Escondida hasta que se enciende el modo (SetMarking). No es protegida: vale
+-- en combate.
 function ItemButton.AddMarker(button, onMark)
   local marker = CreateFrame("Button", nil, button)
   marker:SetAllPoints(button)
@@ -388,26 +401,45 @@ function ItemButton.AddMarker(button, onMark)
     onMark(button)
   end)
   marker:SetScript("OnEnter", function()
+    marker.healsilusHovered = true
     local onEnter = button:GetScript("OnEnter")
     if onEnter then
       onEnter(button)
     end
     ItemButton.Seen(button)
+    ShowSellCursor(marker)
   end)
   marker:SetScript("OnLeave", function()
+    marker.healsilusHovered = false
     local onLeave = button:GetScript("OnLeave")
     if onLeave then
       onLeave(button)
     end
   end)
+  -- El tooltip de la plantilla se pone al día cada poco: GameTooltip llama a UpdateTooltip de su dueño (el botón), que
+  -- es el OnUpdate de ContainerFrameItemButtonMixin y deja el cursor de serie. Detrás, el de vender otra vez.
+  if type(button.UpdateTooltip) == "function" then
+    hooksecurefunc(button, "UpdateTooltip", function()
+      ShowSellCursor(marker)
+    end)
+  end
   marker:Hide()
   button.healsilusMarker = marker
 end
 
+-- Al apagar el modo con el ratón encima de un objeto (cerrar la ventana), el cursor vuelve al de serie.
 function ItemButton.SetMarking(button, marking)
-  if button.healsilusMarker then
-    button.healsilusMarker:SetShown(marking)
+  local marker = button.healsilusMarker
+  if not marker then
+    return
   end
+  if not marking and marker.healsilusHovered then
+    marker.healsilusHovered = false
+    if not SpellIsTargeting() then
+      ResetCursor()
+    end
+  end
+  marker:SetShown(marking)
 end
 
 -- Los objetos que no coinciden con el buscador se apagan enteros (icono, número, fondo, borde, marca de misión y

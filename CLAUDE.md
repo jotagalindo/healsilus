@@ -141,7 +141,7 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   2026-12-07 desde `Healsilus_Bags.lua` (copias para volver a Healsilus: `Interface\Healsilus-backup-2026-12-07-arsilus`,
   `Interface\Healsilus_Bags-backup-2026-12-07-arsilus` y `Healsilus*.lua.backup-2026-12-07-arsilus` en `SavedVariables`).
 - El usuario tiene tu % de amenaza en "encima del nivel" con fondo (perfil activo, `plates.threat`).
-- Pendiente de probar en el juego: los apartados 33 a 74 de la checklist; en el 69, sobre todo que el marco
+- Pendiente de probar en el juego: los apartados 33 a 75 de la checklist; en el 69, sobre todo que el marco
   con tercera barra de Forever encaje con el suyo.
 - Pendiente del plan: renombrar el repo a `jotagalindo/arsilus` (tarea 19), cuando el usuario lo pida.
 - Espinas que sigue saliendo como que falta en quien ya tiene "un hechizo más poderoso" (captura en mazmorra, barras de
@@ -1214,3 +1214,20 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   en el TOC: basta `/reload`. Copia anterior: `Interface\Arsilus_Healing-backup-2026-12-10-clickranks`. Sin probar en
   el juego.
 
+### 2026-12-10 — Bolsas: se ve cuándo está encendido el modo vender (rama `claude/sell-mode-visible`)
+
+- Queja (captura con el estilo vanilla): con el botón del modo vender pulsado no se sabe si el modo está encendido; el
+  cursor sigue siendo la mano.
+- Causas: el botón encendido se pintaba con la variante `primary`, que el estilo vanilla no distingue de la normal (su
+  `PaintButton` solo mira pulsado y elegido); y la capa de cada objeto (`ItemButton.AddMarker`) no cambiaba el cursor.
+  Además, la plantilla de Blizzard deja el cursor de serie al entrar y cada vez que GameTooltip pone al día su tooltip
+  (`UpdateTooltip` = `ContainerFrameItemButtonMixin:OnUpdate`, `ResetCursor` si no hay mercader ni hechizo esperando).
+- Arreglo: el botón encendido va con `SetSelected` (plano: verde como antes; vanilla: `UI-Panel-Button-Down` y brillo
+  fijo). Con el ratón en la capa, el cursor de comprar y vender del mercader (`SetCursor("BUY_CURSOR")`, el que usa
+  `MerchantFrame` de Forever; `ItemButton.SELL_CURSOR`), también detrás de cada `UpdateTooltip` (`hooksecurefunc` del
+  botón); con un hechizo esperando objetivo (`SpellIsTargeting`), el del hechizo. Apagar el modo con el ratón encima
+  deja el cursor de serie.
+- Pruebas: el mundo de las bolsas tiene `SetCursor`, `ResetCursor` y `SpellIsTargeting` (`world.cursor`,
+  `world.spellTargeting`), y el botón falso de la plantilla, su `UpdateTooltip` y su `OnLeave`, que dejan el cursor de
+  serie como en Forever. Dos pruebas nuevas en `tests/bags/test_junk.lua` (fallan con el código anterior). 1049 pruebas
+  OK. Checklist 75 (el 74 es de la PR #32).

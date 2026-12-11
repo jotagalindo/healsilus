@@ -590,3 +590,10 @@ En Curación → Clics:
 - [ ] En combate, si alguien entra o sale del grupo y las barras se reordenan, el clic "auto" sigue curando a quien enseña la barra (quizá con el rango de antes); al acabar el combate cada barra vuelve a su rango.
 - [ ] Bloques de objetivo y foco: el clic "auto" usa el nivel de tu objetivo o tu foco de ahora.
 - [ ] En Buffs y Debuffs, la lista de clics los nombra con su rango ("Shift + Izquierdo · Recrecimiento (R3)").
+## 75. Bolsas: se ve cuándo está encendido el modo vender
+- [ ] Estilo vanilla (General → Apariencia): al pulsar el botón de la moneda (a la derecha del buscador), se queda hundido y con brillo mientras dura el modo vender; al pulsarlo otra vez o cerrar la ventana vuelve a verse como los demás botones.
+- [ ] Estilo plano: encendido, el botón sale en verde, como antes.
+- [ ] En el modo vender, con el ratón encima de un objeto el cursor es la bolsa de monedas del mercader, no la mano, y sigue así aunque se quede quieto encima unos segundos (el tooltip se pone al día). Al salir del objeto vuelve la mano.
+- [ ] Fuera del modo vender, el cursor sobre los objetos es el de siempre (la mano; con un mercader abierto, el de vender de Blizzard).
+- [ ] Con un hechizo esperando objetivo (p. ej. un encantamiento sobre un objeto), el cursor sigue siendo el del hechizo.
+- [ ] Cerrar la ventana (B o Esc) con el ratón encima de un objeto en el modo vender deja la mano.
