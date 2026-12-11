@@ -148,7 +148,7 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   "Mala"): en otra sesión (rama `claude/exciting-herschel-0e6cb3`), sin código todavía; espera dos `/run` del juego con
   los buffs del objetivo.
 - Fuera de alcance, el clic de curación lanzaba el hechizo sobre ti (con "Seleccionar al lanzar"): rama
-  `claude/no-self-cast-out-of-range`, PR sin fusionar. Instalada en el juego sin `/MIR` (la copia instalada lleva
+  `claude/no-self-cast-out-of-range`, PR #34 sin fusionar. Instalada en el juego sin `/MIR` (la copia instalada lleva
   cambios de otras PR en `Arsilus_Healing`): solo el diff de `Frames/ClickCast.lua`, con `patch`; basta `/reload`.
   Copia anterior: `Interface\Arsilus_Healing-backup-2026-12-11-noselfcast`. Checklist 76 sin probar.
 
@@ -1194,7 +1194,7 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   carpeta nueva: hay que cerrar y abrir el juego.
 
 
-### 2026-12-11 — Curación: fuera de alcance, el clic no lanza sobre ti (rama `claude/no-self-cast-out-of-range`)
+### 2026-12-11 — Curación: fuera de alcance, el clic no lanza sobre ti (rama `claude/no-self-cast-out-of-range`, PR #34)
 
 - Síntoma, con la PR #27 (0.2.2) y "Seleccionar al lanzar": el clic sobre alguien fuera de alcance lo selecciona, pero
   el hechizo cae sobre el propio jugador. El usuario quiere "Fuera de alcance" y que no se lance nada.
