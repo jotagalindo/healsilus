@@ -1,4 +1,4 @@
-# Release automática. Se publica una release de GitHub con el zip de las siete carpetas listo para
+# Release automática. Se publica una release de GitHub con el zip de las ocho carpetas listo para
 # Interface\AddOns (Arsilus-X.Y.Z.zip, de tools/package.sh):
 #   * al llegar a main una versión nueva: si "## Version:" de Arsilus/Arsilus.toc aún no tiene release, se crean la
 #     etiqueta vX.Y.Z (sobre ese commit) y la release; si ya la tiene, no se hace nada;

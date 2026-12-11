@@ -578,3 +578,28 @@ Con "Seleccionar al lanzar" marcado en Curación → Clics:
 - [ ] Con "Fuera de combate, cualquier clic sobre alguien muerto lo resucita" (pestaña Clics), un compañero muere y libera el espíritu: su barra sigue diciendo "Muerto" y, fuera de combate, un clic sobre ella lanza Revivir sobre él (cerca de su cadáver), aunque esté de fantasma en el cementerio.
 - [ ] Le llega la petición de resurrección; al aceptarla vuelve con vida y la barra recupera sus clics normales.
 - [ ] Ponerse ausente o no molestar no cambia nada en las barras ni en sus clics.
+
+## 78. GearScore: el GS y el nivel de objeto medio
+Antes, con el juego cerrado: instalar la carpeta nueva `Arsilus_GearScore` (hay que abrir el juego, no basta `/reload`) y
+quitar `Gearscore_Forever` de `AddOns`, si sigue ahí.
+- [ ] `/ars` → grupo GearScore → pestaña GearScore: seis casillas (tooltip de jugadores, de objetos, hoja de personaje,
+  ventana de inspeccionar, nivel de objeto al lado e inspeccionar solo) marcadas y la nota de la derecha entera.
+- [ ] Tu tooltip (pasa el ratón por tu personaje o tu marco): "GearScore N" con su color a la izquierda e "iLvl N" en dorado
+  a la derecha. El iLvl es el mismo que da la hoja de personaje de Blizzard.
+- [ ] Hoja de personaje (C): "GS N" y "iLvl N" a la izquierda de la casilla del arma, sin pisar ninguna casilla. Cambiar
+  una pieza con la hoja abierta los pone al día al momento.
+- [ ] Otro jugador fuera de combate: al pasar el ratón por él, la línea sale al momento o un instante después (cuando llega
+  su inspección). Volver a pasar en menos de 5 minutos la enseña al momento, sin esperar.
+- [ ] Inspeccionarlo (clic derecho → Inspeccionar): en su ventana, "GS …" en gris y enseguida su GS y su iLvl; los mismos
+  números que en su tooltip.
+- [ ] Un objeto que se equipa (en las bolsas, en un enlace del chat, en el de un mercader): "GearScore N" e "iLvl N". Una
+  camisa, un tabardo o algo que no se equipa: sin línea.
+- [ ] Comparar con lo que daba Gearscore_Forever para tu personaje y para alguien inspeccionado: el mismo número (la
+  fórmula es la de GearScoreLite).
+- [ ] En combate: tu tooltip sí sale; con otros solo si ya se recuerdan (no se inspecciona en combate).
+- [ ] En una mazmorra o banda: si nadie sale con GS, `/ars diag` → "GearScore" lo dice en "identidad oculta" (el juego
+  esconde el GUID). Pasarla aquí.
+- [ ] Desmarcar cada casilla quita la línea de su sitio al momento; `/ars off gearscore` lo quita de todos y
+  `/ars on gearscore` lo devuelve.
+- [ ] `/ars diag` lleva la línea "GearScore: …" con tu GS, cuántos jugadores recuerda y cuántas inspecciones pidió, leyó y
+  caducaron, y "hoja de personaje enganchada sí".

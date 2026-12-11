@@ -12,6 +12,7 @@ local BagsWorld = require("bags_world")
 local SavedData = require("saved_data")
 local FakeFrames = require("fake_frames")
 local GroupFinderWorld = require("group_finder_world")
+local GearScoreWorld = require("gearscore_world")
 local PlayerFrameFake = require("player_frame")
 
 local GameWorld = {}
@@ -19,7 +20,8 @@ local GameWorld = {}
 -- Carpetas de los addons del repositorio. Las de un addon que no está instalado no se cargan, y sus datos
 -- guardados no existen.
 GameWorld.FOLDERS = {
-  "Arsilus", "Arsilus_Bags", "Arsilus_Groups", "Arsilus_Healing", "Arsilus_Power", "Arsilus_Tank", "Healsilus",
+  "Arsilus", "Arsilus_Bags", "Arsilus_GearScore", "Arsilus_Groups", "Arsilus_Healing", "Arsilus_Power", "Arsilus_Tank",
+  "Healsilus",
 }
 
 -- Rutas dentro de Interface/AddOns de la rama forever de wow-ui-source (GitHub Gethe/wow-ui-source).
@@ -67,11 +69,13 @@ GameWorld.FOREVER_EVENTS = {
   BANKFRAME_OPENED = "BankDocumentation.lua", BANK_TABS_CHANGED = "BankDocumentation.lua",
   CURRENCY_DISPLAY_UPDATE = "CurrencyInfoDocumentation.lua",
   GET_ITEM_INFO_RECEIVED = "ItemDocumentation.lua", GROUP_ROSTER_UPDATE = "PartyInfoDocumentation.lua",
-  INCOMING_RESURRECT_CHANGED = "UnitDocumentation.lua", ITEM_LOCK_CHANGED = "ContainerDocumentation.lua",
+  INCOMING_RESURRECT_CHANGED = "UnitDocumentation.lua", INSPECT_READY = "PaperDollInfoDocumentation.lua",
+  ITEM_LOCK_CHANGED = "ContainerDocumentation.lua",
   MERCHANT_CLOSED = "MerchantFrameDocumentation.lua", MERCHANT_SHOW = "MerchantFrameDocumentation.lua",
   NAME_PLATE_UNIT_ADDED = "NamePlateManagerDocumentation.lua",
   NAME_PLATE_UNIT_REMOVED = "NamePlateManagerDocumentation.lua", PLAYERBANKSLOTS_CHANGED = "BankDocumentation.lua",
-  PLAYER_ENTERING_WORLD = "SystemDocumentation.lua", PLAYER_FLAGS_CHANGED = "UnitDocumentation.lua",
+  PLAYER_ENTERING_WORLD = "SystemDocumentation.lua", PLAYER_EQUIPMENT_CHANGED = "PaperDollInfoDocumentation.lua",
+  PLAYER_FLAGS_CHANGED = "UnitDocumentation.lua",
   PLAYER_FOCUS_CHANGED = "UnitDocumentation.lua",
   PLAYER_LOGIN = "SystemDocumentation.lua", PLAYER_MONEY = "CurrencyInfoDocumentation.lua",
   PLAYER_REGEN_DISABLED = "UnitDocumentation.lua", PLAYER_REGEN_ENABLED = "UnitDocumentation.lua",
@@ -328,6 +332,8 @@ function GameWorld.New()
   AddPlayerFrame(game)
   -- La ventana de Buscar grupo (tests/lib/group_finder_world.lua), sin cargar hasta game.groupFinder:Load().
   game.groupFinder = GroupFinderWorld.Install(environment)
+  -- Equipo, inspeccionar, tooltips de unidad y la hoja de personaje (tests/lib/gearscore_world.lua).
+  game.gearScore = GearScoreWorld.Install(environment)
   environment.CreateFrame("Frame", "Minimap", environment.UIParent):SetSize(140, 140)
   environment.AnchorUtil = { FlowDirection = { Left = -1, Right = 1, Up = 1, Down = -1 } }
   for _, folder in ipairs(GameWorld.FOLDERS) do

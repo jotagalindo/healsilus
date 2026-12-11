@@ -91,6 +91,14 @@ local TEST_FILES = {
   "tests/groups/test_tab_groups.lua",
   "tests/groups/test_groups_diagnostics.lua",
   "tests/groups/test_groups_bootstrap.lua",
+  "tests/gearscore/test_gearscore_database.lua",
+  "tests/gearscore/test_score.lua",
+  "tests/gearscore/test_inspect.lua",
+  "tests/gearscore/test_tooltips.lua",
+  "tests/gearscore/test_paper_doll.lua",
+  "tests/gearscore/test_tab_gearscore.lua",
+  "tests/gearscore/test_gearscore_diagnostics.lua",
+  "tests/gearscore/test_gearscore_bootstrap.lua",
 }
 
 local matched = 0
