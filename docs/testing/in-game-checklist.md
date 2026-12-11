@@ -597,3 +597,10 @@ En Curación → Clics:
 - [ ] Fuera del modo vender, el cursor sobre los objetos es el de siempre (la mano; con un mercader abierto, el de vender de Blizzard).
 - [ ] Con un hechizo esperando objetivo (p. ej. un encantamiento sobre un objeto), el cursor sigue siendo el del hechizo.
 - [ ] Cerrar la ventana (B o Esc) con el ratón encima de un objeto en el modo vender deja la mano.
+## 76. Curación: fuera de alcance, el clic no lanza sobre ti
+Con "Seleccionar al lanzar" marcado en Curación → Clics:
+- [ ] Clic con un hechizo de curación sobre la barra de alguien a más de 40 m (barra atenuada): queda seleccionado, sale "Fuera de alcance" y no se lanza nada (ni sobre ti ni sobre nadie: sin gasto de maná ni enfriamiento).
+- [ ] Lo mismo con los clics "Poner el buff que falta" y "su versión de grupo": la Marca o el Don no caen sobre ti.
+- [ ] Dentro de alcance, el clic sigue curando a quien se pulsa y lo selecciona.
+- [ ] Clic sobre tu propia barra: te cura a ti.
+- [ ] Bloques de objetivo y foco: el clic lanza sobre tu objetivo o tu foco.

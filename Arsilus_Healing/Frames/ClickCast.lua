@@ -36,8 +36,8 @@ end
 -- Las macros del módulo se guardan apuntando a [@mouseover] y cada barra las lleva con su propia unidad
 -- ([@party1]), como HealBot para Forever (/target y /cast con el token de la barra, HealBot_Action.lua:5970).
 -- Con [@mouseover], el clic sobre alguien fuera de alcance no lo seleccionaba; con el token de la barra,
--- /target lo selecciona esté donde esté y /cast dice "fuera de alcance". La cabecera cambia la unidad de una
--- barra también en combate: UNIT_SNIPPET reescribe entonces sus macros en el entorno seguro.
+-- /target lo selecciona esté donde esté (y el /cast que va detrás lanza sobre él: ver SpellMacro). La
+-- cabecera cambia la unidad de una barra también en combate: UNIT_SNIPPET reescribe entonces sus macros en el entorno seguro.
 ClickCast.ANY_UNIT = "[@mouseover]"
 -- Atributo de cada barra con los nombres de sus macros del módulo, separados por comas. Las macros que escribe
 -- el jugador (clic "Macro") no están: se quedan como las escribió.
@@ -75,12 +75,18 @@ function ClickCast.ForUnit(macro, unit)
 end
 
 -- "Seleccionar al lanzar" y "evitar el cursor azul" (técnica de HealBot, HealBot_Action.lua:5855).
+-- Con "Seleccionar al lanzar", el /cast va sin unidad: lanza sobre el objetivo que el /target acaba de
+-- seleccionar, como un botón de la barra de acción con un aliado seleccionado, y fuera de alcance el juego dice
+-- "Fuera de alcance". Con la unidad escrita ([@party3]), Forever lanzaba el hechizo sobre ti si el compañero
+-- estaba fuera de alcance (el lanzamiento automático sobre uno mismo cambia una unidad que no vale por ti).
 function ClickCast.SpellMacro(castString, options)
   local lines = {}
   if options.targetOnClick then
     lines[#lines + 1] = "/target " .. ClickCast.ANY_UNIT
+    lines[#lines + 1] = "/cast " .. castString
+  else
+    lines[#lines + 1] = "/cast " .. ClickCast.ANY_UNIT .. " " .. castString
   end
-  lines[#lines + 1] = "/cast " .. ClickCast.ANY_UNIT .. " " .. castString
   if options.avoidBlueCursor then
     lines[#lines + 1] = "/stopspelltarget"
   end
