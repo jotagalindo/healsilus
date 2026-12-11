@@ -4,7 +4,7 @@
 ## Notes-esES: GearScore y nivel de objeto medio: en el tooltip de jugadores y objetos, en la hoja de personaje y al inspeccionar.
 ## Notes-esMX: GearScore y nivel de objeto medio: en el tooltip de jugadores y objetos, en la hoja de personaje y al inspeccionar.
 ## Author: jotagalindo
-## Version: 0.2.2
+## Version: 0.3.0
 ## Dependencies: Arsilus
 ## IconTexture: Interface\AddOns\Arsilus\Media\Logo
 
