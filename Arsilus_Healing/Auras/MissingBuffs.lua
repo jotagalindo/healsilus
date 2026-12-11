@@ -2,13 +2,15 @@
 -- secretas, ver ns.CanReadAuras) y de unidades a la vista. Con las auras secretas fuera de combate
 -- (partida PvP) solo se leen los buffs que el juego marca como nunca secretos (ver ReadableWatched).
 -- Mientras no se puede, el último resultado se queda congelado si sigue siendo de la misma persona (ver
--- KeepOrForget).
+-- KeepOrForget). Lo lleva quien tiene un buff con su nombre, sea del rango y de quien sea (ver ReadPresent).
 local _, ns = ...
 
 local MissingBuffs = { dirty = {}, flushScheduled = false, resolved = {} }
 ns.MissingBuffs = MissingBuffs
 
 local FLUSH_DELAY = 0.5
+-- Tope de buffs por unidad que se miran: el cliente da nil tras el último, mucho antes.
+local MAX_BUFFS = 255
 
 local function AppliesTo(targets, who)
   return targets == "ALL"
@@ -86,12 +88,11 @@ function MissingBuffs:CoverInfo()
 end
 
 function MissingBuffs.CanRead()
-  return ns.CanReadAuras() and C_UnitAuras.GetAuraDataBySpellName ~= nil
+  return ns.CanReadAuras() and C_UnitAuras.GetAuraDataByIndex ~= nil
 end
 
--- En una partida PvP las auras son secretas toda la partida, también fuera de combate, y
--- GetAuraDataBySpellName no devuelve nada de un aura secreta: no se distingue "lo lleva" de "no lo
--- lleva". Solo se puede leer un buff que el juego marca como nunca secreto. Si el juego rechaza la
+-- En una partida PvP las auras son secretas toda la partida, también fuera de combate, y de un aura
+-- secreta no se puede leer el nombre: no se distingue "lo lleva" de "no lo lleva". Solo se puede leer un buff que el juego marca como nunca secreto. Si el juego rechaza la
 -- pregunta, se anota en /ars diag y el buff cuenta como secreto.
 function MissingBuffs.SpellNeverSecret(name)
   local check = C_Secrets and C_Secrets.ShouldSpellAuraBeSecret
@@ -147,7 +148,7 @@ function MissingBuffs:ReadableWatched()
   if MissingBuffs.CanRead() then
     return self.resolved
   end
-  if not C_UnitAuras or not C_UnitAuras.GetAuraDataBySpellName or InCombatLockdown() then
+  if not C_UnitAuras or not C_UnitAuras.GetAuraDataByIndex or InCombatLockdown() then
     return nil
   end
   return self:NeverSecretWatched()
@@ -282,7 +283,7 @@ function MissingBuffs:KeepOrForget(button)
 end
 
 -- Una unidad lejos (en un campo de batalla, en otra base) no está "a la vista": el cliente no tiene sus
--- auras y GetAuraDataBySpellName devuelve nil aunque lleve el buff. Si no se sabe (secreto), tampoco.
+-- auras y no da ninguna aunque lleve el buff. Si no se sabe (secreto), tampoco.
 function MissingBuffs.IsVisible(unit)
   if not UnitIsVisible then
     return true
@@ -297,6 +298,49 @@ end
 function MissingBuffs.IsOwnAura(aura)
   local own = aura.isFromPlayerOrPlayerPet
   return not ns.IsSecret(own) and own == true
+end
+
+-- Si un buff que lleva cuenta como puesto: el de otro jugador siempre (ver IsOwnAura); el tuyo, si no tiene fin, si
+-- no se sabe cuándo se acaba o si le quedan más de refreshSeconds.
+function MissingBuffs.Counts(aura, refreshSeconds)
+  local expirationTime = aura.expirationTime
+  if refreshSeconds <= 0 or not MissingBuffs.IsOwnAura(aura) or ns.IsSecret(expirationTime) or not expirationTime
+    or expirationTime == 0 then
+    return true
+  end
+  return expirationTime - GetTime() > refreshSeconds
+end
+
+-- Nombre de un buff para compararlo: en español la Marca se llama "Marca de lo salvaje" en sus rangos de siempre y
+-- "Marca de lo Salvaje" en las versiones de Forever, y para el juego son la misma. string.lower solo cambia las
+-- letras sin acento, igual en los dos lados.
+function MissingBuffs.NameKey(name)
+  return string.lower(name)
+end
+
+-- Los buffs que lleva la unidad, por NameKey: true si alguno con ese nombre cuenta (Counts), false si solo los hay
+-- tuyos a punto de acabarse. Se recorren todos, como HealBot (Healbot_Aura.lua), y vale el nombre: el juego no deja
+-- poner tu buff encima de otro rango o de otra versión del mismo, que tienen otro ID. Buscarlo por su nombre
+-- (GetAuraDataBySpellName) no encontraba la Espinas de rango 6 (9910) que otro druida le había puesto al tanque: solo
+-- da con la del hechizo que conoces. Un aura de la que el cliente no deja leer el nombre puede ser cualquiera y se
+-- salta. Devuelve además true si el cliente da secreta un aura entera: entonces no se sabe nada.
+function MissingBuffs.ReadPresent(unit, refreshSeconds)
+  local present = {}
+  for position = 1, MAX_BUFFS do
+    local aura = C_UnitAuras.GetAuraDataByIndex(unit, position, "HELPFUL")
+    if aura == nil then
+      break
+    end
+    if ns.IsSecret(aura) then
+      return present, true
+    end
+    local name = aura.name
+    if type(name) == "string" and not ns.IsSecret(name) then
+      local key = MissingBuffs.NameKey(name)
+      present[key] = present[key] == true or MissingBuffs.Counts(aura, refreshSeconds)
+    end
+  end
+  return present, false
 end
 
 -- Cómo acabó el último intento de leer los buffs de cada barra, para /ars diag (HealingDiagnostics.AuraReadsLine):
@@ -350,25 +394,10 @@ function MissingBuffs:Evaluate(button)
     return
   end
   -- Fuera de combate los datos de auras suelen ser legibles: se puede mirar cuánto le queda al buff.
-  -- Si el cliente aun así devuelve un secreto, el resultado anterior se queda como estaba. Se busca por nombre:
-  -- vale cualquier rango, sea de quien sea (cada rango tiene su ID, pero todos se llaman igual).
-  local refreshSeconds = ns.Profiles.active.buffs.refreshBelow * 60
-  local unreadable = false
+  -- Si el cliente aun así devuelve un secreto, el resultado anterior se queda como estaba.
+  local present, unreadable = MissingBuffs.ReadPresent(unit, ns.Profiles.active.buffs.refreshBelow * 60)
   local function AuraPresent(name)
-    local aura = C_UnitAuras.GetAuraDataBySpellName(unit, name, "HELPFUL")
-    if ns.IsSecret(aura) then
-      unreadable = true
-      return true
-    end
-    if not aura then
-      return false
-    end
-    local expirationTime = aura.expirationTime
-    if refreshSeconds <= 0 or not MissingBuffs.IsOwnAura(aura) or ns.IsSecret(expirationTime) or not expirationTime
-      or expirationTime == 0 then
-      return true
-    end
-    return expirationTime - GetTime() > refreshSeconds
+    return present[MissingBuffs.NameKey(name)] == true
   end
   local who = {
     tank = IsTank(unit),

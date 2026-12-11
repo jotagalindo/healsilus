@@ -14,7 +14,7 @@ HealingDiagnostics.API_CHECKS = {
   { "UnitGetDetailedHealPrediction", function() return UnitGetDetailedHealPrediction end },
   { "UnitHealthMissing", function() return UnitHealthMissing end },
   { "AbbreviateLargeNumbers", function() return AbbreviateLargeNumbers end },
-  { "C_UnitAuras.GetAuraDataBySpellName", function() return C_UnitAuras and C_UnitAuras.GetAuraDataBySpellName end },
+  { "C_UnitAuras.GetAuraDataByIndex", function() return C_UnitAuras and C_UnitAuras.GetAuraDataByIndex end },
   { "C_SpellBook.GetSpellBookItemInfo", function() return C_SpellBook and C_SpellBook.GetSpellBookItemInfo end },
   { "RegisterStateDriver", function() return RegisterStateDriver end },
 }

@@ -54,9 +54,13 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   otro módulo en el mismo aviso. "¿En combate?" se lee siempre de `ns.CombatQueue:InCombat()`, que
   cambia antes de avisar `COMBAT_STARTED`/`COMBAT_ENDED`.
 - De una unidad que no está a la vista (`UnitIsVisible` falso: lejos en un campo de batalla, otro mapa)
-  no hay auras: `GetAuraDataBySpellName` devuelve nil aunque lleve el buff. Y en una banda el mismo token
+  no hay auras: el cliente no da ninguna aunque lleve el buff. Y en una banda el mismo token
   (`raid3`) es otra persona tras un `GROUP_ROSTER_UPDATE`: nada leído de un token vale tras ese aviso.
   `UnitGUID` puede llegar secreto en PvP (`UnitTokenPvPRestrictedForAddOns`): no sirve de identidad.
+- Para saber si alguien lleva un buff se recorren sus auras (`C_UnitAuras.GetAuraDataByIndex(unidad, n, "HELPFUL")`)
+  y se compara el nombre, como HealBot. `GetAuraDataBySpellName` no encontraba la Espinas de otro druida con otro ID
+  (rango 6, 9910). En esES, un mismo buff puede cambiar de mayúscula entre versiones ("Marca de lo salvaje" /
+  "Marca de lo Salvaje").
 
 ## Cómo se trabaja
 
@@ -144,9 +148,8 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
 - Pendiente de probar en el juego: los apartados 33 a 73 de la checklist; en el 69, sobre todo que el marco
   con tercera barra de Forever encaje con el suyo.
 - Pendiente del plan: renombrar el repo a `jotagalindo/arsilus` (tarea 19), cuando el usuario lo pida.
-- Espinas que sigue saliendo como que falta en quien ya tiene "un hechizo más poderoso" (captura en mazmorra, barras de
-  "Mala"): en otra sesión (rama `claude/exciting-herschel-0e6cb3`), sin código todavía; espera dos `/run` del juego con
-  los buffs del objetivo.
+- Espinas que salía como que faltaba en quien ya tenía "un hechizo más poderoso": rama `claude/buff-more-powerful`, PR sin
+  fusionar. Instalada en el juego (`AddOns\Arsilus_Healing`, basta `/reload`). Checklist 77 sin probar.
 
 ## Registro
 
@@ -1189,3 +1192,21 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   con squash. Versión 0.2.2 en las siete TOC y en `Arsilus/Core/Init.lua`, notas en `docs/releases/v0.2.2.md`. Hay una
   carpeta nueva: hay que cerrar y abrir el juego.
 
+### 2026-12-11 — Buffs de otro rango que salían como que faltaban (rama `claude/buff-more-powerful`)
+
+- Queja: "lo del hechizo más poderoso no está arreglado" (la PR #15 solo cubría el tiempo que queda). En la captura, en
+  mazmorra, las barras de "Mala" salían del color del aviso con el icono de Espinas. El usuario vigila Espinas para todos
+  y tiene el override de buff, así que el clic lanzaba Espinas y el juego decía "Ya está activo un hechizo más poderoso".
+- Datos: en la base de datos de Forever (wago.tools, producto `wowf`), todas las Thorns se llaman "Espinas" en esES. El
+  `/run` del usuario con el objetivo listó "Espinas 9910 party2": la llevaba, de rango 6 y de otro druida. Arsilus la
+  buscaba con `GetAuraDataBySpellName(unidad, "Espinas")`, y lo que encaja es que esa búsqueda solo da con el aura del
+  hechizo que tú conoces con ese nombre (no quedó confirmado: falta la salida del segundo `/run`).
+- Arreglo: `MissingBuffs.ReadPresent` recorre los buffs de la unidad (`GetAuraDataByIndex`, "HELPFUL") y los apunta por
+  nombre en minúsculas (`NameKey`), como HealBot (`Healbot_Aura.lua`, `PlayerBuffs[nombre]`). Vale cualquier rango o
+  versión, sea de quien sea. El tiempo que queda solo cuenta para lo tuyo (`Counts`, lo de la PR #15). Las minúsculas
+  son porque la Marca tiene en esES "Marca de lo salvaje" (1126…9885) y "Marca de lo Salvaje" (1291335 y 1310503, de
+  Forever). Si el nombre de un aura es secreto, se salta; si el aura entera es secreta, queda lo de antes (SECRET).
+  `CanRead`, `ReadableWatched` y la línea de APIs de `/ars diag` miran ahora `GetAuraDataByIndex`.
+- Pruebas: en el juego falso, `GetAuraDataBySpellName` solo encuentra el ID que conoces (así fallan con el código
+  anterior la nueva y la de la PR #15) y `GetAuraDataByIndex` da los buffs en orden. Tres pruebas nuevas: otro rango,
+  mayúsculas y nombre secreto. 1050 pruebas OK. Checklist 77 (74 a 76 son de las PR #32 a #34).

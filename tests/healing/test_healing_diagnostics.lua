@@ -122,7 +122,7 @@ describe("Healing diagnostics", function()
       ns.Diagnostics.CheckLines(ns.HealingDiagnostics.API_CHECKS, ns.HealingDiagnostics.EVENT_CHECKS))
     local text = table.concat(checks, "|")
     for _, expected in ipairs({ "CreateUnitHealPredictionCalculator: ", "UnitGetDetailedHealPrediction: ",
-      "UnitHealthMissing: ", "AbbreviateLargeNumbers: ", "C_UnitAuras.GetAuraDataBySpellName: ",
+      "UnitHealthMissing: ", "AbbreviateLargeNumbers: ", "C_UnitAuras.GetAuraDataByIndex: ",
       "C_SpellBook.GetSpellBookItemInfo: ", "RegisterStateDriver: ", "event UNIT_IN_RANGE_UPDATE: ",
       "event UNIT_HEAL_PREDICTION: ", "event UNIT_ABSORB_AMOUNT_CHANGED: ", "event UNIT_THREAT_SITUATION_UPDATE: " }) do
       assertTrue(string.find(text, expected, 1, true) ~= nil, expected)
