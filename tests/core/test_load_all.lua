@@ -4,7 +4,7 @@ local Stubs = require("wow_stubs")
 local describe, it = Harness.describe, Harness.it
 local assertEquals, assertTrue, assertFalse = Harness.assertEquals, Harness.assertTrue, Harness.assertFalse
 
--- Los siete addons del repositorio cargados y arrancados juntos como en el juego (tests/lib/game_world.lua).
+-- Los ocho addons del repositorio cargados y arrancados juntos como en el juego (tests/lib/game_world.lua).
 
 -- Globales que pueden escribir: los suyos (sin contar los marcos con nombre nuevos). HealsilusDB no: solo se lee.
 local OWN_GLOBALS = {
@@ -62,9 +62,10 @@ local function FileExists(path)
   return false
 end
 
-describe("The seven addons together", function()
+describe("The eight addons together", function()
   it("declare the dependencies the client loads them by, and their saved data", function()
-    for _, folder in ipairs({ "Arsilus_Healing", "Arsilus_Tank", "Arsilus_Bags", "Arsilus_Power", "Arsilus_Groups" }) do
+    for _, folder in ipairs({ "Arsilus_Healing", "Arsilus_Tank", "Arsilus_Bags", "Arsilus_Power", "Arsilus_Groups",
+      "Arsilus_GearScore" }) do
       local required, optional = GameWorld.Dependencies(folder)
       assertEquals({ required, optional }, { { "Arsilus" }, {} }, folder)
     end
@@ -72,16 +73,19 @@ describe("The seven addons together", function()
     assertEquals({ GameWorld.Dependencies("Healsilus") }, { {}, {} })
     -- Alfabético salvo por las dependencias: Healsilus antes que el núcleo, y el núcleo antes que los módulos.
     assertEquals(GameWorld.LoadOrder(GameWorld.FOLDERS),
-      { "Healsilus", "Arsilus", "Arsilus_Bags", "Arsilus_Groups", "Arsilus_Healing", "Arsilus_Power", "Arsilus_Tank" })
+      { "Healsilus", "Arsilus", "Arsilus_Bags", "Arsilus_GearScore", "Arsilus_Groups", "Arsilus_Healing", "Arsilus_Power",
+        "Arsilus_Tank" })
     -- El otro orden que el cliente puede elegir: las dependencias siguen delante.
     assertEquals(GameWorld.LoadOrder(GameWorld.FOLDERS, true),
-      { "Healsilus", "Arsilus", "Arsilus_Tank", "Arsilus_Power", "Arsilus_Healing", "Arsilus_Groups", "Arsilus_Bags" })
+      { "Healsilus", "Arsilus", "Arsilus_Tank", "Arsilus_Power", "Arsilus_Healing", "Arsilus_Groups", "Arsilus_GearScore",
+        "Arsilus_Bags" })
     local saved = {}
     for _, folder in ipairs(GameWorld.FOLDERS) do
       saved[folder] = GameWorld.SavedVariableNames(folder)
     end
     assertEquals(saved, {
-      Arsilus = { "ArsilusDB" }, Arsilus_Bags = { "ArsilusBagsDB" }, Arsilus_Groups = {}, Arsilus_Healing = {},
+      Arsilus = { "ArsilusDB" }, Arsilus_Bags = { "ArsilusBagsDB" }, Arsilus_GearScore = {}, Arsilus_Groups = {},
+      Arsilus_Healing = {},
       Arsilus_Power = {},
       Arsilus_Tank = {}, Healsilus = { "HealsilusDB" },
     })
@@ -115,8 +119,11 @@ describe("The seven addons together", function()
       Has(addons.bags, { "Database", "Inventory", "BagWindow", "BlizzardBags", "Bags" })
       Has(addons.power, { "Database", "PowerBars", "TabPower", "PowerDiagnostics" })
       Has(addons.groups, { "Database", "GroupFinder", "FinderBar", "TabGroups", "GroupsDiagnostics" })
-      assertEquals(AsSet(addons.core.Modules.KeyList()), AsSet({ "healing", "tank", "bags", "power", "groups" }))
-      assertEquals(AsSet(addons.core.Database.sectionOrder), AsSet({ "healing", "tank", "power", "groups" }))
+      Has(addons.gearscore, { "Database", "Score", "Inspect", "Tooltips", "PaperDoll", "TabGearScore",
+        "GearScoreDiagnostics" })
+      assertEquals(AsSet(addons.core.Modules.KeyList()),
+        AsSet({ "healing", "tank", "bags", "power", "groups", "gearscore" }))
+      assertEquals(AsSet(addons.core.Database.sectionOrder), AsSet({ "healing", "tank", "power", "groups", "gearscore" }))
       assertEquals(environment.ArsilusDB.legacyImported, { healing = true, tank = true })
       -- Las cabeceras nacen ocultas (SecureGroupHeaderTemplate): la curación las muestra y antes crea todos sus
       -- botones, para no tener que crearlos en combate.
@@ -163,6 +170,10 @@ describe("The seven addons together", function()
       -- Los marcos tienen SetAlphaFromBoolean, como en Forever: la curación atenúa con ella la distancia secreta.
       assertTrue(addons.healing.UnitButton.alphaFromBooleanWorks)
       assertTrue(addons.core.Config.settingsCategory ~= nil)
+      -- El GearScore: la hoja de personaje enganchada y tu GS en tu tooltip.
+      assertEquals(addons.gearscore.PaperDoll:Summary(), { character = true, inspect = false })
+      game.gearScore:ShowUnit("player")
+      assertEquals(game.gearScore.lines[1].left, "GearScore 963")
       assertEquals(game:Errors(), {})
       results[#results + 1] = game:SavedVariables()
     end
@@ -186,7 +197,7 @@ describe("The seven addons together", function()
     assertEquals(game:Unreviewed(), {})
   end)
 
-  it("group the settings tabs by module: healing, tank, bags, power, groups, then the general ones", function()
+  it("group the settings tabs by module: healing, tank, bags, power, groups, gearscore, then the general ones", function()
     local _, addons = StartAll()
     assertEquals(Tabs(addons.core.Config:SidebarRows()), {
       "[Healing]", "clicks", "frames", "appearance", "auras", "debuffs", "buffs", "styles",
@@ -194,6 +205,7 @@ describe("The seven addons together", function()
       "[Bags]", "bags",
       "[Power]", "power",
       "[Groups]", "groups",
+      "[GearScore]", "gearscore",
       "[General]", "modules", "profiles", "theme",
     })
   end)

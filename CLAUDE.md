@@ -13,8 +13,9 @@ núcleo **Arsilus** (ventana de opciones, perfiles con un apartado por módulo, 
 y `/hs`, diagnóstico e interruptor de módulos por personaje) y los módulos `Arsilus_Healing` (marcos de curación con
 click-casting, estilo HealBot; no es un fork), `Arsilus_Tank` (amenaza y vida en las placas), `Arsilus_Power`
 ("Recursos": tus otras barras de recurso, como el maná en forma de gato, debajo del marco de jugador), `Arsilus_Groups`
-("Grupos": filtra o marca en Buscar grupo los grupos que ya llevan una clase) y `Arsilus_Bags` (bolsas, con sus datos
-de la cuenta en `ArsilusBagsDB`). `Healsilus` es el addon de transición que solo carga
+("Grupos": filtra o marca en Buscar grupo los grupos que ya llevan una clase), `Arsilus_GearScore` (GearScore y nivel
+de objeto medio en los tooltips, la hoja de personaje y la ventana de inspeccionar) y `Arsilus_Bags` (bolsas, con sus
+datos de la cuenta en `ArsilusBagsDB`). `Healsilus` es el addon de transición que solo carga
 `HealsilusDB` para el traspaso. Hasta la v0.0.5 todo era un solo addon, Healsilus. Repo: GitHub
 `jotagalindo/healsilus`, que se renombrará a `jotagalindo/arsilus` tras fusionar el rework (la documentación ya
 usa el nombre nuevo: GitHub redirige el viejo). Versiones publicadas como beta (0.x, prerelease). Diseño del
@@ -64,21 +65,22 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
 
 ## Cómo se trabaja
 
-- Comprobaciones (las mismas que el CI): `luajit tools/check.lua` (TOC de los siete addons, sintaxis, globales,
+- Comprobaciones (las mismas que el CI): `luajit tools/check.lua` (TOC de los ocho addons, sintaxis, globales,
   abreviaturas prohibidas, traducciones, listas de pruebas, versiones, fronteras entre módulos, `pcall`/`xpcall` solo
   en `Arsilus/Core/Init.lua` y en las funciones de su lista, y contextos de error de Bolsas con "Bags:") y
   `luajit tests/run.lua`. LuaJIT está instalado con scoop. check.lua lee los ficheros de `git ls-files` y falla si
   no lista ninguno: dentro de Docker, desde un worktree, no funciona (el `.git` apunta a una ruta de Windows).
-- Pruebas en `tests/core`, `tests/healing`, `tests/tank`, `tests/bags`, `tests/power` y `tests/groups` (cada fichero nuevo se añade a la lista de
+- Pruebas en `tests/core`, `tests/healing`, `tests/tank`, `tests/bags`, `tests/power`, `tests/groups` y `tests/gearscore`
+  (cada fichero nuevo se añade a la lista de
   `tests/run.lua`; `luajit tests/run.lua tests/tank` pasa solo una carpeta), ayudas en `tests/lib`. Las de punta a
-  punta (`tests/core/test_handover_flow.lua`, `test_load_all.lua`) cargan los siete addons con
+  punta (`tests/core/test_handover_flow.lua`, `test_load_all.lua`) cargan los ocho addons con
   `tests/lib/game_world.lua`, que solo tiene globales y eventos que existen en Forever: uno nuevo se comprueba en la
   rama `forever` antes de añadirlo.
-- Cada addon tiene sus `Locales/enUS.lua` y `Locales/esES.lua` con las mismas claves. Los cinco módulos (curación,
-  tanque, bolsas, recursos y grupos) caen en los textos del núcleo si les falta una clave, y no pueden repetir una del núcleo (lo
+- Cada addon tiene sus `Locales/enUS.lua` y `Locales/esES.lua` con las mismas claves. Los seis módulos (curación,
+  tanque, bolsas, recursos, grupos y GearScore) caen en los textos del núcleo si les falta una clave, y no pueden repetir una del núcleo (lo
   comprueba check.lua).
 - Un módulo solo usa el núcleo (`ns.Core`, los servicios de `Arsilus.SHARED_NAMES` que le da `Arsilus.Share`),
-  nunca otro módulo; check.lua lo comprueba en el código y en las pruebas. Los cinco módulos pasan por `Share`
+  nunca otro módulo; check.lua lo comprueba en el código y en las pruebas. Los seis módulos pasan por `Share`
   (Bolsas con `{ section = false }`: sin apartado en los perfiles). "¿Está encendido mi módulo?" es siempre
   `ns.IsEnabled()`, y toda llamada protegida va con `ns.Protect(contexto, acción, ...)` (o `ns.ProtectOnce` para lo
   que se repite sin parar), que anota el fallo en `/ars diag`: nunca un `pcall` con `RecordError` a mano.
@@ -90,9 +92,9 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   ("Qué pasaba", "Arreglo", "Pruebas"...). El auto-merge está desactivado: se espera al CI y se hace
   `gh pr merge --squash` **solo cuando el usuario lo pide**.
 - Release: al llegar a `main` una versión nueva de `Arsilus/Arsilus.toc` (`## Version:`), el workflow
-  `release.yml` crea la etiqueta y la release con `Arsilus-<versión>.zip` (las siete carpetas, de
+  `release.yml` crea la etiqueta y la release con `Arsilus-<versión>.zip` (las ocho carpetas, de
   `tools/package.sh`; `tools/package.ps1` hace lo mismo en Windows) y las notas de `docs/releases/v<versión>.md`.
-  Subir la versión = las siete TOC + `Arsilus/Core/Init.lua` + notas (check.lua no acepta versiones distintas).
+  Subir la versión = las ocho TOC + `Arsilus/Core/Init.lua` + notas (check.lua no acepta versiones distintas).
 - Iconos: SVG en `tools/icons/` y `python tools/icons/build.py` escribe los `.tga` en `<addon>/Media/`.
   `build.py` necesita cairo, que no está en Windows: ahí los `.tga` se hacen con PyMuPDF y Pillow.
 - Las sesiones en worktrees (`.claude/worktrees/`) no pueden escribir en el checkout principal.
@@ -101,24 +103,25 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
 
 - **Cada arreglo se instala en el juego en cuanto está hecho**, sin esperar a que el usuario lo pida
   (lo pidió el 2026-12-02), y se le dice si basta `/reload` o hay que reiniciar el juego.
-- En `AddOns` van siete carpetas, **copias** (no enlaces al repo): `Healsilus` (la de transición, solo su TOC y
-  `Handover.lua`), `Arsilus`, `Arsilus_Healing`, `Arsilus_Tank`, `Arsilus_Bags`, `Arsilus_Power` y `Arsilus_Groups`. Los cambios del repo no llegan
+- En `AddOns` van ocho carpetas, **copias** (no enlaces al repo): `Healsilus` (la de transición, solo su TOC y
+  `Handover.lua`), `Arsilus`, `Arsilus_Healing`, `Arsilus_Tank`, `Arsilus_Bags`, `Arsilus_Power`, `Arsilus_Groups` y
+  `Arsilus_GearScore`. Los cambios del repo no llegan
   solos al juego.
 - Para instalar: copia de seguridad de las carpetas instaladas y luego, por cada carpeta del arreglo,
-  `robocopy <repo>\<carpeta> "<AddOns>\<carpeta>" /MIR` (o las siete desde el zip de `tools/package.sh`).
+  `robocopy <repo>\<carpeta> "<AddOns>\<carpeta>" /MIR` (o las ocho desde el zip de `tools/package.sh`).
 - Con el juego abierto basta `/reload` si no hay ficheros nuevos en ningún TOC; si los hay, o si hay una carpeta
   de addon nueva, cerrar y abrir el juego.
 - Datos guardados (`WTF\Account\*\SavedVariables\`): `Arsilus.lua` (`ArsilusDB`: núcleo y perfiles con un apartado
   por módulo), `Arsilus_Bags.lua` (`ArsilusBagsDB`, las bolsas) y `Healsilus.lua` (`HealsilusDB`, lo de antes; solo
   se lee para el traspaso y nunca se cambia).
 - Paso de Healsilus a Arsilus (una vez, con el juego cerrado): copia de seguridad de `AddOns\Healsilus`,
-  `AddOns\Healsilus_Bags` y de `Healsilus*.lua` de `SavedVariables`; instalar las siete carpetas (`/MIR` deja
+  `AddOns\Healsilus_Bags` y de `Healsilus*.lua` de `SavedVariables`; instalar las ocho carpetas (`/MIR` deja
   `Healsilus` solo con lo de transición); borrar `AddOns\Healsilus_Bags`; copiar `Healsilus_Bags.lua` como
   `Arsilus_Bags.lua` cambiando dentro `HealsilusBagsDB` por `ArsilusBagsDB` (las bolsas nunca salieron en una
   release y el traspaso no las cubre). `Healsilus` se deja activado hasta que cada módulo se haya cargado una vez
   con él: un módulo que se carga por primera vez sin `HealsilusDB` empieza con sus valores de serie.
-- Volver al enlace con el repo: apartar las copias y `powershell -File tools/link-addon.ps1` (crea las siete
-  junctions; se niega mientras alguna de las siete sea una carpeta de verdad y avisa si queda
+- Volver al enlace con el repo: apartar las copias y `powershell -File tools/link-addon.ps1` (crea las ocho
+  junctions; se niega mientras alguna de las ocho sea una carpeta de verdad y avisa si queda
   `AddOns\Healsilus_Bags`).
 
 ## Estado actual (2026-12-10)
@@ -145,7 +148,7 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   2026-12-07 desde `Healsilus_Bags.lua` (copias para volver a Healsilus: `Interface\Healsilus-backup-2026-12-07-arsilus`,
   `Interface\Healsilus_Bags-backup-2026-12-07-arsilus` y `Healsilus*.lua.backup-2026-12-07-arsilus` en `SavedVariables`).
 - El usuario tiene tu % de amenaza en "encima del nivel" con fondo (perfil activo, `plates.threat`).
-- Pendiente de probar en el juego: los apartados 33 a 77 de la checklist; en el 69, sobre todo que el marco
+- Pendiente de probar en el juego: los apartados 33 a 78 de la checklist; en el 69, sobre todo que el marco
   con tercera barra de Forever encaje con el suyo.
 - Pendiente del plan: renombrar el repo a `jotagalindo/arsilus` (tarea 19), cuando el usuario lo pida.
 - Fuera de alcance, el clic de curación lanzaba el hechizo sobre ti (con "Seleccionar al lanzar"): rama
@@ -154,6 +157,8 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   Copia anterior: `Interface\Arsilus_Healing-backup-2026-12-11-noselfcast`. Checklist 76 sin probar.
 - Espinas que salía como que faltaba en quien ya tenía "un hechizo más poderoso": rama `claude/buff-more-powerful`, PR sin
   fusionar. Instalada en el juego (`AddOns\Arsilus_Healing`, basta `/reload`). Checklist 77 sin probar.
+- Módulo nuevo `Arsilus_GearScore` (rama `claude/arsilus-gearscore`, PR sin fusionar; checklist 78): instalado en el
+  juego el 2026-12-11, sin probar. Sustituye a `Gearscore_Forever`, que ya no está en `AddOns`.
 
 ## Registro
 
@@ -1274,3 +1279,33 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
 - Pruebas: en el juego falso, `GetAuraDataBySpellName` solo encuentra el ID que conoces (así fallan con el código
   anterior la nueva y la de la PR #15) y `GetAuraDataByIndex` da los buffs en orden. Tres pruebas nuevas: otro rango,
   mayúsculas y nombre secreto. 1050 pruebas OK. Checklist 77 (74 a 76 son de las PR #32 a #34).
+
+### 2026-12-11 — GearScore y nivel de objeto medio: módulo nuevo Arsilus_GearScore (rama `claude/arsilus-gearscore`)
+
+- Petición: "¿podríamos meter también módulo de gear score? Sería posible que te diga tanto GS como item level". El
+  usuario eligió verlo en los cuatro sitios (tooltip de jugadores y de objetos, hoja de personaje y ventana de
+  inspeccionar), que Arsilus sustituya a `Gearscore_Forever` y nada en las barras de curación. Diseño:
+  `docs/superpowers/specs/2026-12-11-arsilus-gearscore-design.md` (fórmula, de dónde sale y APIs de Forever).
+- Fórmula de GearScoreLite, la misma que `Gearscore_Forever` 1.4.1 (`Modules/Score.lua`, comparada objeto a objeto: 26
+  iguales): `floor((ilvl - A) / B × peso del hueco × 1,8618 × escala de calidad)`, legendario y artefacto como épico
+  ×1,3, reliquia como raro, pobre y común como poco común ×0,005; tablas por debajo de 100, "medias" y altas; el
+  cazador ×0,3164 en armas cuerpo a cuerpo y ×5,3224 en la de distancia; sin camisa ni tabardo. Colores de 200 en 200
+  (gris, blanco, verde, azul, morado, naranja), naranja desde 1200 (sin el rosa de Gearscore_Forever).
+- `Arsilus_GearScore` (octavo addon): apartado `gearscore` (`gear`: `players`, `items`, `character`, `inspect`,
+  `itemLevel`, `autoInspect`, todo encendido de serie).
+  - `Core/Score.lua`: GS de un objeto y de una unidad (`complete` falso si falta algún objeto por cargar: se pide con
+    `C_Item.RequestLoadItemDataByID`); iLvl medio del cliente (`GetAverageItemLevel` para ti,
+    `C_PaperDollInfo.GetInspectItemLevel` para el inspeccionado) o, si no da nada, la media de lo equipado.
+  - `Core/Inspect.lua`: `NotifyInspect` a quien pasa por el tooltip (fuera de combate, una cada 1,5 s, nunca con la
+    ventana de inspeccionar de Blizzard abierta, caduca a los 3 s), `INSPECT_READY` (también las de Blizzard), relee
+    cada 0,4 s hasta 8 veces si falta algún objeto, `ClearInspectPlayer` solo si la ventana de Blizzard no lo usa.
+    Recuerda por GUID 5 minutos. Con el GUID secreto (mazmorras, bandas, PvP) no se recuerda ni se pide nada.
+  - `Frames/Tooltips.lua`: `TooltipDataProcessor.AddTooltipPostCall` de unidad y de objeto; la línea de otro jugador se
+    añade al tooltip abierto cuando llega su inspección, una vez (`OnTooltipCleared`).
+  - `Frames/PaperDoll.lua`: "GS N" e "iLvl N" a la izquierda de la casilla del arma en `CharacterFrame` y en
+    `InspectFrame` (`Blizzard_InspectUI`, a demanda: con `ADDON_LOADED` o en `READY` si ya estaba).
+  - Pestaña GearScore, interruptor por personaje (al momento, también en combate), línea en `/ars diag`.
+- Las listas de ocho carpetas: check.lua, `tests/lib/loader.lua`, `saved_data.lua` y `game_world.lua` (con
+  `tests/lib/gearscore_world.lua`), los scripts de empaquetado y enlace, `build.py` (icono `gearscore`), el README y el
+  workflow de release. Con el grupo GearScore (siete grupos y quince pestañas), las pestañas de `/ars` miden 23 px.
+- 1111 pruebas OK. Checklist 78 (del 74 al 77 son de otras PR).

@@ -1,6 +1,6 @@
 -- Comprobaciones estáticas de los addons del repositorio: luajit tools/check.lua (desde la raíz).
 -- Para Healsilus (addon de transición), Arsilus (núcleo) y sus módulos Arsilus_Healing, Arsilus_Tank, Arsilus_Bags,
--- Arsilus_Power y Arsilus_Groups: 1) TOC y ficheros, 2) sintaxis, 3) globales, 4) patrones prohibidos, pcall solo en el núcleo y en
+-- Arsilus_Power, Arsilus_Groups y Arsilus_GearScore: 1) TOC y ficheros, 2) sintaxis, 3) globales, 4) patrones prohibidos, pcall solo en el núcleo y en
 -- las funciones permitidas, contextos "Bags:" de las bolsas y abreviaturas,
 -- 5) traducciones (paridad, claves usadas; los módulos caen en las del núcleo), 6) listas de pruebas de
 -- tests/run.lua (tests/<parte>/test_*.lua), 7) la misma versión en todas las TOC y en el código del núcleo,
@@ -78,6 +78,11 @@ local ADDONS = {
     name = "Arsilus_Groups", toc = "Arsilus_Groups/Arsilus_Groups.toc", root = "Arsilus_Groups/",
     folders = { "Core/", "Frames/", "UI/", "Locales/" }, globals = {},
     localeFallback = "Arsilus", module = true, tests = "tests/groups/",
+  },
+  {
+    name = "Arsilus_GearScore", toc = "Arsilus_GearScore/Arsilus_GearScore.toc", root = "Arsilus_GearScore/",
+    folders = { "Core/", "Frames/", "UI/", "Locales/" }, globals = {},
+    localeFallback = "Arsilus", module = true, tests = "tests/gearscore/",
   },
 }
 
@@ -406,7 +411,7 @@ for _, path in ipairs(luaFiles) do
   end
 end
 
--- 6) Listas de pruebas: tests/core, tests/healing, tests/tank, tests/bags, tests/power y tests/groups (tests/lib son ayudantes).
+-- 6) Listas de pruebas: tests/core, tests/healing, tests/tank, tests/bags, tests/power, tests/groups y tests/gearscore (tests/lib son ayudantes).
 local function IsTestFile(path)
   return string.match(path, "^tests/[%w_]+/test_[%w_]+%.lua$") ~= nil
 end

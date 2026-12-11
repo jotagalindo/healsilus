@@ -1,0 +1,21 @@
+## Interface: 16001
+## Title: Arsilus |cffff9900GearScore|r
+## Notes: GearScore and average item level: in player and item tooltips, on the character sheet and in the inspect window.
+## Notes-esES: GearScore y nivel de objeto medio: en el tooltip de jugadores y objetos, en la hoja de personaje y al inspeccionar.
+## Notes-esMX: GearScore y nivel de objeto medio: en el tooltip de jugadores y objetos, en la hoja de personaje y al inspeccionar.
+## Author: jotagalindo
+## Version: 0.2.2
+## Dependencies: Arsilus
+## IconTexture: Interface\AddOns\Arsilus\Media\Logo
+
+Core\Init.lua
+Locales\enUS.lua
+Locales\esES.lua
+Core\Database.lua
+Core\Score.lua
+Core\Inspect.lua
+Frames\Tooltips.lua
+Frames\PaperDoll.lua
+UI\TabGearScore.lua
+Core\GearScoreDiagnostics.lua
+Core\Bootstrap.lua

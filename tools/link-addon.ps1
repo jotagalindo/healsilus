@@ -1,5 +1,5 @@
 # Enlaza cada carpeta de addon del repositorio (Healsilus, Arsilus, Arsilus_Healing, Arsilus_Tank, Arsilus_Bags,
-# Arsilus_Power y Arsilus_Groups)
+# Arsilus_Power, Arsilus_Groups y Arsilus_GearScore)
 # en AddOns con una junction (no copia ficheros).
 # Una carpeta de verdad (una copia instalada) no se toca: el script se para antes de enlazar nada y pide apartarla.
 # Una junction que apunta a otro sitio (la de Healsilus apuntaba a la raíz del repositorio antes de Arsilus) se
@@ -14,7 +14,7 @@ if (-not (Test-Path $AddOnsPath)) {
 }
 
 $links = foreach ($name in @("Healsilus", "Arsilus", "Arsilus_Healing", "Arsilus_Tank", "Arsilus_Bags", "Arsilus_Power",
-  "Arsilus_Groups")) {
+  "Arsilus_Groups", "Arsilus_GearScore")) {
   @{ Name = $name; Source = (Join-Path $repository $name) }
 }
 
