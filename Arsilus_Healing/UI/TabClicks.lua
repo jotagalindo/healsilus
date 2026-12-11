@@ -1,5 +1,6 @@
 -- Pestaña Clics: tabla de 8 combinaciones de modificadores × 5 botones del ratón.
--- Cada casilla acepta arrastrar un hechizo, elegirlo de un menú (con rango), escribir una macro, objetivo o menú.
+-- Cada casilla acepta arrastrar un hechizo, elegirlo de un menú (con rango: el más alto, uno fijo o según el nivel del
+-- objetivo), escribir una macro, objetivo o menú. Una marca a la derecha dice qué rango lanza y el tooltip, todos.
 local _, ns = ...
 local L = ns.L
 local Widgets = ns.Widgets
@@ -56,7 +57,26 @@ local function SetBinding(key, binding)
   ns.Config:Changed("bindings")
 end
 
--- Devuelve texto, icono y si la casilla es válida (false = se pinta en rojo).
+-- Marca corta del rango de un clic de hechizo: "R3" (fijo), "auto" (según el nivel del objetivo) o "máx" (el más
+-- alto, si el hechizo tiene varios). nil para lo demás.
+function TabClicks.RankBadge(binding)
+  if binding.kind ~= "spell" then
+    return nil
+  end
+  if binding.byLevel then
+    return L.RANK_BADGE_LEVEL
+  end
+  if binding.rank then
+    return string.format(L.RANK_BADGE, binding.rank)
+  end
+  local entry = ns.Spells:Entry(binding.spellID)
+  if entry and entry.maxRank > 1 then
+    return L.RANK_BADGE_MAX
+  end
+  return nil
+end
+
+-- Devuelve texto, icono, si la casilla es válida (false = se pinta en rojo) y la marca de su rango (RankBadge).
 function TabClicks.Describe(binding, key)
   if not binding then
     if key == "1" then
@@ -69,11 +89,10 @@ function TabClicks.Describe(binding, key)
   end
   if binding.kind == "spell" then
     local name = ns.Spells:GetName(binding.spellID) or ("#" .. binding.spellID)
-    local text = binding.rank and string.format(L.BINDING_RANK, name, binding.rank) or name
     local known = ns.Spells:IsKnown(binding.spellID)
       or (binding.fallbackSpellID ~= nil and ns.Spells:IsKnown(binding.fallbackSpellID))
     local valid = known and ns.ClickCast.ResolveSpell(binding) ~= nil
-    return text, ns.Spells:GetIcon(binding.spellID), valid
+    return name, ns.Spells:GetIcon(binding.spellID), valid, TabClicks.RankBadge(binding)
   elseif binding.kind == "macro" then
     return L.BINDING_MACRO, MACRO_ICON, true
   elseif binding.kind == "target" then
@@ -86,13 +105,92 @@ function TabClicks.Describe(binding, key)
   return L.BINDING_MENU, nil, true
 end
 
+-- Texto de un clic en una sola línea, con su rango: "Toque de sanación (R3)" (menús de Buffs y Debuffs).
+function TabClicks.Label(binding, key)
+  local text, _, _, badge = TabClicks.Describe(binding, key)
+  if badge then
+    return string.format("%s (%s)", text, badge)
+  end
+  return text
+end
+
+-- Líneas del tooltip de un clic de hechizo con rangos: cómo elige el rango, cada rango aprendido con su nivel (de
+-- más alto a más bajo; current, el que lanza siempre) y ayuda. { text, rank, current, note, hint }. Vacío si el
+-- hechizo no tiene rangos o no es un hechizo.
+function TabClicks.TooltipLines(binding)
+  local lines = {}
+  if binding.kind ~= "spell" then
+    return lines
+  end
+  local entry = ns.Spells:Entry(binding.spellID)
+  if not entry or (entry.maxRank <= 1 and not binding.rank) then
+    return lines
+  end
+  local castRank
+  if binding.byLevel then
+    lines[1] = { text = L.RANK_TOOLTIP_LEVEL }
+  elseif binding.rank then
+    castRank = binding.rank
+    local rankInfo = entry.ranks[castRank]
+    lines[1] = { text = string.format(L.RANK_TOOLTIP_FIXED, rankInfo and rankInfo.subName or string.format(L.RANK_BADGE, castRank)) }
+  else
+    castRank = entry.maxRank
+    lines[1] = { text = string.format(L.RANK_TOOLTIP_MAX, entry.ranks[castRank].subName) }
+  end
+  for rank = entry.maxRank, 1, -1 do
+    local rankInfo = entry.ranks[rank]
+    if rankInfo then
+      lines[#lines + 1] = { text = TabClicks.RankText(rankInfo, L.RANK_TOOLTIP_RANK), rank = true, current = rank == castRank }
+    end
+  end
+  if binding.byLevel then
+    lines[#lines + 1] = { text = L.RANK_TOOLTIP_LEVEL_NOTE, note = true }
+  end
+  lines[#lines + 1] = { text = L.RANK_TOOLTIP_HINT, hint = true }
+  return lines
+end
+
+-- "Rango 3" con el nivel al que se aprende, con el formato dado ("%s · nivel %d"), si el cliente lo sabe.
+function TabClicks.RankText(rankInfo, format)
+  if rankInfo.level then
+    return string.format(format, rankInfo.subName, rankInfo.level)
+  end
+  return rankInfo.subName
+end
+
+function TabClicks:ShowTooltip(cell)
+  local binding = Bindings()[cell.key]
+  GameTooltip:SetOwner(cell, "ANCHOR_RIGHT")
+  GameTooltip:SetText(cell.title)
+  GameTooltip:AddLine((TabClicks.Describe(binding, cell.key)), 1, 1, 1)
+  for _, line in ipairs(binding and TabClicks.TooltipLines(binding) or {}) do
+    if line.current then
+      GameTooltip:AddLine(line.text, 0.1, 1, 0.1)
+    elseif line.rank then
+      GameTooltip:AddLine(line.text, 0.7, 0.7, 0.7)
+    elseif line.note or line.hint then
+      GameTooltip:AddLine(line.text, 0.6, 0.8, 1, true)
+    else
+      GameTooltip:AddLine(line.text, 1, 0.82, 0)
+    end
+  end
+  GameTooltip:Show()
+end
+
+-- Con "Ver todos los rangos" en el libro de Forever se arrastra un rango concreto: si no es el más alto, el clic
+-- lanza ese. El más alto (o el libro con solo el más alto) sigue al más alto que se aprenda.
 function TabClicks:ReceiveDrag(cell)
   local cursorType, _, _, spellID = GetCursorInfo()
   if cursorType ~= "spell" or not spellID then
     return
   end
   ClearCursor()
-  SetBinding(cell.key, { kind = "spell", spellID = spellID })
+  local rank, entry = ns.Spells:RankOf(spellID)
+  if rank and rank < entry.maxRank then
+    SetBinding(cell.key, { kind = "spell", spellID = spellID, rank = rank })
+  else
+    SetBinding(cell.key, { kind = "spell", spellID = spellID })
+  end
 end
 
 local function EditMacro(cell)
@@ -126,10 +224,13 @@ function TabClicks:OpenMenu(cell)
         spellItem:CreateButton(L.MENU_MAX_RANK, function()
           SetBinding(cell.key, { kind = "spell", spellID = preferred })
         end)
+        spellItem:CreateButton(L.MENU_RANK_BY_LEVEL, function()
+          SetBinding(cell.key, { kind = "spell", spellID = preferred, byLevel = true })
+        end)
         for rank = entry.maxRank, 1, -1 do
           local rankInfo = entry.ranks[rank]
           if rankInfo then
-            spellItem:CreateButton(rankInfo.subName, function()
+            spellItem:CreateButton(TabClicks.RankText(rankInfo, L.MENU_RANK_LEVEL), function()
               SetBinding(cell.key, { kind = "spell", spellID = rankInfo.spellID, rank = rank })
             end)
           end
@@ -166,9 +267,14 @@ local function CreateCell(panel, key, title)
   cell.icon = cell:CreateTexture(nil, "ARTWORK")
   cell.icon:SetSize(18, 18)
   cell.icon:SetPoint("LEFT", cell, "LEFT", 3, 0)
+  -- La marca del rango va a la derecha y no se corta: el nombre se corta antes que ella (vacía, no ocupa nada).
+  cell.rank = cell:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  cell.rank:SetPoint("RIGHT", cell, "RIGHT", -3, 0)
+  cell.rank:SetJustifyH("RIGHT")
+  cell.rank:SetWordWrap(false)
   cell.text = cell:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   cell.text:SetPoint("LEFT", cell.icon, "RIGHT", 4, 0)
-  cell.text:SetPoint("RIGHT", cell, "RIGHT", -3, 0)
+  cell.text:SetPoint("RIGHT", cell.rank, "LEFT", -2, 0)
   cell.text:SetJustifyH("LEFT")
   cell.text:SetWordWrap(false)
   cell.key, cell.title = key, title
@@ -185,15 +291,23 @@ local function CreateCell(panel, key, title)
   cell:SetScript("OnReceiveDrag", function(self)
     TabClicks:ReceiveDrag(self)
   end)
+  cell:SetScript("OnEnter", function(self)
+    TabClicks:ShowTooltip(self)
+  end)
+  cell:SetScript("OnLeave", function()
+    GameTooltip:Hide()
+  end)
   return cell
 end
 
 function TabClicks.Build(panel)
   local help = Widgets.Note(panel, L.CLICKS_HELP, ns.Config.SIZE.content[1])
   help:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, 0)
+  TabClicks.help, TabClicks.headers = help, {}
   for column, button in ipairs(ns.MOUSE_BUTTONS) do
     local header = Widgets.Label(panel, BUTTON_LABELS[button], "GameFontNormalSmall")
     header:SetPoint("TOPLEFT", panel, "TOPLEFT", LABEL_WIDTH + (column - 1) * CELL_WIDTH, GRID_TOP + 16)
+    TabClicks.headers[column] = header
   end
   for row, prefix in ipairs(ns.BINDING_PREFIXES) do
     local rowTop = GRID_TOP - (row - 1) * CELL_HEIGHT
@@ -217,8 +331,9 @@ end
 function TabClicks.Refresh()
   TabClicks.options:Refresh()
   for key, cell in pairs(TabClicks.cells) do
-    local text, icon, valid = TabClicks.Describe(Bindings()[key], key)
+    local text, icon, valid, badge = TabClicks.Describe(Bindings()[key], key)
     cell.text:SetText(text)
+    cell.rank:SetText(badge or "")
     cell.icon:SetTexture(icon)
     cell.icon:SetShown(icon ~= nil)
     if valid then

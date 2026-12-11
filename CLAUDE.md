@@ -141,7 +141,7 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   2026-12-07 desde `Healsilus_Bags.lua` (copias para volver a Healsilus: `Interface\Healsilus-backup-2026-12-07-arsilus`,
   `Interface\Healsilus_Bags-backup-2026-12-07-arsilus` y `Healsilus*.lua.backup-2026-12-07-arsilus` en `SavedVariables`).
 - El usuario tiene tu % de amenaza en "encima del nivel" con fondo (perfil activo, `plates.threat`).
-- Pendiente de probar en el juego: los apartados 33 a 73 de la checklist; en el 69, sobre todo que el marco
+- Pendiente de probar en el juego: los apartados 33 a 74 de la checklist; en el 69, sobre todo que el marco
   con tercera barra de Forever encaje con el suyo.
 - Pendiente del plan: renombrar el repo a `jotagalindo/arsilus` (tarea 19), cuando el usuario lo pida.
 - Espinas que sigue saliendo como que falta en quien ya tiene "un hechizo más poderoso" (captura en mazmorra, barras de
@@ -1188,4 +1188,29 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
 - La #23 con `main` dentro (choques en CLAUDE.md y en la versión de `Arsilus/Core/Init.lua`), CI en verde y fusionada
   con squash. Versión 0.2.2 en las siete TOC y en `Arsilus/Core/Init.lua`, notas en `docs/releases/v0.2.2.md`. Hay una
   carpeta nueva: hay que cerrar y abrir el juego.
+
+### 2026-12-10 — Clics: ver el rango y elegirlo según el nivel del objetivo (rama `claude/click-ranks`)
+
+- Petición (captura de Curación → Clics): "necesito saber qué rango tengo, que voy a curar a low levels". Y luego:
+  que el hechizo se lance según el nivel del objetivo. El usuario eligió una marca y un tooltip en cada casilla, el
+  rango por nivel como opción de cada hechizo y la regla "el rango de alguien de su nivel".
+- Cómo era: el menú de la casilla ya tenía un submenú de rangos (`binding.rank`, `/cast Nombre(Rango 3)`), pero la
+  casilla corta el texto ("Recrecimiento…") y no decía qué rango lanza. Además arrastrar un rango concreto desde el
+  libro (Forever tiene "Ver todos los rangos") guardaba solo su ID y lanzaba el más alto.
+- Pestaña: `TabClicks.RankBadge` ("máx", "R3", "auto") en una marca dorada a la derecha de la casilla, que no se
+  corta; tooltip (`TabClicks.TooltipLines`) con cómo elige el rango y cada rango con su nivel; el submenú de cada
+  hechizo gana "Según el nivel del objetivo" y el nivel de cada rango; arrastrar un rango que no es el más alto lo
+  deja fijo. Buffs y Debuffs nombran el clic con su rango (`TabClicks.Label`). Fuera `L.BINDING_RANK`.
+- Rango por nivel (`binding.byLevel`, no junto a `rank`): `Spells` guarda el nivel de cada rango
+  (`C_Spell.GetSpellLevelLearned`) y `RankForLevel` da el más alto que se aprende a ese nivel o antes (el más alto se
+  lanza por el nombre; sin nivel, secreto o sin el nivel de algún rango, también). `ClickCast`: la lista de atributos
+  lleva el más alto (lo que copia la cabecera) y cada barra escribe el de su unidad (`ApplyToButton`/`WriteRanks`,
+  `healsilusRankValues`: solo lo que cambia); `UpdateRanks` al cambiar la barra de unidad o de persona (`RefreshUnit`,
+  objetivo y foco) y `UNIT_LEVEL`, por `ns.CombatQueue`. En combate el fragmento seguro solo cambia la unidad (el
+  entorno restringido de Forever no tiene `UnitLevel`): una barra que pasa a otra persona sigue con su rango hasta
+  salir. La huella de la lista marca los clics por nivel. El mundo falso tiene `UnitLevel`,
+  `C_Spell.GetSpellLevelLearned` y `UNIT_LEVEL`. Checklist 74.
+- PR #32. Instalada (`AddOns\Arsilus_Healing` con `robocopy /MIR`; lo instalado era lo de `main`), sin ficheros nuevos
+  en el TOC: basta `/reload`. Copia anterior: `Interface\Arsilus_Healing-backup-2026-12-10-clickranks`. Sin probar en
+  el juego.
 

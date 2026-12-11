@@ -578,3 +578,15 @@ Con "Seleccionar al lanzar" marcado en Curación → Clics:
 - [ ] Con "Fuera de combate, cualquier clic sobre alguien muerto lo resucita" (pestaña Clics), un compañero muere y libera el espíritu: su barra sigue diciendo "Muerto" y, fuera de combate, un clic sobre ella lanza Revivir sobre él (cerca de su cadáver), aunque esté de fantasma en el cementerio.
 - [ ] Le llega la petición de resurrección; al aceptarla vuelve con vida y la barra recupera sus clics normales.
 - [ ] Ponerse ausente o no molestar no cambia nada en las barras ni en sus clics.
+
+## 74. Curación: ver y elegir el rango de cada clic, también según el nivel del objetivo
+En Curación → Clics:
+- [ ] Cada casilla con un hechizo de varios rangos lleva a la derecha, en dorado, una marca que no se corta: "máx" (el más alto), "R3" (rango fijo) o "auto" (según el nivel del objetivo). Rapidez de la naturaleza y los hechizos de un solo rango no llevan marca.
+- [ ] Con el ratón encima de una casilla sale su tooltip: el clic ("Sin modificador + Izquierdo"), el hechizo, cómo elige el rango ("Rango más alto: ahora Rango 9", "Lanza siempre: Rango 3" o "Rango según el nivel del objetivo") y todos los rangos aprendidos con su nivel ("Rango 4 · nivel 20"), con el que lanza en verde.
+- [ ] Clic izquierdo → Hechizo → Toque de sanación: el submenú tiene "Rango máximo", "Según el nivel del objetivo" y cada rango con su nivel ("Rango 3 (nivel 14)"). Elegir uno cambia la marca.
+- [ ] En el libro de hechizos, con "Ver todos los rangos" en su menú de ajustes, arrastrar un rango bajo a una casilla deja ese rango ("R3"); arrastrar el más alto deja "máx".
+- [ ] Con un clic en "auto", fuera de combate, curar a alguien de nivel bajo lanza el rango que tendría alguien de su nivel (en el registro de combate o en la barra de lanzamiento sale el rango); a uno de nivel 60, el más alto.
+- [ ] Alguien del grupo sube de nivel: su siguiente cura con ese clic usa el rango nuevo.
+- [ ] En combate, si alguien entra o sale del grupo y las barras se reordenan, el clic "auto" sigue curando a quien enseña la barra (quizá con el rango de antes); al acabar el combate cada barra vuelve a su rango.
+- [ ] Bloques de objetivo y foco: el clic "auto" usa el nivel de tu objetivo o tu foco de ahora.
+- [ ] En Buffs y Debuffs, la lista de clics los nombra con su rango ("Shift + Izquierdo · Recrecimiento (R3)").

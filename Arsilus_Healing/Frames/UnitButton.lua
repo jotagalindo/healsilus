@@ -530,10 +530,11 @@ function UnitButton:SetUnit(button, unit)
 end
 
 -- Lo que hay que rehacer cuando el token de una barra pasa a ser otra persona (otra unidad, o la misma tras un
--- cambio de grupo): sus auras nativas, el override de clics y todo lo que se pinta.
+-- cambio de grupo): sus auras nativas, el override de clics, el rango por nivel de sus clics y todo lo que se pinta.
 function UnitButton:RefreshUnit(button)
   ns.Containers:SetUnit(button, button.unit)
   ns.DispelOverride:MarkDirty(button)
+  ns.ClickCast:UpdateRanks(button)
   self:UpdateAll(button)
 end
 
@@ -1162,6 +1163,7 @@ function UnitButton:UpdateUnitToken(token)
   for button in pairs(self.buttons) do
     if button.unit == token then
       ns.Containers:SetUnit(button, token)
+      ns.ClickCast:UpdateRanks(button)
       self:UpdateAll(button)
     end
   end

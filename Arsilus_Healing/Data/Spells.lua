@@ -1,5 +1,6 @@
--- Hechizos: nombres localizados por ID y rangos aprendidos leídos del libro de hechizos.
--- El atributo "spell" usa el nombre (rango más alto) o "Nombre(subtexto del rango)" para un rango fijo.
+-- Hechizos: nombres localizados por ID y rangos aprendidos leídos del libro de hechizos, con el nivel al que se
+-- aprende cada uno. El atributo "spell" usa el nombre (rango más alto) o "Nombre(subtexto del rango)" para un rango
+-- fijo.
 local _, ns = ...
 
 local Spells = { byName = {}, scanned = false }
@@ -30,6 +31,19 @@ function Spells:GetIcon(spellID)
   return info and info.iconID or nil
 end
 
+-- Nivel al que se aprende un hechizo (C_Spell.GetSpellLevelLearned, de la documentación de Forever), o nil si el
+-- cliente no lo sabe (da 0 para un hechizo que no conoce).
+function Spells.LevelLearned(spellID)
+  if not C_Spell or not C_Spell.GetSpellLevelLearned then
+    return nil
+  end
+  local level = C_Spell.GetSpellLevelLearned(spellID)
+  if type(level) ~= "number" or ns.IsSecret(level) or level <= 0 then
+    return nil
+  end
+  return level
+end
+
 function Spells:AddSpellbookEntry(name, spellID, subName, iconID)
   local entry = self.byName[name]
   if not entry then
@@ -39,7 +53,7 @@ function Spells:AddSpellbookEntry(name, spellID, subName, iconID)
   entry.spellIDs[spellID] = true
   local rank = Spells.ParseRank(subName)
   if rank then
-    entry.ranks[rank] = { spellID = spellID, subName = subName }
+    entry.ranks[rank] = { spellID = spellID, subName = subName, level = Spells.LevelLearned(spellID) }
     if rank > entry.maxRank then
       entry.maxRank = rank
     end
@@ -84,8 +98,7 @@ end
 
 -- Conocido = algún rango con ese nombre está en el libro.
 function Spells:IsKnown(spellID)
-  local name = self:GetName(spellID)
-  return name ~= nil and self.byName[name] ~= nil
+  return self:Entry(spellID) ~= nil
 end
 
 function Spells:CastString(spellID, rank)
@@ -104,13 +117,59 @@ function Spells:CastString(spellID, rank)
   return name .. "(" .. rankInfo.subName .. ")"
 end
 
+-- Los rangos aprendidos del hechizo (por su nombre: todos los rangos se llaman igual), o nil.
+function Spells:Entry(spellID)
+  local name = self:GetName(spellID)
+  return name and self.byName[name] or nil
+end
+
+-- El rango de un ID concreto (el que se arrastra del libro con "Ver todos los rangos") y su hechizo, o nil.
+function Spells:RankOf(spellID)
+  local entry = self:Entry(spellID)
+  if not entry then
+    return nil
+  end
+  for rank, rankInfo in pairs(entry.ranks) do
+    if rankInfo.spellID == spellID then
+      return rank, entry
+    end
+  end
+  return nil
+end
+
+-- Rango para un objetivo de ese nivel: el más alto que se aprende a ese nivel o antes (el que tendría alguien de
+-- su nivel); por debajo del primero, el más bajo aprendido. nil = el más alto (se lanza por el nombre): también sin
+-- nivel, sin rangos o si el cliente no dice a qué nivel se aprende alguno.
+function Spells:RankForLevel(spellID, level)
+  local entry = self:Entry(spellID)
+  if type(level) ~= "number" or not entry or entry.maxRank <= 1 then
+    return nil
+  end
+  local best, lowest
+  for rank, rankInfo in pairs(entry.ranks) do
+    if not rankInfo.level then
+      return nil
+    end
+    if rankInfo.level <= level and (best == nil or rank > best) then
+      best = rank
+    end
+    if lowest == nil or rank < lowest then
+      lowest = rank
+    end
+  end
+  local chosen = best or lowest
+  if chosen == entry.maxRank then
+    return nil
+  end
+  return chosen
+end
+
 -- En vanilla cada rango tiene su ID; los filtros de auras necesitan todos.
 function Spells:ExpandRanks(spellIDSet)
   local expanded = {}
   for spellID in pairs(spellIDSet) do
     expanded[spellID] = true
-    local name = self:GetName(spellID)
-    local entry = name and self.byName[name]
+    local entry = self:Entry(spellID)
     if entry then
       for rankSpellID in pairs(entry.spellIDs) do
         expanded[rankSpellID] = true
