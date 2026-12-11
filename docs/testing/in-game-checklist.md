@@ -578,3 +578,11 @@ Con "Seleccionar al lanzar" marcado en Curación → Clics:
 - [ ] Con "Fuera de combate, cualquier clic sobre alguien muerto lo resucita" (pestaña Clics), un compañero muere y libera el espíritu: su barra sigue diciendo "Muerto" y, fuera de combate, un clic sobre ella lanza Revivir sobre él (cerca de su cadáver), aunque esté de fantasma en el cementerio.
 - [ ] Le llega la petición de resurrección; al aceptarla vuelve con vida y la barra recupera sus clics normales.
 - [ ] Ponerse ausente o no molestar no cambia nada en las barras ni en sus clics.
+
+## 76. Curación: fuera de alcance, el clic no lanza sobre ti
+Con "Seleccionar al lanzar" marcado en Curación → Clics:
+- [ ] Clic con un hechizo de curación sobre la barra de alguien a más de 40 m (barra atenuada): queda seleccionado, sale "Fuera de alcance" y no se lanza nada (ni sobre ti ni sobre nadie: sin gasto de maná ni enfriamiento).
+- [ ] Lo mismo con los clics "Poner el buff que falta" y "su versión de grupo": la Marca o el Don no caen sobre ti.
+- [ ] Dentro de alcance, el clic sigue curando a quien se pulsa y lo selecciona.
+- [ ] Clic sobre tu propia barra: te cura a ti.
+- [ ] Bloques de objetivo y foco: el clic lanza sobre tu objetivo o tu foco.

@@ -147,6 +147,10 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
 - Espinas que sigue saliendo como que falta en quien ya tiene "un hechizo más poderoso" (captura en mazmorra, barras de
   "Mala"): en otra sesión (rama `claude/exciting-herschel-0e6cb3`), sin código todavía; espera dos `/run` del juego con
   los buffs del objetivo.
+- Fuera de alcance, el clic de curación lanzaba el hechizo sobre ti (con "Seleccionar al lanzar"): rama
+  `claude/no-self-cast-out-of-range`, PR sin fusionar. Instalada en el juego sin `/MIR` (la copia instalada lleva
+  cambios de otras PR en `Arsilus_Healing`): solo el diff de `Frames/ClickCast.lua`, con `patch`; basta `/reload`.
+  Copia anterior: `Interface\Arsilus_Healing-backup-2026-12-11-noselfcast`. Checklist 76 sin probar.
 
 ## Registro
 
@@ -1189,3 +1193,21 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   con squash. Versión 0.2.2 en las siete TOC y en `Arsilus/Core/Init.lua`, notas en `docs/releases/v0.2.2.md`. Hay una
   carpeta nueva: hay que cerrar y abrir el juego.
 
+
+### 2026-12-11 — Curación: fuera de alcance, el clic no lanza sobre ti (rama `claude/no-self-cast-out-of-range`)
+
+- Síntoma, con la PR #27 (0.2.2) y "Seleccionar al lanzar": el clic sobre alguien fuera de alcance lo selecciona, pero
+  el hechizo cae sobre el propio jugador. El usuario quiere "Fuera de alcance" y que no se lance nada.
+- La macro era `/target [@party3]` + `/cast [@party3] hechizo` (+ `/stopspelltarget`). El `/cast` de Forever
+  (`SlashCommands.lua`) es `CastSpellByName(hechizo, unidad)`; con la unidad escrita y fuera de alcance, el juego la
+  cambia por ti (lanzamiento automático sobre uno mismo, `autoSelfCast`, de serie encendido; el usuario no lo tiene
+  en `Config.wtf`). Visto por lo que pasa en el juego, no hay documentación de ese paso. HealBot para Forever
+  (`HealBot_Action.lua:5964`) escribe `[@unidad,help]`, que fuera de alcance sigue valiendo y no lo evitaría.
+- Arreglo: `ClickCast.SpellMacro` con "Seleccionar al lanzar" escribe `/cast hechizo` sin unidad, detrás del `/target`:
+  lanza sobre el objetivo que acaba de seleccionar, como un botón de la barra de acción con un aliado fuera de alcance
+  ("Fuera de alcance"). Vale para los clics de hechizo, los de buff y el override. `UNIT_SNIPPET` y `ForUnit` solo
+  reescriben el `/target`. Sin "Seleccionar al lanzar" el `/cast` sigue con la unidad (no se puede lanzar sobre el
+  objetivo sin cambiarlo).
+- Prueba nueva "selects someone out of range and says out of range instead of casting on you" (`RunClick` imita lo
+  que hace el juego con cada línea; falla con el código anterior). 1048 pruebas OK. Checklist 76.
+- Instalada sin `/MIR` (ver "Estado actual"), basta `/reload`.
