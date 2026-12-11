@@ -36,14 +36,20 @@ local function LoadOverride()
   local debuffs = { party1 = {} }
   local buffs = { party1 = {} }
   environment.C_UnitAuras = {
-    -- Se piden todos los debuffs ("HARMFUL"): el addon decide cuáles puedes quitar.
+    -- Se piden todos los debuffs ("HARMFUL"): el addon decide cuáles puedes quitar. Los buffs ("HELPFUL") los recorre
+    -- MissingBuffs: buffs[unidad][nombre] = true, en orden de nombre.
     GetAuraDataByIndex = function(unit, position, filter)
+      if filter == "HELPFUL" then
+        local names = {}
+        for name in pairs(buffs[unit] or {}) do
+          names[#names + 1] = name
+        end
+        table.sort(names)
+        return names[position] and { name = names[position], expirationTime = 0 } or nil
+      end
       assert(filter == "HARMFUL", "unexpected filter " .. tostring(filter))
       local dispelName = debuffs[unit] and debuffs[unit][position]
       return dispelName and { dispelName = dispelName } or nil
-    end,
-    GetAuraDataBySpellName = function(unit, name)
-      return buffs[unit] and buffs[unit][name] and { name = name, expirationTime = 0 } or nil
     end,
   }
   environment.UnitExists = function()

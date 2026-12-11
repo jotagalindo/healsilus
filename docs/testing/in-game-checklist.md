@@ -604,3 +604,8 @@ Con "Seleccionar al lanzar" marcado en Curación → Clics:
 - [ ] Dentro de alcance, el clic sigue curando a quien se pulsa y lo selecciona.
 - [ ] Clic sobre tu propia barra: te cura a ti.
 - [ ] Bloques de objetivo y foco: el clic lanza sobre tu objetivo o tu foco.
+## 77. Buffs: el de otro rango o de otra versión cuenta como puesto
+- [ ] En grupo con otro druida que pone Espinas o la Marca: quien la lleva de él no tiene el aviso de buff que falta ni la barra del color del aviso, aunque sea de otro rango que el tuyo. El clic sobre su barra hace lo normal, no lanza Espinas, y no sale "Ya está activo un hechizo más poderoso".
+- [ ] A quien no lleva Espinas ni la Marca le sigue saliendo el aviso, y el clic se la pone.
+- [ ] Lo que pusiste tú sigue avisando cuando le quedan menos de los minutos de la pestaña Buffs.
+- [ ] `/ars diag`: la línea de APIs de curación dice que existe `C_UnitAuras.GetAuraDataByIndex` y "Última lectura de buffs por barra" cuenta las barras como leídas.
