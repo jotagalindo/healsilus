@@ -124,12 +124,19 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   junctions; se niega mientras alguna de las ocho sea una carpeta de verdad y avisa si queda
   `AddOns\Healsilus_Bags`).
 
-## Estado actual (2026-12-10)
+## Estado actual (2026-12-11)
 
-- Versión publicada: **0.2.2** (beta), PR de la release (rama `claude/release-0.2.2`), fusionada en `main` el 2026-12-10
-  porque el usuario lo pidió; `release.yml` publica `Arsilus-0.2.2.zip` (siete carpetas, con `Arsilus_Groups`) con las
-  notas de `docs/releases/v0.2.2.md`. Solo añade la PR #23 (módulo nuevo `Arsilus_Groups`, "Grupos": filtra Buscar
-  grupo por clase; checklist 67), fusionada en `main` con squash el 2026-12-10 porque el usuario lo pidió.
+- Versión publicada: **0.3.0** (beta), PR de la release (rama `claude/release-0.3.0`), fusionada en `main` el 2026-12-11
+  porque el usuario pidió la release; `release.yml` publica `Arsilus-0.3.0.zip` (ocho carpetas, con
+  `Arsilus_GearScore`) con las notas de `docs/releases/v0.3.0.md`. Lleva las PR #32 a #36, fusionadas en `main` con
+  squash el 2026-12-11 porque el usuario pidió juntarlas y hacer la release:
+  - #32 el rango de cada clic a la vista y el rango según el nivel del objetivo (checklist 74);
+  - #33 se ve cuándo está encendido el modo vender de las bolsas (75);
+  - #34 fuera de alcance, el clic de curación ya no lanza sobre ti (76);
+  - #35 los buffs de otro rango o de otro jugador cuentan como puestos (77);
+  - #36 módulo nuevo `Arsilus_GearScore`: GearScore y nivel de objeto medio (78).
+- Antes, la 0.2.2 (PR #31, el 2026-12-10), con la PR #23 (módulo nuevo `Arsilus_Groups`, "Grupos": filtra Buscar grupo
+  por clase; checklist 67).
 - Antes, la 0.2.1 (PR #30, el 2026-12-10), con las PR #22 y #24 a #29, fusionadas en `main` con squash el 2026-12-10
   (#25 a #29 porque el usuario pidió la release):
   - #22 la cabecera dorada del estilo vanilla ya no tapa la línea del perfil (checklist 66);
@@ -142,23 +149,15 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
 - Antes: 0.1.0 (PR #12, el rework de Healsilus a Arsilus; plan `docs/superpowers/plans/2026-12-06-arsilus-core-rework.md`),
   0.1.1 (PR #13, pasada de rendimiento y arreglos vistos en el juego) y 0.2.0 (PR #21, las PR #14 a #20, con el módulo
   `Arsilus_Power`).
-- En el juego: la 0.2.2 de `main` (siete carpetas copiadas de `main` con `robocopy /MIR`, sin `AddOns\Healsilus_Bags`).
-  Copias de lo instalado antes: `Interface\<carpeta>-backup-2026-12-10-release022` (y las de la 0.2.1,
-  `-release021`). `ArsilusBagsDB` se hizo a mano el
+- En el juego: la 0.3.0 de `main` (ocho carpetas copiadas de `main` con `robocopy /MIR`, sin `AddOns\Healsilus_Bags` ni
+  `Gearscore_Forever`). Copias de lo instalado antes: `Interface\<carpeta>-backup-2026-12-11-release030` (y las de la
+  0.2.2 y la 0.2.1, `-backup-2026-12-10-release022` y `-release021`). `ArsilusBagsDB` se hizo a mano el
   2026-12-07 desde `Healsilus_Bags.lua` (copias para volver a Healsilus: `Interface\Healsilus-backup-2026-12-07-arsilus`,
   `Interface\Healsilus_Bags-backup-2026-12-07-arsilus` y `Healsilus*.lua.backup-2026-12-07-arsilus` en `SavedVariables`).
 - El usuario tiene tu % de amenaza en "encima del nivel" con fondo (perfil activo, `plates.threat`).
 - Pendiente de probar en el juego: los apartados 33 a 78 de la checklist; en el 69, sobre todo que el marco
   con tercera barra de Forever encaje con el suyo.
 - Pendiente del plan: renombrar el repo a `jotagalindo/arsilus` (tarea 19), cuando el usuario lo pida.
-- Fuera de alcance, el clic de curación lanzaba el hechizo sobre ti (con "Seleccionar al lanzar"): rama
-  `claude/no-self-cast-out-of-range`, PR #34 sin fusionar. Instalada en el juego sin `/MIR` (la copia instalada lleva
-  cambios de otras PR en `Arsilus_Healing`): solo el diff de `Frames/ClickCast.lua`, con `patch`; basta `/reload`.
-  Copia anterior: `Interface\Arsilus_Healing-backup-2026-12-11-noselfcast`. Checklist 76 sin probar.
-- Espinas que salía como que faltaba en quien ya tenía "un hechizo más poderoso": rama `claude/buff-more-powerful`, PR sin
-  fusionar. Instalada en el juego (`AddOns\Arsilus_Healing`, basta `/reload`). Checklist 77 sin probar.
-- Módulo nuevo `Arsilus_GearScore` (rama `claude/arsilus-gearscore`, PR sin fusionar; checklist 78): instalado en el
-  juego el 2026-12-11, sin probar. Sustituye a `Gearscore_Forever`, que ya no está en `AddOns`.
 
 ## Registro
 
@@ -1309,3 +1308,12 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   `tests/lib/gearscore_world.lua`), los scripts de empaquetado y enlace, `build.py` (icono `gearscore`), el README y el
   workflow de release. Con el grupo GearScore (siete grupos y quince pestañas), las pestañas de `/ars` miden 23 px.
 - 1111 pruebas OK. Checklist 78 (del 74 al 77 son de otras PR).
+
+### 2026-12-11 — Release 0.3.0 (rama `claude/release-0.3.0`)
+
+- El usuario pidió "junta todas las ramas, haz release". Se fusionaron en `main` una a una (squash) las PR #32 a #36,
+  cada una con `main` dentro y su CI en verde. Solo chocaban CLAUDE.md y la checklist (se juntan los dos lados, primero
+  lo de `main`), salvo una prueba de la #32 ("puts the rank inside the macro aimed at the bar's unit"), que esperaba
+  `/cast [@party3] …` con "Seleccionar al lanzar": desde la #34 ese `/cast` va sin unidad, y la prueba espera ahora eso.
+- Versión 0.3.0 (lleva un módulo nuevo) en las ocho TOC y en `Arsilus/Core/Init.lua`, notas en `docs/releases/v0.3.0.md`.
+  Hay una carpeta nueva: hay que cerrar y abrir el juego.

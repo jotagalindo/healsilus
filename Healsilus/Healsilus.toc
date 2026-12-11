@@ -4,7 +4,7 @@
 ## Notes-esES: Pasa tu configuración de Healsilus a Arsilus. Déjalo activado hasta que cada módulo de Arsilus que uses se haya cargado una vez con él; después puedes quitarlo.
 ## Notes-esMX: Pasa tu configuración de Healsilus a Arsilus. Déjalo activado hasta que cada módulo de Arsilus que uses se haya cargado una vez con él; después puedes quitarlo.
 ## Author: jotagalindo
-## Version: 0.2.2
+## Version: 0.3.0
 ## SavedVariables: HealsilusDB
 ## IconTexture: Interface\AddOns\Arsilus\Media\Logo
 
