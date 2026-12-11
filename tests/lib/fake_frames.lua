@@ -507,10 +507,19 @@ function FakeFrames.New(state, kind, name, parent, template)
       end
     end
   end
-  -- Como ContainerFrameItemButtonMixin:OnEnter en Forever (Mainline/ContainerFrame.lua), que llama a su OnUpdate:
-  -- el objeto deja de ser nuevo para el cliente (la bolsa es el ID del padre) y su brillo se apaga.
+  -- Como ContainerFrameItemButtonMixin en Forever (Mainline/ContainerFrame.lua): OnEnter llama a su OnUpdate, que
+  -- también es su UpdateTooltip (GameTooltip lo llama cada poco mientras el botón es su dueño). El objeto deja de ser
+  -- nuevo para el cliente (la bolsa es el ID del padre), su brillo se apaga y, sin mercader ni hechizo esperando
+  -- objetivo, el cursor vuelve al de serie (ResetCursor), igual que al quitar el ratón (OnLeave).
   if template == "ContainerFrameItemButtonTemplate" then
-    object.scripts.OnEnter = function(self)
+    local function ResetUnlessTargeting()
+      local environment = state and state.environment
+      if environment and environment.ResetCursor and not (environment.SpellIsTargeting
+        and environment.SpellIsTargeting()) then
+        environment.ResetCursor()
+      end
+    end
+    local function TemplateUpdate(self)
       local newItems = state and state.environment.C_NewItems
       if newItems then
         newItems.RemoveNewItem(self:GetParent():GetID(), self:GetID())
@@ -519,6 +528,12 @@ function FakeFrames.New(state, kind, name, parent, template)
       self.BattlepayItemTexture:Hide()
       self.flashAnim:Stop()
       self.newitemglowAnim:Stop()
+      ResetUnlessTargeting()
+    end
+    object.UpdateTooltip = TemplateUpdate
+    object.scripts.OnEnter = TemplateUpdate
+    object.scripts.OnLeave = function()
+      ResetUnlessTargeting()
     end
   end
   if state then

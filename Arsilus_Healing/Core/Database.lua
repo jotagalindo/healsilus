@@ -80,7 +80,7 @@ function Database.DefaultDispelColors()
 end
 
 local BINDING_FIELDS = {
-  spell = { kind = true, spellID = true, rank = true, fallbackSpellID = true },
+  spell = { kind = true, spellID = true, rank = true, byLevel = true, fallbackSpellID = true },
   macro = { kind = true, text = true },
   target = { kind = true },
   menu = { kind = true },
@@ -186,6 +186,8 @@ function Database.IsValidBinding(binding)
   if binding.kind == "spell" then
     return IsPositiveInteger(binding.spellID)
       and (binding.rank == nil or IsPositiveInteger(binding.rank))
+      -- byLevel: el rango sale del nivel de cada barra (Frames/ClickCast.lua); con un rango fijo no tiene sentido.
+      and (binding.byLevel == nil or (binding.byLevel == true and binding.rank == nil))
       and (binding.fallbackSpellID == nil or IsPositiveInteger(binding.fallbackSpellID))
   elseif binding.kind == "macro" then
     return type(binding.text) == "string" and #binding.text > 0 and #binding.text <= MAX_MACRO_LENGTH

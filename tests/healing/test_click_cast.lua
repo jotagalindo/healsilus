@@ -420,3 +420,169 @@ describe("ClickCast macros aimed at the bar's own unit", function()
     assertEquals(button.attributes.macrotext1, "/target [@party4]\n/cast Rejuvenecimiento\n/stopspelltarget")
   end)
 end)
+
+-- Rejuvenecimiento con los niveles de vanilla a los que se aprende cada rango (4, 10 y 16).
+describe("ClickCast ranks chosen by the level of each bar's unit", function()
+  local LEVELED_SPELLS = {
+    [774] = { name = "Rejuvenecimiento", level = 4 },
+    [1058] = { name = "Rejuvenecimiento", level = 10 },
+    [1430] = { name = "Rejuvenecimiento", level = 16 },
+  }
+  local LEVELED_BOOK = {
+    { spellID = 774, name = "Rejuvenecimiento", subName = "Rango 1" },
+    { spellID = 1058, name = "Rejuvenecimiento", subName = "Rango 2" },
+    { spellID = 1430, name = "Rejuvenecimiento", subName = "Rango 3" },
+  }
+
+  local function LoadLeveled(unitLevels)
+    local environment = Stubs.NewEnvironment({ spells = LEVELED_SPELLS, spellbook = LEVELED_BOOK, unitLevels = unitLevels })
+    local ns = Loader.LoadAddons(environment, FILES).healing
+    ns.Spells:Scan()
+    ns.UnitButton = { buttons = {} }
+    ns.Headers = { list = {} }
+    return ns, environment
+  end
+
+  local function LeveledProfile(ns, options)
+    local profile = ns.Database.DefaultProfile()
+    profile.bindings["1"] = { kind = "spell", spellID = 1430, byLevel = true }
+    profile.bindings["2"] = { kind = "spell", spellID = 1430 }
+    for key, value in pairs(options or {}) do
+      profile.clicks[key] = value
+    end
+    ns.Profiles = { active = profile }
+    return profile
+  end
+
+  local function Button(ns, unit)
+    local button = FakeSecureFrame(unit)
+    ns.UnitButton.buttons[button] = true
+    return button
+  end
+
+  it("accepts a binding by level, but not together with a fixed rank", function()
+    local ns = LoadLeveled()
+    assertTrue(ns.Database.IsValidBinding({ kind = "spell", spellID = 774, byLevel = true }))
+    assertEquals(ns.Database.IsValidBinding({ kind = "spell", spellID = 774, byLevel = "yes" }), false)
+    assertEquals(ns.Database.IsValidBinding({ kind = "spell", spellID = 774, byLevel = true, rank = 2 }), false)
+  end)
+
+  it("casts on each bar the rank that fits the level of its unit", function()
+    local ns = LoadLeveled({ party1 = 12, party2 = 60 })
+    local low, high, header = Button(ns, "party1"), Button(ns, "party2"), FakeSecureFrame()
+    ns.Headers.list[1] = header
+    ns.ClickCast:Apply(LeveledProfile(ns))
+    assertEquals(low.attributes.spell1, "Rejuvenecimiento(Rango 2)")
+    assertEquals(high.attributes.spell1, "Rejuvenecimiento")
+    -- El clic sin rango por nivel sigue con el más alto en todas.
+    assertEquals(low.attributes.spell2, "Rejuvenecimiento")
+    -- La cabecera guarda el más alto: es lo que copia una barra nueva hasta que se le pone su rango.
+    assertEquals(header.attributes["hs-attr-value-2"], "Rejuvenecimiento")
+  end)
+
+  it("puts the rank inside the macro aimed at the bar's unit", function()
+    local ns = LoadLeveled({ party3 = 5 })
+    local button = Button(ns, "party3")
+    ns.ClickCast:Apply(LeveledProfile(ns, { targetOnClick = true, avoidBlueCursor = true }))
+    -- Con "Seleccionar al lanzar", el /cast va sin unidad: al objetivo que acaba de seleccionar el /target.
+    assertEquals(button.attributes.macrotext1, "/target [@party3]\n/cast Rejuvenecimiento(Rango 1)\n/stopspelltarget")
+    -- El fragmento seguro cambia la unidad sin tocar el rango.
+    HandUnit(ns, button, "party4")
+    assertEquals(button.attributes.macrotext1, "/target [@party4]\n/cast Rejuvenecimiento(Rango 1)\n/stopspelltarget")
+  end)
+
+  it("gives the highest rank to a bar without unit or whose level is secret", function()
+    local ns, environment = LoadLeveled({ party1 = 12 })
+    local empty, hidden = Button(ns, nil), Button(ns, "party1")
+    environment.UnitLevel = function()
+      return Stubs.MakeSecret()
+    end
+    ns.ClickCast:Apply(LeveledProfile(ns))
+    assertEquals(empty.attributes.spell1, "Rejuvenecimiento")
+    assertEquals(hidden.attributes.spell1, "Rejuvenecimiento")
+  end)
+
+  it("follows a level up and waits for the end of combat to fix a bar that changed unit", function()
+    local ns, environment = LoadLeveled({ party1 = 12, party2 = 5 })
+    local button = Button(ns, "party1")
+    ns.ClickCast:Apply(LeveledProfile(ns))
+    environment.__state.unitLevels.party1 = 16
+    environment.__fireEvent("UNIT_LEVEL", "party1")
+    assertEquals(button.attributes.spell1, "Rejuvenecimiento")
+    -- En combate la cabecera le da otra persona: el código seguro no sabe su nivel, el rango espera.
+    environment.__state.inCombat = true
+    button:SetAttribute("unit", "party2")
+    ns.ClickCast:UpdateRanks(button)
+    assertEquals(button.attributes.spell1, "Rejuvenecimiento")
+    environment.__state.inCombat = false
+    environment.__fireEvent("PLAYER_REGEN_ENABLED")
+    assertEquals(button.attributes.spell1, "Rejuvenecimiento(Rango 1)")
+  end)
+
+  it("does not write the ranks again when nothing changed", function()
+    local ns, environment = LoadLeveled({ party1 = 12 })
+    local button = Button(ns, "party1")
+    ns.ClickCast:Apply(LeveledProfile(ns))
+    local writes = 0
+    local setAttribute = button.SetAttribute
+    button.SetAttribute = function(self, name, value)
+      writes = writes + 1
+      setAttribute(self, name, value)
+    end
+    environment.__fireEvent("UNIT_LEVEL", "party1")
+    ns.ClickCast:UpdateRanks(button)
+    ns.ClickCast:Apply(ns.Profiles.active)
+    assertEquals(writes, 0)
+  end)
+
+  it("fixes the rank of a button the header created with the copied clicks", function()
+    local ns = LoadLeveled({ party1 = 12 })
+    ns.ClickCast:Apply(LeveledProfile(ns))
+    local button = FakeSecureFrame("party1")
+    button.attributes.type1, button.attributes.spell1 = "spell", "Rejuvenecimiento"
+    ns.UnitButton.buttons[button] = true
+    ns.ClickCast:AdoptButton(button)
+    ns.ClickCast:UpdateRanks(button)
+    assertEquals(button.attributes.spell1, "Rejuvenecimiento(Rango 2)")
+  end)
+
+  it("gives a bar its rank back after a click override", function()
+    local ns = LoadLeveled({ party1 = 12 })
+    local button = Button(ns, "party1")
+    ns.ClickCast:Apply(LeveledProfile(ns))
+    ns.ClickCast:SetDispelOverride(button, "Curar envenenamiento")
+    assertEquals(button.attributes.spell1, "Curar envenenamiento")
+    -- Durante el override nada vuelve a poner el rango.
+    ns.ClickCast:UpdateRanks(button)
+    assertEquals(button.attributes.spell1, "Curar envenenamiento")
+    ns.ClickCast:SetDispelOverride(button, nil)
+    assertEquals(button.attributes.spell1, "Rejuvenecimiento(Rango 2)")
+  end)
+
+  it("gives a bar the highest rank back when the click stops following the level", function()
+    local ns = LoadLeveled({ party1 = 12 })
+    local button = Button(ns, "party1")
+    local profile = LeveledProfile(ns)
+    ns.ClickCast:Apply(profile)
+    assertEquals(button.attributes.spell1, "Rejuvenecimiento(Rango 2)")
+    profile.bindings["1"] = { kind = "spell", spellID = 1430 }
+    ns.ClickCast:Apply(profile)
+    assertEquals(button.attributes.spell1, "Rejuvenecimiento")
+  end)
+
+  it("follows a newly learned rank", function()
+    local ns, environment = LoadLeveled({ party1 = 12 })
+    -- Un libro propio con solo el rango 1: esta prueba lo cambia.
+    local book = { LEVELED_BOOK[1] }
+    environment.__state.spellbook = book
+    ns.Spells:Scan()
+    local button = Button(ns, "party1")
+    ns.ClickCast:Apply(LeveledProfile(ns))
+    assertEquals(button.attributes.spell1, "Rejuvenecimiento")
+    book[2] = LEVELED_BOOK[2]
+    book[3] = LEVELED_BOOK[3]
+    ns.Spells:Scan()
+    ns.ClickCast:Apply(ns.Profiles.active)
+    assertEquals(button.attributes.spell1, "Rejuvenecimiento(Rango 2)")
+  end)
+end)

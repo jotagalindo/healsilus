@@ -179,6 +179,70 @@ describe("Bags sell mode", function()
     assertEquals(#world.core.Diagnostics.errors, 0)
   end)
 
+  it("shows the sell mode with the merchant's cursor over the items, kept while the tooltip updates", function()
+    local ns, world = Load(nil)
+    local window = ns.Bags.windows.bags
+    window:Open()
+    local linen = window.liveButtons["0:2"]
+    -- Fuera del modo vender, el botón de la plantilla deja el cursor de serie.
+    world.cursor = "UI_MOVE_CURSOR"
+    linen:RunScript("OnEnter")
+    assertTrue(world.cursor == nil)
+    linen:RunScript("OnLeave")
+    window.sellButton:Click()
+    local marker = linen.healsilusMarker
+    marker:RunScript("OnEnter")
+    assertEquals(world.cursor, "BUY_CURSOR")
+    -- GameTooltip pone al día el tooltip del dueño cada poco (UpdateTooltip, el OnUpdate de la plantilla, que deja el
+    -- cursor de serie): el de vender sigue.
+    linen:UpdateTooltip()
+    assertEquals(world.cursor, "BUY_CURSOR")
+    marker:RunScript("OnLeave")
+    assertTrue(world.cursor == nil)
+    linen:UpdateTooltip()
+    assertTrue(world.cursor == nil)
+    -- Con un hechizo esperando objetivo, el cursor es el del hechizo.
+    world.spellTargeting = true
+    world.cursor = "CAST_CURSOR"
+    marker:RunScript("OnEnter")
+    assertEquals(world.cursor, "CAST_CURSOR")
+    marker:RunScript("OnLeave")
+    world.spellTargeting = false
+    -- Cerrar la ventana con el ratón encima de un objeto deja el cursor de serie.
+    marker:RunScript("OnEnter")
+    window:Close()
+    assertTrue(world.cursor == nil)
+    window:Open()
+    window.sellButton:Click()
+    linen:UpdateTooltip()
+    assertTrue(world.cursor == nil)
+    assertEquals(#world.core.Diagnostics.errors, 0)
+  end)
+
+  it("keeps the sell button pushed while sell mode is on, in the flat and in the vanilla theme", function()
+    local ns, world = Load(nil)
+    local window = ns.Bags.windows.bags
+    window:Open()
+    local button = window.sellButton
+    assertFalse(button.selected == true)
+    button:Click()
+    assertTrue(button.selected)
+    button:Click()
+    assertFalse(button.selected)
+    assertTrue(world.core.Theme:Set("vanilla"))
+    local vanilla = button.arsilusSkins.vanilla
+    assertEquals(vanilla.left.texture, "Interface\\Buttons\\UI-Panel-Button-Up")
+    assertFalse(vanilla.highlight:IsShown())
+    button:Click()
+    for _, piece in ipairs({ "left", "middle", "right" }) do
+      assertEquals(vanilla[piece].texture, "Interface\\Buttons\\UI-Panel-Button-Down")
+    end
+    assertTrue(vanilla.highlight:IsShown())
+    window:Close()
+    assertEquals(vanilla.left.texture, "Interface\\Buttons\\UI-Panel-Button-Up")
+    assertFalse(vanilla.highlight:IsShown())
+  end)
+
   it("has no sell mode in the bank window", function()
     local ns = Load(nil)
     assertTrue(ns.Bags.windows.bank.sellButton == nil)
