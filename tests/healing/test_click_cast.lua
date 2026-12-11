@@ -72,7 +72,7 @@ describe("ClickCast.BuildAttributes", function()
     local bindings = { ["shift-2"] = { kind = "spell", spellID = 774 } }
     assertEquals(AsPairs(ns.ClickCast.BuildAttributes(bindings, FakeResolver, { targetOnClick = true, avoidBlueCursor = true })), {
       "type1=target", "type2=togglemenu",
-      "shift-type2=macro", "shift-macrotext2=/target [@mouseover]\n/cast [@mouseover] Spell774\n/stopspelltarget",
+      "shift-type2=macro", "shift-macrotext2=/target [@mouseover]\n/cast Spell774\n/stopspelltarget",
       "arsilus-unit-macros=shift-macrotext2",
     })
     assertEquals(AsPairs(ns.ClickCast.BuildAttributes(bindings, FakeResolver, { targetOnClick = false, avoidBlueCursor = true })), {
@@ -288,13 +288,58 @@ describe("ClickCast macros aimed at the bar's own unit", function()
     return profile
   end
 
+  -- Lo que hace Forever con las líneas de la macro de un clic, como lo vio el usuario en el juego: /target
+  -- selecciona aunque esté lejos; un /cast con la unidad escrita y fuera de alcance acaba en ti (lanzamiento
+  -- automático sobre uno mismo); un /cast sin unidad va al objetivo y, fuera de alcance, da el error.
+  local function RunClick(macro, inRange)
+    local result = { target = nil, castOn = nil, problem = nil }
+    for line in string.gmatch(macro, "[^\n]+") do
+      local targeted = string.match(line, "^/target %[@([^%]]+)%]$")
+      local unit, spell = string.match(line, "^/cast %[@([^%]]+)%] (.+)$")
+      local plainSpell = string.match(line, "^/cast ([^%[].*)$")
+      if targeted then
+        result.target = targeted
+      elseif unit then
+        result.castOn = inRange[unit] and unit or "player"
+        result.spell = spell
+      elseif plainSpell then
+        result.spell = plainSpell
+        if inRange[result.target] then
+          result.castOn = result.target
+        else
+          result.problem = "OUT_OF_RANGE"
+        end
+      end
+    end
+    return result
+  end
+
+  it("selects someone out of range and says out of range instead of casting on you", function()
+    local ns = LoadClickCast({ { spellID = 774, name = "Rejuvenecimiento", subName = "" } })
+    local button = FakeSecureFrame("party3")
+    ns.UnitButton.buttons[button] = true
+    ns.ClickCast:Apply(TargetingProfile(ns))
+    ns.ClickCast:SetBuffSpells(button, "Marca de lo Salvaje", "Don de lo Salvaje")
+    for _, name in ipairs({ "macrotext1", "alt-macrotext1", "alt-macrotext2" }) do
+      local far = RunClick(button.attributes[name], { party3 = false })
+      assertEquals(far.target, "party3", name)
+      assertEquals(far.castOn, nil, name)
+      assertEquals(far.problem, "OUT_OF_RANGE", name)
+      local near = RunClick(button.attributes[name], { party3 = true })
+      assertEquals(near.castOn, "party3", name)
+    end
+    ns.ClickCast:SetDispelOverride(button, "Revivir")
+    local revive = RunClick(button.attributes.macrotext1, { party3 = false })
+    assertEquals({ revive.target, revive.castOn, revive.problem }, { "party3", nil, "OUT_OF_RANGE" })
+  end)
+
   it("targets the bar's unit by its token, so a click selects someone out of range", function()
     local ns = LoadClickCast({ { spellID = 774, name = "Rejuvenecimiento", subName = "" } })
     local button = FakeSecureFrame("party3")
     ns.UnitButton.buttons[button] = true
     ns.ClickCast:Apply(TargetingProfile(ns))
-    -- Con [@mouseover], fuera de alcance /target no lo seleccionaba; con el token, sí (y /cast dice "fuera de alcance").
-    assertEquals(button.attributes.macrotext1, "/target [@party3]\n/cast [@party3] Rejuvenecimiento\n/stopspelltarget")
+    -- Con [@mouseover], fuera de alcance /target no lo seleccionaba; con el token, sí. El /cast va al objetivo.
+    assertEquals(button.attributes.macrotext1, "/target [@party3]\n/cast Rejuvenecimiento\n/stopspelltarget")
     -- La macro que escribe el jugador se queda como la escribió.
     assertEquals(button.attributes["ctrl-macrotext3"], "/cast [@mouseover] Innervate")
     assertEquals(button.attributes["arsilus-unit-macros"], "macrotext1,alt-macrotext1,alt-macrotext2")
@@ -309,7 +354,7 @@ describe("ClickCast macros aimed at the bar's own unit", function()
     for position = 1, header.attributes["hs-attr-count"] do
       stored[header.attributes["hs-attr-name-" .. position]] = header.attributes["hs-attr-value-" .. position]
     end
-    assertEquals(stored.macrotext1, "/target [@mouseover]\n/cast [@mouseover] Rejuvenecimiento\n/stopspelltarget")
+    assertEquals(stored.macrotext1, "/target [@mouseover]\n/cast Rejuvenecimiento\n/stopspelltarget")
     assertEquals(stored["arsilus-unit-macros"], "macrotext1,alt-macrotext1,alt-macrotext2")
   end)
 
@@ -321,16 +366,16 @@ describe("ClickCast macros aimed at the bar's own unit", function()
     ns.ClickCast:SetBuffSpells(button, "Marca de lo Salvaje", "Don de lo Salvaje")
     environment.__state.inCombat = true
     HandUnit(ns, button, "raid12")
-    assertEquals(button.attributes.macrotext1, "/target [@raid12]\n/cast [@raid12] Rejuvenecimiento\n/stopspelltarget")
-    assertEquals(button.attributes["alt-macrotext1"], "/target [@raid12]\n/cast [@raid12] Marca de lo Salvaje\n/stopspelltarget")
-    assertEquals(button.attributes["alt-macrotext2"], "/target [@raid12]\n/cast [@raid12] Don de lo Salvaje\n/stopspelltarget")
+    assertEquals(button.attributes.macrotext1, "/target [@raid12]\n/cast Rejuvenecimiento\n/stopspelltarget")
+    assertEquals(button.attributes["alt-macrotext1"], "/target [@raid12]\n/cast Marca de lo Salvaje\n/stopspelltarget")
+    assertEquals(button.attributes["alt-macrotext2"], "/target [@raid12]\n/cast Don de lo Salvaje\n/stopspelltarget")
     assertEquals(button.attributes["ctrl-macrotext3"], "/cast [@mouseover] Innervate")
     -- Sin unidad (la cabecera esconde la barra), vuelven a apuntar al ratón.
     HandUnit(ns, button, nil)
-    assertEquals(button.attributes.macrotext1, "/target [@mouseover]\n/cast [@mouseover] Rejuvenecimiento\n/stopspelltarget")
+    assertEquals(button.attributes.macrotext1, "/target [@mouseover]\n/cast Rejuvenecimiento\n/stopspelltarget")
     -- Cualquier otro atributo no toca las macros.
     Stubs.RunRestricted(button, ns.ClickCast.UNIT_SNIPPET, "name,value", "type1", "macro")
-    assertEquals(button.attributes.macrotext1, "/target [@mouseover]\n/cast [@mouseover] Rejuvenecimiento\n/stopspelltarget")
+    assertEquals(button.attributes.macrotext1, "/target [@mouseover]\n/cast Rejuvenecimiento\n/stopspelltarget")
   end)
 
   it("aims the snippet and the addon code the same way", function()
@@ -351,9 +396,9 @@ describe("ClickCast macros aimed at the bar's own unit", function()
     ns.UnitButton.buttons[button] = true
     ns.ClickCast:Apply(TargetingProfile(ns))
     ns.ClickCast:SetBuffSpells(button, "Espinas")
-    assertEquals(button.attributes["alt-macrotext1"], "/target [@party2]\n/cast [@party2] Espinas\n/stopspelltarget")
+    assertEquals(button.attributes["alt-macrotext1"], "/target [@party2]\n/cast Espinas\n/stopspelltarget")
     -- Espinas no tiene versión de grupo: el clic de grupo pone la normal.
-    assertEquals(button.attributes["alt-macrotext2"], "/target [@party2]\n/cast [@party2] Espinas\n/stopspelltarget")
+    assertEquals(button.attributes["alt-macrotext2"], "/target [@party2]\n/cast Espinas\n/stopspelltarget")
     ns.ClickCast:SetBuffSpells(button, nil)
     assertEquals(button.attributes["alt-macrotext1"], "")
   end)
@@ -364,14 +409,180 @@ describe("ClickCast macros aimed at the bar's own unit", function()
     ns.UnitButton.buttons[button] = true
     ns.ClickCast:Apply(TargetingProfile(ns))
     ns.ClickCast:SetDispelOverride(button, "Revivir")
-    assertEquals(button.attributes["shift-macrotext2"], "/target [@party1]\n/cast [@party1] Revivir\n/stopspelltarget")
+    assertEquals(button.attributes["shift-macrotext2"], "/target [@party1]\n/cast Revivir\n/stopspelltarget")
     -- Todos los clics son del override, también el de la macro del jugador.
-    assertEquals(button.attributes["ctrl-macrotext3"], "/target [@party1]\n/cast [@party1] Revivir\n/stopspelltarget")
+    assertEquals(button.attributes["ctrl-macrotext3"], "/target [@party1]\n/cast Revivir\n/stopspelltarget")
     HandUnit(ns, button, "party4")
-    assertEquals(button.attributes["shift-macrotext2"], "/target [@party4]\n/cast [@party4] Revivir\n/stopspelltarget")
+    assertEquals(button.attributes["shift-macrotext2"], "/target [@party4]\n/cast Revivir\n/stopspelltarget")
     -- Al acabar el override, la macro del jugador vuelve tal cual.
     ns.ClickCast:SetDispelOverride(button, nil)
     assertEquals(button.attributes["ctrl-macrotext3"], "/cast [@mouseover] Innervate")
-    assertEquals(button.attributes.macrotext1, "/target [@party4]\n/cast [@party4] Rejuvenecimiento\n/stopspelltarget")
+    assertEquals(button.attributes.macrotext1, "/target [@party4]\n/cast Rejuvenecimiento\n/stopspelltarget")
+  end)
+end)
+
+-- Rejuvenecimiento con los niveles de vanilla a los que se aprende cada rango (4, 10 y 16).
+describe("ClickCast ranks chosen by the level of each bar's unit", function()
+  local LEVELED_SPELLS = {
+    [774] = { name = "Rejuvenecimiento", level = 4 },
+    [1058] = { name = "Rejuvenecimiento", level = 10 },
+    [1430] = { name = "Rejuvenecimiento", level = 16 },
+  }
+  local LEVELED_BOOK = {
+    { spellID = 774, name = "Rejuvenecimiento", subName = "Rango 1" },
+    { spellID = 1058, name = "Rejuvenecimiento", subName = "Rango 2" },
+    { spellID = 1430, name = "Rejuvenecimiento", subName = "Rango 3" },
+  }
+
+  local function LoadLeveled(unitLevels)
+    local environment = Stubs.NewEnvironment({ spells = LEVELED_SPELLS, spellbook = LEVELED_BOOK, unitLevels = unitLevels })
+    local ns = Loader.LoadAddons(environment, FILES).healing
+    ns.Spells:Scan()
+    ns.UnitButton = { buttons = {} }
+    ns.Headers = { list = {} }
+    return ns, environment
+  end
+
+  local function LeveledProfile(ns, options)
+    local profile = ns.Database.DefaultProfile()
+    profile.bindings["1"] = { kind = "spell", spellID = 1430, byLevel = true }
+    profile.bindings["2"] = { kind = "spell", spellID = 1430 }
+    for key, value in pairs(options or {}) do
+      profile.clicks[key] = value
+    end
+    ns.Profiles = { active = profile }
+    return profile
+  end
+
+  local function Button(ns, unit)
+    local button = FakeSecureFrame(unit)
+    ns.UnitButton.buttons[button] = true
+    return button
+  end
+
+  it("accepts a binding by level, but not together with a fixed rank", function()
+    local ns = LoadLeveled()
+    assertTrue(ns.Database.IsValidBinding({ kind = "spell", spellID = 774, byLevel = true }))
+    assertEquals(ns.Database.IsValidBinding({ kind = "spell", spellID = 774, byLevel = "yes" }), false)
+    assertEquals(ns.Database.IsValidBinding({ kind = "spell", spellID = 774, byLevel = true, rank = 2 }), false)
+  end)
+
+  it("casts on each bar the rank that fits the level of its unit", function()
+    local ns = LoadLeveled({ party1 = 12, party2 = 60 })
+    local low, high, header = Button(ns, "party1"), Button(ns, "party2"), FakeSecureFrame()
+    ns.Headers.list[1] = header
+    ns.ClickCast:Apply(LeveledProfile(ns))
+    assertEquals(low.attributes.spell1, "Rejuvenecimiento(Rango 2)")
+    assertEquals(high.attributes.spell1, "Rejuvenecimiento")
+    -- El clic sin rango por nivel sigue con el más alto en todas.
+    assertEquals(low.attributes.spell2, "Rejuvenecimiento")
+    -- La cabecera guarda el más alto: es lo que copia una barra nueva hasta que se le pone su rango.
+    assertEquals(header.attributes["hs-attr-value-2"], "Rejuvenecimiento")
+  end)
+
+  it("puts the rank inside the macro aimed at the bar's unit", function()
+    local ns = LoadLeveled({ party3 = 5 })
+    local button = Button(ns, "party3")
+    ns.ClickCast:Apply(LeveledProfile(ns, { targetOnClick = true, avoidBlueCursor = true }))
+    -- Con "Seleccionar al lanzar", el /cast va sin unidad: al objetivo que acaba de seleccionar el /target.
+    assertEquals(button.attributes.macrotext1, "/target [@party3]\n/cast Rejuvenecimiento(Rango 1)\n/stopspelltarget")
+    -- El fragmento seguro cambia la unidad sin tocar el rango.
+    HandUnit(ns, button, "party4")
+    assertEquals(button.attributes.macrotext1, "/target [@party4]\n/cast Rejuvenecimiento(Rango 1)\n/stopspelltarget")
+  end)
+
+  it("gives the highest rank to a bar without unit or whose level is secret", function()
+    local ns, environment = LoadLeveled({ party1 = 12 })
+    local empty, hidden = Button(ns, nil), Button(ns, "party1")
+    environment.UnitLevel = function()
+      return Stubs.MakeSecret()
+    end
+    ns.ClickCast:Apply(LeveledProfile(ns))
+    assertEquals(empty.attributes.spell1, "Rejuvenecimiento")
+    assertEquals(hidden.attributes.spell1, "Rejuvenecimiento")
+  end)
+
+  it("follows a level up and waits for the end of combat to fix a bar that changed unit", function()
+    local ns, environment = LoadLeveled({ party1 = 12, party2 = 5 })
+    local button = Button(ns, "party1")
+    ns.ClickCast:Apply(LeveledProfile(ns))
+    environment.__state.unitLevels.party1 = 16
+    environment.__fireEvent("UNIT_LEVEL", "party1")
+    assertEquals(button.attributes.spell1, "Rejuvenecimiento")
+    -- En combate la cabecera le da otra persona: el código seguro no sabe su nivel, el rango espera.
+    environment.__state.inCombat = true
+    button:SetAttribute("unit", "party2")
+    ns.ClickCast:UpdateRanks(button)
+    assertEquals(button.attributes.spell1, "Rejuvenecimiento")
+    environment.__state.inCombat = false
+    environment.__fireEvent("PLAYER_REGEN_ENABLED")
+    assertEquals(button.attributes.spell1, "Rejuvenecimiento(Rango 1)")
+  end)
+
+  it("does not write the ranks again when nothing changed", function()
+    local ns, environment = LoadLeveled({ party1 = 12 })
+    local button = Button(ns, "party1")
+    ns.ClickCast:Apply(LeveledProfile(ns))
+    local writes = 0
+    local setAttribute = button.SetAttribute
+    button.SetAttribute = function(self, name, value)
+      writes = writes + 1
+      setAttribute(self, name, value)
+    end
+    environment.__fireEvent("UNIT_LEVEL", "party1")
+    ns.ClickCast:UpdateRanks(button)
+    ns.ClickCast:Apply(ns.Profiles.active)
+    assertEquals(writes, 0)
+  end)
+
+  it("fixes the rank of a button the header created with the copied clicks", function()
+    local ns = LoadLeveled({ party1 = 12 })
+    ns.ClickCast:Apply(LeveledProfile(ns))
+    local button = FakeSecureFrame("party1")
+    button.attributes.type1, button.attributes.spell1 = "spell", "Rejuvenecimiento"
+    ns.UnitButton.buttons[button] = true
+    ns.ClickCast:AdoptButton(button)
+    ns.ClickCast:UpdateRanks(button)
+    assertEquals(button.attributes.spell1, "Rejuvenecimiento(Rango 2)")
+  end)
+
+  it("gives a bar its rank back after a click override", function()
+    local ns = LoadLeveled({ party1 = 12 })
+    local button = Button(ns, "party1")
+    ns.ClickCast:Apply(LeveledProfile(ns))
+    ns.ClickCast:SetDispelOverride(button, "Curar envenenamiento")
+    assertEquals(button.attributes.spell1, "Curar envenenamiento")
+    -- Durante el override nada vuelve a poner el rango.
+    ns.ClickCast:UpdateRanks(button)
+    assertEquals(button.attributes.spell1, "Curar envenenamiento")
+    ns.ClickCast:SetDispelOverride(button, nil)
+    assertEquals(button.attributes.spell1, "Rejuvenecimiento(Rango 2)")
+  end)
+
+  it("gives a bar the highest rank back when the click stops following the level", function()
+    local ns = LoadLeveled({ party1 = 12 })
+    local button = Button(ns, "party1")
+    local profile = LeveledProfile(ns)
+    ns.ClickCast:Apply(profile)
+    assertEquals(button.attributes.spell1, "Rejuvenecimiento(Rango 2)")
+    profile.bindings["1"] = { kind = "spell", spellID = 1430 }
+    ns.ClickCast:Apply(profile)
+    assertEquals(button.attributes.spell1, "Rejuvenecimiento")
+  end)
+
+  it("follows a newly learned rank", function()
+    local ns, environment = LoadLeveled({ party1 = 12 })
+    -- Un libro propio con solo el rango 1: esta prueba lo cambia.
+    local book = { LEVELED_BOOK[1] }
+    environment.__state.spellbook = book
+    ns.Spells:Scan()
+    local button = Button(ns, "party1")
+    ns.ClickCast:Apply(LeveledProfile(ns))
+    assertEquals(button.attributes.spell1, "Rejuvenecimiento")
+    book[2] = LEVELED_BOOK[2]
+    book[3] = LEVELED_BOOK[3]
+    ns.Spells:Scan()
+    ns.ClickCast:Apply(ns.Profiles.active)
+    assertEquals(button.attributes.spell1, "Rejuvenecimiento(Rango 2)")
   end)
 end)

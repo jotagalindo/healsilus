@@ -145,9 +145,13 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   2026-12-07 desde `Healsilus_Bags.lua` (copias para volver a Healsilus: `Interface\Healsilus-backup-2026-12-07-arsilus`,
   `Interface\Healsilus_Bags-backup-2026-12-07-arsilus` y `Healsilus*.lua.backup-2026-12-07-arsilus` en `SavedVariables`).
 - El usuario tiene tu % de amenaza en "encima del nivel" con fondo (perfil activo, `plates.threat`).
-- Pendiente de probar en el juego: los apartados 33 a 73 de la checklist; en el 69, sobre todo que el marco
+- Pendiente de probar en el juego: los apartados 33 a 77 de la checklist; en el 69, sobre todo que el marco
   con tercera barra de Forever encaje con el suyo.
 - Pendiente del plan: renombrar el repo a `jotagalindo/arsilus` (tarea 19), cuando el usuario lo pida.
+- Fuera de alcance, el clic de curación lanzaba el hechizo sobre ti (con "Seleccionar al lanzar"): rama
+  `claude/no-self-cast-out-of-range`, PR #34 sin fusionar. Instalada en el juego sin `/MIR` (la copia instalada lleva
+  cambios de otras PR en `Arsilus_Healing`): solo el diff de `Frames/ClickCast.lua`, con `patch`; basta `/reload`.
+  Copia anterior: `Interface\Arsilus_Healing-backup-2026-12-11-noselfcast`. Checklist 76 sin probar.
 - Espinas que salía como que faltaba en quien ya tenía "un hechizo más poderoso": rama `claude/buff-more-powerful`, PR sin
   fusionar. Instalada en el juego (`AddOns\Arsilus_Healing`, basta `/reload`). Checklist 77 sin probar.
 
@@ -1192,6 +1196,66 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   con squash. Versión 0.2.2 en las siete TOC y en `Arsilus/Core/Init.lua`, notas en `docs/releases/v0.2.2.md`. Hay una
   carpeta nueva: hay que cerrar y abrir el juego.
 
+### 2026-12-10 — Clics: ver el rango y elegirlo según el nivel del objetivo (rama `claude/click-ranks`)
+
+- Petición (captura de Curación → Clics): "necesito saber qué rango tengo, que voy a curar a low levels". Y luego:
+  que el hechizo se lance según el nivel del objetivo. El usuario eligió una marca y un tooltip en cada casilla, el
+  rango por nivel como opción de cada hechizo y la regla "el rango de alguien de su nivel".
+- Cómo era: el menú de la casilla ya tenía un submenú de rangos (`binding.rank`, `/cast Nombre(Rango 3)`), pero la
+  casilla corta el texto ("Recrecimiento…") y no decía qué rango lanza. Además arrastrar un rango concreto desde el
+  libro (Forever tiene "Ver todos los rangos") guardaba solo su ID y lanzaba el más alto.
+- Pestaña: `TabClicks.RankBadge` ("máx", "R3", "auto") en una marca dorada a la derecha de la casilla, que no se
+  corta; tooltip (`TabClicks.TooltipLines`) con cómo elige el rango y cada rango con su nivel; el submenú de cada
+  hechizo gana "Según el nivel del objetivo" y el nivel de cada rango; arrastrar un rango que no es el más alto lo
+  deja fijo. Buffs y Debuffs nombran el clic con su rango (`TabClicks.Label`). Fuera `L.BINDING_RANK`.
+- Rango por nivel (`binding.byLevel`, no junto a `rank`): `Spells` guarda el nivel de cada rango
+  (`C_Spell.GetSpellLevelLearned`) y `RankForLevel` da el más alto que se aprende a ese nivel o antes (el más alto se
+  lanza por el nombre; sin nivel, secreto o sin el nivel de algún rango, también). `ClickCast`: la lista de atributos
+  lleva el más alto (lo que copia la cabecera) y cada barra escribe el de su unidad (`ApplyToButton`/`WriteRanks`,
+  `healsilusRankValues`: solo lo que cambia); `UpdateRanks` al cambiar la barra de unidad o de persona (`RefreshUnit`,
+  objetivo y foco) y `UNIT_LEVEL`, por `ns.CombatQueue`. En combate el fragmento seguro solo cambia la unidad (el
+  entorno restringido de Forever no tiene `UnitLevel`): una barra que pasa a otra persona sigue con su rango hasta
+  salir. La huella de la lista marca los clics por nivel. El mundo falso tiene `UnitLevel`,
+  `C_Spell.GetSpellLevelLearned` y `UNIT_LEVEL`. Checklist 74.
+- PR #32. Instalada (`AddOns\Arsilus_Healing` con `robocopy /MIR`; lo instalado era lo de `main`), sin ficheros nuevos
+  en el TOC: basta `/reload`. Copia anterior: `Interface\Arsilus_Healing-backup-2026-12-10-clickranks`. Sin probar en
+  el juego.
+
+### 2026-12-10 — Bolsas: se ve cuándo está encendido el modo vender (rama `claude/sell-mode-visible`)
+
+- Queja (captura con el estilo vanilla): con el botón del modo vender pulsado no se sabe si el modo está encendido; el
+  cursor sigue siendo la mano.
+- Causas: el botón encendido se pintaba con la variante `primary`, que el estilo vanilla no distingue de la normal (su
+  `PaintButton` solo mira pulsado y elegido); y la capa de cada objeto (`ItemButton.AddMarker`) no cambiaba el cursor.
+  Además, la plantilla de Blizzard deja el cursor de serie al entrar y cada vez que GameTooltip pone al día su tooltip
+  (`UpdateTooltip` = `ContainerFrameItemButtonMixin:OnUpdate`, `ResetCursor` si no hay mercader ni hechizo esperando).
+- Arreglo: el botón encendido va con `SetSelected` (plano: verde como antes; vanilla: `UI-Panel-Button-Down` y brillo
+  fijo). Con el ratón en la capa, el cursor de comprar y vender del mercader (`SetCursor("BUY_CURSOR")`, el que usa
+  `MerchantFrame` de Forever; `ItemButton.SELL_CURSOR`), también detrás de cada `UpdateTooltip` (`hooksecurefunc` del
+  botón); con un hechizo esperando objetivo (`SpellIsTargeting`), el del hechizo. Apagar el modo con el ratón encima
+  deja el cursor de serie.
+- Pruebas: el mundo de las bolsas tiene `SetCursor`, `ResetCursor` y `SpellIsTargeting` (`world.cursor`,
+  `world.spellTargeting`), y el botón falso de la plantilla, su `UpdateTooltip` y su `OnLeave`, que dejan el cursor de
+  serie como en Forever. Dos pruebas nuevas en `tests/bags/test_junk.lua` (fallan con el código anterior). 1049 pruebas
+  OK. Checklist 75 (el 74 es de la PR #32).
+
+### 2026-12-11 — Curación: fuera de alcance, el clic no lanza sobre ti (rama `claude/no-self-cast-out-of-range`, PR #34)
+
+- Síntoma, con la PR #27 (0.2.2) y "Seleccionar al lanzar": el clic sobre alguien fuera de alcance lo selecciona, pero
+  el hechizo cae sobre el propio jugador. El usuario quiere "Fuera de alcance" y que no se lance nada.
+- La macro era `/target [@party3]` + `/cast [@party3] hechizo` (+ `/stopspelltarget`). El `/cast` de Forever
+  (`SlashCommands.lua`) es `CastSpellByName(hechizo, unidad)`; con la unidad escrita y fuera de alcance, el juego la
+  cambia por ti (lanzamiento automático sobre uno mismo, `autoSelfCast`, de serie encendido; el usuario no lo tiene
+  en `Config.wtf`). Visto por lo que pasa en el juego, no hay documentación de ese paso. HealBot para Forever
+  (`HealBot_Action.lua:5964`) escribe `[@unidad,help]`, que fuera de alcance sigue valiendo y no lo evitaría.
+- Arreglo: `ClickCast.SpellMacro` con "Seleccionar al lanzar" escribe `/cast hechizo` sin unidad, detrás del `/target`:
+  lanza sobre el objetivo que acaba de seleccionar, como un botón de la barra de acción con un aliado fuera de alcance
+  ("Fuera de alcance"). Vale para los clics de hechizo, los de buff y el override. `UNIT_SNIPPET` y `ForUnit` solo
+  reescriben el `/target`. Sin "Seleccionar al lanzar" el `/cast` sigue con la unidad (no se puede lanzar sobre el
+  objetivo sin cambiarlo).
+- Prueba nueva "selects someone out of range and says out of range instead of casting on you" (`RunClick` imita lo
+  que hace el juego con cada línea; falla con el código anterior). 1048 pruebas OK. Checklist 76.
+- Instalada sin `/MIR` (ver "Estado actual"), basta `/reload`.
 ### 2026-12-11 — Buffs de otro rango que salían como que faltaban (rama `claude/buff-more-powerful`)
 
 - Queja: "lo del hechizo más poderoso no está arreglado" (la PR #15 solo cubría el tiempo que queda). En la captura, en

@@ -110,6 +110,8 @@ function BagsWorld.New(options)
     -- equipped[hueco de inventario] = { itemID, locked }; cursorItem: lo que lleva el cursor;
     -- bagActions: PutItemInBag, PutItemInBackpack y PickupBagFromSlot por orden ({ "put", hueco }, { "backpack" }).
     equipped = {}, cursorItem = nil, bagActions = {},
+    -- cursor: el que se ve (el nombre de SetCursor; nil, el de serie). spellTargeting: un hechizo espera objetivo.
+    cursor = nil, spellTargeting = false,
     -- Pestañas del banco: max (las que puede haber), purchased (compradas, la 1 incluida), cost de la
     -- siguiente y bags[pestaña] = { itemID, locked } con la bolsa que lleva cada una.
     bankTabs = { max = 0, purchased = 1, cost = 0, bags = {} },
@@ -245,6 +247,15 @@ function BagsWorld.New(options)
   end
   environment.CursorHasItem = function()
     return world.cursorItem ~= nil
+  end
+  environment.SetCursor = function(cursor)
+    world.cursor = cursor
+  end
+  environment.ResetCursor = function()
+    world.cursor = nil
+  end
+  environment.SpellIsTargeting = function()
+    return world.spellTargeting == true
   end
   environment.PutItemInBag = function(inventorySlot)
     world.bagActions[#world.bagActions + 1] = { "put", inventorySlot }
