@@ -4,7 +4,8 @@
 --   de él (Core/Inspect.lua) y, si no hay nada reciente, se le inspecciona y la línea se añade cuando llega. Una sola
 --   vez por tooltip (OnTooltipCleared lo olvida). También en los tooltips de los marcos de unidad (barras de curación,
 --   marcos de grupo), donde GetUnit puede no dar unidad (ver UnitOf);
--- - objeto que se equipa (GameTooltip y el de los enlaces del chat): "GearScore 105" e "iLvl 88".
+-- - objeto que se equipa (GameTooltip, el de los enlaces del chat y los de comparación, "Equipado", de los dos):
+--   "GearScore 105" e "iLvl 88".
 local _, ns = ...
 local L = ns.L
 
@@ -152,23 +153,68 @@ function Tooltips:Inspected(guid, entry)
   tooltip:Show()
 end
 
--- El objeto del tooltip: su enlace (GetItem) o, si no, el número que trae el aviso. nil si no hay o llega secreto.
+-- Los tooltips de objeto que llevan la línea, por su nombre global: el normal, el de los enlaces del chat y los de
+-- comparación ("Equipado") de cada uno (ShoppingTooltip1/2 de Mainline/GameTooltip.xml e ItemRefShoppingTooltip1/2
+-- de Mainline/ItemRef.xml, en la rama forever). TooltipComparisonManager:SetItemTooltip los rellena con ProcessInfo,
+-- que pasa por las llamadas de después de TooltipDataProcessor como cualquier otro.
+Tooltips.ITEM_TOOLTIPS = {
+  "GameTooltip", "ItemRefTooltip", "ShoppingTooltip1", "ShoppingTooltip2", "ItemRefShoppingTooltip1",
+  "ItemRefShoppingTooltip2",
+}
+
+-- ¿Es uno de los tooltips de objeto que llevan la línea?
+function Tooltips.ShowsItems(tooltip)
+  for _, name in ipairs(Tooltips.ITEM_TOOLTIPS) do
+    if tooltip == _G[name] then
+      return true
+    end
+  end
+  return false
+end
+
+-- El enlace del objeto que trae el aviso, como TooltipUtil.GetDisplayedItem de Forever: el de su GUID
+-- (C_Item.GetItemLinkByGUID; los objetos de las bolsas y lo equipado) o su hyperlink. nil si no hay o llega secreto.
+local function DataLink(data)
+  local guid = Readable(data.guid)
+  if guid and C_Item.GetItemLinkByGUID then
+    local link = Readable(C_Item.GetItemLinkByGUID(guid))
+    if link then
+      return link
+    end
+  end
+  return Readable(data.hyperlink)
+end
+
+-- El objeto del tooltip: su enlace (GetItem) o, si no, el enlace o el número que trae el aviso. nil si no hay o llega
+-- secreto. Los de comparación (ShoppingTooltipTemplate) no tienen GetItem: es de GameTooltipDataMixin
+-- (Mainline/GameTooltip.lua), que va copiado en el propio tooltip, así que se busca con rawget.
 function Tooltips.ItemOf(tooltip, data)
-  local _, link = tooltip:GetItem()
-  if not ns.IsSecret(link) and type(link) == "string" then
+  local getItem = rawget(tooltip, "GetItem")
+  if getItem then
+    local _, link = getItem(tooltip)
+    link = Readable(link)
+    if link then
+      return link
+    end
+  end
+  if type(data) ~= "table" or ns.IsSecret(data) then
+    return nil
+  end
+  local link = DataLink(data)
+  if link then
     return link
   end
-  local itemID = type(data) == "table" and not ns.IsSecret(data) and data.id or nil
+  local itemID = data.id
   if ns.IsSecret(itemID) or type(itemID) ~= "number" then
     return nil
   end
   return itemID
 end
 
--- Tooltip de un objeto: solo el normal y el de los enlaces del chat, y solo lo que se equipa y cuenta.
+-- Tooltip de un objeto: solo los de Tooltips.ITEM_TOOLTIPS, y solo lo que se equipa y cuenta.
 function Tooltips:OnItem(tooltip, data)
   local settings = Tooltips.Settings()
-  if not settings or not settings.items or (tooltip ~= GameTooltip and tooltip ~= ItemRefTooltip) then
+  if not settings or not settings.items or not Tooltips.ShowsItems(tooltip) then
     return
   end
   local item = Tooltips.ItemOf(tooltip, data)

@@ -9,7 +9,10 @@
 --     (PaperDollInfoDocumentation.lua); UnitGUID, UnitIsPlayer y UnitIsUnit (UnitDocumentation.lua);
 --   * tooltips: TooltipDataProcessor.AddTooltipPostCall (Blizzard_SharedXMLGame/Tooltip/TooltipDataHandler.lua),
 --     GameTooltip:GetUnit (Mainline/GameTooltip.lua: TooltipUtil.GetDisplayedUnit), GetItem, GetOwner, SetUnit y
---     OnTooltipCleared, y GameTooltip_SetDefaultAnchor (Blizzard_SharedXML/SharedTooltipTemplates.lua);
+--     OnTooltipCleared, y GameTooltip_SetDefaultAnchor (Blizzard_SharedXML/SharedTooltipTemplates.lua); los de
+--     comparación ShoppingTooltip1/2 (Mainline/GameTooltip.xml) e ItemRefShoppingTooltip1/2 (Mainline/ItemRef.xml), sin
+--     GetItem ni GetUnit (ShoppingTooltipTemplate solo lleva TooltipDataHandlerMixin), y C_Item.GetItemLinkByGUID
+--     (ItemDocumentation.lua);
 --   * ventanas: CharacterFrame, PaperDollItemsFrame y CharacterMainHandSlot (Camelot/PaperDollFrame.xml) y, al cargarse
 --     Blizzard_InspectUI, InspectFrame (con .unit), InspectPaperDollItemsFrame e InspectMainHandSlot
 --     (Camelot/InspectPaperDollFrame.xml).
@@ -86,7 +89,9 @@ end
 --   * world.notified (unidades de NotifyInspect), world.cleared (ClearInspectPlayer), world.requested (objetos pedidos);
 --   * world.time (GetTime), world.lines (lo añadido al tooltip), world.tooltipUnit y world.tooltipItem;
 --   * world:ShowUnit(unidad, { owner, tokenless }) y world:ShowItem(objeto, tooltip): un tooltip nuevo con sus llamadas
---     de después (owner: el marco dueño; tokenless: GetUnit no da unidad);
+--     de después (owner: el marco dueño; tokenless: GetUnit no da unidad); world:CompareItem(objeto, tooltip): lo que
+--     hace TooltipComparisonManager:SetItemTooltip con lo equipado (el aviso trae su número y su GUID de objeto,
+--     world.itemGuids[guid] = objeto);
 --   * world:Ready(unidad): INSPECT_READY con su GUID; world:LoadInspect() y world:OpenInspect(unidad): la ventana de
 --     inspeccionar de Blizzard; world:OpenCharacter() y world:CloseCharacter(): la hoja de personaje.
 function GearScoreWorld.Install(environment)
@@ -100,7 +105,7 @@ function GearScoreWorld.Install(environment)
     },
     uncached = {}, linkless = {}, secretLinks = false, secretGuids = false, averageItemLevel = 70,
     inspectItemLevels = {}, notified = {}, cleared = 0, requested = {}, time = 1000, lines = {},
-    postCalls = {}, inspectLoaded = false,
+    postCalls = {}, inspectLoaded = false, itemGuids = {},
   }
 
   local function Unit(unit)
@@ -204,6 +209,13 @@ function GearScoreWorld.Install(environment)
   items.RequestLoadItemDataByID = function(item)
     world.requested[#world.requested + 1] = ItemIDFrom(item)
   end
+  items.GetItemLinkByGUID = function(guid)
+    local itemID = world.itemGuids[guid]
+    if not itemID or world.linkless[itemID] then
+      return nil
+    end
+    return GearScoreWorld.Link(itemID)
+  end
 
   environment.GetAverageItemLevel = function()
     return world.averageItemLevel, world.averageItemLevel, world.averageItemLevel
@@ -232,7 +244,23 @@ function GearScoreWorld.Install(environment)
   if not rawget(environment, "ItemRefTooltip") then
     environment.ItemRefTooltip = FakeFrames.New(state, "GameTooltip", "ItemRefTooltip", environment.UIParent)
   end
-  for _, target in ipairs({ tooltip, environment.ItemRefTooltip }) do
+  -- Los de comparación no tienen GetItem ni GetUnit (en Forever, llamarlos falla): el marco falso no los inventa.
+  local comparisons = {}
+  for _, name in ipairs({ "ShoppingTooltip1", "ShoppingTooltip2", "ItemRefShoppingTooltip1", "ItemRefShoppingTooltip2" }) do
+    local comparison = rawget(environment, name) or FakeFrames.New(state, "GameTooltip", name, environment.UIParent)
+    environment[name] = comparison
+    local frameIndex = getmetatable(comparison).__index
+    setmetatable(comparison, {
+      __index = function(self, key)
+        if key == "GetItem" or key == "GetUnit" then
+          return nil
+        end
+        return frameIndex(self, key)
+      end,
+    })
+    comparisons[#comparisons + 1] = comparison
+  end
+  for _, target in ipairs({ tooltip, environment.ItemRefTooltip, unpack(comparisons) }) do
     local previousAddLine, previousAddDoubleLine = target.AddLine, target.AddDoubleLine
     target.AddLine = function(self, text, red, green, blue)
       world.lines[#world.lines + 1] = { tooltip = self, left = text, color = { red, green, blue } }
@@ -249,6 +277,11 @@ function GearScoreWorld.Install(environment)
         previousAddDoubleLine(self, left, right, red, green, blue, rightRed, rightGreen, rightBlue)
       end
     end
+    target.GetOwner = function()
+      return world.tooltipOwner
+    end
+  end
+  for _, target in ipairs({ tooltip, environment.ItemRefTooltip }) do
     -- Como GetDisplayedUnit de Forever (TooltipUtil.lua): nombre, UnitTokenFromGUID(guid) y GUID. Con
     -- world.tokenless, UnitTokenFromGUID no da unidad (el tooltip de un marco de unidad, como las barras de curación).
     target.GetUnit = function()
@@ -257,9 +290,6 @@ function GearScoreWorld.Install(environment)
         return nil, nil, nil
       end
       return entry.name, not world.tokenless and world.tooltipUnit or nil, environment.UnitGUID(world.tooltipUnit)
-    end
-    target.GetOwner = function()
-      return world.tooltipOwner
     end
     target.GetItem = function()
       local item = world.tooltipItem
@@ -326,6 +356,15 @@ function GearScoreWorld.Install(environment)
     self.tooltipItem, self.tooltipUnit = item, nil
     Reset(target)
     RunPostCalls(environment.Enum.TooltipDataType.Item, target, { id = ItemIDFrom(item) })
+  end
+  -- TooltipComparisonManager:SetItemTooltip: ClearLines y ProcessInfo con los datos de C_TooltipInfo.GetItemByGUID
+  -- (su número y su GUID de objeto), en uno de los tooltips de comparación.
+  function world:CompareItem(itemID, target)
+    local guid = "Item-1-" .. itemID
+    self.itemGuids[guid] = itemID
+    self.tooltipItem, self.tooltipUnit = nil, nil
+    Reset(target)
+    RunPostCalls(environment.Enum.TooltipDataType.Item, target, { id = itemID, guid = guid })
   end
 
   -- Hoja de personaje (cerrada).

@@ -645,3 +645,13 @@ Basta `/reload` tras instalar `Arsilus_GearScore`.
 - [ ] Si en alguna barra no sale: `/ars diag` → línea "GearScore, de dónde sale el jugador de cada tooltip" (del tooltip,
   del marco, del ratón, solo su GUID, nada legible) y la línea "GearScore: …" (inspecciones pedidas, leídas, caducadas).
   Pasarlas aquí.
+
+## 80. GearScore en el tooltip de comparación ("Equipado")
+Basta `/reload` tras instalar `Arsilus_GearScore`.
+- [ ] Pasar el ratón por una pieza de equipo de las bolsas: el tooltip de al lado, "Equipado: …", lleva su propia línea
+  "GearScore N · iLvl N" (la de la pieza que llevas puesta), además de la del objeto de las bolsas.
+- [ ] Con un anillo, un abalorio o un arma a una mano (dos piezas que comparar), salen los dos tooltips de comparación y
+  cada uno lleva la línea de su pieza.
+- [ ] Con un enlace del chat de una pieza de equipo y Mayús pulsada (o con la comparación siempre a la vista): los
+  tooltips de comparación del enlace también la llevan.
+- [ ] Con "objetos" apagado en la pestaña GearScore, no sale en ninguno. `/ars diag` sin errores "GearScore:ItemTooltip".

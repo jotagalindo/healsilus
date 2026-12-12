@@ -203,6 +203,37 @@ describe("Tooltips on items", function()
     tooltip.GetItem = function() return nil, Stubs.MakeSecret() end
     assertEquals(ns.Tooltips.ItemOf(tooltip, { id = 16900 }), 16900)
   end)
+
+  -- Al pasar el ratón por un objeto de las bolsas, el de al lado ("Equipado") lo rellena TooltipComparisonManager con
+  -- ProcessInfo en ShoppingTooltip1/2 (o ItemRefShoppingTooltip1/2 con un enlace del chat), que no tienen GetItem.
+  it("adds the line to the comparison tooltips of what is equipped, which have no GetItem", function()
+    local ns, environment, world = LoadTooltips()
+    local expected = {
+      left = "GearScore 86", right = "iLvl 76", color = { ns.Score.ItemColor(86) }, rightColor = GOLD,
+    }
+    for _, name in ipairs({ "ShoppingTooltip1", "ShoppingTooltip2", "ItemRefShoppingTooltip1", "ItemRefShoppingTooltip2" }) do
+      world:CompareItem(16900, environment[name])
+      assertEquals(Lines(world), { expected })
+      assertTrue(world.lines[1].tooltip == environment[name])
+    end
+    Settings(ns).items = false
+    world:CompareItem(16900, environment.ShoppingTooltip1)
+    assertEquals(Lines(world), {})
+    local errors = environment.__addons.Arsilus.Diagnostics.errors
+    assertEquals(#errors, 0)
+  end)
+
+  it("takes the item of a tooltip without GetItem from the GUID or the link the tooltip data brings", function()
+    local ns, _, world = LoadTooltips()
+    local tooltip = {}
+    world.itemGuids["Item-1-16900"] = 16900
+    assertEquals(ns.Tooltips.ItemOf(tooltip, { id = 1, guid = "Item-1-16900" }), GearScoreWorld.Link(16900))
+    assertEquals(ns.Tooltips.ItemOf(tooltip, { id = 1, hyperlink = GearScoreWorld.Link(16902) }),
+      GearScoreWorld.Link(16902))
+    assertEquals(ns.Tooltips.ItemOf(tooltip, { id = 16900, guid = Stubs.MakeSecret() }), 16900)
+    assertEquals(ns.Tooltips.ItemOf(tooltip, { id = 16900, guid = "Item-1-unknown" }), 16900)
+    assertEquals(ns.Tooltips.ItemOf(tooltip, { id = 16900, hyperlink = Stubs.MakeSecret() }), 16900)
+  end)
 end)
 
 describe("Tooltips:Initialize", function()

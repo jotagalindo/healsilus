@@ -155,10 +155,10 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   2026-12-07 desde `Healsilus_Bags.lua` (copias para volver a Healsilus: `Interface\Healsilus-backup-2026-12-07-arsilus`,
   `Interface\Healsilus_Bags-backup-2026-12-07-arsilus` y `Healsilus*.lua.backup-2026-12-07-arsilus` en `SavedVariables`).
 - Abierta, sin fusionar: PR #38 (rama `claude/gearscore-healing-tooltip`), el GS en el tooltip de las barras de curación
-  (checklist 79). Instalada en el juego (`AddOns\Arsilus_GearScore` de esa rama; copia anterior
-  `Interface\Arsilus_GearScore-backup-2026-12-12-healingtooltip`).
+  (checklist 79) y en los de comparación, "Equipado" (80). Instalada en el juego (`AddOns\Arsilus_GearScore` de esa
+  rama; copias anteriores `Interface\Arsilus_GearScore-backup-2026-12-12-healingtooltip` y `-comparetooltip`).
 - El usuario tiene tu % de amenaza en "encima del nivel" con fondo (perfil activo, `plates.threat`).
-- Pendiente de probar en el juego: los apartados 33 a 79 de la checklist; en el 69, sobre todo que el marco
+- Pendiente de probar en el juego: los apartados 33 a 80 de la checklist; en el 69, sobre todo que el marco
   con tercera barra de Forever encaje con el suyo.
 - Pendiente del plan: renombrar el repo a `jotagalindo/arsilus` (tarea 19), cuando el usuario lo pida.
 
@@ -1343,3 +1343,19 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   Pruebas nuevas en `test_tooltips`, `test_inspect`, `test_gearscore_diagnostics` y una de punta a punta en
   `test_load_all` que pasa el ratón por la barra `HealsilusUnit_target`; fallan sin el arreglo. 1142 pruebas OK.
   Checklist 79.
+
+### 2026-12-12 — GearScore en el tooltip de comparación, "Equipado" (misma rama, PR #38)
+
+- Petición (captura): el tooltip del objeto de las bolsas llevaba "GearScore 45 · iLvl 59", pero el de al lado,
+  "Equipado: …", nada.
+- Causa (rama `forever`): `TooltipComparisonManager:SetItemTooltip` rellena `ShoppingTooltip1/2`
+  (`Mainline/GameTooltip.xml`; con un enlace del chat, `ItemRefShoppingTooltip1/2` de `Mainline/ItemRef.xml`) con
+  `ProcessInfo`, que sí pasa por las llamadas de después de `TooltipDataProcessor`. Las cortaba `Tooltips:OnItem`, que solo
+  aceptaba `GameTooltip` e `ItemRefTooltip`. Además, esos tooltips (`ShoppingTooltipTemplate`) solo llevan
+  `TooltipDataHandlerMixin`: no tienen `GetItem` (es de `GameTooltipDataMixin`), y llamarlo fallaría.
+- Arreglo: `Tooltips.ITEM_TOOLTIPS` (los seis, por su nombre global) y `Tooltips.ShowsItems`. `Tooltips.ItemOf` usa
+  `GetItem` solo si el tooltip lo lleva (`rawget`: el mixin va copiado en el tooltip) y, si no, lo que trae el aviso como
+  `TooltipUtil.GetDisplayedItem`: el enlace de su GUID (`C_Item.GetItemLinkByGUID`), su `hyperlink` y por último su número.
+- Pruebas: el mundo falso tiene los cuatro tooltips de comparación sin `GetItem` ni `GetUnit`, `C_Item.GetItemLinkByGUID`
+  y `world:CompareItem` (datos con número y GUID, como `C_TooltipInfo.GetItemByGUID`). Dos pruebas nuevas en
+  `test_tooltips` (fallan sin el arreglo). 1144 pruebas OK. Checklist 80.
