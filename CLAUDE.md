@@ -124,7 +124,7 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   junctions; se niega mientras alguna de las ocho sea una carpeta de verdad y avisa si queda
   `AddOns\Healsilus_Bags`).
 
-## Estado actual (2026-12-11)
+## Estado actual (2026-12-12)
 
 - Versión publicada: **0.3.0** (beta), PR de la release (rama `claude/release-0.3.0`), fusionada en `main` el 2026-12-11
   porque el usuario pidió la release; `release.yml` publica `Arsilus-0.3.0.zip` (ocho carpetas, con
@@ -154,8 +154,12 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   0.2.2 y la 0.2.1, `-backup-2026-12-10-release022` y `-release021`). `ArsilusBagsDB` se hizo a mano el
   2026-12-07 desde `Healsilus_Bags.lua` (copias para volver a Healsilus: `Interface\Healsilus-backup-2026-12-07-arsilus`,
   `Interface\Healsilus_Bags-backup-2026-12-07-arsilus` y `Healsilus*.lua.backup-2026-12-07-arsilus` en `SavedVariables`).
+- Abierta, sin fusionar: PR #38 (rama `claude/gearscore-healing-tooltip`), el GS en el tooltip de las barras de curación
+  (checklist 79), en los de comparación, "Equipado" (80), y menos espera al pasar el ratón (81). Instalada en el juego
+  (`AddOns\Arsilus_GearScore` de esa rama; copias anteriores `Interface\Arsilus_GearScore-backup-2026-12-12-healingtooltip`,
+  `-comparetooltip` y `-inspectspeed`).
 - El usuario tiene tu % de amenaza en "encima del nivel" con fondo (perfil activo, `plates.threat`).
-- Pendiente de probar en el juego: los apartados 33 a 78 de la checklist; en el 69, sobre todo que el marco
+- Pendiente de probar en el juego: los apartados 33 a 81 de la checklist; en el 69, sobre todo que el marco
   con tercera barra de Forever encaje con el suyo.
 - Pendiente del plan: renombrar el repo a `jotagalindo/arsilus` (tarea 19), cuando el usuario lo pida.
 
@@ -1317,3 +1321,74 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   `/cast [@party3] …` con "Seleccionar al lanzar": desde la #34 ese `/cast` va sin unidad, y la prueba espera ahora eso.
 - Versión 0.3.0 (lleva un módulo nuevo) en las ocho TOC y en `Arsilus/Core/Init.lua`, notas en `docs/releases/v0.3.0.md`.
   Hay una carpeta nueva: hay que cerrar y abrir el juego.
+
+### 2026-12-12 — GearScore en el tooltip de las barras de curación (rama `claude/gearscore-healing-tooltip`, PR #38)
+
+- Fallo en el juego con la 0.3.0: "si paso el ratón por encima de alguien en el módulo de healing no veo el GS, pero si
+  paso el ratón encima de un PJ sí me sale".
+- La barra pone su tooltip con `GameTooltip_SetDefaultAnchor(GameTooltip, barra)` + `GameTooltip:SetUnit(unidad)`
+  (`UnitButton:ShowTooltip`), que sí pasa por `TooltipDataProcessor`. Pero en Forever `GameTooltip:GetUnit()` es
+  `TooltipUtil.GetDisplayedUnit`: `UnitTokenFromGUID(tooltipData.guid)`, no la unidad que se le dio. GearScore solo
+  miraba eso y, sin unidad, no hacía nada (ni lo recordado de ese jugador). Lo que encaja, sin confirmar en el juego:
+  ahí `UnitTokenFromGUID` no da unidad. Otros addons (RaiderIO) hacen lo mismo que el arreglo: la unidad del marco
+  dueño del tooltip y después "mouseover".
+- Arreglo, todo en `Arsilus_GearScore` (ningún módulo usa otro):
+  - `Tooltips.UnitOf(tooltip, guid)`: la de `GetUnit`; si no, la del marco dueño (`GetOwner`, su atributo "unit" o su
+    campo `unit`: las barras de curación y los marcos de grupo) y después "mouseover", las dos solo si su GUID es el del
+    aviso (`data.guid`, `Tooltips.GuidOf`). Sin unidad, lo recordado de ese GUID sale igual (sin inspeccionar).
+  - `Inspect.UNITS` gana `party1..4` y `raid1..40`: una inspección que llega con la petición ya caducada se lee igual.
+  - `/ars diag`, línea nueva "GearScore, de dónde sale el jugador de cada tooltip" (`Tooltips.counts`: del tooltip, del
+    marco, del ratón, solo su GUID, nada legible). Si vuelve a fallar, pedir esa línea antes de tocar nada.
+- Pruebas: el `GetUnit` falso da nombre, unidad y GUID como el de Forever, con `world.tokenless` sin unidad; el mundo
+  tiene `GetOwner`, `SetUnit` y `GameTooltip_SetDefaultAnchor` (`Blizzard_SharedXML/SharedTooltipTemplates.lua`).
+  Pruebas nuevas en `test_tooltips`, `test_inspect`, `test_gearscore_diagnostics` y una de punta a punta en
+  `test_load_all` que pasa el ratón por la barra `HealsilusUnit_target`; fallan sin el arreglo. 1142 pruebas OK.
+  Checklist 79.
+
+### 2026-12-12 — GearScore en el tooltip de comparación, "Equipado" (misma rama, PR #38)
+
+- Petición (captura): el tooltip del objeto de las bolsas llevaba "GearScore 45 · iLvl 59", pero el de al lado,
+  "Equipado: …", nada.
+- Causa (rama `forever`): `TooltipComparisonManager:SetItemTooltip` rellena `ShoppingTooltip1/2`
+  (`Mainline/GameTooltip.xml`; con un enlace del chat, `ItemRefShoppingTooltip1/2` de `Mainline/ItemRef.xml`) con
+  `ProcessInfo`, que sí pasa por las llamadas de después de `TooltipDataProcessor`. Las cortaba `Tooltips:OnItem`, que solo
+  aceptaba `GameTooltip` e `ItemRefTooltip`. Además, esos tooltips (`ShoppingTooltipTemplate`) solo llevan
+  `TooltipDataHandlerMixin`: no tienen `GetItem` (es de `GameTooltipDataMixin`), y llamarlo fallaría.
+- Arreglo: `Tooltips.ITEM_TOOLTIPS` (los seis, por su nombre global) y `Tooltips.ShowsItems`. `Tooltips.ItemOf` usa
+  `GetItem` solo si el tooltip lo lleva (`rawget`: el mixin va copiado en el tooltip) y, si no, lo que trae el aviso como
+  `TooltipUtil.GetDisplayedItem`: el enlace de su GUID (`C_Item.GetItemLinkByGUID`), su `hyperlink` y por último su número.
+- Pruebas: el mundo falso tiene los cuatro tooltips de comparación sin `GetItem` ni `GetUnit`, `C_Item.GetItemLinkByGUID`
+  y `world:CompareItem` (datos con número y GUID, como `C_TooltipInfo.GetItemByGUID`). Dos pruebas nuevas en
+  `test_tooltips` (fallan sin el arreglo). 1144 pruebas OK. Checklist 80.
+
+### 2026-12-12 — GearScore: menos espera al pasar el ratón por la gente (misma rama, PR #38)
+
+- Petición: el GS tarda en salir al pasar el ratón por encima de la gente.
+- De dónde salía la espera (en el código, no medido en el juego):
+  - una petición que llegaba con la cola ocupada (otra hace menos de 1,5 s, o otra esperando su `INSPECT_READY` o sus
+    objetos) se descartaba sin más: pasando de uno a otro, el siguiente no se inspeccionaba nunca hasta salir y volver
+    a entrar con el ratón;
+  - con objetos sin cargar, la petición seguía ocupando la cola y se releía a saltos de 0,4 s (hasta 8 veces), aunque
+    el objeto llegara antes;
+  - la ida y vuelta `NotifyInspect` → `INSPECT_READY` (lo que tarde el servidor) y el límite de 1,5 s entre peticiones,
+    que se deja como está;
+  - repintar el tooltip abierto ya era al momento (`Tooltips:Inspected` + `Show`).
+- Arreglo (`Core/Inspect.lua` y `Frames/Tooltips.lua`):
+  - cola: con la cola ocupada, el último señalado (`Inspect.wanted`) se pide en cuanto quede libre (`Inspect:Pump`,
+    con un reloj `Schedule`; también al acabar una lectura y al caducar una petición), nunca en combate ni con la ventana
+    de Blizzard abierta;
+  - objetos: mientras falta alguno, `GET_ITEM_INFO_RECEIVED` (escuchado solo entonces: con la subasta abierta llegan
+    cientos) relee en el fotograma siguiente, una vez aunque lleguen muchos; los 0,4 s quedan de reserva y el límite
+    pasa de 8 lecturas a 3,2 s (`MAX_WAIT_SECONDS`);
+  - grupo: con la cola libre, fuera de combate y "inspeccionar solo" encendido, se va pidiendo a los del grupo o la
+    banda a la vista y conectados de los que no se sabe nada reciente (`Inspect:Next`), al ritmo de 1,5 s, con
+    `GROUP_ROSTER_UPDATE`, `READY`, `COMBAT_ENDED` y `SETTINGS_CHANGED`; a quien no contesta no se le vuelve a pedir en
+    un minuto (`Inspect.failed`);
+  - tooltip: mientras se espera, "GearScore: cargando…" en gris; al llegar, esa misma línea se reescribe
+    (`Tooltips.WriteLine`, con `<tooltip>TextLeftN`/`TextRightN` de `SharedTooltipTemplates.xml`); sin respuesta, "sin
+    datos";
+  - `/ars diag`: "pedidas N (N tras esperar turno, N del grupo)".
+- Pruebas: el mundo falso tiene `NumLines` y los textos de cada línea, `IsInRaid`/`IsInGroup` (`world.group`) y
+  `UnitIsVisible`/`UnitIsConnected`. Pruebas nuevas en `test_inspect` (cola, objetos que llegan, grupo) y
+  `test_tooltips` ("cargando…", el siguiente sin volver a pasar el ratón, "sin datos"); fallan sin el cambio. 1151
+  pruebas OK. Checklist 81.

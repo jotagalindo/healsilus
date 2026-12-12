@@ -633,3 +633,40 @@ quitar `Gearscore_Forever` de `AddOns`, si sigue ahí.
   `/ars on gearscore` lo devuelve.
 - [ ] `/ars diag` lleva la línea "GearScore: …" con tu GS, cuántos jugadores recuerda y cuántas inspecciones pidió, leyó y
   caducaron, y "hoja de personaje enganchada sí".
+
+## 79. GearScore en el tooltip de las barras de curación
+Basta `/reload` tras instalar `Arsilus_GearScore`.
+- [ ] Fuera de combate y en grupo: pasar el ratón por la barra de curación de un compañero cercano saca "GearScore N" e
+  "iLvl N" en su tooltip, al momento o un instante después (cuando llega su inspección), igual que al pasar por él en el
+  mundo. Volver a pasar en menos de 5 minutos lo enseña al momento.
+- [ ] Tu propia barra (si la tienes) saca tu GS al momento.
+- [ ] Pasar primero por el compañero en el mundo y luego por su barra: en la barra sale ya, sin esperar.
+- [ ] La línea "Te falta: …" de los buffs sigue saliendo debajo, como antes.
+- [ ] Si en alguna barra no sale: `/ars diag` → línea "GearScore, de dónde sale el jugador de cada tooltip" (del tooltip,
+  del marco, del ratón, solo su GUID, nada legible) y la línea "GearScore: …" (inspecciones pedidas, leídas, caducadas).
+  Pasarlas aquí.
+
+## 80. GearScore en el tooltip de comparación ("Equipado")
+Basta `/reload` tras instalar `Arsilus_GearScore`.
+- [ ] Pasar el ratón por una pieza de equipo de las bolsas: el tooltip de al lado, "Equipado: …", lleva su propia línea
+  "GearScore N · iLvl N" (la de la pieza que llevas puesta), además de la del objeto de las bolsas.
+- [ ] Con un anillo, un abalorio o un arma a una mano (dos piezas que comparar), salen los dos tooltips de comparación y
+  cada uno lleva la línea de su pieza.
+- [ ] Con un enlace del chat de una pieza de equipo y Mayús pulsada (o con la comparación siempre a la vista): los
+  tooltips de comparación del enlace también la llevan.
+- [ ] Con "objetos" apagado en la pestaña GearScore, no sale en ninguno. `/ars diag` sin errores "GearScore:ItemTooltip".
+
+## 81. GearScore: menos espera al pasar el ratón por la gente
+Basta `/reload` tras instalar `Arsilus_GearScore`.
+- [ ] Pasar el ratón por un jugador que no se conoce: la línea sale al momento como "GearScore: cargando…" en gris y,
+  sin mover el ratón, se cambia en su sitio por "GearScore N · iLvl N" en cuanto llega su inspección.
+- [ ] Pasar el ratón seguido por varios jugadores (o por varias barras de curación): el último en el que te quedas se
+  inspecciona solo como mucho 1,5 s después, sin tener que salir y volver a entrar.
+- [ ] En grupo o banda, fuera de combate: al rato de entrar (unos 1,5 s por compañero a la vista), pasar el ratón por
+  cualquier barra de curación o compañero saca el GS al momento, sin "cargando…".
+- [ ] En combate no se inspecciona a nadie; al salir, sigue con los que falten. Con la ventana de inspeccionar de
+  Blizzard abierta no se pide nada: la suya enseña bien a quien inspeccionas.
+- [ ] Con "Inspeccionar a quien señalas con el ratón" apagado no se inspecciona a nadie (ni al grupo).
+- [ ] Alguien que no contesta (lejos, desconectado): "cargando…" pasa a "GearScore: sin datos" a los 3 s.
+- [ ] `/ars diag`, línea "GearScore: …": "pedidas N (N tras esperar turno, N del grupo)" sube al pasar el ratón y al
+  estar en grupo. Sin errores "GearScore:InspectQueue".
