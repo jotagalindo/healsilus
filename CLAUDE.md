@@ -154,7 +154,7 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   0.2.2 y la 0.2.1, `-backup-2026-12-10-release022` y `-release021`). `ArsilusBagsDB` se hizo a mano el
   2026-12-07 desde `Healsilus_Bags.lua` (copias para volver a Healsilus: `Interface\Healsilus-backup-2026-12-07-arsilus`,
   `Interface\Healsilus_Bags-backup-2026-12-07-arsilus` y `Healsilus*.lua.backup-2026-12-07-arsilus` en `SavedVariables`).
-- Abierta, sin fusionar: rama `claude/gearscore-healing-tooltip`, el GS en el tooltip de las barras de curación
+- Abierta, sin fusionar: PR #38 (rama `claude/gearscore-healing-tooltip`), el GS en el tooltip de las barras de curación
   (checklist 79). Instalada en el juego (`AddOns\Arsilus_GearScore` de esa rama; copia anterior
   `Interface\Arsilus_GearScore-backup-2026-12-12-healingtooltip`).
 - El usuario tiene tu % de amenaza en "encima del nivel" con fondo (perfil activo, `plates.threat`).
@@ -1321,7 +1321,7 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
 - Versión 0.3.0 (lleva un módulo nuevo) en las ocho TOC y en `Arsilus/Core/Init.lua`, notas en `docs/releases/v0.3.0.md`.
   Hay una carpeta nueva: hay que cerrar y abrir el juego.
 
-### 2026-12-12 — GearScore en el tooltip de las barras de curación (rama `claude/gearscore-healing-tooltip`)
+### 2026-12-12 — GearScore en el tooltip de las barras de curación (rama `claude/gearscore-healing-tooltip`, PR #38)
 
 - Fallo en el juego con la 0.3.0: "si paso el ratón por encima de alguien en el módulo de healing no veo el GS, pero si
   paso el ratón encima de un PJ sí me sale".
