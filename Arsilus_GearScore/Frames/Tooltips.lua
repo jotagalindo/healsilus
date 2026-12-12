@@ -2,7 +2,8 @@
 -- TooltipDataHandler.lua de la rama forever), como los recuentos de las bolsas:
 -- - jugador (GameTooltip): "GearScore 1234" con su color y "iLvl 85". Tú, siempre al momento; otro, lo que se recuerda
 --   de él (Core/Inspect.lua) y, si no hay nada reciente, se le inspecciona y la línea se añade cuando llega. Una sola
---   vez por tooltip (OnTooltipCleared lo olvida);
+--   vez por tooltip (OnTooltipCleared lo olvida). También en los tooltips de los marcos de unidad (barras de curación,
+--   marcos de grupo), donde GetUnit puede no dar unidad (ver UnitOf);
 -- - objeto que se equipa (GameTooltip y el de los enlaces del chat): "GearScore 105" e "iLvl 88".
 local _, ns = ...
 local L = ns.L
@@ -35,13 +36,58 @@ function Tooltips.AddLines(tooltip, score, itemLevel, red, green, blue, settings
   end
 end
 
--- La unidad del tooltip (segundo valor de GetUnit), o nil si no hay o llega secreta.
-function Tooltips.UnitOf(tooltip)
-  local _, unit = tooltip:GetUnit()
-  if ns.IsSecret(unit) or type(unit) ~= "string" then
+-- De dónde salió el jugador de cada tooltip, para /ars diag: de GetUnit, del marco dueño del tooltip, del ratón, solo
+-- de su GUID (sin unidad) o de nada legible.
+Tooltips.counts = { tooltip = 0, owner = 0, mouseover = 0, guid = 0, none = 0 }
+
+-- Un texto legible, o nil si no hay, no es texto o llega secreto.
+local function Readable(value)
+  if ns.IsSecret(value) or type(value) ~= "string" then
     return nil
   end
-  return unit
+  return value
+end
+
+-- El GUID que trae el aviso del tooltip (data.guid), o nil si no hay o llega secreto.
+function Tooltips.GuidOf(data)
+  if type(data) ~= "table" or ns.IsSecret(data) then
+    return nil
+  end
+  return Readable(data.guid)
+end
+
+-- La unidad del marco dueño del tooltip: su atributo "unit" (botones seguros de unidad, como las barras de curación y
+-- los marcos de grupo de Blizzard) o su campo unit. nil si no hay.
+function Tooltips.OwnerUnit(tooltip)
+  local owner = tooltip:GetOwner()
+  if type(owner) ~= "table" then
+    return nil
+  end
+  local unit = owner.GetAttribute and Readable(owner:GetAttribute("unit"))
+  return unit or Readable(rawget(owner, "unit"))
+end
+
+-- La unidad del tooltip y de dónde sale ("tooltip", "owner" o "mouseover"), o nil. En Forever, GetUnit da
+-- UnitTokenFromGUID del GUID que enseña el tooltip (TooltipUtil.GetDisplayedUnit), que con el tooltip de un marco de
+-- unidad (SetUnit("party2") de las barras de curación) puede no dar ninguna. Entonces, como hacen otros addons, la
+-- unidad del marco dueño y después "mouseover", solo si su GUID es el del tooltip (guid, de Tooltips.GuidOf).
+function Tooltips.UnitOf(tooltip, guid)
+  local _, unit = tooltip:GetUnit()
+  unit = Readable(unit)
+  if unit then
+    return unit, "tooltip"
+  end
+  if not guid then
+    return nil
+  end
+  local owned = Tooltips.OwnerUnit(tooltip)
+  if owned and ns.Inspect.GUID(owned) == guid then
+    return owned, "owner"
+  end
+  if ns.Inspect.GUID("mouseover") == guid then
+    return "mouseover", "mouseover"
+  end
+  return nil
 end
 
 -- Añade la línea de un jugador ({ score, itemLevel }) y apunta que el tooltip ya la tiene.
@@ -51,27 +97,39 @@ local function AddUnitEntry(tooltip, entry, settings)
   tooltip.arsilusGearScoreShown = true
 end
 
--- Tooltip de una unidad: solo GameTooltip y solo jugadores.
-function Tooltips:OnUnit(tooltip)
+-- ¿Es tu personaje? Por la unidad si se sabe; si no, por el GUID.
+local function IsOwn(unit, guid)
+  if unit then
+    return ns.Inspect.IsPlayer(unit)
+  end
+  return guid ~= nil and guid == ns.Inspect.GUID("player")
+end
+
+-- Tooltip de una unidad (data: lo que trae el aviso, con su GUID): solo GameTooltip y solo jugadores. Sin unidad (ver
+-- UnitOf) se enseña lo que se recuerda de ese GUID, sin inspeccionar: NotifyInspect pide una unidad.
+function Tooltips:OnUnit(tooltip, data)
   local settings = Tooltips.Settings()
   if tooltip ~= GameTooltip or not settings or not settings.players then
     return
   end
-  local unit = Tooltips.UnitOf(tooltip)
-  if not unit or not ns.IsSet(UnitIsPlayer(unit)) then
+  local guid = Tooltips.GuidOf(data)
+  local unit, source = Tooltips.UnitOf(tooltip, guid)
+  if unit and not ns.IsSet(UnitIsPlayer(unit)) then
     return
   end
+  source = source or (guid and "guid" or "none")
+  Tooltips.counts[source] = Tooltips.counts[source] + 1
   local entry
-  if ns.Inspect.IsPlayer(unit) then
+  if IsOwn(unit, guid) then
     entry = ns.Score.Unit("player")
   else
-    local guid = ns.Inspect.GUID(unit)
+    guid = guid or (unit and ns.Inspect.GUID(unit))
     if not guid then
       return
     end
     tooltip.arsilusGearScoreGuid = guid
     entry = ns.Inspect.known[guid]
-    if settings.autoInspect and not ns.Inspect:IsFresh(guid) then
+    if unit and settings.autoInspect and not ns.Inspect:IsFresh(guid) then
       ns.Inspect:Request(unit)
     end
   end
@@ -133,8 +191,8 @@ function Tooltips:Initialize()
   TooltipDataProcessor.AddTooltipPostCall(types.Item, function(tooltip, data)
     ns.Protect("GearScore:ItemTooltip", Tooltips.OnItem, Tooltips, tooltip, data)
   end)
-  TooltipDataProcessor.AddTooltipPostCall(types.Unit, function(tooltip)
-    ns.Protect("GearScore:UnitTooltip", Tooltips.OnUnit, Tooltips, tooltip)
+  TooltipDataProcessor.AddTooltipPostCall(types.Unit, function(tooltip, data)
+    ns.Protect("GearScore:UnitTooltip", Tooltips.OnUnit, Tooltips, tooltip, data)
   end)
   GameTooltip:HookScript("OnTooltipCleared", function(tooltip)
     tooltip.arsilusGearScoreGuid, tooltip.arsilusGearScoreShown = nil, nil

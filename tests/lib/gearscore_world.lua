@@ -8,7 +8,8 @@
 --   * inspeccionar: CanInspect, NotifyInspect y ClearInspectPlayer (Camelot/Blizzard_InspectUI.lua) e INSPECT_READY
 --     (PaperDollInfoDocumentation.lua); UnitGUID, UnitIsPlayer y UnitIsUnit (UnitDocumentation.lua);
 --   * tooltips: TooltipDataProcessor.AddTooltipPostCall (Blizzard_SharedXMLGame/Tooltip/TooltipDataHandler.lua),
---     GameTooltip:GetUnit y GetItem, y OnTooltipCleared;
+--     GameTooltip:GetUnit (Mainline/GameTooltip.lua: TooltipUtil.GetDisplayedUnit), GetItem, GetOwner, SetUnit y
+--     OnTooltipCleared, y GameTooltip_SetDefaultAnchor (Blizzard_SharedXML/SharedTooltipTemplates.lua);
 --   * ventanas: CharacterFrame, PaperDollItemsFrame y CharacterMainHandSlot (Camelot/PaperDollFrame.xml) y, al cargarse
 --     Blizzard_InspectUI, InspectFrame (con .unit), InspectPaperDollItemsFrame e InspectMainHandSlot
 --     (Camelot/InspectPaperDollFrame.xml).
@@ -84,7 +85,8 @@ end
 --   * world.averageItemLevel (GetAverageItemLevel, la equipada) y world.inspectItemLevels[unidad];
 --   * world.notified (unidades de NotifyInspect), world.cleared (ClearInspectPlayer), world.requested (objetos pedidos);
 --   * world.time (GetTime), world.lines (lo añadido al tooltip), world.tooltipUnit y world.tooltipItem;
---   * world:ShowUnit(unidad) y world:ShowItem(objeto, tooltip): un tooltip nuevo con sus llamadas de después;
+--   * world:ShowUnit(unidad, { owner, tokenless }) y world:ShowItem(objeto, tooltip): un tooltip nuevo con sus llamadas
+--     de después (owner: el marco dueño; tokenless: GetUnit no da unidad);
 --   * world:Ready(unidad): INSPECT_READY con su GUID; world:LoadInspect() y world:OpenInspect(unidad): la ventana de
 --     inspeccionar de Blizzard; world:OpenCharacter() y world:CloseCharacter(): la hoja de personaje.
 function GearScoreWorld.Install(environment)
@@ -247,9 +249,17 @@ function GearScoreWorld.Install(environment)
         previousAddDoubleLine(self, left, right, red, green, blue, rightRed, rightGreen, rightBlue)
       end
     end
+    -- Como GetDisplayedUnit de Forever (TooltipUtil.lua): nombre, UnitTokenFromGUID(guid) y GUID. Con
+    -- world.tokenless, UnitTokenFromGUID no da unidad (el tooltip de un marco de unidad, como las barras de curación).
     target.GetUnit = function()
       local entry = Unit(world.tooltipUnit)
-      return entry and entry.name, world.tooltipUnit
+      if not entry then
+        return nil, nil, nil
+      end
+      return entry.name, not world.tokenless and world.tooltipUnit or nil, environment.UnitGUID(world.tooltipUnit)
+    end
+    target.GetOwner = function()
+      return world.tooltipOwner
     end
     target.GetItem = function()
       local item = world.tooltipItem
@@ -284,10 +294,32 @@ function GearScoreWorld.Install(environment)
     target:RunScript("OnTooltipCleared")
     target:Show()
   end
-  function world:ShowUnit(unit)
-    self.tooltipUnit, self.tooltipItem = unit, nil
+  local function DisplayUnit(unit)
+    world.tooltipUnit, world.tooltipItem = unit, nil
     Reset(tooltip)
     RunPostCalls(environment.Enum.TooltipDataType.Unit, tooltip, { guid = environment.UnitGUID(unit) })
+  end
+  -- options.owner: el marco dueño del tooltip (GameTooltip_SetDefaultAnchor); options.tokenless: GetUnit no da unidad.
+  function world:ShowUnit(unit, options)
+    options = options or {}
+    self.tooltipOwner, self.tokenless = options.owner, options.tokenless == true
+    DisplayUnit(unit)
+  end
+  -- Lo que hace un marco de unidad al pasar el ratón (las barras de curación): GameTooltip_SetDefaultAnchor
+  -- (Blizzard_SharedXML/SharedTooltipTemplates.lua) le da dueño al tooltip y GameTooltip:SetUnit
+  -- (Blizzard_SharedXMLGame/Tooltip/TooltipDataHandler.lua) lo pone con sus llamadas de después; world.tokenless sigue
+  -- valiendo.
+  local previousAnchor = rawget(environment, "GameTooltip_SetDefaultAnchor")
+  environment.GameTooltip_SetDefaultAnchor = function(target, parent)
+    if target == tooltip then
+      world.tooltipOwner = parent
+    end
+    if previousAnchor then
+      previousAnchor(target, parent)
+    end
+  end
+  tooltip.SetUnit = function(_, unit)
+    DisplayUnit(unit)
   end
   function world:ShowItem(item, target)
     target = target or tooltip

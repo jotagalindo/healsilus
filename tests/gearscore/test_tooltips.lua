@@ -102,6 +102,46 @@ describe("Tooltips on players", function()
     assertEquals(Lines(world), { ScoreLine(ns, 500, 60) })
   end)
 
+  -- Una barra de curación: GameTooltip_SetDefaultAnchor(GameTooltip, barra) y SetUnit("party2"); en Forever, GetUnit
+  -- saca la unidad de UnitTokenFromGUID, que ahí puede no dar ninguna.
+  local function Bar(environment, unit)
+    local bar = environment.CreateFrame("Button", nil, environment.UIParent)
+    bar:SetAttribute("unit", unit)
+    return bar
+  end
+
+  it("takes the player of a unit frame's tooltip from the frame when GetUnit gives no unit (healing bars)", function()
+    local ns, environment, world = LoadTooltips()
+    world:AddPlayer("party2", SECOND)
+    local bar = Bar(environment, "party2")
+    world:ShowUnit("party2", { owner = bar, tokenless = true })
+    assertEquals(world.notified, { "party2" })
+    world:Ready("party2")
+    assertEquals(Lines(world), { ScoreLine(ns, GearScoreWorld.SET_SCORE, GearScoreWorld.SET_ITEM_LEVEL) })
+    world.time = 1100
+    world:ShowUnit("party2", { owner = bar, tokenless = true })
+    assertEquals(Lines(world), { ScoreLine(ns, GearScoreWorld.SET_SCORE, GearScoreWorld.SET_ITEM_LEVEL) })
+    assertEquals(world.notified, { "party2" })
+    world:ShowUnit("player", { owner = Bar(environment, "player"), tokenless = true })
+    assertEquals(Lines(world), { ScoreLine(ns, GearScoreWorld.SET_SCORE, 70) })
+    assertEquals(ns.Tooltips.counts, { tooltip = 0, owner = 3, mouseover = 0, guid = 0, none = 0 })
+  end)
+
+  it("falls back on the mouseover unit and then on the GUID alone, never on a unit that is someone else", function()
+    local ns, environment, world = LoadTooltips()
+    world:AddPlayer("party2", OTHER)
+    world:ShowUnit("party2", { owner = Bar(environment, "party3"), tokenless = true })
+    assertEquals(world.notified, { "mouseover" })
+    world:Ready("mouseover")
+    assertEquals(Lines(world), { ScoreLine(ns, GearScoreWorld.SET_SCORE, GearScoreWorld.SET_ITEM_LEVEL) })
+    world:AddPlayer("party3", SECOND)
+    ns.Inspect.known[SECOND] = { score = 500, itemLevel = 60, complete = true, time = 1000 }
+    world:ShowUnit("party3", { owner = Bar(environment, "party2"), tokenless = true })
+    assertEquals(Lines(world), { ScoreLine(ns, 500, 60) })
+    assertEquals(world.notified, { "mouseover" })
+    assertEquals(ns.Tooltips.counts, { tooltip = 0, owner = 0, mouseover = 1, guid = 1, none = 0 })
+  end)
+
   it("adds nothing to creatures, to players whose GUID comes secret, or with player tooltips or the module off", function()
     local ns, _, world = LoadTooltips()
     world.units.target = { guid = "Creature-0-1-2-3-4-5", player = false, equipment = {} }

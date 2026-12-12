@@ -149,6 +149,21 @@ describe("Inspect:OnInspectReady", function()
     assertEquals(ns.Inspect.known[OTHER].score, GearScoreWorld.SET_SCORE)
   end)
 
+  it("finds a group member in their party or raid unit when the inspection arrives after the request expired", function()
+    local ns, _, world = LoadInspect()
+    world.units.mouseover = nil
+    world:AddPlayer("party2", OTHER)
+    world:AddPlayer("raid7", SECOND)
+    ns.Inspect:Request("party2")
+    world.time = 1004
+    ns.Inspect:ExpirePending(world.time)
+    world:Ready("party2")
+    world:Ready("raid7")
+    assertEquals(ns.Inspect.known[OTHER].score, GearScoreWorld.SET_SCORE)
+    assertEquals(ns.Inspect.known[SECOND].score, GearScoreWorld.SET_SCORE)
+    assertEquals(ns.Inspect.counts, { requested = 1, received = 2, expired = 1, secret = 0 })
+  end)
+
   it("lets the request and the client go, remembering nothing, when the player is in no unit anymore", function()
     local ns, environment, world = LoadInspect()
     ns.Inspect:Request("mouseover")

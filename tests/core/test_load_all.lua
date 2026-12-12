@@ -181,6 +181,23 @@ describe("The eight addons together", function()
     assertEquals(results[2], results[1])
   end)
 
+  -- Las barras de curación ponen su tooltip con GameTooltip_SetDefaultAnchor + SetUnit("target"); en Forever, GetUnit
+  -- puede no dar unidad ahí. El GearScore sale igual, sin que un módulo use el otro.
+  it("shows the GearScore in the tooltip of a healing bar even when GetUnit gives no unit", function()
+    local game, addons = StartAll()
+    local gearScore = game.gearScore
+    gearScore:AddPlayer("target", "Player-1-0002")
+    gearScore.tokenless = true
+    local bar = game.environment.HealsilusUnit_target
+    assertEquals(addons.healing.UnitButton.buttons[bar], true)
+    bar:RunScript("OnEnter")
+    assertEquals(gearScore.notified, { "target" })
+    gearScore:Ready("target")
+    assertEquals(gearScore.lines[#gearScore.lines].left, "GearScore 963")
+    assertEquals(game:Errors(), {})
+    assertEquals(game:Unreviewed(), {})
+  end)
+
   it("read from the permissive world only globals reviewed against Forever, all of them", function()
     local game, addons = StartAll()
     for _, key in ipairs(addons.core.Modules.KeyList()) do

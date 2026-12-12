@@ -27,8 +27,15 @@ Inspect.EXPIRE_SECONDS = 3
 Inspect.RETRY_DELAY = 0.4
 Inspect.MAX_RETRIES = 8
 -- Unidades donde se busca al dueño de un GUID que llega con INSPECT_READY, además de la de la petición y la de la
--- ventana de Blizzard.
+-- ventana de Blizzard: las del ratón, el objetivo y el foco, y las del grupo (las de las barras de curación y los
+-- marcos de grupo), por si la inspección llega cuando la petición ya caducó.
 Inspect.UNITS = { "mouseover", "target", "focus" }
+for index = 1, 4 do
+  Inspect.UNITS[#Inspect.UNITS + 1] = "party" .. index
+end
+for index = 1, 40 do
+  Inspect.UNITS[#Inspect.UNITS + 1] = "raid" .. index
+end
 
 -- GUID legible de una unidad, o nil (no existe o llega secreto).
 function Inspect.GUID(unit)

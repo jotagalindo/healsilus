@@ -28,6 +28,7 @@ L.GEAR_NOTE = "GearScore as in GearScoreLite, the one of the Classic addons: eac
 L.DIAG_GEAR = "GearScore: module %s · your GS %d (iLvl %d, %s) · players remembered %d · inspections: asked %d, read %d, expired %d, hidden identity %d · character sheet hooked %s · inspect window hooked %s"
 L.DIAG_GEAR_COMPLETE = "every item read"
 L.DIAG_GEAR_INCOMPLETE = "some items not loaded yet"
+L.DIAG_GEAR_TOOLTIPS = "GearScore, where the player of each tooltip came from: the tooltip %d, its frame (healing bars) %d, the mouseover %d, only their GUID %d, nothing readable %d"
 
 -- Nombre del módulo (pestaña Módulos, menú del minimapa y grupo de la ventana).
 L.MODULE_NAME = "GearScore"

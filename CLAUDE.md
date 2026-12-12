@@ -124,7 +124,7 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   junctions; se niega mientras alguna de las ocho sea una carpeta de verdad y avisa si queda
   `AddOns\Healsilus_Bags`).
 
-## Estado actual (2026-12-11)
+## Estado actual (2026-12-12)
 
 - Versión publicada: **0.3.0** (beta), PR de la release (rama `claude/release-0.3.0`), fusionada en `main` el 2026-12-11
   porque el usuario pidió la release; `release.yml` publica `Arsilus-0.3.0.zip` (ocho carpetas, con
@@ -154,8 +154,11 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   0.2.2 y la 0.2.1, `-backup-2026-12-10-release022` y `-release021`). `ArsilusBagsDB` se hizo a mano el
   2026-12-07 desde `Healsilus_Bags.lua` (copias para volver a Healsilus: `Interface\Healsilus-backup-2026-12-07-arsilus`,
   `Interface\Healsilus_Bags-backup-2026-12-07-arsilus` y `Healsilus*.lua.backup-2026-12-07-arsilus` en `SavedVariables`).
+- Abierta, sin fusionar: rama `claude/gearscore-healing-tooltip`, el GS en el tooltip de las barras de curación
+  (checklist 79). Instalada en el juego (`AddOns\Arsilus_GearScore` de esa rama; copia anterior
+  `Interface\Arsilus_GearScore-backup-2026-12-12-healingtooltip`).
 - El usuario tiene tu % de amenaza en "encima del nivel" con fondo (perfil activo, `plates.threat`).
-- Pendiente de probar en el juego: los apartados 33 a 78 de la checklist; en el 69, sobre todo que el marco
+- Pendiente de probar en el juego: los apartados 33 a 79 de la checklist; en el 69, sobre todo que el marco
   con tercera barra de Forever encaje con el suyo.
 - Pendiente del plan: renombrar el repo a `jotagalindo/arsilus` (tarea 19), cuando el usuario lo pida.
 
@@ -1317,3 +1320,26 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   `/cast [@party3] …` con "Seleccionar al lanzar": desde la #34 ese `/cast` va sin unidad, y la prueba espera ahora eso.
 - Versión 0.3.0 (lleva un módulo nuevo) en las ocho TOC y en `Arsilus/Core/Init.lua`, notas en `docs/releases/v0.3.0.md`.
   Hay una carpeta nueva: hay que cerrar y abrir el juego.
+
+### 2026-12-12 — GearScore en el tooltip de las barras de curación (rama `claude/gearscore-healing-tooltip`)
+
+- Fallo en el juego con la 0.3.0: "si paso el ratón por encima de alguien en el módulo de healing no veo el GS, pero si
+  paso el ratón encima de un PJ sí me sale".
+- La barra pone su tooltip con `GameTooltip_SetDefaultAnchor(GameTooltip, barra)` + `GameTooltip:SetUnit(unidad)`
+  (`UnitButton:ShowTooltip`), que sí pasa por `TooltipDataProcessor`. Pero en Forever `GameTooltip:GetUnit()` es
+  `TooltipUtil.GetDisplayedUnit`: `UnitTokenFromGUID(tooltipData.guid)`, no la unidad que se le dio. GearScore solo
+  miraba eso y, sin unidad, no hacía nada (ni lo recordado de ese jugador). Lo que encaja, sin confirmar en el juego:
+  ahí `UnitTokenFromGUID` no da unidad. Otros addons (RaiderIO) hacen lo mismo que el arreglo: la unidad del marco
+  dueño del tooltip y después "mouseover".
+- Arreglo, todo en `Arsilus_GearScore` (ningún módulo usa otro):
+  - `Tooltips.UnitOf(tooltip, guid)`: la de `GetUnit`; si no, la del marco dueño (`GetOwner`, su atributo "unit" o su
+    campo `unit`: las barras de curación y los marcos de grupo) y después "mouseover", las dos solo si su GUID es el del
+    aviso (`data.guid`, `Tooltips.GuidOf`). Sin unidad, lo recordado de ese GUID sale igual (sin inspeccionar).
+  - `Inspect.UNITS` gana `party1..4` y `raid1..40`: una inspección que llega con la petición ya caducada se lee igual.
+  - `/ars diag`, línea nueva "GearScore, de dónde sale el jugador de cada tooltip" (`Tooltips.counts`: del tooltip, del
+    marco, del ratón, solo su GUID, nada legible). Si vuelve a fallar, pedir esa línea antes de tocar nada.
+- Pruebas: el `GetUnit` falso da nombre, unidad y GUID como el de Forever, con `world.tokenless` sin unidad; el mundo
+  tiene `GetOwner`, `SetUnit` y `GameTooltip_SetDefaultAnchor` (`Blizzard_SharedXML/SharedTooltipTemplates.lua`).
+  Pruebas nuevas en `test_tooltips`, `test_inspect`, `test_gearscore_diagnostics` y una de punta a punta en
+  `test_load_all` que pasa el ratón por la barra `HealsilusUnit_target`; fallan sin el arreglo. 1142 pruebas OK.
+  Checklist 79.

@@ -633,3 +633,15 @@ quitar `Gearscore_Forever` de `AddOns`, si sigue ahí.
   `/ars on gearscore` lo devuelve.
 - [ ] `/ars diag` lleva la línea "GearScore: …" con tu GS, cuántos jugadores recuerda y cuántas inspecciones pidió, leyó y
   caducaron, y "hoja de personaje enganchada sí".
+
+## 79. GearScore en el tooltip de las barras de curación
+Basta `/reload` tras instalar `Arsilus_GearScore`.
+- [ ] Fuera de combate y en grupo: pasar el ratón por la barra de curación de un compañero cercano saca "GearScore N" e
+  "iLvl N" en su tooltip, al momento o un instante después (cuando llega su inspección), igual que al pasar por él en el
+  mundo. Volver a pasar en menos de 5 minutos lo enseña al momento.
+- [ ] Tu propia barra (si la tienes) saca tu GS al momento.
+- [ ] Pasar primero por el compañero en el mundo y luego por su barra: en la barra sale ya, sin esperar.
+- [ ] La línea "Te falta: …" de los buffs sigue saliendo debajo, como antes.
+- [ ] Si en alguna barra no sale: `/ars diag` → línea "GearScore, de dónde sale el jugador de cada tooltip" (del tooltip,
+  del marco, del ratón, solo su GUID, nada legible) y la línea "GearScore: …" (inspecciones pedidas, leídas, caducadas).
+  Pasarlas aquí.
