@@ -34,6 +34,12 @@ local function Lines(world)
   return lines
 end
 
+-- La línea mientras llega la inspección: "GearScore: loading…" en gris, con el lado del nivel de objeto vacío.
+local function LoadingLine(ns)
+  local grey = { ns.Score.Color(0) }
+  return { left = "GearScore: loading…", right = "", color = grey, rightColor = grey }
+end
+
 local function ScoreLine(ns, score, itemLevel)
   return {
     left = "GearScore " .. score, right = "iLvl " .. itemLevel, color = { ns.Score.Color(score) }, rightColor = GOLD,
@@ -55,10 +61,10 @@ describe("Tooltips on players", function()
     assertEquals(Lines(world), { { color = { ns.Score.Color(GearScoreWorld.SET_SCORE) }, left = "GearScore 963" } })
   end)
 
-  it("inspects another player and adds the line once, when the inspection arrives", function()
+  it("says loading while it inspects another player and fills that same line when the inspection arrives", function()
     local ns, _, world = LoadTooltips()
     world:ShowUnit("mouseover")
-    assertEquals(Lines(world), {})
+    assertEquals(Lines(world), { LoadingLine(ns) })
     assertEquals(world.notified, { "mouseover" })
     world:Ready("mouseover")
     assertEquals(Lines(world), { ScoreLine(ns, GearScoreWorld.SET_SCORE, GearScoreWorld.SET_ITEM_LEVEL) })
@@ -77,19 +83,47 @@ describe("Tooltips on players", function()
   end)
 
   it("does not add someone else's inspection to the tooltip of another player", function()
-    local _, _, world = LoadTooltips()
+    local ns, _, world = LoadTooltips()
     world:AddPlayer("target", SECOND)
     world:ShowUnit("mouseover")
     world:Ready("target")
-    assertEquals(Lines(world), {})
+    assertEquals(Lines(world), { LoadingLine(ns) })
   end)
 
   it("adds nothing when the inspection arrives after the tooltip was hidden or cleared", function()
-    local _, environment, world = LoadTooltips()
+    local ns, environment, world = LoadTooltips()
     world:ShowUnit("mouseover")
     environment.GameTooltip:Hide()
     world:Ready("mouseover")
-    assertEquals(Lines(world), {})
+    assertEquals(Lines(world), { LoadingLine(ns) })
+  end)
+
+  -- Pasar el ratón de uno a otro: el segundo llega con la cola ocupada (la petición de antes hace menos de 1,5 s). Se
+  -- le pide en cuanto se puede, con el tooltip aún abierto, sin volver a pasar el ratón.
+  it("asks for the next player as soon as the queue is free and fills their open tooltip", function()
+    local ns, environment, world = LoadTooltips()
+    world:ShowUnit("mouseover")
+    world:Ready("mouseover")
+    world.time = 1000.5
+    world:AddPlayer("target", SECOND)
+    world:ShowUnit("target")
+    assertEquals(Lines(world), { LoadingLine(ns) })
+    assertEquals(world.notified, { "mouseover" })
+    world.time = 1001.5
+    environment.__runTimers()
+    assertEquals(world.notified, { "mouseover", "target" })
+    world:Ready("target")
+    assertEquals(Lines(world), { ScoreLine(ns, GearScoreWorld.SET_SCORE, GearScoreWorld.SET_ITEM_LEVEL) })
+  end)
+
+  it("says there is no data when the inspection never answers", function()
+    local ns, environment, world = LoadTooltips()
+    world:ShowUnit("mouseover")
+    world.time = 1003
+    environment.__runTimers()
+    assertEquals(Lines(world), {
+      { left = "GearScore: no data", right = "", color = { ns.Score.Color(0) }, rightColor = { ns.Score.Color(0) } },
+    })
   end)
 
   it("shows what it remembers without inspecting when inspecting by itself is off", function()

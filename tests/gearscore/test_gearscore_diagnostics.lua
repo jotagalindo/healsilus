@@ -23,8 +23,8 @@ describe("GearScore diagnostics", function()
     ns.Inspect:ExpirePending(world.time)
     environment.__fireEvent("INSPECT_READY", Stubs.MakeSecret())
     assertEquals(ns.GearScoreDiagnostics.Lines(), {
-      "GearScore: module yes · your GS 963 (iLvl 70, every item read) · players remembered 1 · inspections: asked 2, "
-        .. "read 1, expired 1, hidden identity 1 · character sheet hooked yes · inspect window hooked no",
+      "GearScore: module yes · your GS 963 (iLvl 70, every item read) · players remembered 1 · inspections: asked 2 (0 "
+        .. "after waiting their turn, 0 of the group), read 1, expired 1, hidden identity 1 · character sheet hooked yes · inspect window hooked no",
       "GearScore, where the player of each tooltip came from: the tooltip 0, its frame (healing bars) 0, the mouseover "
         .. "0, only their GUID 0, nothing readable 0",
     })
@@ -52,6 +52,6 @@ describe("GearScore diagnostics", function()
     world.enabled = false
     assertEquals(ns.GearScoreDiagnostics.Line(),
       "GearScore: module no · your GS 845 (iLvl 70, some items not loaded yet) · players remembered 0 · inspections: "
-        .. "asked 0, read 0, expired 0, hidden identity 0 · character sheet hooked no · inspect window hooked no")
+        .. "asked 0 (0 after waiting their turn, 0 of the group), read 0, expired 0, hidden identity 0 · character sheet hooked no · inspect window hooked no")
   end)
 end)

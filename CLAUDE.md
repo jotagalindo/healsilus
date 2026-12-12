@@ -155,10 +155,11 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
   2026-12-07 desde `Healsilus_Bags.lua` (copias para volver a Healsilus: `Interface\Healsilus-backup-2026-12-07-arsilus`,
   `Interface\Healsilus_Bags-backup-2026-12-07-arsilus` y `Healsilus*.lua.backup-2026-12-07-arsilus` en `SavedVariables`).
 - Abierta, sin fusionar: PR #38 (rama `claude/gearscore-healing-tooltip`), el GS en el tooltip de las barras de curación
-  (checklist 79) y en los de comparación, "Equipado" (80). Instalada en el juego (`AddOns\Arsilus_GearScore` de esa
-  rama; copias anteriores `Interface\Arsilus_GearScore-backup-2026-12-12-healingtooltip` y `-comparetooltip`).
+  (checklist 79), en los de comparación, "Equipado" (80), y menos espera al pasar el ratón (81). Instalada en el juego
+  (`AddOns\Arsilus_GearScore` de esa rama; copias anteriores `Interface\Arsilus_GearScore-backup-2026-12-12-healingtooltip`,
+  `-comparetooltip` y `-inspectspeed`).
 - El usuario tiene tu % de amenaza en "encima del nivel" con fondo (perfil activo, `plates.threat`).
-- Pendiente de probar en el juego: los apartados 33 a 80 de la checklist; en el 69, sobre todo que el marco
+- Pendiente de probar en el juego: los apartados 33 a 81 de la checklist; en el 69, sobre todo que el marco
   con tercera barra de Forever encaje con el suyo.
 - Pendiente del plan: renombrar el repo a `jotagalindo/arsilus` (tarea 19), cuando el usuario lo pida.
 
@@ -1359,3 +1360,35 @@ reparto: `docs/superpowers/specs/2026-12-06-arsilus-core-rework-design.md`.
 - Pruebas: el mundo falso tiene los cuatro tooltips de comparación sin `GetItem` ni `GetUnit`, `C_Item.GetItemLinkByGUID`
   y `world:CompareItem` (datos con número y GUID, como `C_TooltipInfo.GetItemByGUID`). Dos pruebas nuevas en
   `test_tooltips` (fallan sin el arreglo). 1144 pruebas OK. Checklist 80.
+
+### 2026-12-12 — GearScore: menos espera al pasar el ratón por la gente (misma rama, PR #38)
+
+- Petición: el GS tarda en salir al pasar el ratón por encima de la gente.
+- De dónde salía la espera (en el código, no medido en el juego):
+  - una petición que llegaba con la cola ocupada (otra hace menos de 1,5 s, o otra esperando su `INSPECT_READY` o sus
+    objetos) se descartaba sin más: pasando de uno a otro, el siguiente no se inspeccionaba nunca hasta salir y volver
+    a entrar con el ratón;
+  - con objetos sin cargar, la petición seguía ocupando la cola y se releía a saltos de 0,4 s (hasta 8 veces), aunque
+    el objeto llegara antes;
+  - la ida y vuelta `NotifyInspect` → `INSPECT_READY` (lo que tarde el servidor) y el límite de 1,5 s entre peticiones,
+    que se deja como está;
+  - repintar el tooltip abierto ya era al momento (`Tooltips:Inspected` + `Show`).
+- Arreglo (`Core/Inspect.lua` y `Frames/Tooltips.lua`):
+  - cola: con la cola ocupada, el último señalado (`Inspect.wanted`) se pide en cuanto quede libre (`Inspect:Pump`,
+    con un reloj `Schedule`; también al acabar una lectura y al caducar una petición), nunca en combate ni con la ventana
+    de Blizzard abierta;
+  - objetos: mientras falta alguno, `GET_ITEM_INFO_RECEIVED` (escuchado solo entonces: con la subasta abierta llegan
+    cientos) relee en el fotograma siguiente, una vez aunque lleguen muchos; los 0,4 s quedan de reserva y el límite
+    pasa de 8 lecturas a 3,2 s (`MAX_WAIT_SECONDS`);
+  - grupo: con la cola libre, fuera de combate y "inspeccionar solo" encendido, se va pidiendo a los del grupo o la
+    banda a la vista y conectados de los que no se sabe nada reciente (`Inspect:Next`), al ritmo de 1,5 s, con
+    `GROUP_ROSTER_UPDATE`, `READY`, `COMBAT_ENDED` y `SETTINGS_CHANGED`; a quien no contesta no se le vuelve a pedir en
+    un minuto (`Inspect.failed`);
+  - tooltip: mientras se espera, "GearScore: cargando…" en gris; al llegar, esa misma línea se reescribe
+    (`Tooltips.WriteLine`, con `<tooltip>TextLeftN`/`TextRightN` de `SharedTooltipTemplates.xml`); sin respuesta, "sin
+    datos";
+  - `/ars diag`: "pedidas N (N tras esperar turno, N del grupo)".
+- Pruebas: el mundo falso tiene `NumLines` y los textos de cada línea, `IsInRaid`/`IsInGroup` (`world.group`) y
+  `UnitIsVisible`/`UnitIsConnected`. Pruebas nuevas en `test_inspect` (cola, objetos que llegan, grupo) y
+  `test_tooltips` ("cargando…", el siguiente sin volver a pasar el ratón, "sin datos"); fallan sin el cambio. 1151
+  pruebas OK. Checklist 81.

@@ -1,9 +1,10 @@
 -- El GearScore en los tooltips, con TooltipDataProcessor.AddTooltipPostCall (Blizzard_SharedXMLGame/Tooltip/
 -- TooltipDataHandler.lua de la rama forever), como los recuentos de las bolsas:
 -- - jugador (GameTooltip): "GearScore 1234" con su color y "iLvl 85". Tú, siempre al momento; otro, lo que se recuerda
---   de él (Core/Inspect.lua) y, si no hay nada reciente, se le inspecciona y la línea se añade cuando llega. Una sola
---   vez por tooltip (OnTooltipCleared lo olvida). También en los tooltips de los marcos de unidad (barras de curación,
---   marcos de grupo), donde GetUnit puede no dar unidad (ver UnitOf);
+--   de él (Core/Inspect.lua) y, si no hay nada reciente, se le inspecciona: mientras tanto la línea dice "cargando…" y
+--   se rellena en su sitio en cuanto llega, con el tooltip abierto. Una sola línea por tooltip (OnTooltipCleared la
+--   olvida). También en los tooltips de los marcos de unidad (barras de curación, marcos de grupo), donde GetUnit puede
+--   no dar unidad (ver UnitOf);
 -- - objeto que se equipa (GameTooltip, el de los enlaces del chat y los de comparación, "Equipado", de los dos):
 --   "GearScore 105" e "iLvl 88".
 local _, ns = ...
@@ -91,11 +92,56 @@ function Tooltips.UnitOf(tooltip, guid)
   return nil
 end
 
+-- Los dos textos de la línea index del tooltip: los suyos de nombre <tooltip>TextLeftN y <tooltip>TextRightN
+-- (Blizzard_SharedXML/SharedTooltipTemplates.xml de la rama forever; el cliente crea así los de las líneas de más).
+local function LineTexts(tooltip, index)
+  local name = tooltip:GetName()
+  if type(name) ~= "string" then
+    return nil
+  end
+  return _G[name .. "TextLeft" .. index], _G[name .. "TextRight" .. index]
+end
+
+-- Apunta que la última línea del tooltip es la del GS (loading: aún dice "cargando…").
+local function MarkLine(tooltip, loading)
+  tooltip.arsilusGearScoreLine = tooltip:NumLines()
+  tooltip.arsilusGearScoreLoading = loading
+end
+
 -- Añade la línea de un jugador ({ score, itemLevel }) y apunta que el tooltip ya la tiene.
 local function AddUnitEntry(tooltip, entry, settings)
   local red, green, blue = ns.Score.Color(entry.score)
   Tooltips.AddLines(tooltip, entry.score, entry.itemLevel, red, green, blue, settings)
-  tooltip.arsilusGearScoreShown = true
+  MarkLine(tooltip, false)
+end
+
+-- Añade "GearScore: cargando…" en gris mientras llega la inspección (con su lado derecho vacío, para el nivel de
+-- objeto).
+local function AddLoading(tooltip, settings)
+  local red, green, blue = unpack(ns.Score.NO_SCORE_COLOR)
+  if settings.itemLevel then
+    tooltip:AddDoubleLine(L.GEARSCORE_LOADING, "", red, green, blue, red, green, blue)
+  else
+    tooltip:AddLine(L.GEARSCORE_LOADING, red, green, blue)
+  end
+  MarkLine(tooltip, true)
+end
+
+-- Reescribe en su sitio la línea del GS del tooltip con la de un jugador. false si no encuentra sus textos.
+function Tooltips.WriteLine(tooltip, index, entry, settings)
+  local left, right = LineTexts(tooltip, index)
+  if not left then
+    return false
+  end
+  left:SetText(string.format(L.GEARSCORE_VALUE, entry.score))
+  left:SetTextColor(ns.Score.Color(entry.score))
+  if right and settings.itemLevel then
+    local gold = Tooltips.ITEM_LEVEL_COLOR
+    right:SetText(string.format(L.ITEM_LEVEL_VALUE, entry.itemLevel))
+    right:SetTextColor(gold[1], gold[2], gold[3])
+    right:Show()
+  end
+  return true
 end
 
 -- ¿Es tu personaje? Por la unidad si se sabe; si no, por el GUID.
@@ -133,23 +179,53 @@ function Tooltips:OnUnit(tooltip, data)
     if unit and settings.autoInspect and not ns.Inspect:IsFresh(guid) then
       ns.Inspect:Request(unit)
     end
+    if not (entry and entry.score > 0) and ns.Inspect:Waiting(guid) then
+      AddLoading(tooltip, settings)
+      return
+    end
   end
   if entry and entry.score > 0 then
     AddUnitEntry(tooltip, entry, settings)
   end
 end
 
--- Llega una inspección: si el tooltip está enseñando a ese jugador y aún no tiene la línea, se añade.
-function Tooltips:Inspected(guid, entry)
+-- El GameTooltip abierto si enseña a ese jugador, con los ajustes; si no, nil.
+local function ShownFor(guid)
   local settings = Tooltips.Settings()
   local tooltip = GameTooltip
-  if not settings or not settings.players or entry.score <= 0 or not tooltip:IsShown() then
+  if not settings or not settings.players or not tooltip:IsShown() or rawget(tooltip, "arsilusGearScoreGuid") ~= guid then
+    return nil
+  end
+  return tooltip, settings
+end
+
+-- Llega una inspección: si el tooltip abierto enseña a ese jugador, su línea se rellena en su sitio ("cargando…" o lo
+-- de antes) o, si no tiene, se añade; Show lo vuelve a medir.
+function Tooltips:Inspected(guid, entry)
+  local tooltip, settings = ShownFor(guid)
+  if not tooltip or entry.score <= 0 then
     return
   end
-  if rawget(tooltip, "arsilusGearScoreGuid") ~= guid or rawget(tooltip, "arsilusGearScoreShown") then
+  local index = rawget(tooltip, "arsilusGearScoreLine")
+  if index and Tooltips.WriteLine(tooltip, index, entry, settings) then
+    tooltip.arsilusGearScoreLoading = false
+  elseif not index then
+    AddUnitEntry(tooltip, entry, settings)
+  end
+  tooltip:Show()
+end
+
+-- No llegó nada de ese jugador (petición sin respuesta o ya en ninguna unidad): su "cargando…" pasa a "sin datos".
+function Tooltips:Unavailable(guid)
+  local tooltip = ShownFor(guid)
+  if not tooltip or not rawget(tooltip, "arsilusGearScoreLoading") then
     return
   end
-  AddUnitEntry(tooltip, entry, settings)
+  local left = LineTexts(tooltip, rawget(tooltip, "arsilusGearScoreLine"))
+  if left then
+    left:SetText(L.GEARSCORE_UNAVAILABLE)
+  end
+  tooltip.arsilusGearScoreLoading = false
   tooltip:Show()
 end
 
@@ -241,7 +317,7 @@ function Tooltips:Initialize()
     ns.Protect("GearScore:UnitTooltip", Tooltips.OnUnit, Tooltips, tooltip, data)
   end)
   GameTooltip:HookScript("OnTooltipCleared", function(tooltip)
-    tooltip.arsilusGearScoreGuid, tooltip.arsilusGearScoreShown = nil, nil
+    tooltip.arsilusGearScoreGuid, tooltip.arsilusGearScoreLine, tooltip.arsilusGearScoreLoading = nil, nil, nil
   end)
   return true
 end

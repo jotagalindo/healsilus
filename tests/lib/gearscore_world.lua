@@ -6,10 +6,12 @@
 --   * media: GetAverageItemLevel (Camelot/PaperDollFrame.lua) y C_PaperDollInfo.GetInspectItemLevel
 --     (PaperDollInfoDocumentation.lua);
 --   * inspeccionar: CanInspect, NotifyInspect y ClearInspectPlayer (Camelot/Blizzard_InspectUI.lua) e INSPECT_READY
---     (PaperDollInfoDocumentation.lua); UnitGUID, UnitIsPlayer y UnitIsUnit (UnitDocumentation.lua);
+--     (PaperDollInfoDocumentation.lua); UnitGUID, UnitIsPlayer, UnitIsUnit, UnitIsVisible y UnitIsConnected
+--     (UnitDocumentation.lua); IsInRaid e IsInGroup;
 --   * tooltips: TooltipDataProcessor.AddTooltipPostCall (Blizzard_SharedXMLGame/Tooltip/TooltipDataHandler.lua),
 --     GameTooltip:GetUnit (Mainline/GameTooltip.lua: TooltipUtil.GetDisplayedUnit), GetItem, GetOwner, SetUnit y
---     OnTooltipCleared, y GameTooltip_SetDefaultAnchor (Blizzard_SharedXML/SharedTooltipTemplates.lua); los de
+--     OnTooltipCleared, NumLines y los textos de cada línea (<tooltip>TextLeftN y TextRightN, de
+--     Blizzard_SharedXML/SharedTooltipTemplates.xml), y GameTooltip_SetDefaultAnchor (Blizzard_SharedXML/SharedTooltipTemplates.lua); los de
 --     comparación ShoppingTooltip1/2 (Mainline/GameTooltip.xml) e ItemRefShoppingTooltip1/2 (Mainline/ItemRef.xml), sin
 --     GetItem ni GetUnit (ShoppingTooltipTemplate solo lleva TooltipDataHandlerMixin), y C_Item.GetItemLinkByGUID
 --     (ItemDocumentation.lua);
@@ -87,7 +89,9 @@ end
 --     demás llegan secretos;
 --   * world.averageItemLevel (GetAverageItemLevel, la equipada) y world.inspectItemLevels[unidad];
 --   * world.notified (unidades de NotifyInspect), world.cleared (ClearInspectPlayer), world.requested (objetos pedidos);
---   * world.time (GetTime), world.lines (lo añadido al tooltip), world.tooltipUnit y world.tooltipItem;
+--   * world.time (GetTime), world.lines (lo añadido al tooltip; cambiar el texto de una línea cambia su entrada),
+--     world.tooltipUnit y world.tooltipItem;
+--   * world.group (nil, "party" o "raid") y, en cada unidad, visible y connected (de serie, ciertos);
 --   * world:ShowUnit(unidad, { owner, tokenless }) y world:ShowItem(objeto, tooltip): un tooltip nuevo con sus llamadas
 --     de después (owner: el marco dueño; tokenless: GetUnit no da unidad); world:CompareItem(objeto, tooltip): lo que
 --     hace TooltipComparisonManager:SetItemTooltip con lo equipado (el aviso trae su número y su GUID de objeto,
@@ -141,6 +145,27 @@ function GearScoreWorld.Install(environment)
       return previousIsUnit(first, second)
     end
     return one ~= nil and one == other
+  end
+  local previousVisible, previousConnected = rawget(environment, "UnitIsVisible"), rawget(environment, "UnitIsConnected")
+  environment.UnitIsVisible = function(unit)
+    local entry = Unit(unit)
+    if not entry then
+      return previousVisible and previousVisible(unit) or false
+    end
+    return entry.visible ~= false
+  end
+  environment.UnitIsConnected = function(unit)
+    local entry = Unit(unit)
+    if not entry then
+      return previousConnected and previousConnected(unit) or false
+    end
+    return entry.connected ~= false
+  end
+  environment.IsInRaid = function()
+    return world.group == "raid"
+  end
+  environment.IsInGroup = function()
+    return world.group ~= nil
   end
   local previousUnitClass = rawget(environment, "UnitClass")
   environment.UnitClass = function(unit)
@@ -260,25 +285,55 @@ function GearScoreWorld.Install(environment)
     })
     comparisons[#comparisons + 1] = comparison
   end
+  -- Las líneas de un tooltip y los textos de la última, con su nombre de Forever: cambiar su texto o su color cambia su
+  -- entrada de world.lines.
+  local function CountLines(target)
+    local count = 0
+    for _, line in ipairs(world.lines) do
+      if line.tooltip == target then
+        count = count + 1
+      end
+    end
+    return count
+  end
+  local function NameTexts(target, line)
+    local index = CountLines(target)
+    environment[target:GetName() .. "TextLeft" .. index] = {
+      SetText = function(_, text) line.left = text end,
+      SetTextColor = function(_, red, green, blue) line.color = { red, green, blue } end,
+    }
+    environment[target:GetName() .. "TextRight" .. index] = {
+      SetText = function(_, text) line.right = text end,
+      SetTextColor = function(_, red, green, blue) line.rightColor = { red, green, blue } end,
+      Show = function() end,
+    }
+  end
   for _, target in ipairs({ tooltip, environment.ItemRefTooltip, unpack(comparisons) }) do
     local previousAddLine, previousAddDoubleLine = target.AddLine, target.AddDoubleLine
     target.AddLine = function(self, text, red, green, blue)
-      world.lines[#world.lines + 1] = { tooltip = self, left = text, color = { red, green, blue } }
+      local line = { tooltip = self, left = text, color = { red, green, blue } }
+      world.lines[#world.lines + 1] = line
+      NameTexts(self, line)
       if previousAddLine then
         previousAddLine(self, text, red, green, blue)
       end
     end
     target.AddDoubleLine = function(self, left, right, red, green, blue, rightRed, rightGreen, rightBlue)
-      world.lines[#world.lines + 1] = {
+      local line = {
         tooltip = self, left = left, right = right, color = { red, green, blue },
         rightColor = { rightRed, rightGreen, rightBlue },
       }
+      world.lines[#world.lines + 1] = line
+      NameTexts(self, line)
       if previousAddDoubleLine then
         previousAddDoubleLine(self, left, right, red, green, blue, rightRed, rightGreen, rightBlue)
       end
     end
     target.GetOwner = function()
       return world.tooltipOwner
+    end
+    target.NumLines = function(self)
+      return CountLines(self)
     end
   end
   for _, target in ipairs({ tooltip, environment.ItemRefTooltip }) do

@@ -5,6 +5,8 @@ local L = ns.L
 
 -- Tooltips de jugadores y objetos (Frames/Tooltips.lua)
 L.GEARSCORE_VALUE = "GearScore %d"
+L.GEARSCORE_LOADING = "GearScore: loading…"
+L.GEARSCORE_UNAVAILABLE = "GearScore: no data"
 L.ITEM_LEVEL_VALUE = "iLvl %d"
 
 -- Hoja de personaje e inspeccionar (Frames/PaperDoll.lua)
@@ -25,7 +27,7 @@ L.GEAR_AUTO_INSPECT = "Inspect the players you point at (out of combat)"
 L.GEAR_NOTE = "GearScore as in GearScoreLite, the one of the Classic addons: each item counts by its item level, its quality and its slot (the shirt does not count; hunters count their ranged weapon more). Colours go in steps of 200: grey, white, green, blue, purple and orange (Naxxramas gear is about 1200). The item level of the sheet is the one the game gives. Other players are inspected once every 5 minutes; inside dungeons, raids and PvP the game may hide who they are from addons, and then they are not inspected."
 
 -- Diagnóstico (/ars diag)
-L.DIAG_GEAR = "GearScore: module %s · your GS %d (iLvl %d, %s) · players remembered %d · inspections: asked %d, read %d, expired %d, hidden identity %d · character sheet hooked %s · inspect window hooked %s"
+L.DIAG_GEAR = "GearScore: module %s · your GS %d (iLvl %d, %s) · players remembered %d · inspections: asked %d (%d after waiting their turn, %d of the group), read %d, expired %d, hidden identity %d · character sheet hooked %s · inspect window hooked %s"
 L.DIAG_GEAR_COMPLETE = "every item read"
 L.DIAG_GEAR_INCOMPLETE = "some items not loaded yet"
 L.DIAG_GEAR_TOOLTIPS = "GearScore, where the player of each tooltip came from: the tooltip %d, its frame (healing bars) %d, the mouseover %d, only their GUID %d, nothing readable %d"

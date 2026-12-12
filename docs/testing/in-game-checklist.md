@@ -655,3 +655,18 @@ Basta `/reload` tras instalar `Arsilus_GearScore`.
 - [ ] Con un enlace del chat de una pieza de equipo y Mayús pulsada (o con la comparación siempre a la vista): los
   tooltips de comparación del enlace también la llevan.
 - [ ] Con "objetos" apagado en la pestaña GearScore, no sale en ninguno. `/ars diag` sin errores "GearScore:ItemTooltip".
+
+## 81. GearScore: menos espera al pasar el ratón por la gente
+Basta `/reload` tras instalar `Arsilus_GearScore`.
+- [ ] Pasar el ratón por un jugador que no se conoce: la línea sale al momento como "GearScore: cargando…" en gris y,
+  sin mover el ratón, se cambia en su sitio por "GearScore N · iLvl N" en cuanto llega su inspección.
+- [ ] Pasar el ratón seguido por varios jugadores (o por varias barras de curación): el último en el que te quedas se
+  inspecciona solo como mucho 1,5 s después, sin tener que salir y volver a entrar.
+- [ ] En grupo o banda, fuera de combate: al rato de entrar (unos 1,5 s por compañero a la vista), pasar el ratón por
+  cualquier barra de curación o compañero saca el GS al momento, sin "cargando…".
+- [ ] En combate no se inspecciona a nadie; al salir, sigue con los que falten. Con la ventana de inspeccionar de
+  Blizzard abierta no se pide nada: la suya enseña bien a quien inspeccionas.
+- [ ] Con "Inspeccionar a quien señalas con el ratón" apagado no se inspecciona a nadie (ni al grupo).
+- [ ] Alguien que no contesta (lejos, desconectado): "cargando…" pasa a "GearScore: sin datos" a los 3 s.
+- [ ] `/ars diag`, línea "GearScore: …": "pedidas N (N tras esperar turno, N del grupo)" sube al pasar el ratón y al
+  estar en grupo. Sin errores "GearScore:InspectQueue".
